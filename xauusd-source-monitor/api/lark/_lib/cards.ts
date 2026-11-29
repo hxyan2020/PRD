@@ -140,22 +140,22 @@ export function investigationCard(args: {
                 content: hans
                   ? [
                       '💡 **提示：**',
-                      '• 直接跟我说下一步／贴新告警／截图，我会继续协助排查（不必点「完成此步」）。',
+                      '• 直接跟我说下一步／贴证据／截图，我会继续本条排查。',
+                      '• 若再贴 **新告警**，会结束本条并只分析新告警；要串联多条，请在「还有其他告警吗」时继续粘贴后再点 **开始分析**。',
                       '• 排查告一段落后点 **结束排查** — 再选是否生成报告。',
-                      '• **最终判定**在链路走完后由助手推荐，再由你裁定。',
                     ].join('\n')
                   : zh
                     ? [
                         '💡 **提示：**',
-                        '• 直接跟我說下一步／貼新告警／截圖，我會繼續協助排查（不必點「完成此步」）。',
-                        '• 排查告一段落後點 **結束排查並生成報告** — 先出全文，你可再改，再歸檔。',
-                        '• **最終判定**在鏈路走完後由助手推薦，再由你裁定。',
+                        '• 直接跟我說下一步／貼證據／截圖，我會繼續本條排查。',
+                        '• 若再貼 **新告警**，會結束本條並只分析新告警；要串聯多條，請在「還有其他告警嗎」時繼續貼上後再點 **開始分析**。',
+                        '• 排查告一段落後點 **結束排查** — 再選是否生成報告。',
                       ].join('\n')
                     : [
                         '💡 **Tip:**',
-                        '• Keep chatting / paste alerts — I’ll continue the investigation (no step-done button).',
-                        '• When ready, tap **End & generate report** — full text first, you can edit, then archive.',
-                        '• **Final verdict** is recommended after the path completes; you still decide.',
+                        '• Keep chatting / paste step evidence — I’ll continue this case.',
+                        '• Pasting a **new alert** closes this case and analyzes only that alert. To bundle several, add them at the “any more alerts?” step, then tap **Start analysis**.',
+                        '• When ready, tap **End & generate report**.',
                       ].join('\n'),
               },
             },

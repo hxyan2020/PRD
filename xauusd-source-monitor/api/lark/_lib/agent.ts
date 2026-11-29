@@ -4240,13 +4240,14 @@ async function handleMessageCore(msg: IncomingMessage): Promise<BotReply | null>
         }),
       }
     }
-    // Explicit「排查 / investigate」while mid-case → close as 无风险, then gather
-    // (ask「还有其他告警吗」). Do not resume at step 7/13 of the abandoned path.
-    if (session.mode === 'investigate' && explicitNewCase) {
+    // Mid-case new alert OR explicit「排查 / investigate」→ close old as 无风险,
+    // then gather with ONLY this alert. Bundling happens solely in gather_alerts
+    // when the user pastes more before「开始分析」(any more alerts?).
+    if (session.mode === 'investigate' && (explicitNewCase || Boolean(fact))) {
       await closeIncidentAsInvestigatedNoRisk({
         incidentId: session.lastReportId,
         openId: inbound.openId,
-        reason: 'explicit_new_investigate',
+        reason: explicitNewCase ? 'explicit_new_investigate' : 'new_alert_replaces_open_case',
       })
       session.lastReportId = undefined
       session.lastReportMarkdown = undefined
@@ -4334,6 +4335,7 @@ async function handleMessageCore(msg: IncomingMessage): Promise<BotReply | null>
       return { card: simpleCard(title, body, 'wathet') }
     }
     // Idle / gather: stash alert(s) and wait for 开始分析 — do not open the path yet.
+    // Only gather_alerts accumulates multiple alerts for one analysis (「还有其他?」).
     if (session.mode === 'idle' || session.mode === 'gather_alerts') {
       // Quote+command often re-sends the same parent alert already gathered — refresh card.
       const normFact = normalizeGatherFact(fact)
@@ -4361,6 +4363,7 @@ async function handleMessageCore(msg: IncomingMessage): Promise<BotReply | null>
         freshCase,
       })
     }
+    // Questions / non-evidence follow-ups mid-case still continue the open investigation.
     return runInvestigation({
       msg: inbound,
       lang,

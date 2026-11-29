@@ -1071,18 +1071,47 @@ async function main() {
     }).covered.length === 0,
     'open plan must not auto-cover',
   )
+  // Mid-investigate new alert → close old case; analyze ONLY the new alert (not bundle).
   const secondInv = await turn(
-    'inv-second-no-repeat-hint',
+    'inv-second-new-alert-solo-case',
     '又一条告警：外部 Funding 偏差超阈 XAU-USDT-SWAP',
     'hint_first_zh',
+    'smoke_chat',
+    { keepGather: true },
   )
+  const secondSess = getSession('smoke_chat', 'hint_first_zh')
+  const secondAlerts = secondSess.facts.filter((f) => !f.startsWith('[chat-history]'))
   record(
-    'turn.investigate_second_gen_no_add_alert_hint',
-    Boolean(secondInv.reply?.card) &&
-      /排查|告警|Funding/i.test(secondInv.blob) &&
-      !secondInv.blob.includes('随时可再贴') &&
-      !secondInv.blob.includes('💡 **Tip:**'),
-    secondInv.blob.includes('💡') ? 'hint_still_present' : 'hint_omitted',
+    'turn.investigate_mid_new_alert_starts_solo_gather',
+    secondSess.mode === 'gather_alerts' &&
+      secondAlerts.length === 1 &&
+      /Funding/i.test(secondAlerts[0] || '') &&
+      !/Mark 偏离 48bps|IDX-01/.test(secondAlerts.join('\n')) &&
+      (secondInv.blob.includes('start_analysis') ||
+        secondInv.blob.includes('已收集') ||
+        secondInv.blob.includes('Alert received')),
+    `mode=${secondSess.mode};n=${secondAlerts.length};blob=${secondInv.blob.slice(0, 120)}`,
+  )
+  // Gather-phase second paste DOES bundle for one analysis.
+  const bundled = await turn(
+    'inv-gather-bundle-second-alert',
+    '告警：XAU_USD 深度告警 当前深度 163951 BUY 阈值 2500000',
+    'hint_first_zh',
+    'smoke_chat',
+    { keepGather: true },
+  )
+  const bundledSess = getSession('smoke_chat', 'hint_first_zh')
+  const bundledAlerts = bundledSess.facts.filter((f) => !f.startsWith('[chat-history]'))
+  record(
+    'turn.gather_explicit_second_alert_bundles',
+    bundledSess.mode === 'gather_alerts' &&
+      bundledAlerts.length === 2 &&
+      /Funding/i.test(bundledAlerts.join('\n')) &&
+      /深度告警|163951/.test(bundledAlerts.join('\n')) &&
+      (bundled.blob.includes('已收集 2') ||
+        bundled.blob.includes('2 条') ||
+        /collected 2|2 alert/i.test(bundled.blob)),
+    `n=${bundledAlerts.length};blob=${bundled.blob.slice(0, 120)}`,
   )
 
   // Interaction log → proceed-based investigation report
