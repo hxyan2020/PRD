@@ -1,5 +1,5 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
-import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
+import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { setAuthFlash } from '../components/FlashToast'
 import { useAuth } from '../data/AuthProvider'
 import { useI18n } from '../i18n/I18nContext'
@@ -77,9 +77,6 @@ export function AuthPage() {
             >
               {t('authSignOut')}
             </button>
-            <Link to="/collection" className="btn primary">
-              {t('navCollection')}
-            </Link>
           </div>
         </section>
 
