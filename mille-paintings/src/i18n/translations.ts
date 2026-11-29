@@ -109,6 +109,9 @@ const en: Dict = {
   viewed: 'Viewed',
   collectedCount: 'Collected',
   statsLine: '{viewed} viewed · {collected} collected',
+  statsViewedHint: 'Paintings you have opened and read on Mille.',
+  statsCollectedHint: 'Paintings you saved into your personal collection.',
+  statsOpenCollection: 'Open your collection',
   prefsTitle: 'Your taste',
   prefsLede: 'Tell Mille what you love. Daily picks and discoveries will lean that way.',
   prefsWorldNote:
@@ -284,6 +287,9 @@ const zh = pack({
   viewed: '已阅',
   collectedCount: '已藏',
   statsLine: '已阅 {viewed} · 已藏 {collected}',
+  statsViewedHint: '你在 Mille 打开并阅读过的画作数量。',
+  statsCollectedHint: '你保存到个人收藏中的画作数量。',
+  statsOpenCollection: '打开我的收藏',
   prefsTitle: '你的品味',
   prefsLede: '告诉 Mille 你喜欢什么，每日推荐与发现会据此倾斜。',
   prefsWorldNote:
