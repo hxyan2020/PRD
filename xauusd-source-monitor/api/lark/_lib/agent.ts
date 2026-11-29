@@ -32,6 +32,7 @@ import {
 import {
   clearEscalationPending,
   clearEscalationsForOperator,
+  ESCALATE_TARGET_NAME,
   escalateRolesForStep,
   getEscalationPending,
   rememberEscalationPending,
@@ -1689,9 +1690,10 @@ async function advanceGuideAfterUserInput(args: {
           step,
           stepIndex: idx,
           totalSteps: steps.length,
-          roles: session.escalation?.roles || ['RC'],
+          roles: session.escalation?.roles || [ESCALATE_TARGET_NAME],
           notifiedCount: session.escalation?.openIds?.length || 0,
           incidentId: caseId,
+          targetOpenId: session.escalation?.openIds?.[0],
         }),
       }
     }
@@ -2978,14 +2980,11 @@ async function handleCardActionCore(args: {
       session.lastHits.find((h) => h.id === step.skillId)?.action ||
       loadSkills().find((s) => s.id === step.skillId)?.action ||
       ''
-    const fromBtn = String(args.value.roles || '')
-      .split(/[/,，、\s]+/)
-      .map((s) => s.trim())
-      .filter(Boolean)
-    const roles =
-      fromBtn.length > 0 ? fromBtn : escalateRolesForStep(step, skillAction)
-    const resolved = await resolveEscalateOpenIds(roles.length ? roles : ['RC'])
-    const rolesFinal = roles.length ? roles : Object.keys(resolved.roleMap)
+    // SOP roles only gate whether 升级 appears; delivery is always Yan by open_id.
+    void args.value.roles
+    void escalateRolesForStep(step, skillAction)
+    const resolved = await resolveEscalateOpenIds([])
+    const rolesFinal = [ESCALATE_TARGET_NAME]
     const caseId = incidentId || session.lastReportId || ''
     const timeline = formatInteractionLog(
       ensureSessionInteractions(session).interactions,
@@ -3011,6 +3010,7 @@ async function handleCardActionCore(args: {
       operatorName: operatorName || undefined,
       factsMarkdown: factsMd || (lang === 'en' ? '(none)' : '（暂无）'),
       timelineMarkdown: timeline,
+      targetOpenId: resolved.targetOpenId || undefined,
     })
     const { sendCardToOpenId } = await import('./client.js')
     let notified = 0
@@ -3094,6 +3094,7 @@ async function handleCardActionCore(args: {
         incidentId: caseId || undefined,
         chatId: chatId || args.chatId,
         chatType,
+        targetOpenId: resolved.targetOpenId || undefined,
       }),
     }
   }

@@ -1,6 +1,11 @@
 /**
  * Investigation escalate → role handoff.
  * Operator taps 升级 → waiting card; escalatee gets step + full timeline DM.
+ *
+ * Delivery target is always Yan Haixiang by unique Feishu open_id
+ * (LARK_ADMIN_OPEN_ID / LARK_YAN_OPEN_ID / resolveAdminOpenId). Role labels
+ * from SOP (RC/BIT/…) only decide whether a step is escalatable — they never
+ * route to another person.
  */
 import { readDurableJson, writeDurableJson } from './durableJson.js'
 import { resolveAdminOpenId } from './client.js'
@@ -8,6 +13,9 @@ import type { GuideStep, Lang } from './types.js'
 
 export const ESCALATE_ROLES = ['RC', 'BIT', 'Pricing', 'Finance', 'Owner'] as const
 export type EscalateRole = (typeof ESCALATE_ROLES)[number]
+
+/** Canonical escalatee display name — always Yan, resolved by open_id. */
+export const ESCALATE_TARGET_NAME = 'Yan Haixiang'
 
 const PENDING_NAME = 'escalation-pending.json'
 
@@ -65,53 +73,36 @@ export function escalateRolesForStep(
   return parseEscalateRoles(step.label, step.raw, skillAction)
 }
 
-function parseRoleOpenIdMap(): Record<string, string> {
-  const raw = (process.env.LARK_ESCALATE_ROLE_OPEN_IDS || '').trim()
-  if (!raw) return {}
-  try {
-    const j = JSON.parse(raw) as Record<string, string>
-    const out: Record<string, string> = {}
-    for (const [k, v] of Object.entries(j || {})) {
-      const id = String(v || '').trim()
-      if (id.startsWith('ou_')) out[k.trim()] = id
-    }
-    return out
-  } catch {
-    return {}
-  }
-}
-
-/** Resolve Feishu open_ids for roles; missing → Yan (admin) fallback. */
+/**
+ * Resolve Feishu open_ids for escalate delivery.
+ * Always Yan Haixiang’s unique open_id — ignore per-role env maps so every
+ * 排查升级 goes to the same person.
+ */
 export async function resolveEscalateOpenIds(
-  roles: string[],
-): Promise<{ openIds: string[]; roleMap: Record<string, string>; fallbackAdmin: boolean }> {
-  const envMap = parseRoleOpenIdMap()
+  roles: string[] = [],
+): Promise<{
+  openIds: string[]
+  roleMap: Record<string, string>
+  fallbackAdmin: boolean
+  targetName: string
+  targetOpenId: string
+}> {
+  const admin = await resolveAdminOpenId()
+  const yanId = admin.openId.startsWith('ou_') ? admin.openId : ''
+  const openIds = yanId ? [yanId] : []
   const roleMap: Record<string, string> = {}
-  const openIds: string[] = []
-  let fallbackAdmin = false
-  for (const role of roles.length ? roles : ['RC']) {
-    const fromEnv =
-      envMap[role] ||
-      envMap[role.toUpperCase()] ||
-      (process.env[`LARK_ESCALATE_${role.toUpperCase()}_OPEN_ID`] || '').trim()
-    if (fromEnv.startsWith('ou_')) {
-      roleMap[role] = fromEnv
-      if (!openIds.includes(fromEnv)) openIds.push(fromEnv)
-      continue
-    }
-    fallbackAdmin = true
+  const requested = roles.length ? roles : ['RC']
+  for (const role of requested) {
+    if (yanId) roleMap[role] = yanId
   }
-  if (!openIds.length || fallbackAdmin) {
-    const admin = await resolveAdminOpenId()
-    if (admin.openId.startsWith('ou_')) {
-      for (const role of roles.length ? roles : ['RC']) {
-        if (!roleMap[role]) roleMap[role] = admin.openId
-      }
-      if (!openIds.includes(admin.openId)) openIds.push(admin.openId)
-      fallbackAdmin = true
-    }
+  if (yanId) roleMap[ESCALATE_TARGET_NAME] = yanId
+  return {
+    openIds,
+    roleMap,
+    fallbackAdmin: true,
+    targetName: ESCALATE_TARGET_NAME,
+    targetOpenId: yanId,
   }
-  return { openIds, roleMap, fallbackAdmin }
 }
 
 async function readPending(): Promise<PendingStore> {

@@ -1,3 +1,5 @@
+import { atOpenIdMarkdown } from './client.js'
+import { ESCALATE_TARGET_NAME } from './escalate.js'
 import { isZh } from './lang.js'
 import { sanitizeIncidentTitle } from './parse.js'
 import { formatNodeBodyForLark } from './plain.js'
@@ -471,8 +473,9 @@ function stepGuideActionElements(args: {
 }): Record<string, unknown>[] {
   const hans = args.lang === 'zh-Hans'
   const zh = isZh(args.lang)
-  const roles = (args.escalateRoles || []).filter(Boolean)
-  const rolesLabel = (roles.length ? roles : ['RC']).join('/')
+  // Escalate always routes to Yan Haixiang (unique open_id) — never RC/BIT peers.
+  const rolesLabel = ESCALATE_TARGET_NAME
+  void args.escalateRoles
   const route = invButtonRoute(args)
   // Two buttons per action row — Lark mobile truncates 4+ in one row.
   const row1: Record<string, unknown>[] = [
@@ -971,10 +974,13 @@ export function investigationEscalatedWaitingCard(args: {
   incidentId?: string
   chatId?: string
   chatType?: string
+  /** Yan Haixiang open_id — always the escalatee. */
+  targetOpenId?: string
 }): Record<string, unknown> {
   const hans = args.lang === 'zh-Hans'
   const zh = isZh(args.lang)
-  const rolesLabel = args.roles.join('/') || 'RC'
+  const targetName = ESCALATE_TARGET_NAME
+  const atTarget = atOpenIdMarkdown(args.targetOpenId, `**@${targetName}**`)
   const title = hans
     ? '已升级等待反馈'
     : zh
@@ -982,7 +988,7 @@ export function investigationEscalatedWaitingCard(args: {
       : 'Escalated — awaiting feedback'
   const body = hans
     ? [
-        `🚨 第 **${args.stepIndex + 1}/${args.totalSteps}** 步已升级给 **${rolesLabel}**（已通知 ${args.notifiedCount} 人）。`,
+        `🚨 第 **${args.stepIndex + 1}/${args.totalSteps}** 步已升级给 ${atTarget}（**${targetName}** · 已通知 ${args.notifiedCount} 人）。`,
         '',
         `步骤：${args.step.label}`,
         '',
@@ -994,7 +1000,7 @@ export function investigationEscalatedWaitingCard(args: {
       ].join('\n')
     : zh
       ? [
-          `🚨 第 **${args.stepIndex + 1}/${args.totalSteps}** 步已升級給 **${rolesLabel}**（已通知 ${args.notifiedCount} 人）。`,
+          `🚨 第 **${args.stepIndex + 1}/${args.totalSteps}** 步已升級給 ${atTarget}（**${targetName}** · 已通知 ${args.notifiedCount} 人）。`,
           '',
           `步驟：${args.step.label}`,
           '',
@@ -1005,7 +1011,7 @@ export function investigationEscalatedWaitingCard(args: {
           '_也可返回步驟六個選項，或結束排查。_',
         ].join('\n')
       : [
-          `🚨 Step **${args.stepIndex + 1}/${args.totalSteps}** escalated to **${rolesLabel}** (notified ${args.notifiedCount}).`,
+          `🚨 Step **${args.stepIndex + 1}/${args.totalSteps}** escalated to ${atTarget} (**${targetName}**, notified ${args.notifiedCount}).`,
           '',
           `Step: ${args.step.label}`,
           '',
@@ -1015,6 +1021,7 @@ export function investigationEscalatedWaitingCard(args: {
           '',
           '_Or return to the six step options / end the case._',
         ].join('\n')
+  void args.roles
   return {
     config: { wide_screen_mode: true },
     header: {
@@ -1048,19 +1055,23 @@ export function investigationEscalateBriefingCard(args: {
   operatorName?: string
   factsMarkdown: string
   timelineMarkdown: string
+  /** Yan Haixiang open_id — always the escalatee. */
+  targetOpenId?: string
 }): Record<string, unknown> {
   const hans = args.lang === 'zh-Hans'
   const zh = isZh(args.lang)
-  const rolesLabel = args.roles.join('/') || 'RC'
+  const targetName = ESCALATE_TARGET_NAME
+  const atTarget = atOpenIdMarkdown(args.targetOpenId, `**@${targetName}**`)
   const who = args.operatorName || (hans || zh ? '值班同学' : 'operator')
   const title = hans
-    ? `排查升级 · ${rolesLabel}`
+    ? `排查升级 · ${targetName}`
     : zh
-      ? `排查升級 · ${rolesLabel}`
-      : `Investigation escalate · ${rolesLabel}`
+      ? `排查升級 · ${targetName}`
+      : `Investigation escalate · ${targetName}`
+  void args.roles
   const body = hans
     ? [
-        `📬 **${who}** 在根因排查中升级给你（角色：**${rolesLabel}**）。`,
+        `📬 **${who}** 在根因排查中升级给 ${atTarget}（**${targetName}**）。`,
         '',
         `📍 **当前步骤 ${args.stepIndex + 1}/${args.totalSteps}**`,
         args.stepLabel,
@@ -1078,7 +1089,7 @@ export function investigationEscalateBriefingCard(args: {
         .join('\n')
     : zh
       ? [
-          `📬 **${who}** 在根因排查中升級給你（角色：**${rolesLabel}**）。`,
+          `📬 **${who}** 在根因排查中升級給 ${atTarget}（**${targetName}**）。`,
           '',
           `📍 **當前步驟 ${args.stepIndex + 1}/${args.totalSteps}**`,
           args.stepLabel,
@@ -1095,7 +1106,7 @@ export function investigationEscalateBriefingCard(args: {
           .filter((l) => l !== '')
           .join('\n')
       : [
-          `📬 **${who}** escalated this investigation to you (**${rolesLabel}**).`,
+          `📬 **${who}** escalated this investigation to ${atTarget} (**${targetName}**).`,
           '',
           `📍 **Current step ${args.stepIndex + 1}/${args.totalSteps}**`,
           args.stepLabel,
