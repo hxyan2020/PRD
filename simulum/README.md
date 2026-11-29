@@ -33,7 +33,13 @@ Local runs use in-memory PGlite (`DATABASE_URL` is unset). Production Cursor app
 
 `POST /api/scan` with header `x-scan-secret: $SCAN_SECRET` when the secret is configured. Without a secret, the published app refuses public write triggers.
 
-Daily scan: Vercel Cron hits `GET /api/cron/daily-scan` at `0 23 * * *` UTC (07:00 Asia/Singapore). Authorize with `CRON_SECRET` or `SCAN_SECRET`. Results appear on `/scan-log`.
+Daily scan: Vercel Cron hits `GET /api/cron/daily-scan` at `0 23 * * *` UTC (07:00 Asia/Singapore).
+
+Authorization (any one works):
+- Vercel’s scheduled header `x-vercel-cron: 1`
+- `Authorization: Bearer $CRON_SECRET` or `x-scan-secret: $SCAN_SECRET`
+
+If today’s 07:00 Asia/Singapore scan was missed, the next catalogue page load also runs a catch-up daily scan. Results appear on `/scan-log`.
 
 ## Deploy (Vercel)
 
@@ -50,4 +56,8 @@ export VERCEL_TOKEN=…   # never commit this
 npx vercel deploy --prod --yes --token "$VERCEL_TOKEN" --project simulum --create-if-missing
 ```
 
-Set `SCAN_SECRET` / `CRON_SECRET` in the Vercel project so daily cron (`0 23 * * *` UTC) can call `/api/cron/daily-scan`.
+Required project env (Production + Preview):
+- `DATABASE_URL` — durable Postgres (Neon or other). Without it, each serverless instance uses ephemeral `/tmp` PGlite and daily scans cannot persist.
+- `CRON_SECRET` / `SCAN_SECRET` — optional once `x-vercel-cron` is accepted; still recommended for manual `POST /api/scan` triggers.
+
+Claim / rotate the Neon database if you used a temporary claim project, then update `DATABASE_URL` in the Vercel project.

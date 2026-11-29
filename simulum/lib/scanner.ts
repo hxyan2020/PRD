@@ -42,19 +42,43 @@ export const DAILY_SCAN_LABEL = `daily ${DAILY_SCAN_LOCAL_TIME} ${DAILY_SCAN_TIM
 const SINGAPORE_OFFSET_MS = 8 * 60 * 60 * 1000;
 
 /**
- * Next daily scan instant (07:00 Asia/Singapore), as UTC ISO.
+ * Today's scheduled daily scan instant (07:00 Asia/Singapore), as UTC ms.
+ * Even if that time is already past for `now`.
  */
-export function getNextDailyScanAt(now = new Date()): string {
+export function getTodaysDailyScanMs(now = new Date()): number {
   const local = new Date(now.getTime() + SINGAPORE_OFFSET_MS);
   const y = local.getUTCFullYear();
   const m = local.getUTCMonth();
   const d = local.getUTCDate();
   // Local 07:00 SGT → UTC = 07:00 − 8h
-  let nextMs = Date.UTC(y, m, d, 7, 0, 0) - SINGAPORE_OFFSET_MS;
+  return Date.UTC(y, m, d, 7, 0, 0) - SINGAPORE_OFFSET_MS;
+}
+
+/**
+ * Next daily scan instant (07:00 Asia/Singapore), as UTC ISO.
+ */
+export function getNextDailyScanAt(now = new Date()): string {
+  let nextMs = getTodaysDailyScanMs(now);
   if (nextMs <= now.getTime()) {
-    nextMs = Date.UTC(y, m, d + 1, 7, 0, 0) - SINGAPORE_OFFSET_MS;
+    nextMs += 24 * 60 * 60 * 1000;
   }
   return new Date(nextMs).toISOString();
+}
+
+/**
+ * True when today's 07:00 SGT window has opened and no completed scan
+ * exists at-or-after that scheduled instant (cron miss / cold start catch-up).
+ */
+export function isDailyScanDue(
+  lastScanAt: string | null | undefined,
+  now = new Date(),
+): boolean {
+  const todayMs = getTodaysDailyScanMs(now);
+  if (now.getTime() < todayMs) return false;
+  if (!lastScanAt) return true;
+  const lastMs = new Date(lastScanAt).getTime();
+  if (Number.isNaN(lastMs)) return true;
+  return lastMs < todayMs;
 }
 
 const WIKI_HOSTS = new Set([
@@ -471,6 +495,8 @@ export async function ensureCatalogueFresh(): Promise<{
 }> {
   await ensureSeeded();
   let scan: ScanResult | null = null;
+
+  // Dev helper: optional auto-scan on page load.
   if (process.env.SIMULUM_AUTO_SCAN === "1") {
     try {
       scan = await runWorldwideScan({ source: "page-refresh-scan" });
@@ -478,6 +504,20 @@ export async function ensureCatalogueFresh(): Promise<{
       scan = null;
     }
   }
+
+  // Production catch-up: if today's 07:00 SGT scan was missed (cron fail /
+  // cold deploy), run it once when the catalogue is loaded.
+  if (!scan) {
+    try {
+      const stats = await getCatalogueStats();
+      if (isDailyScanDue(stats.lastScanAt)) {
+        scan = await runDailyScan();
+      }
+    } catch {
+      /* keep serving the catalogue */
+    }
+  }
+
   const uniqueEvidence = await countUniqueEvidence();
   return { uniqueEvidence, scan };
 }
