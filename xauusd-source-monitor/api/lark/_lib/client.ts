@@ -19,11 +19,23 @@ export function larkConfigured() {
 
 /**
  * Test / desk mode: never post to Feishu groups — only Yan Haixiang DM by open_id.
- * Default ON. Set LARK_YAN_ONLY_PUSH=0 to restore group delivery.
+ * Default ON. Set LARK_YAN_ONLY_PUSH=0 to restore group delivery for *all* sends.
+ *
+ * Scheduled digests (每日早报 / 震荡行情预警) pass `{ allowGroup: true }` on
+ * `sendCardToChat` so they still land in the risk group on cron even when
+ * yan-only is on for interactive replies.
  */
 export function isYanOnlyPushMode(): boolean {
   const v = (process.env.LARK_YAN_ONLY_PUSH ?? '1').trim().toLowerCase()
   return v !== '0' && v !== 'false' && v !== 'off' && v !== 'no'
+}
+
+export type SendCardToChatOpts = {
+  /**
+   * When true, post to `chatId` even if LARK_YAN_ONLY_PUSH is on.
+   * Use only for scheduled group digests (morning market / oscillation).
+   */
+  allowGroup?: boolean
 }
 
 async function yanOnlyOpenIdOrThrow(reason: string): Promise<string> {
@@ -185,14 +197,21 @@ export async function sendTextToChat(chatId: string, text: string): Promise<Lark
 export async function sendCardToChat(
   chatId: string,
   card: Record<string, unknown>,
+  opts?: SendCardToChatOpts,
 ): Promise<LarkSendResult> {
-  if (isYanOnlyPushMode()) {
+  if (isYanOnlyPushMode() && !opts?.allowGroup) {
     const openId = await yanOnlyOpenIdOrThrow('sendCardToChat')
     console.warn(
       '[lark] yan-only: sendCardToChat → open_id DM',
       String(chatId || '').slice(0, 10),
     )
     return sendCardToOpenId(openId, card)
+  }
+  if (isYanOnlyPushMode() && opts?.allowGroup) {
+    console.warn(
+      '[lark] yan-only bypass: scheduled digest → group chat',
+      String(chatId || '').slice(0, 10),
+    )
   }
   const raw = await larkFetch(`/open-apis/im/v1/messages?receive_id_type=chat_id`, {
     method: 'POST',

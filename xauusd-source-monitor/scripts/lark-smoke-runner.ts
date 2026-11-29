@@ -3306,12 +3306,12 @@ async function main() {
   record(
     'cron.oscillation_group_or_yan_only',
     oscHandlerSrc.includes('async function pushToGroup') &&
-      oscHandlerSrc.includes('isYanOnlyPushMode') &&
-      oscHandlerSrc.includes('sendCardToOpenId') &&
+      oscHandlerSrc.includes('allowGroup: true') &&
       oscHandlerSrc.includes('sendCardToChat') &&
+      !oscHandlerSrc.includes('isYanOnlyPushMode') &&
       !oscHandlerSrc.includes('async function dualPush') &&
       !oscHandlerSrc.includes('DEFAULT_OSC_DM_CHAT_ID'),
-    '震荡行情: group by default; Yan open_id when LARK_YAN_ONLY_PUSH',
+    '震荡行情: always scheduled group (allowGroup), even under yan-only',
   )
   record(
     'cron.oscillation_eval_budget',

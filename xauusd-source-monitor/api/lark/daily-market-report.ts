@@ -256,7 +256,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
 
   try {
-    await sendCardToChat(chat.chatId, card)
+    // Always the risk group on schedule — even when LARK_YAN_ONLY_PUSH redirects
+    // interactive replies to Yan DM. Chat 「每日早报」 stays preview-only.
+    await sendCardToChat(chat.chatId, card, { allowGroup: true })
     const persisted = await markSent(dayKey)
     await touchCronHeartbeat('/api/lark/daily-market-report', {
       status: persisted ? 200 : 502,
