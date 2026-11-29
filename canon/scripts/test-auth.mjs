@@ -17,6 +17,7 @@ import {
   setAuthRemote,
   syncSessionToRemote,
   updateProfileName,
+  validateEmailPassword,
 } from "../src/auth.js";
 import { createAuthHandler } from "../api/auth.js";
 
@@ -50,6 +51,10 @@ assert.equal(normalizeEmail("  Ada@Example.COM "), "ada@example.com");
 assert.equal(isValidEmail("ada@example.com"), true);
 assert.equal(isValidEmail("not-an-email"), false);
 assert.equal(MIN_PASSWORD_LENGTH, 8);
+assert.equal(validateEmailPassword({ email: "ada@example.com", password: "canon-pass-1" }), null);
+assert.equal(validateEmailPassword({ email: "ada", password: "canon-pass-1" }), "invalid_email");
+assert.equal(validateEmailPassword({ email: "ada@example.com", password: "short" }), "short_password");
+assert.equal(validateEmailPassword({ email: "", password: "" }), "invalid_email");
 
 const autofill = new FormData();
 autofill.set("email", "filled@example.com");
@@ -87,6 +92,14 @@ assert.equal(taken.error, "email_taken");
 
 logout(store);
 assert.equal(getCurrentUser(store), null);
+
+const loginBadEmail = await login({ email: "not-an-email", password: "canon-pass-1" }, store);
+assert.equal(loginBadEmail.ok, false);
+assert.equal(loginBadEmail.error, "invalid_email");
+
+const loginShort = await login({ email: "ada@example.com", password: "short" }, store);
+assert.equal(loginShort.ok, false);
+assert.equal(loginShort.error, "short_password");
 
 const missing = await login({ email: "nope@example.com", password: "canon-pass-1" }, store);
 assert.equal(missing.ok, false);

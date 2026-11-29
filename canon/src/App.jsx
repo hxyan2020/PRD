@@ -1,9 +1,11 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import CollectButton from "./CollectButton.jsx";
 import Collections from "./Collections.jsx";
 import DailyRecommend from "./DailyRecommend.jsx";
 import ListenPrefs from "./ListenPrefs.jsx";
 import Profile from "./Profile.jsx";
+import MusicChat from "./MusicChat.jsx";
 import { loadListenPrefs } from "./listenPrefs.js";
 import { useI18n } from "./I18n.jsx";
 import RecommendLog from "./RecommendLog.jsx";
@@ -42,7 +44,7 @@ import { formatStatus } from "./i18n.js";
 import { displayEraLabel, displayGenre, displayReleaseCountry } from "./display-labels.js";
 import { releaseIncludesCountry, uniqueSingleCountries } from "./country-flags.js";
 import { hxPathForRoute, sendHxBeacon } from "./hx.js";
-import { pageAllowsTrack, parseRoute, routeHash } from "./pages.js";
+import { pageAllowsTrack, parseRoute, rememberAuthReturnHash, routeHash, takeAuthReturnHash } from "./pages.js";
 import { SiteDoc, SiteFooter, SiteMenu } from "./SitePages.jsx";
 import { publicUrl } from "./urls.js";
 import CoverImage from "./CoverImage.jsx";
@@ -53,6 +55,8 @@ import { displayPersonName, splitCredits } from "./portraits.js";
 import { creditLabel, popularityLabel } from "./uiText.js";
 import BootScreen from "./BootScreen.jsx";
 import BrandMark from "./BrandMark.jsx";
+
+const AUTH_TOAST_MS = 3000;
 import TranslatedProse from "./TranslatedProse.jsx";
 
 function initialPersonalState() {
@@ -88,6 +92,8 @@ export default function App() {
   const page = route.page;
   const [playingId, setPlayingId] = useState("");
   const [sessionUser, setSessionUser] = useState(() => getCurrentUser());
+  const [authToast, setAuthToast] = useState("");
+  const authToastTimer = useRef(0);
   const [personal] = useState(initialPersonalState);
   const [collection, setCollection] = useState(personal.collection);
   const collectedIds = collection.ids;
@@ -139,6 +145,16 @@ export default function App() {
     const onHash = () => setRoute(parseRoute(window.location.hash));
     window.addEventListener("hashchange", onHash);
     return () => window.removeEventListener("hashchange", onHash);
+  }, []);
+
+  useEffect(() => {
+    rememberAuthReturnHash(page, selectedId);
+  }, [page, selectedId]);
+
+  useEffect(() => {
+    return () => {
+      if (authToastTimer.current) window.clearTimeout(authToastTimer.current);
+    };
   }, []);
 
   useEffect(() => {
@@ -339,12 +355,28 @@ export default function App() {
     setOutsideStatus("");
   }
 
-  function onSignedIn(user) {
+  function showAuthToast(key) {
+    if (!key) return;
+    setAuthToast(key);
+    if (authToastTimer.current) window.clearTimeout(authToastTimer.current);
+    authToastTimer.current = window.setTimeout(() => {
+      setAuthToast((current) => (current === key ? "" : current));
+      authToastTimer.current = 0;
+    }, AUTH_TOAST_MS);
+  }
+
+  function onSignedIn(user, options = {}) {
     const nextUser = user || getCurrentUser();
     setSessionUser(nextUser);
     void syncPersonalForUser(nextUser?.email).then((restored) => {
       applyPersonal(restored || readActivePersonal());
     });
+    if (!options?.notice) return;
+    showAuthToast(options.notice);
+    const returnHash = takeAuthReturnHash();
+    if (parseRoute(window.location.hash).page === "profile") {
+      window.location.hash = returnHash;
+    }
   }
 
   function onSignedOut(email) {
@@ -361,8 +393,20 @@ export default function App() {
     return <BootScreen message={t("opening")} />;
   }
 
+  const authToastNode =
+    authToast && typeof document !== "undefined"
+      ? createPortal(
+          <div className="profile-toast" role="status" aria-live="polite">
+            {t(authToast)}
+          </div>,
+          document.body
+        )
+      : null;
+
   return (
     <div className={`app ${selected ? "has-drawer" : ""}`}>
+      {authToastNode}
+      <MusicChat track={playing || selected} />
       <SiteMenu page={page} archiveCount={archiveCount} />
       {spotify.status ? (
         <p className="spotify-status app-spotify-status" role="status">
