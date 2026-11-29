@@ -1,4 +1,4 @@
-import { notFound } from "next/navigation";
+import { redirect } from "next/navigation";
 import { CategoryDetailView } from "@/components/CategoryDetailView";
 import { getCategoryBySlug, listEvidence } from "@/lib/db";
 import { ensureSeeded } from "@/lib/scanner";
@@ -13,7 +13,9 @@ export default async function CategoryDetailPage({
   await ensureSeeded();
   const { slug } = await params;
   const category = await getCategoryBySlug(slug);
-  if (!category) notFound();
+  if (!category) {
+    redirect("/categories");
+  }
   const evidence = await listEvidence({ categorySlug: slug, limit: 100 });
 
   return <CategoryDetailView category={category} evidence={evidence} />;

@@ -1,13 +1,45 @@
 import { DataSourcesView } from "@/components/DataSourcesView";
-import { dataSourceLanguageCoverage } from "@/lib/data/data-sources";
+import {
+  DATA_SOURCES,
+  dataSourceLanguageCoverage,
+} from "@/lib/data/data-sources";
 import { ensureSeeded } from "@/lib/scanner";
-import { ensureSourceHealthFresh } from "@/lib/source-health";
+import {
+  ensureSourceHealthFresh,
+  listDataSourcesWithHealth,
+} from "@/lib/source-health";
 
 export const dynamic = "force-dynamic";
 
 export default async function SourcesPage() {
-  await ensureSeeded();
-  const sources = await ensureSourceHealthFresh();
+  try {
+    await ensureSeeded();
+  } catch {
+    /* still render the registered source list */
+  }
+
+  let sources;
+  try {
+    sources = await ensureSourceHealthFresh();
+  } catch {
+    try {
+      sources = await listDataSourcesWithHealth();
+    } catch {
+      sources = DATA_SOURCES.map((source) => ({
+        ...source,
+        health: {
+          sourceId: source.id,
+          status: "unknown" as const,
+          httpStatus: null,
+          latencyMs: null,
+          checkedAt: new Date(0).toISOString(),
+          lastSuccessAt: null,
+          detail: "Health check unavailable",
+        },
+      }));
+    }
+  }
+
   const refreshedAtUtc =
     sources
       .map((s) => s.health.checkedAt)

@@ -5,7 +5,11 @@ import { ensureSeeded } from "@/lib/scanner";
 export const dynamic = "force-dynamic";
 
 export default async function CategoriesPage() {
-  await ensureSeeded();
-  const categories = await listCategories();
+  try {
+    await ensureSeeded();
+  } catch {
+    /* empty categories grid is better than a failed route */
+  }
+  const categories = await listCategories().catch(() => []);
   return <CategoriesView categories={categories} />;
 }

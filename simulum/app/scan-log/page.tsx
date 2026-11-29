@@ -11,8 +11,12 @@ import {
 export const dynamic = "force-dynamic";
 
 export default async function ScanLogPage() {
-  await ensureSeeded();
-  const runs = await listScanRuns(90);
+  try {
+    await ensureSeeded();
+  } catch {
+    /* show empty log rather than fail */
+  }
+  const runs = await listScanRuns(90).catch(() => []);
 
   return (
     <ScanLogView
