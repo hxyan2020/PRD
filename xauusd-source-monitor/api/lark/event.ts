@@ -20,6 +20,7 @@ import { waitUntil } from '@vercel/functions'
 import {
   handleCardAction,
   handleMessage,
+  peekGuideStepOptionLock,
   persistStartAnalysisStash,
 } from './_lib/agent.js'
 import {
@@ -420,6 +421,72 @@ async function handleCardActionRequest(
     }
   }
 
+  // Step option already used (Done/Skip/补充/升级 on same step / stale card).
+  // Peek before success toast so operators don't see「已完成，进入下一步」then a reject.
+  if (
+    actionName === 'guide_step_done' ||
+    actionName === 'step_done' ||
+    actionName === 'guide_step_skip' ||
+    actionName === 'guide_step_supplement' ||
+    actionName === 'guide_step_escalate'
+  ) {
+    try {
+      const peek = await peekGuideStepOptionLock({
+        openId,
+        chatId,
+        value,
+        chatType:
+          String(value.chatType || '') === 'group' || String(value.chatType || '') === 'p2p'
+            ? String(value.chatType)
+            : 'p2p',
+      })
+      if (peek.locked) {
+        const { updateCardByCallbackToken, sendCardToChat, sendCardToOpenId } =
+          await import('./_lib/client.js')
+        const card = peek.reply.card
+        if (card) {
+          try {
+            if (callbackToken) {
+              waitUntil(
+                updateCardByCallbackToken(callbackToken, card, {
+                  openIds: openId.startsWith('ou_') ? [openId] : [],
+                }).catch(() => undefined),
+              )
+            } else if (chatId) {
+              waitUntil(sendCardToChat(chatId, card).catch(() => undefined))
+            } else if (openId.startsWith('ou_')) {
+              waitUntil(sendCardToOpenId(openId, card).catch(() => undefined))
+            }
+          } catch {
+            /* toast still carries the forbid copy */
+          }
+        }
+        logInbound({
+          at: new Date().toISOString(),
+          kind: 'card_action',
+          eventType: args.eventType,
+          openId,
+          chatId,
+          messageId,
+          result: `ok:guide_step_locked:${peek.reason}`,
+        })
+        return res.status(200).json({
+          toast: investigationActionToast('guide_step_option_locked', toastLang),
+          ...(card ? { card } : {}),
+        })
+      }
+    } catch (e) {
+      logInbound({
+        at: new Date().toISOString(),
+        kind: 'card_action',
+        eventType: args.eventType,
+        error: e instanceof Error ? e.message : 'guide_step_lock_peek error',
+        result: 'error:guide_step_lock_peek',
+      })
+      // Fall through — handler still enforces the lock.
+    }
+  }
+
   // Nudge「知道了」must durable-ack BEFORE toast — waitUntil alone raced cron
   // when Blob writes failed silently and state lived only in /tmp.
   const isNudgeAck = actionName === 'alert_nudge_ack'
@@ -670,6 +737,21 @@ function investigationActionToast(
           zh_hk: '請回覆補充資訊',
           zh_tw: '請回覆補充資訊',
           en_us: 'Add info — reply with evidence',
+        },
+      }
+    case 'guide_step_option_locked':
+      return {
+        type: 'error',
+        content: pick(
+          '本步已选过操作，请用最新卡片',
+          '本步已選過操作，請用最新卡片',
+          'Step already used — use the latest card',
+        ),
+        i18n: {
+          zh_cn: '本步已选过操作，请用最新卡片',
+          zh_hk: '本步已選過操作，請用最新卡片',
+          zh_tw: '本步已選過操作，請用最新卡片',
+          en_us: 'Step already used — use the latest card',
         },
       }
     case 'guide_step_cancel_await':

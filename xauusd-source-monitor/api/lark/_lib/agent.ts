@@ -1431,6 +1431,134 @@ function firstPendingGuideIndex(steps: GuideStep[], preferIds?: string[]): numbe
   return i
 }
 
+/** Why a step card option is locked (already chosen / awaiting follow-up). */
+export type GuideStepOptionLock =
+  | { locked: true; reason: 'resolved' | 'awaiting' }
+  | { locked: false }
+
+/**
+ * After the operator picks Done / Skip / 补充 / 升级 on a step, further option
+ * taps on that same step (including the stale card still in chat) are forbidden.
+ * `guide_step_cancel_await` is the unlock while awaiting.
+ */
+export function guideStepOptionLock(
+  session: InvestigationState,
+  stepId: string,
+): GuideStepOptionLock {
+  const steps = session.pathSteps || []
+  const id = (stepId || '').trim()
+  const byId = id ? steps.find((s) => s.id === id) : undefined
+  if (byId && (byId.status === 'done' || byId.status === 'skipped')) {
+    return { locked: true, reason: 'resolved' }
+  }
+  let idx = byId ? steps.findIndex((s) => s.id === byId.id) : -1
+  if (idx < 0) idx = session.pathStepIndex ?? firstPendingGuideIndex(steps)
+  const step = idx >= 0 ? steps[idx] : undefined
+  if (step && (step.status === 'done' || step.status === 'skipped')) {
+    return { locked: true, reason: 'resolved' }
+  }
+  const awaiting = session.stepAwaiting || 'none'
+  if (awaiting !== 'none') {
+    const awaitId =
+      session.escalation?.stepId ||
+      (typeof session.pathStepIndex === 'number'
+        ? steps[session.pathStepIndex]?.id
+        : undefined)
+    const targetId = id || step?.id || ''
+    if (awaitId && targetId && awaitId === targetId) {
+      return { locked: true, reason: 'awaiting' }
+    }
+  }
+  return { locked: false }
+}
+
+function forbiddenGuideStepOptionReply(
+  lang: Lang,
+  lock: Extract<GuideStepOptionLock, { locked: true }>,
+): BotReply {
+  const title =
+    lang === 'zh-Hans'
+      ? '本步已选过操作'
+      : lang === 'zh-Hant'
+        ? '本步已選過操作'
+        : 'Step option already used'
+  const body =
+    lock.reason === 'awaiting'
+      ? lang === 'zh-Hans'
+        ? '本步已选择操作，正在等待你的回复。请按当前提示继续，或点 **返回步骤选项** 后再选；请勿在旧卡片上改点其他按钮。'
+        : lang === 'zh-Hant'
+          ? '本步已選擇操作，正在等待你的回覆。請按當前提示繼續，或點 **返回步驟選項** 後再選；請勿在舊卡片上改點其他按鈕。'
+          : 'This step already has an option in progress. Follow the current prompt, or tap **Back to step options** — don’t pick another button on the old card.'
+      : lang === 'zh-Hans'
+        ? '本步已处理完毕。请使用最新的排查步骤卡片继续，勿再点旧卡片上的按钮。'
+        : lang === 'zh-Hant'
+          ? '本步已處理完畢。請使用最新的排查步驟卡片繼續，勿再點舊卡片上的按鈕。'
+          : 'This step is already finished. Use the latest step card — don’t tap buttons on the old one.'
+  return { card: simpleCard(title, body, 'orange') }
+}
+
+/** Fast pre-check for card.action toast (Feishu 3s) before waitUntil work. */
+export async function peekGuideStepOptionLock(args: {
+  openId: string
+  chatId: string
+  chatType?: string
+  value: Record<string, unknown>
+}): Promise<
+  | { locked: true; lang: Lang; reason: 'resolved' | 'awaiting'; reply: BotReply }
+  | { locked: false; lang: Lang }
+> {
+  const chatType =
+    args.chatType === 'group' || args.chatType === 'p2p'
+      ? args.chatType
+      : String(args.value.chatType || '') === 'group'
+        ? 'group'
+        : String(args.value.chatType || '') === 'p2p'
+          ? 'p2p'
+          : 'p2p'
+  let chatId =
+    String(args.chatId || '').trim() ||
+    String(args.value.chatId || args.value.openChatId || '').trim()
+  let sessionUser = sessionOpenIdFor(chatType, args.openId)
+  let session = await getSessionDurable(chatId, sessionUser)
+  const sessionHasWork = (s: InvestigationState) =>
+    s.mode !== 'idle' || s.facts.some((f) => !f.startsWith('[chat-history]'))
+  if (!sessionHasWork(session) && args.openId.startsWith('ou_') && chatId) {
+    const altUser = sessionUser === '__group__' ? args.openId : '__group__'
+    const alt = await getSessionDurable(chatId, altUser)
+    if (sessionHasWork(alt)) {
+      sessionUser = altUser
+      session = alt
+    }
+  }
+  const langFromValue = String(args.value.lang || '').trim()
+  const lang: Lang =
+    langFromValue === 'zh-Hans' || langFromValue === 'zh-Hant' || langFromValue === 'en'
+      ? (langFromValue as Lang)
+      : session.preferredLang || 'zh-Hans'
+  if (
+    !(
+      session.mode === 'investigate' ||
+      session.mode === 'report_draft' ||
+      (Array.isArray(session.pathSteps) && session.pathSteps.length > 0)
+    ) &&
+    args.openId.startsWith('ou_')
+  ) {
+    const found = await findRecentInvestigateSession(args.openId)
+    if (found) {
+      chatId = found.chatId
+      session = found.state
+    }
+  }
+  const lock = guideStepOptionLock(session, String(args.value.stepId || ''))
+  if (!lock.locked) return { locked: false, lang }
+  return {
+    locked: true,
+    lang,
+    reason: lock.reason,
+    reply: forbiddenGuideStepOptionReply(lang, lock),
+  }
+}
+
 function decisionBranchesForStep(
   session: InvestigationState,
   skillId?: string,
@@ -2894,6 +3022,8 @@ async function handleCardActionCore(args: {
   if (action === 'guide_step_done') {
     const steps = session.pathSteps || []
     const stepId = String(args.value.stepId || '')
+    const optionLock = guideStepOptionLock(session, stepId)
+    if (optionLock.locked) return forbiddenGuideStepOptionReply(lang, optionLock)
     let idx = steps.findIndex((s) => s.id === stepId)
     if (idx < 0) idx = session.pathStepIndex ?? firstPendingGuideIndex(steps)
     const step = idx >= 0 ? steps[idx] : undefined
@@ -2995,6 +3125,8 @@ async function handleCardActionCore(args: {
   if (action === 'guide_step_supplement') {
     const steps = session.pathSteps || []
     const stepId = String(args.value.stepId || '')
+    const optionLock = guideStepOptionLock(session, stepId)
+    if (optionLock.locked) return forbiddenGuideStepOptionReply(lang, optionLock)
     let idx = steps.findIndex((s) => s.id === stepId)
     if (idx < 0) idx = session.pathStepIndex ?? firstPendingGuideIndex(steps)
     const step = idx >= 0 ? steps[idx] : undefined
@@ -3034,6 +3166,8 @@ async function handleCardActionCore(args: {
   if (action === 'guide_step_skip') {
     const steps = session.pathSteps || []
     const stepId = String(args.value.stepId || '')
+    const optionLock = guideStepOptionLock(session, stepId)
+    if (optionLock.locked) return forbiddenGuideStepOptionReply(lang, optionLock)
     let idx = steps.findIndex((s) => s.id === stepId)
     if (idx < 0) idx = session.pathStepIndex ?? firstPendingGuideIndex(steps)
     const step = idx >= 0 ? steps[idx] : undefined
@@ -3104,6 +3238,8 @@ async function handleCardActionCore(args: {
   if (action === 'guide_step_escalate') {
     const steps = session.pathSteps || []
     const stepId = String(args.value.stepId || '')
+    const optionLock = guideStepOptionLock(session, stepId)
+    if (optionLock.locked) return forbiddenGuideStepOptionReply(lang, optionLock)
     let idx = steps.findIndex((s) => s.id === stepId)
     if (idx < 0) idx = session.pathStepIndex ?? firstPendingGuideIndex(steps)
     const step = idx >= 0 ? steps[idx] : undefined
