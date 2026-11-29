@@ -68,7 +68,13 @@ If `eventsDelivered` stays `false` after messaging, the Request URL is still wro
 
 ## Cron reliability (must-read)
 
-Vercel Cron invokes the **deployment hostname**
+**Schedules (not legacy Cron Jobs):** `vercel.json` uses the `schedules`
+block (with `"requestMethod": "GET"`). Legacy `crons` was silent for this
+project after Vercel’s Schedules migration — empty Schedules list meant
+**zero** morning/health fires until migrated. Confirm in Dashboard →
+Schedules that `cron-tick` / `cron-health` / `daily-market-report` exist.
+
+Vercel Schedules / Cron invoke the **deployment hostname**
 (`*.vercel.app` deployment URL), **not** the production alias
 `vex-llm-proxy.vercel.app`.
 
@@ -83,6 +89,8 @@ If **Vercel Authentication (SSO)** is set to `all_except_custom_domains`
    → expect **200**, not 302 SSO.
 3. Backup: `.github/workflows/lark-cron-backup.yml` hits the **public alias**
    every 15 minutes so pushes still land if SSO is flipped back.
+   **Must live on the repo default branch (`main`)** or GitHub will never
+   schedule it.
 
 Demo catch-up windows (idempotent via durable sent-day state):
 

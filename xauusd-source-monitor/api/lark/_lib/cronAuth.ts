@@ -19,9 +19,18 @@ function safeEqual(a: string, b: string) {
   return timingSafeEqual(aa, bb)
 }
 
-/** True when Vercel Cron (or a trusted caller) sets x-vercel-cron: 1. */
+/**
+ * True when Vercel Cron Jobs / Schedules (or a trusted fan-out) invoked us.
+ *
+ * Legacy Cron Jobs send `x-vercel-cron: 1`.
+ * Schedules send `user-agent: vercel-cron/1.0` + `x-vercel-cron-schedule`
+ * (and may omit `x-vercel-cron`). cron-tick / GH backup also set `x-vercel-cron: 1`.
+ */
 export function isVercelCron(req: VercelRequest): boolean {
-  return String(req.headers['x-vercel-cron'] || '') === '1'
+  if (String(req.headers['x-vercel-cron'] || '') === '1') return true
+  if (String(req.headers['x-vercel-cron-schedule'] || '').trim()) return true
+  const ua = String(req.headers['user-agent'] || '').toLowerCase()
+  return ua.includes('vercel-cron')
 }
 
 /**

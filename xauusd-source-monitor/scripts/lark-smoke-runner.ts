@@ -3093,12 +3093,31 @@ async function main() {
     shanghaiDayKey(Date.parse('2026-11-24T16:00:00Z')) === '2026-11-25',
     shanghaiDayKey(Date.parse('2026-11-24T16:00:00Z')),
   )
-  const vercelCrons = JSON.parse(
+  const vercelJson = JSON.parse(
     await (await import('node:fs/promises')).readFile(
       new URL('../vercel.json', import.meta.url),
       'utf8',
     ),
-  ) as { crons?: { path?: string; schedule?: string }[] }
+  ) as {
+    crons?: { path?: string; schedule?: string }[]
+    schedules?: Record<string, { path?: string; schedule?: string; requestMethod?: string }>
+  }
+  // Prefer Schedules (Vercel Cron Jobs legacy is empty / silent); fall back to crons.
+  const vercelCrons = {
+    crons: Object.keys(vercelJson.schedules || {}).length
+      ? Object.values(vercelJson.schedules || {}).map((s) => ({
+          path: s.path,
+          schedule: s.schedule,
+        }))
+      : vercelJson.crons || [],
+  }
+  record(
+    'cron.schedules_migrated',
+    Boolean(vercelJson.schedules?.['cron-tick']) &&
+      !vercelJson.crons?.length &&
+      vercelJson.schedules?.['cron-tick']?.requestMethod === 'GET',
+    `schedules=${Object.keys(vercelJson.schedules || {}).length};crons=${(vercelJson.crons || []).length}`,
+  )
   record(
     'cron.half_hour_market_disabled_in_vercel',
     !(vercelCrons.crons || []).some((c) =>

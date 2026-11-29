@@ -15,11 +15,23 @@ function assert(cond: boolean, msg: string) {
   if (!cond) throw new Error(msg)
 }
 
-async function main() {
+function loadScheduleEntries(): { path: string; schedule: string }[] {
   const vercel = JSON.parse(
     readFileSync(new URL('../vercel.json', import.meta.url), 'utf8'),
-  ) as { crons: { path: string; schedule: string }[] }
-  const paths = vercel.crons.map((c) => c.path)
+  ) as {
+    crons?: { path: string; schedule: string }[]
+    schedules?: Record<string, { path?: string; schedule?: string; requestMethod?: string }>
+  }
+  const fromSchedules = Object.values(vercel.schedules || {})
+    .filter((s) => s.path && s.schedule)
+    .map((s) => ({ path: s.path!, schedule: s.schedule! }))
+  if (fromSchedules.length) return fromSchedules
+  return vercel.crons || []
+}
+
+async function main() {
+  const entries = loadScheduleEntries()
+  const paths = entries.map((c) => c.path)
   assert(paths[0] === '/api/lark/cron-tick', 'cron-tick must be first in vercel.json')
   assert(paths.includes('/api/lark/cron-health'), 'cron-health scheduled')
   assert(paths.includes('/api/lark/oscillation-alert'), 'oscillation scheduled')
@@ -28,14 +40,28 @@ async function main() {
   assert(paths.includes('/api/lark/token-usage-report'), 'token scheduled')
   assert(paths.includes('/api/lark/alert-nudge'), 'nudge scheduled')
   assert(
-    vercel.crons.filter((c) => c.path.includes('daily-market')).length >= 3,
+    entries.filter((c) => c.path.includes('daily-market')).length >= 3,
     'daily needs 09:00 + catch-up slots',
   )
+
+  const vercelRaw = JSON.parse(
+    readFileSync(new URL('../vercel.json', import.meta.url), 'utf8'),
+  ) as { schedules?: Record<string, { requestMethod?: string }>; crons?: unknown[] }
+  assert(Boolean(vercelRaw.schedules?.['cron-tick']), 'migrated to schedules')
+  assert(
+    vercelRaw.schedules?.['cron-tick']?.requestMethod === 'GET',
+    'schedules must use GET like legacy Cron Jobs',
+  )
+  assert(!(vercelRaw.crons && (vercelRaw.crons as unknown[]).length), 'legacy crons must be removed')
 
   const tickSrc = readFileSync(new URL('../api/lark/cron-tick.ts', import.meta.url), 'utf8')
   assert(tickSrc.includes('PATHS'), 'cron-tick fan-out present')
   assert(tickSrc.includes('/api/lark/cron-health'), 'health in fan-out')
   assert(tickSrc.includes('tick_start_manual'), 'manual heartbeat path')
+
+  const authSrc = readFileSync(new URL('../api/lark/_lib/cronAuth.ts', import.meta.url), 'utf8')
+  assert(authSrc.includes('x-vercel-cron-schedule'), 'auth accepts Schedules headers')
+  assert(authSrc.includes('vercel-cron'), 'auth accepts vercel-cron user-agent')
 
   const tokenSrc = readFileSync(
     new URL('../api/lark/token-usage-report.ts', import.meta.url),
@@ -75,7 +101,7 @@ async function main() {
   assert(ALERT_NUDGE_STALE_MS >= 60 * 60_000, 'stale window >= 1h')
 
   console.log('CRON_KEEP_ALIVE_SMOKE_OK', {
-    cronCount: vercel.crons.length,
+    scheduleCount: entries.length,
     first: paths[0],
     staleMs: ALERT_NUDGE_STALE_MS,
   })
