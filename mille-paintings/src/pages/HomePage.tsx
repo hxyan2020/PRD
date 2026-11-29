@@ -45,8 +45,8 @@ export function HomePage() {
           <h1>{t('heroTitle')}</h1>
           <p className="lede">{t('heroLede')}</p>
           <div className="hero-actions">
-            <Link to="/today" className="btn primary">
-              {t('navToday')}
+            <Link to="/today" className="btn primary hero-today-cta" aria-label={t('navToday')}>
+              <span className="hero-today-arrow" aria-hidden="true" />
             </Link>
             <Link to="/gallery" className="btn ghost">
               {t('enterGallery')}
