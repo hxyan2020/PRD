@@ -40,6 +40,7 @@ import {
 import {
   looksLikeGroupAutoAlert,
   looksLikeOurOutboundCard,
+  sanitizeIncidentTitle,
   sessionOpenIdFor,
 } from './parse.js'
 import {
@@ -171,7 +172,10 @@ import type {
 } from './types.js'
 
 function titleFromFacts(facts: string[], lang: Lang): string {
-  const first = facts[0]?.replace(/\s+/g, ' ').trim().slice(0, 48) || ''
+  // Prefer real alert paste over chat-history blobs (those bake @_user_N / [user]).
+  const preferred =
+    facts.find((f) => f && !f.startsWith('[chat-history]')) || facts[0] || ''
+  const first = sanitizeIncidentTitle(preferred).slice(0, 48)
   if (first) return first
   if (lang === 'zh-Hans') return '未命名事故'
   if (lang === 'zh-Hant') return '未命名事故'

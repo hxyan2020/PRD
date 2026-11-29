@@ -11,7 +11,8 @@
  *
  * Soft-fails with actionable errors when scopes / wiki membership are missing.
  */
-import { getTenantToken, larkConfigured } from './client.js'
+import { fetchUserDisplayName, getTenantToken, larkConfigured } from './client.js'
+import { resolveMentionPlaceholders } from './parse.js'
 
 const LARK_HOST = process.env.LARK_API_HOST || 'https://open.feishu.cn'
 
@@ -402,7 +403,8 @@ export async function fetchChatHistory(
           items?: {
             msg_type?: string
             body?: { content?: string }
-            sender?: { id?: string; id_type?: string; sender_type?: string }
+            sender?: { id?: string; id_type?: string; sender_type?: string; name?: string }
+            mentions?: { key?: string; name?: string; id?: { open_id?: string } }[]
             create_time?: string
           }[]
         }
@@ -418,7 +420,17 @@ export async function fetchChatHistory(
         text = raw.replace(/\s+/g, ' ').trim().slice(0, 240)
       }
       if (!text) continue
-      const who = it.sender?.sender_type === 'app' ? 'bot' : 'user'
+      text = resolveMentionPlaceholders(text, it.mentions || [])
+      let who = 'user'
+      if (it.sender?.sender_type === 'app' || it.sender?.sender_type === 'bot') {
+        who = 'bot'
+      } else {
+        const named =
+          (it.sender?.name || '').trim() ||
+          (await fetchUserDisplayName(it.sender?.id || '')) ||
+          ''
+        who = named || 'user'
+      }
       lines.push(`[${who}] ${text.slice(0, 240)}`)
     }
     return { ok: lines.length > 0, lines }

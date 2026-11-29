@@ -2797,8 +2797,8 @@ async function main() {
   const sampleInc: IncidentRecord = {
     id: 'inc_smoke_week',
     chatId: 'c1',
-    openId: 'u1',
-    title: 'IDX-01 excluded Mark 48bps',
+    openId: 'ou_smoke_owner',
+    title: '[chat-history] [user] @_user_1 IDX-01 excluded Mark 48bps',
     facts: ['Alert paste'],
     severity: 'P1',
     skills: ['L1-07'],
@@ -2810,22 +2810,35 @@ async function main() {
     updatedAt: Date.parse('2026-11-23T04:00:00Z'),
     lang: 'zh-Hans',
   }
+  const sampleInc2: IncidentRecord = {
+    ...sampleInc,
+    id: 'inc_smoke_week_2',
+    openId: 'ou_smoke_owner_2',
+    title: '【档位深度监控】深度异常',
+    summary: 'Depth monitor follow-up.',
+    recommendations: ['Widen band'],
+    updatedAt: Date.parse('2026-11-22T10:00:00Z'),
+  }
   const weekly = buildWeeklyReport(
-    [sampleInc],
+    [sampleInc, sampleInc2],
     Date.parse('2026-11-24T08:00:00Z'),
     'zh-Hans',
     'ou_smoke_admin',
   )
   record(
     'weekly.report_has_events_and_recs',
-    weekly.incidents.length === 1 &&
+    weekly.incidents.length === 2 &&
       weekly.markdown.includes('周报') &&
       weekly.markdown.includes('<at id="ou_smoke_admin"></at>') &&
+      weekly.markdown.includes('<at id="ou_smoke_owner"></at>') &&
+      !weekly.markdown.includes('@_user_') &&
+      !weekly.markdown.includes('[chat-history]') &&
       weekly.markdown.includes('IDX-01') &&
+      /\n\n2\./.test(weekly.markdown) &&
       weekly.markdown.includes('Align timestamps') &&
       weekly.recommendations.length >= 1 &&
       weekly.recommendationItems.length >= 1,
-    weekly.markdown.slice(0, 200),
+    weekly.markdown.slice(0, 240),
   )
   const weeklyCard = weeklyReportCard(weekly, { lang: 'zh-Hans' })
   const weeklyCardJson = JSON.stringify(weeklyCard)

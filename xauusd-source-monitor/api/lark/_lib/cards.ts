@@ -1,4 +1,5 @@
 import { isZh } from './lang.js'
+import { sanitizeIncidentTitle } from './parse.js'
 import { formatNodeBodyForLark } from './plain.js'
 import {
   countRiskVerdicts,
@@ -1635,7 +1636,8 @@ export function reviewCard(args: {
                   : '已歸檔'
                 : inc.status
             const rv = `${riskVerdictEmoji(inc.riskVerdict)} ${riskVerdictLabel(inc.riskVerdict, args.lang)}`
-            return `${i + 1}. ${se} **${inc.title}**\n• **${inc.severity}** · ${statusIcon} ${statusLabel} · ${rv} · 🕒 ${when} SGT\n• ${inc.summary.slice(0, 120)}`
+            const cleanTitle = sanitizeIncidentTitle(inc.title)
+            return `${i + 1}. ${se} **${cleanTitle}**\n• **${inc.severity}** · ${statusIcon} ${statusLabel} · ${rv} · 🕒 ${when} SGT\n• ${inc.summary.slice(0, 120)}`
           })
           .join('\n\n')
 
@@ -1643,7 +1645,11 @@ export function reviewCard(args: {
   // (old "查看完整 · …" prefix ate ~half the visible width and hid the title).
   const openActionRows: Record<string, unknown>[] = topIncidents.map((inc, i) => {
     const se = severityEmoji(inc.severity)
-    const label = truncateBtnLabel(`${i + 1}. ${se}`, inc.title, REVIEW_OPEN_BTN_MAX)
+    const label = truncateBtnLabel(
+      `${i + 1}. ${se}`,
+      sanitizeIncidentTitle(inc.title),
+      REVIEW_OPEN_BTN_MAX,
+    )
     return {
       tag: 'action',
       actions: [

@@ -3,6 +3,8 @@
  * Window: last 7 days ending at `now`, labeled in Asia/Shanghai (东八区).
  * Recommendation lines are tickable; accepts go to weeklyOptAccept durable log.
  */
+import { atOpenIdMarkdown } from './client.js'
+import { sanitizeIncidentTitle } from './parse.js'
 import { countRiskVerdicts, riskVerdictEmoji, riskVerdictLabel, type RiskVerdictCounts } from './riskVerdict.js'
 import type { IncidentRecord, Lang, RiskVerdict } from './types.js'
 import { weeklyOptRecId, type WeeklyOptAcceptEntry } from './weeklyOptAccept.js'
@@ -311,9 +313,7 @@ function formatWeeklyMarkdown(args: {
 }): string {
   const hans = args.lang === 'zh-Hans' || args.lang === 'zh-Hant'
   const total = args.incidents.length
-  const id = (args.adminOpenId || '').trim()
-  const atAdmin =
-    id && id.startsWith('ou_') ? `<at id="${id}"></at>` : '**@Yan Haixiang**'
+  const atAdmin = atOpenIdMarkdown(args.adminOpenId, '**@Yan Haixiang**')
   const sevLine = ['P0', 'P1', 'P2', 'P3', '其他']
     .filter((k) => (args.bySeverity[k] || 0) > 0)
     .map((k) => `**${k}** ${args.bySeverity[k]}`)
@@ -351,8 +351,18 @@ function formatWeeklyMarkdown(args: {
               : '已归档'
             : inc.status
           const verdict = `${riskVerdictEmoji(inc.riskVerdict)} ${riskVerdictLabel(inc.riskVerdict, args.lang)}`
+          const title = sanitizeIncidentTitle(inc.title).slice(0, 64)
+          // Real Feishu @ by open_id so the card shows the person's name (not @_user_1).
+          const ownerId = (inc.openId || '').trim()
+          const atOwner =
+            ownerId.startsWith('ou_') && ownerId !== '__group__'
+              ? atOpenIdMarkdown(ownerId, '')
+              : ''
+          const titleLine = atOwner
+            ? `${i + 1}. **${title}** · ${atOwner}`
+            : `${i + 1}. **${title}**`
           return [
-            `${i + 1}. **${inc.title.slice(0, 64)}**`,
+            titleLine,
             hans
               ? `• **严重度：** **${inc.severity}** · **状态：** ${status} · **判定：** ${verdict} · 🕒 ${when} CST`
               : `• **Severity:** **${inc.severity}** · **Status:** ${status} · **Verdict:** ${verdict} · 🕒 ${when} CST`,
@@ -384,7 +394,8 @@ function formatWeeklyMarkdown(args: {
       '',
       '📋 **本周事件**',
       '',
-      ...eventLines,
+      // Blank line between events for mobile readability
+      eventLines.join('\n\n'),
       '',
       '💡 **建议汇总**',
       '',
@@ -411,7 +422,7 @@ function formatWeeklyMarkdown(args: {
     '',
     '📋 **Events this week**',
     '',
-    ...eventLines,
+    eventLines.join('\n\n'),
     '',
     '💡 **Recommendations**',
     '',

@@ -2,6 +2,50 @@ import type { IncomingMessage } from './types.js'
 import { fetchMessageItems, type LarkMessageItem } from './client.js'
 import { looksLikeIncidentEvidence } from './scope.js'
 
+export type LarkMentionRef = {
+  key?: string
+  name?: string
+  id?: { open_id?: string; user_id?: string }
+}
+
+/**
+ * Replace Feishu `@_user_N` keys with `@DisplayName` using the message mentions list.
+ * Unknown keys are removed so titles / weekly lines never show raw placeholders.
+ */
+export function resolveMentionPlaceholders(
+  text: string,
+  mentions: LarkMentionRef[] | undefined | null,
+): string {
+  let out = String(text || '')
+  if (!out) return out
+  const byKey = new Map<string, string>()
+  for (const m of mentions || []) {
+    const key = String(m.key || '').trim()
+    const name = String(m.name || '').trim()
+    if (key && name) byKey.set(key, name)
+  }
+  out = out.replace(/@_user_\d+/g, (key) => {
+    const name = byKey.get(key)
+    return name ? `@${name}` : ''
+  })
+  // Bare leftover "@user" tokens (not a real handle) — drop
+  out = out.replace(/(^|[\s\[(（])@user(?=$|[\s\],.。:：)）])/gi, '$1')
+  return out.replace(/\s{2,}/g, ' ').trim()
+}
+
+/**
+ * Clean incident / weekly titles that baked in chat-history labels or mention keys.
+ */
+export function sanitizeIncidentTitle(title: string): string {
+  let t = String(title || '').replace(/\s+/g, ' ').trim()
+  t = t.replace(/^\[chat-history\]\s*/i, '')
+  t = resolveMentionPlaceholders(t, [])
+  t = t.replace(/\[user\]\s*/gi, '')
+  t = t.replace(/\[bot\]\s*/gi, '')
+  t = t.replace(/\s{2,}/g, ' ').trim()
+  return t || String(title || '').replace(/\s+/g, ' ').trim().slice(0, 64)
+}
+
 /** Our own cron / desk pushes — never treat as inbound alerts (echo loop). */
 export function looksLikeOurOutboundCard(text: string): boolean {
   return /小时行情|小時行情|Half-hourly market|每日\s*24h|每日早报|每日早報|Cron 健康|震荡行情|震盪行情|每周复盘|每週複盤|告警提醒|知道了|已升级等待反馈|已升級等待反饋|Investigation escalate|排查升级|排查升級|V Exchange Risk Copilot/i.test(
@@ -314,8 +358,8 @@ export function parseIncomingEvent(event: Record<string, unknown>): IncomingMess
       `[${messageType}]`
   }
 
-  // Strip @_user_1 style mention placeholders
-  text = text.replace(/@_user_\d+/g, '').trim()
+  // Resolve @_user_1 → @DisplayName (Feishu keys); never leave raw placeholders.
+  text = resolveMentionPlaceholders(text, mentions).trim()
 
   const isAppOrBot = senderType === 'bot' || senderType === 'app'
   if (isAppOrBot) {
