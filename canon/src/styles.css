@@ -718,6 +718,21 @@ button.surprise {
   letter-spacing: 0.04em;
 }
 
+.profile-signout-confirm {
+  display: grid;
+  gap: 10px;
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid rgba(201, 164, 90, 0.28);
+  border-radius: 14px;
+  background: rgba(255, 248, 234, 0.04);
+}
+
+.profile-signout-confirm .profile-hint {
+  color: var(--paper);
+  max-width: none;
+}
+
 .profile-form {
   grid-template-columns: 1fr;
   max-width: 26rem;
