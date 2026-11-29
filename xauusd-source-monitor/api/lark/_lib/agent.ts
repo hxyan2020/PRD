@@ -133,7 +133,7 @@ import {
   splitOwnTextAndRepliedAlert,
   stripInvestigateCommandPrefix,
 } from './scope.js'
-import { looksLikeShareOrFileMeta } from './lang.js'
+import { looksLikeShareOrFileMeta, stickSessionLangOnEvidence } from './lang.js'
 import {
   attachmentLooksRiskRelated,
   extractDocUrlOrToken,
@@ -3290,6 +3290,21 @@ async function handleMessageCore(msg: IncomingMessage): Promise<BotReply | null>
   } else if (inbound.messageType === 'post' && /\|/.test(inbound.text)) {
     // Tables in post often flatten with spaces; keep as investigate evidence
     workingText = `[table/post]\n${inbound.text}`
+  }
+
+  // Pasted alerts often carry Chinese labels; keep the user's session language
+  // when they started in English (e.g. "Investigate" → Chinese depth alert).
+  {
+    const evidenceProbe = workingText || inbound.text || ''
+    const isEvidence =
+      looksLikeIncidentEvidence(evidenceProbe) ||
+      /\[(forwarded_card|merge_forward|replied_alert|table\/post)\]/i.test(evidenceProbe)
+    lang = stickSessionLangOnEvidence(
+      evidenceProbe,
+      lang,
+      session.preferredLang || langFallback,
+      isEvidence && !isGatherInstructionOnly(evidenceProbe),
+    )
   }
 
   if (attachmentDigest) {

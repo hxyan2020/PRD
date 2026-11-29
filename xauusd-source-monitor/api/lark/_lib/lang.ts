@@ -207,6 +207,10 @@ function pickZhVariant(text: string, fallback: Lang): Lang {
  * Empty text keeps `fallback` (session preference).
  * Chinese wins over English share titles / mixed doc cards; English-only share meta
  * does not override an established Chinese preference.
+ *
+ * Note: pasted alert evidence often contains Chinese metric labels even when the
+ * user is driving the session in English — callers should use
+ * `stickSessionLangOnEvidence` so UI follows the user's command language.
  */
 export function detectLang(text: string, fallback: Lang = 'zh-Hans'): Lang {
   const t = text.trim()
@@ -242,6 +246,30 @@ export function detectLang(text: string, fallback: Lang = 'zh-Hans'): Lang {
   }
 
   return fallback
+}
+
+/**
+ * Keep the session language when the user pastes alert/evidence whose body is in
+ * another script (e.g. EN "Investigate" then a Chinese depth-alert paste).
+ * Explicit UI commands / language switches still change `detected`.
+ */
+export function stickSessionLangOnEvidence(
+  text: string,
+  detected: Lang,
+  sessionPreferred: Lang | undefined,
+  isEvidence: boolean,
+): Lang {
+  if (!sessionPreferred || sessionPreferred === detected) return detected
+  if (!isEvidence) return detected
+  // Explicit language switch phrases always win
+  const t = (text || '').trim()
+  if (/^(english|en)\b/i.test(t) && !/[\u4e00-\u9fff]/.test(t)) return detected
+  if (/^(中文|简体|簡體|繁體|繁体)\b/.test(t)) return detected
+  // Short command-only lines (investigate / 排查 / help) are not evidence sticky
+  if (t.length <= 48 && /^(investigate|help|market|review|weekly|hi|hello|排查|帮助|幫助|行情|复盘|複盤)\b/i.test(t)) {
+    return detected
+  }
+  return sessionPreferred
 }
 
 export function isZh(lang: Lang): boolean {
