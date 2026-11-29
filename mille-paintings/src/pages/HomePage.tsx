@@ -66,7 +66,7 @@ export function HomePage() {
           </div>
           <ul className="facts">
             <li>
-              <strong>{store.status === 'ready' ? store.coreCount : '—'}</strong>
+              <strong>{store.status === 'ready' ? store.totalCount : '—'}</strong>
               <span>{t('works')}</span>
             </li>
             <li>
@@ -114,7 +114,7 @@ export function HomePage() {
         ) : null}
         <div className="featured-cta">
           <Link to="/gallery" className="btn primary">
-            {t('browseAll', { n: store.status === 'ready' ? store.coreCount : 1000 })}
+            {t('browseAll', { n: store.status === 'ready' ? store.totalCount : 1000 })}
           </Link>
         </div>
       </section>
