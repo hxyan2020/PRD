@@ -24,6 +24,12 @@ export function LanguagePicker() {
     }
   }, [])
 
+  useEffect(() => {
+    if (!open || !rootRef.current) return
+    // Keep the expanded list visible inside the scrollable mobile nav panel.
+    rootRef.current.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+  }, [open])
+
   return (
     <div className={`lang-picker ${open ? 'open' : ''}`} ref={rootRef}>
       <button

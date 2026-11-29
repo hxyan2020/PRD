@@ -90,8 +90,18 @@
     min-width: 0;
   }
 
+  /* Expand in document flow so options are not clipped by the menu panel. */
   .lang-menu {
-    left: 0;
-    right: 0;
+    position: static;
+    left: auto;
+    right: auto;
+    top: auto;
+    margin-top: 0.45rem;
+    max-height: min(45vh, 320px);
+    box-shadow: none;
+  }
+
+  .lang-menu button {
+    min-height: 44px;
   }
 }

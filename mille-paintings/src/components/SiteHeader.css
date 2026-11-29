@@ -13,6 +13,15 @@
   border-bottom: 1px solid rgba(214, 167, 86, 0.12);
 }
 
+/* While open, become a full-viewport overlay (avoids fixed-position children
+   being trapped by sticky + backdrop-filter containing blocks). */
+.site-header.menu-open {
+  z-index: 200;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  background: rgba(10, 13, 11, 0.98);
+}
+
 .brand {
   display: flex;
   flex-direction: column;
@@ -127,33 +136,39 @@
     display: inline-block;
   }
 
-  .nav-backdrop {
-    display: block;
+  .site-header.menu-open {
     position: fixed;
     inset: 0;
-    top: 0;
-    z-index: 30;
-    border: 0;
-    padding: 0;
-    margin: 0;
-    background: rgba(4, 6, 5, 0.55);
-    cursor: pointer;
+    width: 100%;
+    height: 100%;
+    height: 100dvh;
+    max-height: 100dvh;
+    display: flex;
+    flex-wrap: wrap;
+    align-content: flex-start;
+    align-items: center;
+    overflow: hidden;
+    border-bottom: 0;
+    padding-bottom: 0;
+  }
+
+  /* Header itself is the overlay; backdrop not needed. */
+  .nav-backdrop {
+    display: none;
   }
 
   .header-panel {
-    position: absolute;
-    top: 100%;
-    left: 0;
-    right: 0;
-    z-index: 35;
+    position: relative;
     display: none;
+    flex: 1 1 100%;
+    width: 100%;
     flex-direction: column;
     align-items: stretch;
     gap: 0.35rem;
-    padding: 0.5rem 1rem 1.25rem;
-    background: rgba(10, 13, 11, 0.98);
-    border-bottom: 1px solid var(--line);
-    max-height: min(78vh, 560px);
+    padding: 0.35rem 0 calc(1.25rem + env(safe-area-inset-bottom, 0px));
+    background: transparent;
+    border-bottom: 0;
+    max-height: calc(100dvh - 5.1rem - env(safe-area-inset-top, 0px));
     overflow: auto;
     -webkit-overflow-scrolling: touch;
   }
@@ -187,6 +202,8 @@
 
   .header-panel .lang-picker {
     margin-top: 0.65rem;
+    margin-bottom: 0.35rem;
+    flex: 0 0 auto;
   }
 }
 
