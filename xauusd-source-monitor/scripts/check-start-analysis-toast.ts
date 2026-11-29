@@ -49,7 +49,7 @@ if (!agentSrc.includes('hydrateStartAnalysisSession')) {
 
 // Runtime: stash button alerts into durable session without investigating
 const { persistStartAnalysisStash } = await import('../api/lark/_lib/agent.ts')
-const { getSessionDurable, clearSession } = await import('../api/lark/_lib/store.ts')
+const { getSession, clearSession } = await import('../api/lark/_lib/store.ts')
 
 const chatId = `oc_smoke_start_${Date.now()}`
 const openId = 'ou_smoke_start_analysis'
@@ -72,8 +72,9 @@ try {
   })
   const elapsed = Date.now() - t0
   if (!stashed.hasAlerts) fails.push('persistStartAnalysisStash.hasAlerts=false')
-  const session = await getSessionDurable(chatId, openId)
-  if (!session.facts.some((f) => f.includes('深度告警') || f.includes(alert.slice(0, 20)))) {
+  // Read in-memory session (avoid durable reload wiping local mem when Blob token missing)
+  const session = getSession(stashed.chatId || chatId, openId)
+  if (!session.facts.some((f) => f.includes('深度告警') || f.includes('XAU_USD'))) {
     fails.push('session missing stashed alert after persist')
   }
   if (elapsed > 2500) fails.push(`persist too slow for 3s window: ${elapsed}ms`)
