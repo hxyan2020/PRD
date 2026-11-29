@@ -130,6 +130,7 @@ import {
   pendingCommandLabel,
   resolveTurnDisposition,
   sharedDocReadReply,
+  splitGatherAlerts,
   splitOwnTextAndRepliedAlert,
   stripInvestigateCommandPrefix,
 } from './scope.js'
@@ -1906,17 +1907,24 @@ async function replyAlertGather(args: {
     if (mid && args.session.interactions.some((i) => i.messageId === mid && i.kind === 'evidence')) {
       return null
     }
-    const norm = normalizeGatherFact(fact)
-    const already = args.session.facts.some(
-      (f) => !f.startsWith('[chat-history]') && normalizeGatherFact(f) === norm,
-    )
+    // One paste may contain several Lark alerts (group history / multi-card dump).
+    const chunks = splitGatherAlerts(fact)
+    let added = 0
+    for (const chunk of chunks) {
+      const norm = normalizeGatherFact(chunk)
+      const already = args.session.facts.some(
+        (f) => !f.startsWith('[chat-history]') && normalizeGatherFact(f) === norm,
+      )
+      if (already) continue
+      args.session.facts.push(chunk)
+      added += 1
+    }
     // Identical alert body already gathered (retry / double paste) → silent skip.
-    if (already) return null
-    args.session.facts.push(fact)
+    if (!added) return null
     pushInteraction(args.session, {
       role: 'user',
       kind: 'evidence',
-      text: fact.slice(0, 2000),
+      text: chunks.join('\n---\n').slice(0, 2000),
       messageId: args.msg.messageId,
     })
   }
@@ -2264,7 +2272,14 @@ async function hydrateStartAnalysisSession(args: {
   }
   if (!hasAlerts && stashedAlerts.length) {
     for (const a of stashedAlerts) {
-      if (!session.facts.some((f) => f === a || f.includes(a.slice(0, 80)))) {
+      const norm = normalizeGatherFact(a)
+      if (
+        !session.facts.some(
+          (f) =>
+            !f.startsWith('[chat-history]') &&
+            (f === a || normalizeGatherFact(f) === norm),
+        )
+      ) {
         session.facts.push(a)
       }
     }
@@ -2347,7 +2362,14 @@ export async function persistStartAnalysisStash(args: {
   }
   if (!hasAlerts && stashedAlerts.length) {
     for (const a of stashedAlerts) {
-      if (!session.facts.some((f) => f === a || f.includes(a.slice(0, 80)))) {
+      const norm = normalizeGatherFact(a)
+      if (
+        !session.facts.some(
+          (f) =>
+            !f.startsWith('[chat-history]') &&
+            (f === a || normalizeGatherFact(f) === norm),
+        )
+      ) {
         session.facts.push(a)
       }
     }
