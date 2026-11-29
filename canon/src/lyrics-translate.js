@@ -1,5 +1,6 @@
 export const MYMEMORY_GET = "https://api.mymemory.translated.net/get";
 export const GTX_GET = "https://translate.googleapis.com/translate_a/single";
+export const TRANSLATE_API_PATH = "/api/translate";
 export const TRANSLATE_MAX_CHARS = 900;
 
 export const TRANSLATE_TARGETS = {
@@ -314,12 +315,27 @@ function splitProseChunks(text, maxChars = TRANSLATE_MAX_CHARS) {
   return chunks.length ? chunks : [source.slice(0, maxChars)];
 }
 
-/** Translate a short prose block (song anecdote, why-shortlisted, portrait note). */
-export async function translateProse(text, locale, { fetchFn = fetch, cache = translateCache } = {}) {
+async function translateViaApi(text, locale, mode, fetchFn) {
+  try {
+    const response = await fetchFn(TRANSLATE_API_PATH, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({ text, locale, mode }),
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok || !payload?.ok) return "";
+    return String(payload.translated || "").trim();
+  } catch {
+    return "";
+  }
+}
+
+/** Direct upstream translation (no same-origin API). Used by /api/translate. */
+export async function translateProseDirect(text, locale, { fetchFn = fetch, cache = translateCache } = {}) {
   const original = String(text || "").trim();
   const target = localeRoot(locale);
   if (!original) return { needed: false, text: "", translated: "" };
-  const key = `prose|||${target}|||${original}`;
+  const key = `prose-direct|||${target}|||${original}`;
   if (cache?.has?.(key)) return cache.get(key);
   if (!lyricsNeedTranslation(original, locale)) {
     const skip = { needed: false, text: original, translated: original };
@@ -334,12 +350,51 @@ export async function translateProse(text, locale, { fetchFn = fetch, cache = tr
   }
   const joined = pieces.join(" ").trim();
   const usable = joined && !isUnusableTranslation(joined, original);
+  const accepted = usable ? acceptTranslation(joined, original, locale) || (scriptHint(locale) ? "" : joined) : "";
   const result = {
     needed: true,
     text: original,
-    translated: usable ? joined : original,
+    translated: accepted || original,
   };
-  if (usable) cache?.set?.(key, result);
+  if (accepted) cache?.set?.(key, result);
+  return result;
+}
+
+/** Translate a short prose block (song anecdote, why-shortlisted, portrait note). */
+export async function translateProse(
+  text,
+  locale,
+  { fetchFn = fetch, cache = translateCache, preferApi = true } = {}
+) {
+  const original = String(text || "").trim();
+  const target = localeRoot(locale);
+  if (!original) return { needed: false, text: "", translated: "" };
+  const key = `prose|||${target}|||${original}`;
+  if (cache?.has?.(key)) return cache.get(key);
+  if (!lyricsNeedTranslation(original, locale)) {
+    const skip = { needed: false, text: original, translated: original };
+    cache?.set?.(key, skip);
+    return skip;
+  }
+
+  if (preferApi) {
+    const viaApi = await translateViaApi(original, locale, "prose", fetchFn);
+    const accepted = viaApi ? acceptTranslation(viaApi, original, locale) || (scriptHint(locale) ? "" : viaApi) : "";
+    if (accepted) {
+      const result = { needed: true, text: original, translated: accepted, source: "api" };
+      cache?.set?.(key, result);
+      return result;
+    }
+  }
+
+  const direct = await translateProseDirect(original, locale, { fetchFn, cache: null });
+  const result = {
+    needed: true,
+    text: original,
+    translated: direct.translated,
+    source: "direct",
+  };
+  if (direct.translated && direct.translated !== original) cache?.set?.(key, result);
   return result;
 }
 
