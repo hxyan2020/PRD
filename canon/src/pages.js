@@ -56,6 +56,22 @@ export function routeHash(page = "home", trackId = "") {
   return id ? `${token}&t=${encodeURIComponent(id)}` : token;
 }
 
+export const AUTH_RETURN_HASH_KEY = "canon.auth.returnHash";
+
+/** Remember the last non-profile browse location so sign-in can restore it. */
+export function rememberAuthReturnHash(page = "home", trackId = "", storage) {
+  if (page === "profile") return;
+  const store = storage || globalThis.sessionStorage;
+  store?.setItem?.(AUTH_RETURN_HASH_KEY, routeHash(page, trackId));
+}
+
+export function takeAuthReturnHash(storage) {
+  const store = storage || globalThis.sessionStorage;
+  const hash = store?.getItem?.(AUTH_RETURN_HASH_KEY);
+  store?.removeItem?.(AUTH_RETURN_HASH_KEY);
+  return hash == null ? "" : String(hash);
+}
+
 export function pageAllowsTrack(page) {
   return page === "home" || page === "archive" || page === "collections" || page === "log";
 }

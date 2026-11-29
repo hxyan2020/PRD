@@ -6,9 +6,10 @@ import {
   getCurrentUser,
   login,
   logout,
-  resetPassword,
+  MIN_PASSWORD_LENGTH,
   syncSessionToRemote,
   updateProfileName,
+  validateEmailPassword,
 } from "./auth.js";
 import { useI18n } from "./I18n.jsx";
 
@@ -20,6 +21,7 @@ const ERROR_KEYS = {
   bad_password: "authErrorBadPassword",
   not_signed_in: "authErrorNotSignedIn",
   unavailable: "authErrorUnavailable",
+  mismatch: "authErrorMismatch",
 };
 
 function emptyForm() {
@@ -45,6 +47,7 @@ export default function Profile({ onSignedIn, onSignedOut }) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [changePasswordOpen, setChangePasswordOpen] = useState(false);
+  const [signOutConfirmOpen, setSignOutConfirmOpen] = useState(false);
   const [nameEditing, setNameEditing] = useState(() => !String(getCurrentUser()?.name || "").trim());
 
   useEffect(() => {
@@ -60,6 +63,9 @@ export default function Profile({ onSignedIn, onSignedOut }) {
 
   function field(name, value) {
     setForm((prev) => ({ ...prev, [name]: value }));
+    if (error === "authErrorInvalidEmail" || error === "authErrorShortPassword" || error === "authErrorMismatch") {
+      setError("");
+    }
   }
 
   function flash(key) {
@@ -78,13 +84,23 @@ export default function Profile({ onSignedIn, onSignedOut }) {
       return;
     }
     setUser(result.user);
-    onSignedIn?.(result.user);
+    const signedInNow = successKey === "profileSignedInSuccess" || successKey === "profileCreated";
+    if (signedInNow) {
+      onSignedIn?.(result.user, { notice: successKey });
+    } else {
+      onSignedIn?.(result.user);
+    }
     setForm((prev) => ({
       ...emptyForm(),
       email: result.user?.email || prev.email,
       name: result.user?.name || "",
     }));
     setNameEditing(!String(result.user?.name || "").trim());
+    if (signedInNow) {
+      setError("");
+      setStatus("");
+      return;
+    }
     if (successKey) flash(successKey);
     else {
       setError("");
@@ -108,9 +124,13 @@ export default function Profile({ onSignedIn, onSignedOut }) {
 
   async function onCreate(event) {
     await submit(event, async (fields) => {
+      const invalid = validateEmailPassword({ email: fields.email, password: fields.password });
+      if (invalid) {
+        fail(invalid);
+        return;
+      }
       if (fields.password !== fields.confirm) {
-        setStatus("");
-        setError("authErrorMismatch");
+        fail("mismatch");
         return;
       }
       await apply(await createAccount({ email: fields.email, password: fields.password, name: fields.name }), "profileCreated");
@@ -119,26 +139,23 @@ export default function Profile({ onSignedIn, onSignedOut }) {
 
   async function onSignIn(event) {
     await submit(event, async (fields) => {
-      await apply(await login({ email: fields.email, password: fields.password }), "");
-    });
-  }
-
-  async function onReset(event) {
-    await submit(event, async (fields) => {
-      if (fields.newPassword !== fields.confirm) {
-        setStatus("");
-        setError("authErrorMismatch");
+      const invalid = validateEmailPassword({ email: fields.email, password: fields.password });
+      if (invalid) {
+        fail(invalid);
         return;
       }
-      await apply(await resetPassword({ email: fields.email, newPassword: fields.newPassword }), "profilePasswordReset");
+      await apply(await login({ email: fields.email, password: fields.password }), "profileSignedInSuccess");
     });
   }
 
   async function onChangePassword(event) {
     await submit(event, async (fields) => {
+      if (String(fields.newPassword || "").length < MIN_PASSWORD_LENGTH) {
+        fail("short_password");
+        return;
+      }
       if (fields.newPassword !== fields.confirm) {
-        setStatus("");
-        setError("authErrorMismatch");
+        fail("mismatch");
         return;
       }
       const result = await changePassword({
@@ -187,7 +204,17 @@ export default function Profile({ onSignedIn, onSignedOut }) {
     setStatus("");
   }
 
-  function onSignOut() {
+  function requestSignOut() {
+    setError("");
+    setStatus("");
+    setSignOutConfirmOpen(true);
+  }
+
+  function cancelSignOut() {
+    setSignOutConfirmOpen(false);
+  }
+
+  function confirmSignOut() {
     const email = user?.email || "";
     logout();
     onSignedOut?.(email);
@@ -195,6 +222,7 @@ export default function Profile({ onSignedIn, onSignedOut }) {
     setForm(emptyForm());
     setMode("signin");
     setChangePasswordOpen(false);
+    setSignOutConfirmOpen(false);
     setNameEditing(true);
     flash("profileSignedOut");
   }
@@ -282,9 +310,23 @@ export default function Profile({ onSignedIn, onSignedOut }) {
                     ) : null}
                   </>
                 ) : null}
-                <button type="button" className="ghost" onClick={onSignOut} disabled={busy}>
-                  {t("profileSignOut")}
-                </button>
+                {signOutConfirmOpen ? (
+                  <div className="profile-signout-confirm" role="group" aria-label={t("profileSignOutConfirm")}>
+                    <p className="profile-hint">{t("profileSignOutConfirm")}</p>
+                    <div className="daily-actions">
+                      <button type="button" onClick={confirmSignOut} disabled={busy}>
+                        {t("profileSignOutConfirmYes")}
+                      </button>
+                      <button type="button" className="ghost" onClick={cancelSignOut} disabled={busy}>
+                        {t("profileSignOutConfirmNo")}
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <button type="button" className="ghost" onClick={requestSignOut} disabled={busy}>
+                    {t("profileSignOut")}
+                  </button>
+                )}
               </div>
             </form>
 
@@ -293,6 +335,7 @@ export default function Profile({ onSignedIn, onSignedOut }) {
                 className="daily-form profile-form profile-change-password"
                 onSubmit={onChangePassword}
                 aria-busy={busy}
+                noValidate
               >
                 <label>
                   {t("profileCurrentPassword")}
@@ -313,7 +356,8 @@ export default function Profile({ onSignedIn, onSignedOut }) {
                     autoComplete="new-password"
                     value={form.newPassword}
                     onChange={(event) => field("newPassword", event.target.value)}
-                    minLength={8}
+                    minLength={MIN_PASSWORD_LENGTH}
+                    aria-invalid={error === "authErrorShortPassword" || error === "authErrorMismatch"}
                     required
                   />
                 </label>
@@ -325,7 +369,8 @@ export default function Profile({ onSignedIn, onSignedOut }) {
                     autoComplete="new-password"
                     value={form.confirm}
                     onChange={(event) => field("confirm", event.target.value)}
-                    minLength={8}
+                    minLength={MIN_PASSWORD_LENGTH}
+                    aria-invalid={error === "authErrorShortPassword" || error === "authErrorMismatch"}
                     required
                   />
                 </label>
@@ -349,20 +394,8 @@ export default function Profile({ onSignedIn, onSignedOut }) {
           </>
         ) : (
           <>
-            <div className="profile-modes" role="tablist" aria-label={t("profileTitle")}>
-              <button type="button" className={mode === "signin" ? "is-on" : ""} onClick={() => setMode("signin")} disabled={busy}>
-                {t("profileSignIn")}
-              </button>
-              <button type="button" className={mode === "create" ? "is-on" : ""} onClick={() => setMode("create")} disabled={busy}>
-                {t("profileNeedAccount")}
-              </button>
-              <button type="button" className={mode === "reset" ? "is-on" : ""} onClick={() => setMode("reset")} disabled={busy}>
-                {t("profileForgot")}
-              </button>
-            </div>
-
             {mode === "create" ? (
-              <form className="daily-form profile-form" onSubmit={onCreate} aria-busy={busy}>
+              <form className="daily-form profile-form" onSubmit={onCreate} aria-busy={busy} noValidate>
                 <label>
                   {t("profileName")}
                   <input
@@ -379,8 +412,10 @@ export default function Profile({ onSignedIn, onSignedOut }) {
                     type="email"
                     name="email"
                     autoComplete="email"
+                    inputMode="email"
                     value={form.email}
                     onChange={(event) => field("email", event.target.value)}
+                    aria-invalid={error === "authErrorInvalidEmail"}
                     required
                   />
                 </label>
@@ -392,7 +427,8 @@ export default function Profile({ onSignedIn, onSignedOut }) {
                     autoComplete="new-password"
                     value={form.password}
                     onChange={(event) => field("password", event.target.value)}
-                    minLength={8}
+                    minLength={MIN_PASSWORD_LENGTH}
+                    aria-invalid={error === "authErrorShortPassword" || error === "authErrorMismatch"}
                     required
                   />
                 </label>
@@ -404,7 +440,8 @@ export default function Profile({ onSignedIn, onSignedOut }) {
                     autoComplete="new-password"
                     value={form.confirm}
                     onChange={(event) => field("confirm", event.target.value)}
-                    minLength={8}
+                    minLength={MIN_PASSWORD_LENGTH}
+                    aria-invalid={error === "authErrorShortPassword" || error === "authErrorMismatch"}
                     required
                   />
                 </label>
@@ -414,19 +451,24 @@ export default function Profile({ onSignedIn, onSignedOut }) {
                     {busy ? working : t("profileCreate")}
                   </button>
                 </div>
+                <p className="profile-auth-switch">
+                  <button type="button" className="profile-auth-link" onClick={() => setMode("signin")} disabled={busy}>
+                    {t("profileHaveAccount")}
+                  </button>
+                </p>
               </form>
-            ) : null}
-
-            {mode === "signin" ? (
-              <form className="daily-form profile-form" onSubmit={onSignIn} aria-busy={busy}>
+            ) : (
+              <form className="daily-form profile-form" onSubmit={onSignIn} aria-busy={busy} noValidate>
                 <label>
                   {t("profileEmail")}
                   <input
                     type="email"
                     name="email"
                     autoComplete="email"
+                    inputMode="email"
                     value={form.email}
                     onChange={(event) => field("email", event.target.value)}
+                    aria-invalid={error === "authErrorInvalidEmail"}
                     required
                   />
                 </label>
@@ -438,7 +480,8 @@ export default function Profile({ onSignedIn, onSignedOut }) {
                     autoComplete="current-password"
                     value={form.password}
                     onChange={(event) => field("password", event.target.value)}
-                    minLength={8}
+                    minLength={MIN_PASSWORD_LENGTH}
+                    aria-invalid={error === "authErrorShortPassword"}
                     required
                   />
                 </label>
@@ -447,54 +490,14 @@ export default function Profile({ onSignedIn, onSignedOut }) {
                     {busy ? working : t("profileSignIn")}
                   </button>
                 </div>
-              </form>
-            ) : null}
-
-            {mode === "reset" ? (
-              <form className="daily-form profile-form" onSubmit={onReset} aria-busy={busy}>
-                <label>
-                  {t("profileEmail")}
-                  <input
-                    type="email"
-                    name="email"
-                    autoComplete="email"
-                    value={form.email}
-                    onChange={(event) => field("email", event.target.value)}
-                    required
-                  />
-                </label>
-                <label>
-                  {t("profileNewPassword")}
-                  <input
-                    type="password"
-                    name="new-password"
-                    autoComplete="new-password"
-                    value={form.newPassword}
-                    onChange={(event) => field("newPassword", event.target.value)}
-                    minLength={8}
-                    required
-                  />
-                </label>
-                <label>
-                  {t("profilePasswordConfirm")}
-                  <input
-                    type="password"
-                    name="confirm-password"
-                    autoComplete="new-password"
-                    value={form.confirm}
-                    onChange={(event) => field("confirm", event.target.value)}
-                    minLength={8}
-                    required
-                  />
-                </label>
-                <p className="profile-hint">{t("profilePasswordHint")}</p>
-                <div className="daily-actions">
-                  <button type="submit" disabled={busy}>
-                    {busy ? working : t("profileReset")}
+                <p className="profile-auth-switch">
+                  <span>{t("profileNoAccountYet")} </span>
+                  <button type="button" className="profile-auth-link" onClick={() => setMode("create")} disabled={busy}>
+                    {t("profileSignUpHere")}
                   </button>
-                </div>
+                </p>
               </form>
-            ) : null}
+            )}
           </>
         )}
       </div>

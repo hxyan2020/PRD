@@ -153,6 +153,50 @@ const authKeys = Object.keys(AUTH.en).sort();
 assert.ok(authKeys.includes("profileNav"));
 assert.ok(authKeys.includes("profileReset"));
 assert.ok(authKeys.includes("profileSignOut"));
+assert.ok(authKeys.includes("profileNoAccountYet"));
+assert.ok(authKeys.includes("profileSignUpHere"));
+assert.ok(authKeys.includes("authErrorInvalidEmail"));
+assert.ok(authKeys.includes("authErrorShortPassword"));
+assert.ok(authKeys.includes("profileSignedInSuccess"));
+assert.ok(authKeys.includes("profileSignOutConfirm"));
+assert.ok(authKeys.includes("profileSignOutConfirmYes"));
+assert.ok(authKeys.includes("profileSignOutConfirmNo"));
+assert.match(
+  readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../src/Profile.jsx"), "utf8"),
+  /profileSignUpHere/,
+);
+assert.match(
+  readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../src/Profile.jsx"), "utf8"),
+  /validateEmailPassword/,
+);
+assert.match(
+  readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../src/App.jsx"), "utf8"),
+  /AUTH_TOAST_MS/,
+);
+assert.match(
+  readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../src/App.jsx"), "utf8"),
+  /takeAuthReturnHash/,
+);
+assert.match(
+  readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../src/Profile.jsx"), "utf8"),
+  /profileSignedInSuccess/,
+);
+assert.match(
+  readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../src/Profile.jsx"), "utf8"),
+  /confirmSignOut/,
+);
+assert.match(
+  readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../src/Profile.jsx"), "utf8"),
+  /requestSignOut/,
+);
+assert.doesNotMatch(
+  readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../src/Profile.jsx"), "utf8"),
+  /setMode\("reset"\)/,
+);
+assert.doesNotMatch(
+  readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../src/Profile.jsx"), "utf8"),
+  /profileForgot/,
+);
 for (const locale of LANGUAGE_IDS) {
   assert.deepEqual(Object.keys(AUTH[locale]).sort(), authKeys, `${locale} auth copy keys`);
   assert.match(t(locale, "profileTitle"), /./);
@@ -162,7 +206,15 @@ assert.match(t("en", "aboutDataBody"), /optional Canon profile/);
 assert.match(t("en", "terms5Body"), /My profile/);
 assert.match(
   readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../src/SitePages.jsx"), "utf8"),
-  /\["profile", "profileNav"\]/,
+  /\["profile", "profileNav", "profile"\]/,
+);
+assert.match(
+  readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../src/SitePages.jsx"), "utf8"),
+  /menu-nav-icon/,
+);
+assert.match(
+  readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../src/styles.css"), "utf8"),
+  /\.menu-nav-icon/,
 );
 const lyricsPanel = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../src/LyricsPanel.jsx"), "utf8");
 assert.match(lyricsPanel, /if \(!open \|\| !trackKey\) return null/);
@@ -319,6 +371,10 @@ assert.match(
 assert.match(
   readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../src/PortraitGallery.jsx"), "utf8"),
   /ArrowLeft/,
+);
+assert.match(
+  readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../src/styles.css"), "utf8"),
+  /\.portrait-lightbox-nav\s*\{\s*display:\s*none;/s,
 );
 for (const locale of LANGUAGE_IDS) {
   assert.deepEqual(Object.keys(PORTRAITS[locale]).sort(), portraitKeys, `${locale} portrait copy keys`);
