@@ -1830,10 +1830,9 @@ body.portrait-lightbox-open {
     padding: 56px 12px 48px;
   }
 
+  /* Mobile: swipe the scroller; hide prev/next chrome */
   .portrait-lightbox-nav {
-    max-width: 5.8rem;
-    font-size: 11px;
-    padding: 8px 10px;
+    display: none;
   }
 }
 
