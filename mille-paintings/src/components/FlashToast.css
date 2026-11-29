@@ -1,0 +1,52 @@
+.flash-toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(1.25rem + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  z-index: 120;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  max-width: min(28rem, calc(100vw - 1.5rem));
+  padding: 0.85rem 0.9rem 0.85rem 1.05rem;
+  background: rgba(16, 22, 18, 0.96);
+  border: 1px solid rgba(214, 167, 86, 0.45);
+  box-shadow: var(--shadow);
+  color: var(--paper);
+  animation: flash-toast-in 280ms ease both;
+}
+
+.flash-toast p {
+  margin: 0;
+  font-size: 0.95rem;
+  line-height: 1.4;
+}
+
+.flash-toast-close {
+  flex: 0 0 auto;
+  width: 2rem;
+  height: 2rem;
+  border: 0;
+  background: transparent;
+  color: var(--brass);
+  font-size: 1.35rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+@keyframes flash-toast-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 0.6rem);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flash-toast {
+    animation: none;
+  }
+}
