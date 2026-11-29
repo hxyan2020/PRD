@@ -6,7 +6,6 @@ import {
   getCurrentUser,
   login,
   logout,
-  resetPassword,
   syncSessionToRemote,
   updateProfileName,
 } from "./auth.js";
@@ -120,17 +119,6 @@ export default function Profile({ onSignedIn, onSignedOut }) {
   async function onSignIn(event) {
     await submit(event, async (fields) => {
       await apply(await login({ email: fields.email, password: fields.password }), "");
-    });
-  }
-
-  async function onReset(event) {
-    await submit(event, async (fields) => {
-      if (fields.newPassword !== fields.confirm) {
-        setStatus("");
-        setError("authErrorMismatch");
-        return;
-      }
-      await apply(await resetPassword({ email: fields.email, newPassword: fields.newPassword }), "profilePasswordReset");
     });
   }
 
@@ -349,18 +337,6 @@ export default function Profile({ onSignedIn, onSignedOut }) {
           </>
         ) : (
           <>
-            <div className="profile-modes" role="tablist" aria-label={t("profileTitle")}>
-              <button type="button" className={mode === "signin" ? "is-on" : ""} onClick={() => setMode("signin")} disabled={busy}>
-                {t("profileSignIn")}
-              </button>
-              <button type="button" className={mode === "create" ? "is-on" : ""} onClick={() => setMode("create")} disabled={busy}>
-                {t("profileNeedAccount")}
-              </button>
-              <button type="button" className={mode === "reset" ? "is-on" : ""} onClick={() => setMode("reset")} disabled={busy}>
-                {t("profileForgot")}
-              </button>
-            </div>
-
             {mode === "create" ? (
               <form className="daily-form profile-form" onSubmit={onCreate} aria-busy={busy}>
                 <label>
@@ -414,10 +390,13 @@ export default function Profile({ onSignedIn, onSignedOut }) {
                     {busy ? working : t("profileCreate")}
                   </button>
                 </div>
+                <p className="profile-auth-switch">
+                  <button type="button" className="profile-auth-link" onClick={() => setMode("signin")} disabled={busy}>
+                    {t("profileHaveAccount")}
+                  </button>
+                </p>
               </form>
-            ) : null}
-
-            {mode === "signin" ? (
+            ) : (
               <form className="daily-form profile-form" onSubmit={onSignIn} aria-busy={busy}>
                 <label>
                   {t("profileEmail")}
@@ -447,54 +426,14 @@ export default function Profile({ onSignedIn, onSignedOut }) {
                     {busy ? working : t("profileSignIn")}
                   </button>
                 </div>
-              </form>
-            ) : null}
-
-            {mode === "reset" ? (
-              <form className="daily-form profile-form" onSubmit={onReset} aria-busy={busy}>
-                <label>
-                  {t("profileEmail")}
-                  <input
-                    type="email"
-                    name="email"
-                    autoComplete="email"
-                    value={form.email}
-                    onChange={(event) => field("email", event.target.value)}
-                    required
-                  />
-                </label>
-                <label>
-                  {t("profileNewPassword")}
-                  <input
-                    type="password"
-                    name="new-password"
-                    autoComplete="new-password"
-                    value={form.newPassword}
-                    onChange={(event) => field("newPassword", event.target.value)}
-                    minLength={8}
-                    required
-                  />
-                </label>
-                <label>
-                  {t("profilePasswordConfirm")}
-                  <input
-                    type="password"
-                    name="confirm-password"
-                    autoComplete="new-password"
-                    value={form.confirm}
-                    onChange={(event) => field("confirm", event.target.value)}
-                    minLength={8}
-                    required
-                  />
-                </label>
-                <p className="profile-hint">{t("profilePasswordHint")}</p>
-                <div className="daily-actions">
-                  <button type="submit" disabled={busy}>
-                    {busy ? working : t("profileReset")}
+                <p className="profile-auth-switch">
+                  <span>{t("profileNoAccountYet")} </span>
+                  <button type="button" className="profile-auth-link" onClick={() => setMode("create")} disabled={busy}>
+                    {t("profileSignUpHere")}
                   </button>
-                </div>
+                </p>
               </form>
-            ) : null}
+            )}
           </>
         )}
       </div>

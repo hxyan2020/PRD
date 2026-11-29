@@ -809,6 +809,31 @@ button.surprise {
   color: var(--ink);
 }
 
+.profile-auth-switch {
+  margin: 4px 0 0;
+  color: rgba(243, 234, 214, 0.72);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.profile-auth-link {
+  display: inline;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--brass);
+  font: inherit;
+  font-size: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+  cursor: pointer;
+}
+
+.profile-auth-link:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
 .profile-banner {
   margin: 12px 0 0;
   max-width: 54ch;
