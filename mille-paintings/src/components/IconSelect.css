@@ -1,0 +1,110 @@
+.icon-select {
+  position: relative;
+  display: grid;
+  gap: 0.35rem;
+  min-width: 0;
+}
+
+.icon-select-caption {
+  font-size: 0.72rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--brass);
+}
+
+.icon-select-trigger {
+  width: 100%;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.55rem;
+  padding: 0.45rem 0.65rem;
+  border: 1px solid rgba(214, 167, 86, 0.28);
+  background: rgba(23, 32, 27, 0.9);
+  color: var(--paper);
+  cursor: pointer;
+  text-align: start;
+}
+
+.icon-select-trigger:hover,
+.icon-select.open .icon-select-trigger {
+  border-color: var(--brass);
+}
+
+.icon-select-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  min-width: 1.1rem;
+  color: var(--brass-soft);
+}
+
+.icon-select-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.92rem;
+}
+
+.icon-select-caret {
+  width: 0;
+  height: 0;
+  border-left: 4px solid transparent;
+  border-right: 4px solid transparent;
+  border-top: 5px solid var(--brass);
+  opacity: 0.9;
+  flex: 0 0 auto;
+}
+
+.icon-select-menu {
+  position: absolute;
+  top: calc(100% + 0.3rem);
+  left: 0;
+  right: 0;
+  z-index: 30;
+  margin: 0;
+  padding: 0.35rem;
+  list-style: none;
+  max-height: min(50vh, 320px);
+  overflow: auto;
+  background: rgba(12, 16, 14, 0.98);
+  border: 1px solid rgba(214, 167, 86, 0.28);
+  box-shadow: var(--shadow);
+  animation: rise 160ms ease;
+}
+
+.icon-select-menu button {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.5rem 0.55rem;
+  border: 0;
+  background: transparent;
+  color: var(--paper-dim);
+  cursor: pointer;
+  text-align: start;
+  font-size: 0.9rem;
+}
+
+.icon-select-menu button:hover,
+.icon-select-menu button.active {
+  background: rgba(214, 167, 86, 0.12);
+  color: var(--paper);
+}
+
+@media (max-width: 860px) {
+  .icon-select-menu {
+    position: static;
+    margin-top: 0.35rem;
+    max-height: min(40vh, 280px);
+    box-shadow: none;
+  }
+
+  .icon-select-menu button {
+    min-height: 44px;
+  }
+}

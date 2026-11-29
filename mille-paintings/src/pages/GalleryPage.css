@@ -58,8 +58,7 @@
   color: var(--paper-dim);
 }
 
-.filters input,
-.filters select {
+.filters input {
   width: 100%;
   padding: 0.75rem 0.85rem;
   border: 1px solid rgba(214, 167, 86, 0.25);
@@ -68,9 +67,12 @@
   outline: none;
 }
 
-.filters input:focus,
-.filters select:focus {
+.filters input:focus {
   border-color: var(--brass);
+}
+
+.filters .icon-select {
+  align-self: stretch;
 }
 
 .filters .check {
@@ -130,7 +132,7 @@
   }
 
   .filters input,
-  .filters select {
+  .filters .icon-select-trigger {
     min-height: 48px;
     font-size: 1rem;
   }
