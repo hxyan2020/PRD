@@ -93,7 +93,10 @@ export function PreferencesPage() {
     () => store.paintings.filter((p) => p.discovered).slice(0, 12),
     [store.paintings],
   )
-  const discoverCards = (lastBatch.length ? lastBatch : discovered).slice(0, 8)
+  const showingSearchHits = lastBatch.length > 0 || store.pendingFinds.length > 0
+  const discoverCards = (
+    lastBatch.length ? lastBatch : store.pendingFinds.length ? store.pendingFinds : discovered
+  ).slice(0, 8)
   const { paintings: localizedDiscover } = useLocalizedPaintings(discoverCards)
 
   return (
@@ -270,16 +273,17 @@ export function PreferencesPage() {
               // cross-source duplicates are skipped by title/painter/image, not only id.
               const found = await discoverPaintings(
                 prefs,
-                store.paintings,
+                [...store.paintings, ...store.pendingFinds],
                 (p) => {
                   setProgress(p)
                   setGenMsg(p.message)
                 },
                 t,
               )
-              store.mergeExtras(found)
+              // Keep hits as pending candidates — user chooses gallery vs collect.
+              store.setPendingFinds(found)
               setLastBatch(found)
-              setGenMsg(t('generated', { n: found.length }))
+              setGenMsg(t('foundReady', { n: found.length }))
             } catch (err) {
               const message = err instanceof Error ? err.message : 'Failed'
               setGenMsg(message)
@@ -364,25 +368,56 @@ export function PreferencesPage() {
         <p className="hint-daily">{t('discoverFeedsDaily')}</p>
       </section>
 
-      {(lastBatch.length > 0 || discovered.length > 0) && (
+      {(showingSearchHits || discovered.length > 0) && (
         <section className="prefs-block results">
-          <h2>{lastBatch.length ? t('justAdded') : t('yourDiscoveries')}</h2>
+          <h2>{showingSearchHits ? t('searchResults') : t('yourDiscoveries')}</h2>
+          {showingSearchHits ? <p className="hint-daily">{t('collectImpliesGallery')}</p> : null}
           <div className="discover-grid">
-            {localizedDiscover.map((p) => (
-              <Link key={p.id} to={`/painting/${p.id}`} className="discover-card">
-                <SafeImage
-                  src={displayImageUrl(p)}
-                  candidates={imageCandidates(p)}
-                  alt={p.name}
-                  loading="lazy"
-                />
-                <div>
-                  <h3>{p.name}</h3>
-                  <p>{p.painter}</p>
-                  <span>{t('discoveredBadge')}</span>
-                </div>
-              </Link>
-            ))}
+            {localizedDiscover.map((p) => {
+              const inGal = store.inGallery(p.id)
+              const isSaved = store.collected(p.id)
+              return (
+                <article key={p.id} className="discover-card">
+                  <Link to={`/painting/${p.id}`} className="discover-card-link">
+                    <SafeImage
+                      src={displayImageUrl(p)}
+                      candidates={imageCandidates(p)}
+                      alt={p.name}
+                      loading="lazy"
+                    />
+                    <div>
+                      <h3>{p.name}</h3>
+                      <p>{p.painter}</p>
+                      <span>{inGal ? t('inGallery') : t('discoveredBadge')}</span>
+                    </div>
+                  </Link>
+                  <div className="discover-card-actions">
+                    {!inGal ? (
+                      <button
+                        type="button"
+                        className="btn ghost"
+                        onClick={() => {
+                          if (!requireAuth('collect')) return
+                          store.addToGallery([p])
+                        }}
+                      >
+                        {t('addToGallery')}
+                      </button>
+                    ) : null}
+                    <button
+                      type="button"
+                      className={`btn ${isSaved ? 'ghost active' : 'primary'}`}
+                      onClick={() => {
+                        if (!requireAuth('collect')) return
+                        store.toggleCollect(p.id)
+                      }}
+                    >
+                      {isSaved ? t('collected') : t('collect')}
+                    </button>
+                  </div>
+                </article>
+              )
+            })}
           </div>
           <div className="prefs-actions">
             <Link to="/today" className="btn primary">

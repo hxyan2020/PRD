@@ -259,7 +259,15 @@
 
 .discover-card {
   display: grid;
+  gap: 0.55rem;
+  align-content: start;
+}
+
+.discover-card-link {
+  display: grid;
   gap: 0.45rem;
+  color: inherit;
+  text-decoration: none;
 }
 
 .discover-card img {
@@ -288,6 +296,24 @@
   font-size: 0.7rem;
   letter-spacing: 0.08em;
   text-transform: uppercase;
+}
+
+.discover-card-actions {
+  display: grid;
+  gap: 0.4rem;
+}
+
+.discover-card-actions .btn {
+  width: 100%;
+  min-height: 40px;
+  justify-content: center;
+  font-size: 0.82rem;
+  padding: 0.45rem 0.6rem;
+}
+
+.discover-card-actions .btn.active {
+  border-color: var(--brass);
+  color: var(--brass);
 }
 
 .prefs-block.results .prefs-actions {

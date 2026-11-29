@@ -20,23 +20,33 @@ export function PaintingPage() {
   const { requireAuth, promptOpen, promptReason, closePrompt, goSignIn } = useRequireAuth()
   const [fullscreen, setFullscreen] = useState(false)
   const [saved, setSaved] = useState(false)
+  const [inGal, setInGal] = useState(false)
 
-  const base = store.paintings.find((p) => p.id === id)
+  const base = store.findPainting(id)
   const { painting, loading: localizing } = useLocalizedPainting(base)
+
+  const handleAddToGallery = () => {
+    if (!base) return
+    if (!requireAuth('collect')) return
+    store.addToGallery([base])
+    setInGal(true)
+  }
 
   const handleCollect = () => {
     if (!base) return
     if (!requireAuth('collect')) return
     setSaved(store.toggleCollect(base.id))
+    setInGal(true)
   }
 
   useEffect(() => {
     if (base) {
       store.trackView(base.id)
       setSaved(store.collected(base.id))
+      setInGal(store.inGallery(base.id))
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [base?.id])
+  }, [base?.id, store.paintings.length, store.pendingFinds.length])
 
   if (store.status === 'loading') return <LoadingState label={t('opening')} />
   if (store.status === 'error') {
@@ -116,6 +126,11 @@ export function PaintingPage() {
             <button type="button" className="btn primary" onClick={() => setFullscreen(true)}>
               {t('fullscreen')}
             </button>
+            {!inGal ? (
+              <button type="button" className="btn ghost" onClick={handleAddToGallery}>
+                {t('addToGallery')}
+              </button>
+            ) : null}
             <button
               type="button"
               className={`btn ghost ${saved ? 'active' : ''}`}

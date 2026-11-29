@@ -146,8 +146,13 @@ const en: Dict = {
   generateMore: 'Discover more paintings',
   generating: 'Searching art databases…',
   generateHint:
-    'Search live museum and archive APIs for works matching your taste, then add them to your personal pool (beyond the core 1000). They join daily recommendations immediately.',
+    'Search live museum and archive APIs for works matching your taste. Add chosen works to your gallery (beyond the core 1000), or collect them — collecting also adds them to the gallery.',
   generated: 'Added {n} new works to your pool.',
+  foundReady: 'Found {n} new works — add to gallery or collect.',
+  addToGallery: 'Add to gallery',
+  inGallery: 'In gallery',
+  searchResults: 'Search results',
+  collectImpliesGallery: 'Collecting a work also adds it to your gallery. Gallery alone does not collect it.',
   discoverQueryPreview: 'Live search query: {q}',
   discoverFoundSoFar: '{n} found so far',
   discoverSourcesNote:
@@ -332,8 +337,13 @@ const zh = pack({
   generateMore: '发现更多画作',
   generating: '正在检索艺术数据库…',
   generateHint:
-    '按你的偏好实时检索多家博物馆与开放档案 API，将匹配作品加入个人扩充池（在核心 1000 之外），并立刻进入每日推荐。',
+    '按你的偏好实时检索多家博物馆与开放档案 API。可将匹配作品加入画廊（在核心 1000 之外），或直接收藏——收藏会同时加入画廊。',
   generated: '已向你的收藏池加入 {n} 幅新作。',
+  foundReady: '找到 {n} 幅新作——可加入画廊，或直接收藏。',
+  addToGallery: '加入画廊',
+  inGallery: '已在画廊',
+  searchResults: '检索结果',
+  collectImpliesGallery: '直接收藏也会同时加入画廊；仅加入画廊不会算作收藏。',
   discoverQueryPreview: '实时检索词：{q}',
   discoverFoundSoFar: '已找到 {n} 幅',
   discoverSourcesNote:
@@ -433,7 +443,12 @@ const zhTW = pack({
   liveUrlLabel: '永久網址',
   generating: '正在檢索藝術資料庫…',
   generateHint:
-    '依你的偏好即時檢索多家博物館與開放檔案 API，將匹配作品加入個人擴充池（在核心 1000 之外），並立刻進入每日推薦。',
+    '依你的偏好即時檢索多家博物館與開放檔案 API。可將匹配作品加入畫廊（在核心 1000 之外），或直接收藏——收藏會同時加入畫廊。',
+  foundReady: '找到 {n} 幅新作——可加入畫廊，或直接收藏。',
+  addToGallery: '加入畫廊',
+  inGallery: '已在畫廊',
+  searchResults: '檢索結果',
+  collectImpliesGallery: '直接收藏也會同時加入畫廊；僅加入畫廊不會算作收藏。',
   discoverQueryPreview: '即時檢索詞：{q}',
   discoverFoundSoFar: '已找到 {n} 幅',
   discoverSourcesNote:
