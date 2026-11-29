@@ -213,71 +213,51 @@ body {
   animation: ticker 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-/* Homepage brand name + tagline — playful “toy” entrance on every load */
-.toy-text {
+/* Homepage brand name + tagline — typewriter on every load */
+.type-text {
   display: inline;
+  white-space: pre-wrap;
 }
 
-.toy-char {
+.type-caret {
   display: inline-block;
-  will-change: transform, opacity;
-  transform-origin: 50% 90%;
-  animation: toy-bounce 0.78s cubic-bezier(0.22, 1.55, 0.36, 1) both;
+  width: 0.08em;
+  min-width: 2px;
+  height: 0.85em;
+  margin-left: 0.06em;
+  vertical-align: -0.05em;
+  background: var(--signal, #5ce1c3);
+  box-shadow: 0 0 10px rgba(92, 225, 195, 0.35);
 }
 
-.toy-text--tag .toy-char {
-  animation-name: toy-wiggle;
-  animation-duration: 0.7s;
-  animation-timing-function: cubic-bezier(0.28, 1.4, 0.36, 1);
+.type-caret--blink {
+  animation: type-caret-blink 0.85s steps(1, end) infinite;
 }
 
-@keyframes toy-bounce {
-  0% {
-    opacity: 0;
-    transform: translate3d(0, -1.15em, 0) rotate(calc(var(--toy-tilt, 1) * -14deg))
-      scale(0.35);
-  }
-  55% {
+.type-caret--fade {
+  animation: type-caret-fade 0.9s ease forwards;
+}
+
+@keyframes type-caret-blink {
+  0%,
+  45% {
     opacity: 1;
-    transform: translate3d(0, 0.1em, 0) rotate(calc(var(--toy-tilt, 1) * 7deg))
-      scale(1.08);
   }
-  78% {
-    transform: translate3d(0, -0.05em, 0) rotate(calc(var(--toy-tilt, 1) * -3deg))
-      scale(0.97);
-  }
+  50%,
   100% {
-    opacity: 1;
-    transform: translate3d(0, 0, 0) rotate(0deg) scale(1);
+    opacity: 0;
   }
 }
 
-@keyframes toy-wiggle {
-  0% {
+@keyframes type-caret-fade {
+  to {
     opacity: 0;
-    transform: translate3d(0, 0.55em, 0) rotate(calc(var(--toy-tilt, 1) * 8deg))
-      scale(0.7);
-  }
-  50% {
-    opacity: 1;
-    transform: translate3d(0, -0.08em, 0) rotate(calc(var(--toy-tilt, 1) * -5deg))
-      scale(1.05);
-  }
-  75% {
-    transform: translate3d(0, 0.03em, 0) rotate(calc(var(--toy-tilt, 1) * 2deg))
-      scale(0.98);
-  }
-  100% {
-    opacity: 1;
-    transform: translate3d(0, 0, 0) rotate(0deg) scale(1);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .toy-char {
-    animation: none !important;
-    opacity: 1 !important;
-    transform: none !important;
+  .type-caret {
+    display: none !important;
   }
 }
 

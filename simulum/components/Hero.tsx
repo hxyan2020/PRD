@@ -4,7 +4,7 @@ import Link from "next/link";
 import { EvidenceCounter } from "@/components/EvidenceCounter";
 import { GalaxyTravelBackdrop } from "@/components/GalaxyTravelBackdrop";
 import { HeroLogo } from "@/components/HeroLogo";
-import { ToyText } from "@/components/ToyText";
+import { TypeText } from "@/components/TypeText";
 import { useI18n } from "@/lib/i18n/context";
 
 function formatScanTime(iso: string, locale: string): string {
@@ -33,6 +33,10 @@ export function Hero({
   const { t, locale } = useI18n();
   const lastScanLabel = lastScanAt ? formatScanTime(lastScanAt, locale) : null;
   const nextScanLabel = formatScanTime(nextScanAt, locale);
+  const brandName = t("brand.name");
+  const brandTag = t("brand.tag");
+  const titleCharMs = 46;
+  const tagDelayMs = Array.from(brandName).length * titleCharMs + 260;
 
   return (
     <section className="relative z-[1] flex min-h-[min(88dvh,860px)] flex-col justify-center pb-12 pt-4 sm:min-h-[90vh] sm:pb-20 sm:pt-10">
@@ -46,15 +50,14 @@ export function Hero({
         <HeroLogo className="mt-1 h-14 w-14 sm:mt-2 sm:h-20 sm:w-20 md:h-24 md:w-24" />
         <div className="min-w-0">
           <h1 className="max-w-[14ch] font-display text-[clamp(2.2rem,9.5vw,5rem)] font-semibold leading-[0.95] tracking-[0.01em] text-ink drop-shadow-[0_2px_18px_rgba(7,10,14,0.85)] sm:max-w-none">
-            <ToyText text={t("brand.name")} as="span" tone="title" staggerMs={36} />
+            <TypeText text={brandName} as="span" charMs={titleCharMs} />
           </h1>
           <p className="mt-2 font-mono text-[11px] uppercase tracking-[0.22em] text-signal sm:mt-3 sm:text-xs">
-            <ToyText
-              text={t("brand.tag")}
+            <TypeText
+              text={brandTag}
               as="span"
-              tone="tag"
-              delayMs={420}
-              staggerMs={42}
+              delayMs={tagDelayMs}
+              charMs={40}
             />
           </p>
         </div>
