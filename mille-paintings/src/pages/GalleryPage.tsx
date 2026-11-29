@@ -1,5 +1,8 @@
 import { startTransition, useDeferredValue, useMemo, useState } from 'react'
 import { CountryFlags } from '../components/CountryFlags'
+import { FilterGlyph } from '../components/FilterGlyph'
+import { GenreIcon } from '../components/GenreIcon'
+import { IconSelect } from '../components/IconSelect'
 import { LoadingState } from '../components/LoadingState'
 import { PaintingCard } from '../components/PaintingCard'
 import { StatsCounter } from '../components/StatsCounter'
@@ -171,108 +174,110 @@ export function GalleryPage() {
             placeholder={t('searchPlaceholder')}
           />
         </label>
-        <label>
-          <span>{t('genre')}</span>
-          <select
-            value={genre}
-            onChange={(e) => {
-              setGenre(e.target.value)
-              resetVisible()
-            }}
-          >
-            <option value="all">{t('allGenres')}</option>
-            {genres.map((g) => (
-              <option key={g} value={g}>
-                {optionLabel(lang, g)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="country-filter">
-          <span>
-            {t('painterCountry')}
-            {country !== 'all' ? (
-              <>
-                {' '}
-                <CountryFlags country={country} size="sm" />
-              </>
-            ) : null}
-          </span>
-          <select
-            value={country}
-            onChange={(e) => {
-              setCountry(e.target.value)
-              resetVisible()
-            }}
-          >
-            <option value="all">{t('allCountries')}</option>
-            {countries.map((c) => (
-              <option key={c} value={c}>
-                {optionLabel(lang, c)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          <span>{t('filterCollection')}</span>
-          <select
-            value={collectionFilter}
-            onChange={(e) => {
-              setCollectionFilter(e.target.value as CollectionFilter)
-              resetVisible()
-            }}
-          >
-            <option value="all">{t('filterCollectionAll')}</option>
-            <option value="uncollected">{t('filterCollectionUncollected')}</option>
-            <option value="collected">{t('filterCollectionCollected')}</option>
-          </select>
-        </label>
-        <label>
-          <span>{t('filterViewed')}</span>
-          <select
-            value={viewedFilter}
-            onChange={(e) => {
-              setViewedFilter(e.target.value as ViewedFilter)
-              resetVisible()
-            }}
-          >
-            <option value="all">{t('filterViewedAll')}</option>
-            <option value="unviewed">{t('filterViewedUnviewed')}</option>
-            <option value="viewed">{t('filterViewedViewed')}</option>
-          </select>
-        </label>
-        <label>
-          <span>{t('filterPool')}</span>
-          <select
-            value={poolFilter}
-            onChange={(e) => {
-              setPoolFilter(e.target.value as PoolFilter)
-              resetVisible()
-            }}
-          >
-            <option value="all">{t('filterPoolAll')}</option>
-            <option value="core">{t('filterPoolCore')}</option>
-            <option value="discovered">{t('filterPoolDiscovered')}</option>
-          </select>
-        </label>
-        <label>
-          <span>{t('sortBy')}</span>
-          <select
-            value={sort}
-            onChange={(e) => {
-              setSort(e.target.value as SortKey)
-              resetVisible()
-            }}
-          >
-            <option value="daily">{t('sortDaily')}</option>
-            <option value="rank">{t('sortRank')}</option>
-            <option value="sitelinks">{t('sortSitelinks')}</option>
-            <option value="name">{t('sortName')}</option>
-            <option value="painter">{t('sortPainter')}</option>
-            <option value="year">{t('sortYear')}</option>
-            <option value="museum">{t('sortMuseum')}</option>
-          </select>
-        </label>
+        <IconSelect
+          label={t('genre')}
+          value={genre}
+          onChange={(v) => {
+            setGenre(v)
+            resetVisible()
+          }}
+          options={[
+            { value: 'all', label: t('allGenres'), icon: <FilterGlyph kind="all" /> },
+            ...genres.map((g) => ({
+              value: g,
+              label: optionLabel(lang, g),
+              icon: <GenreIcon genre={g} />,
+            })),
+          ]}
+        />
+        <IconSelect
+          label={t('painterCountry')}
+          value={country}
+          onChange={(v) => {
+            setCountry(v)
+            resetVisible()
+          }}
+          options={[
+            { value: 'all', label: t('allCountries'), icon: <FilterGlyph kind="all" /> },
+            ...countries.map((c) => ({
+              value: c,
+              label: optionLabel(lang, c),
+              icon: <CountryFlags country={c} size="sm" />,
+            })),
+          ]}
+        />
+        <IconSelect
+          label={t('filterCollection')}
+          value={collectionFilter}
+          onChange={(v) => {
+            setCollectionFilter(v as CollectionFilter)
+            resetVisible()
+          }}
+          options={[
+            { value: 'all', label: t('filterCollectionAll'), icon: <FilterGlyph kind="all" /> },
+            {
+              value: 'uncollected',
+              label: t('filterCollectionUncollected'),
+              icon: <FilterGlyph kind="bookmark-off" />,
+            },
+            {
+              value: 'collected',
+              label: t('filterCollectionCollected'),
+              icon: <FilterGlyph kind="bookmark" />,
+            },
+          ]}
+        />
+        <IconSelect
+          label={t('filterViewed')}
+          value={viewedFilter}
+          onChange={(v) => {
+            setViewedFilter(v as ViewedFilter)
+            resetVisible()
+          }}
+          options={[
+            { value: 'all', label: t('filterViewedAll'), icon: <FilterGlyph kind="all" /> },
+            {
+              value: 'unviewed',
+              label: t('filterViewedUnviewed'),
+              icon: <FilterGlyph kind="eye-off" />,
+            },
+            { value: 'viewed', label: t('filterViewedViewed'), icon: <FilterGlyph kind="eye" /> },
+          ]}
+        />
+        <IconSelect
+          label={t('filterPool')}
+          value={poolFilter}
+          onChange={(v) => {
+            setPoolFilter(v as PoolFilter)
+            resetVisible()
+          }}
+          options={[
+            { value: 'all', label: t('filterPoolAll'), icon: <FilterGlyph kind="layers" /> },
+            { value: 'core', label: t('filterPoolCore'), icon: <FilterGlyph kind="core" /> },
+            {
+              value: 'discovered',
+              label: t('filterPoolDiscovered'),
+              icon: <FilterGlyph kind="spark" />,
+            },
+          ]}
+        />
+        <IconSelect
+          label={t('sortBy')}
+          value={sort}
+          onChange={(v) => {
+            setSort(v as SortKey)
+            resetVisible()
+          }}
+          options={[
+            { value: 'daily', label: t('sortDaily'), icon: <FilterGlyph kind="sort" /> },
+            { value: 'rank', label: t('sortRank'), icon: <FilterGlyph kind="rank" /> },
+            { value: 'sitelinks', label: t('sortSitelinks'), icon: <FilterGlyph kind="links" /> },
+            { value: 'name', label: t('sortName'), icon: <FilterGlyph kind="az" /> },
+            { value: 'painter', label: t('sortPainter'), icon: <FilterGlyph kind="az" /> },
+            { value: 'year', label: t('sortYear'), icon: <FilterGlyph kind="year" /> },
+            { value: 'museum', label: t('sortMuseum'), icon: <FilterGlyph kind="museum" /> },
+          ]}
+        />
         <label className="check">
           <input
             type="checkbox"
