@@ -2,8 +2,10 @@ import {
   fallbackPersonAnecdote,
   fallbackSongAnecdote,
   isPlaceholderCredit,
+  isSongAnecdote,
   pickAnecdote,
   searchName,
+  songAnecdoteOrFallback,
   titleFitsName,
   uniqueImages,
 } from "./portraits.js";
@@ -416,7 +418,11 @@ export async function enrichExtraTrack(track, { fetchFn = fetch } = {}) {
     artistPage?.content_urls?.desktop?.page ||
     "";
 
-  const anecdote = pickAnecdote(extract, fallbackSongAnecdote({ ...track, band: asBand ? artist : track.band }));
+  const trackForAnecdote = { ...track, band: asBand ? artist : track.band };
+  let anecdote = songAnecdoteOrFallback(trackForAnecdote, extract);
+  if (!isSongAnecdote(trackForAnecdote, anecdote)) {
+    anecdote = fallbackSongAnecdote(trackForAnecdote);
+  }
   const year = songWd.year || yearFromText(description) || yearFromText(extract) || track.year;
   const genre = songWd.genre || artistWd.genre || "";
 
