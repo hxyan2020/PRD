@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useId, useState } from "react";
+import { HeroLogo } from "@/components/HeroLogo";
 import { LanguageMenu } from "@/components/LanguageSwitcher";
 import { useI18n } from "@/lib/i18n/context";
 
@@ -12,6 +13,8 @@ export function SiteHeader() {
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
   const menuId = useId();
+  // Home hero already animates — header mark animates on every other page.
+  const animateHeaderLogo = pathname !== "/";
 
   const links = [
     { href: "/", label: t("nav.home") },
@@ -43,14 +46,22 @@ export function SiteHeader() {
           className="group flex min-w-0 items-center gap-2 sm:gap-2.5"
           aria-label={t("brand.name")}
         >
-          <Image
-            src="/logo-mark.png"
-            alt=""
-            width={36}
-            height={36}
-            className="h-8 w-8 shrink-0 object-contain sm:h-9 sm:w-9"
-            priority
-          />
+          {animateHeaderLogo ? (
+            <HeroLogo
+              variant="header"
+              priority
+              className="h-8 w-8 sm:h-9 sm:w-9"
+            />
+          ) : (
+            <Image
+              src="/logo-mark.png"
+              alt=""
+              width={36}
+              height={36}
+              className="h-8 w-8 shrink-0 object-contain sm:h-9 sm:w-9"
+              priority
+            />
+          )}
           <span className="truncate font-display text-[0.95rem] font-semibold leading-tight tracking-[0.02em] text-ink sm:text-lg md:text-xl">
             {t("brand.name")}
           </span>

@@ -10,10 +10,19 @@ const SEQUENCE: Gaze[] = ["right", "front", "left", "front"];
 const HOLD_MS = 1200;
 
 /**
- * Home-hero brand mark that turns right / front / left.
- * Site header keeps the static `/logo-mark.png` (no animation).
+ * Brand mark that turns right / front / left.
+ * Used on the home hero, and in the site header on non-home pages.
  */
-export function HeroLogo({ className = "" }: { className?: string }) {
+export function HeroLogo({
+  className = "",
+  variant = "hero",
+  priority = false,
+}: {
+  className?: string;
+  /** Header uses a milder yaw so the compact mark stays crisp. */
+  variant?: "hero" | "header";
+  priority?: boolean;
+}) {
   const [index, setIndex] = useState(0);
   const [reduceMotion, setReduceMotion] = useState(false);
   const gaze = reduceMotion ? "front" : SEQUENCE[index % SEQUENCE.length];
@@ -34,18 +43,20 @@ export function HeroLogo({ className = "" }: { className?: string }) {
     return () => window.clearInterval(id);
   }, [reduceMotion]);
 
+  const size = variant === "header" ? 36 : 96;
+
   return (
     <div
-      className={`hero-logo-stage relative shrink-0 ${className}`.trim()}
+      className={`hero-logo-stage hero-logo-stage--${variant} relative shrink-0 ${className}`.trim()}
       aria-hidden
     >
       <div className={`hero-logo-turn hero-logo-turn--${gaze}`} data-gaze={gaze}>
         <Image
           src="/logo-mark.png"
           alt=""
-          width={96}
-          height={96}
-          priority
+          width={size}
+          height={size}
+          priority={priority}
           className="hero-logo-frame h-full w-full object-contain"
         />
       </div>
