@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://hxyan2020.github.io/PRD/mille/sitemap.xml
