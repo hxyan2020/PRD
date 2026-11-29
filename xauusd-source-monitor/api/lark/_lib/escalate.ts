@@ -15,6 +15,10 @@ export type EscalationPending = {
   /** Operator who pressed 升级 */
   operatorChatId: string
   operatorOpenId: string
+  /** Session key user: `__group__` for shared group cases, else operator open_id. */
+  operatorSessionUser?: string
+  /** Original chat type so feedback advances the right session. */
+  operatorChatType?: string
   incidentId?: string
   stepId: string
   stepLabel: string

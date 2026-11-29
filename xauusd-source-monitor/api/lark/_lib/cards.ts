@@ -92,6 +92,8 @@ export function investigationCard(args: {
   riskVerdict?: RiskVerdict
   /** First report in a case — remind user they can paste another alert into the same review. */
   showAddAlertHint?: boolean
+  chatId?: string
+  chatType?: string
 }): Record<string, unknown> {
   const zh = isZh(args.lang)
   const hans = args.lang === 'zh-Hans'
@@ -180,6 +182,7 @@ export function investigationCard(args: {
             value: {
               action: 'end_investigation',
               incidentId: args.incidentId || '',
+              ...invButtonRoute(args),
             },
           },
         ],
@@ -444,17 +447,33 @@ export function investigationPathOverviewCard(args: {
  * Row 2: 已完成
  * 「结束排查」opens a follow-up asking whether to generate a report.
  */
+/** Stash chat routing on investigation buttons (survives empty open_chat_id / Yan-only). */
+function invButtonRoute(args: {
+  lang: Lang
+  chatId?: string
+  chatType?: string
+}): { lang: Lang; chatId: string; chatType: string } {
+  return {
+    lang: args.lang,
+    chatId: args.chatId || '',
+    chatType: args.chatType || '',
+  }
+}
+
 function stepGuideActionElements(args: {
   lang: Lang
   step: GuideStep
   incidentId?: string
   escalateRoles?: string[]
+  chatId?: string
+  chatType?: string
 }): Record<string, unknown>[] {
   const hans = args.lang === 'zh-Hans'
   const zh = isZh(args.lang)
   const roles = (args.escalateRoles || []).filter(Boolean)
   const rolesLabel = (roles.length ? roles : ['RC']).join('/')
-  const langValue = { lang: args.lang }
+  const route = invButtonRoute(args)
+  // Two buttons per action row — Lark mobile truncates 4+ in one row.
   const row1: Record<string, unknown>[] = [
     {
       tag: 'button',
@@ -467,7 +486,7 @@ function stepGuideActionElements(args: {
         action: 'guide_step_supplement',
         stepId: args.step.id,
         incidentId: args.incidentId || '',
-        ...langValue,
+        ...route,
       },
     },
     {
@@ -478,9 +497,11 @@ function stepGuideActionElements(args: {
         action: 'guide_step_skip',
         stepId: args.step.id,
         incidentId: args.incidentId || '',
-        ...langValue,
+        ...route,
       },
     },
+  ]
+  const row2: Record<string, unknown>[] = [
     {
       tag: 'button',
       text: { tag: 'plain_text', content: hans ? '升级' : zh ? '升級' : 'Escalate' },
@@ -490,7 +511,7 @@ function stepGuideActionElements(args: {
         stepId: args.step.id,
         incidentId: args.incidentId || '',
         roles: rolesLabel,
-        ...langValue,
+        ...route,
       },
     },
     {
@@ -504,11 +525,11 @@ function stepGuideActionElements(args: {
         action: 'end_investigation',
         stepId: args.step.id,
         incidentId: args.incidentId || '',
-        ...langValue,
+        ...route,
       },
     },
   ]
-  const row2: Record<string, unknown>[] = [
+  const row3: Record<string, unknown>[] = [
     {
       tag: 'button',
       text: { tag: 'plain_text', content: hans ? '已完成' : zh ? '已完成' : 'Done' },
@@ -517,13 +538,14 @@ function stepGuideActionElements(args: {
         action: 'guide_step_done',
         stepId: args.step.id,
         incidentId: args.incidentId || '',
-        ...langValue,
+        ...route,
       },
     },
   ]
   return [
     { tag: 'action', actions: row1 },
     { tag: 'action', actions: row2 },
+    { tag: 'action', actions: row3 },
   ]
 }
 
@@ -532,9 +554,12 @@ export function investigationEndAskReportCard(args: {
   lang: Lang
   incidentId?: string
   stepId?: string
+  chatId?: string
+  chatType?: string
 }): Record<string, unknown> {
   const hans = args.lang === 'zh-Hans'
   const zh = isZh(args.lang)
+  const route = invButtonRoute(args)
   const title = hans ? '结束排查' : zh ? '結束排查' : 'End investigation'
   const body = hans
     ? [
@@ -584,7 +609,7 @@ export function investigationEndAskReportCard(args: {
               action: 'end_and_report',
               incidentId: args.incidentId || '',
               stepId: args.stepId || '',
-              lang: args.lang,
+              ...route,
             },
           },
           {
@@ -598,7 +623,7 @@ export function investigationEndAskReportCard(args: {
               action: 'end_without_report',
               incidentId: args.incidentId || '',
               stepId: args.stepId || '',
-              lang: args.lang,
+              ...route,
             },
           },
         ],
@@ -607,7 +632,7 @@ export function investigationEndAskReportCard(args: {
   }
 }
 
-/** Message 2+: step card — row1 补充/跳过/升级/结束排查 · row2 已完成. */
+/** Message 2+: step card — row1 补充/跳过 · row2 升级/结束 · row3 已完成. */
 export function investigationStepGuideCard(args: {
   lang: Lang
   step: GuideStep
@@ -618,6 +643,8 @@ export function investigationStepGuideCard(args: {
   escalateRoles?: string[]
   /** Skill.action atoms — shown with this step as one path+decision unit. */
   decisionBranches?: string[]
+  chatId?: string
+  chatType?: string
 }): Record<string, unknown> {
   const hans = args.lang === 'zh-Hans'
   const zh = isZh(args.lang)
@@ -685,6 +712,8 @@ export function investigationStepGuideCard(args: {
         step: args.step,
         incidentId: args.incidentId,
         escalateRoles: args.escalateRoles,
+        chatId: args.chatId,
+        chatType: args.chatType,
       }),
     ],
   }
@@ -751,6 +780,8 @@ export function investigationSupplementAckCard(args: {
   incidentId?: string
   escalateRoles?: string[]
   decisionBranches?: string[]
+  chatId?: string
+  chatType?: string
 }): Record<string, unknown> {
   const hans = args.lang === 'zh-Hans'
   const zh = isZh(args.lang)
@@ -810,6 +841,8 @@ export function investigationSupplementAckCard(args: {
         step: args.step,
         incidentId: args.incidentId,
         escalateRoles: args.escalateRoles,
+        chatId: args.chatId,
+        chatType: args.chatType,
       }),
     ],
   }
@@ -820,9 +853,12 @@ function awaitingEscapeActions(args: {
   lang: Lang
   step: GuideStep
   incidentId?: string
+  chatId?: string
+  chatType?: string
 }): Record<string, unknown>[] {
   const hans = args.lang === 'zh-Hans'
   const zh = isZh(args.lang)
+  const route = invButtonRoute(args)
   return [
     {
       tag: 'button',
@@ -835,6 +871,7 @@ function awaitingEscapeActions(args: {
         action: 'guide_step_cancel_await',
         stepId: args.step.id,
         incidentId: args.incidentId || '',
+        ...route,
       },
     },
     {
@@ -848,6 +885,7 @@ function awaitingEscapeActions(args: {
         action: 'end_investigation',
         stepId: args.step.id,
         incidentId: args.incidentId || '',
+        ...route,
       },
     },
   ]
@@ -860,6 +898,8 @@ export function investigationEvidencePromptCard(args: {
   stepIndex: number
   totalSteps: number
   incidentId?: string
+  chatId?: string
+  chatType?: string
 }): Record<string, unknown> {
   const hans = args.lang === 'zh-Hans'
   const zh = isZh(args.lang)
@@ -911,6 +951,8 @@ export function investigationEvidencePromptCard(args: {
           lang: args.lang,
           step: args.step,
           incidentId: args.incidentId,
+          chatId: args.chatId,
+          chatType: args.chatType,
         }),
       },
     ],
@@ -926,6 +968,8 @@ export function investigationEscalatedWaitingCard(args: {
   roles: string[]
   notifiedCount: number
   incidentId?: string
+  chatId?: string
+  chatType?: string
 }): Record<string, unknown> {
   const hans = args.lang === 'zh-Hans'
   const zh = isZh(args.lang)
@@ -984,6 +1028,8 @@ export function investigationEscalatedWaitingCard(args: {
           lang: args.lang,
           step: args.step,
           incidentId: args.incidentId,
+          chatId: args.chatId,
+          chatType: args.chatType,
         }),
       },
     ],
@@ -1074,6 +1120,8 @@ export function investigationRequiredSkipPromptCard(args: {
   stepIndex: number
   totalSteps: number
   incidentId?: string
+  chatId?: string
+  chatType?: string
 }): Record<string, unknown> {
   const hans = args.lang === 'zh-Hans'
   const zh = isZh(args.lang)
@@ -1125,6 +1173,8 @@ export function investigationRequiredSkipPromptCard(args: {
           lang: args.lang,
           step: args.step,
           incidentId: args.incidentId,
+          chatId: args.chatId,
+          chatType: args.chatType,
         }),
       },
     ],
@@ -1138,10 +1188,13 @@ export function investigationGuideCompleteCard(args: {
   /** Soft recommendation from severity / evidence — never auto-applied. */
   recommendedVerdict?: RiskVerdict
   recommendReason?: string
+  chatId?: string
+  chatType?: string
 }): Record<string, unknown> {
   const hans = args.lang === 'zh-Hans'
   const zh = isZh(args.lang)
   const rec = args.recommendedVerdict || 'unclear'
+  const route = invButtonRoute(args)
   const title = hans
     ? '排查链路已走完'
     : zh
@@ -1202,6 +1255,7 @@ export function investigationGuideCompleteCard(args: {
               action: 'set_risk_verdict',
               verdict: 'at_risk',
               incidentId: args.incidentId || '',
+              ...route,
             },
           },
           {
@@ -1215,6 +1269,7 @@ export function investigationGuideCompleteCard(args: {
               action: 'set_risk_verdict',
               verdict: 'no_risk',
               incidentId: args.incidentId || '',
+              ...route,
             },
           },
           {
@@ -1228,6 +1283,7 @@ export function investigationGuideCompleteCard(args: {
               action: 'set_risk_verdict',
               verdict: 'unclear',
               incidentId: args.incidentId || '',
+              ...route,
             },
           },
         ],
@@ -1245,6 +1301,7 @@ export function investigationGuideCompleteCard(args: {
             value: {
               action: 'end_investigation',
               incidentId: args.incidentId || '',
+              ...route,
             },
           },
         ],
@@ -1260,6 +1317,8 @@ export function investigationReportDraftCard(args: {
   body: string
   incidentId?: string
   riskVerdict?: RiskVerdict
+  chatId?: string
+  chatType?: string
 }): Record<string, unknown> {
   const hans = args.lang === 'zh-Hans'
   const zh = isZh(args.lang)
@@ -1321,6 +1380,7 @@ export function investigationReportDraftCard(args: {
             value: {
               action: 'archive',
               incidentId: args.incidentId || '',
+              ...invButtonRoute(args),
             },
           },
         ],
@@ -1335,10 +1395,13 @@ export function riskVerdictPromptCard(args: {
   incidentId: string
   title?: string
   thenArchive?: boolean
+  chatId?: string
+  chatType?: string
 }): Record<string, unknown> {
   const hans = args.lang === 'zh-Hans'
   const zh = isZh(args.lang)
   const then = args.thenArchive ? 'archive' : ''
+  const route = invButtonRoute(args)
   const body = hans
     ? [
         '⚖️ **归档前请裁定：有风险 或 无风险**',
@@ -1394,6 +1457,7 @@ export function riskVerdictPromptCard(args: {
               verdict: 'at_risk',
               incidentId: args.incidentId,
               then,
+              ...route,
             },
           },
           {
@@ -1408,6 +1472,7 @@ export function riskVerdictPromptCard(args: {
               verdict: 'no_risk',
               incidentId: args.incidentId,
               then,
+              ...route,
             },
           },
         ],

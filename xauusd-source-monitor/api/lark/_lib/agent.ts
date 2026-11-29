@@ -151,6 +151,7 @@ import {
   clearSessionDurable,
   ensureSessionInteractions,
   findRecentGatherSession,
+  findRecentInvestigateSession,
   getIncidentDurable,
   getSessionDurable,
   listIncidentsDurable,
@@ -1118,7 +1119,7 @@ async function reviseReportDraft(args: {
     return replyProceedInvestigationReport({
       session,
       lang,
-      chatId: args.chatId,
+      chatId: chatId || args.chatId,
       openId: args.openId,
       messageId: args.messageId,
     })
@@ -1451,6 +1452,8 @@ function guideStepReply(args: {
   knowledge: string[]
   riskVerdict?: IncidentRecord['riskVerdict']
   showAddAlertHint?: boolean
+  chatId?: string
+  chatType?: string
 }): BotReply {
   const steps = args.session.pathSteps || []
   const idx = args.session.pathStepIndex ?? firstPendingGuideIndex(steps)
@@ -1493,6 +1496,8 @@ function guideStepReply(args: {
           : args.lang === 'zh-Hant'
             ? `綜合已收集告警／步驟證據與嚴重度 **${args.severity}**`
             : `From collected alerts / step evidence and severity **${args.severity}**`,
+      chatId: args.chatId,
+      chatType: args.chatType,
     })
     if (args.includeOverview) {
       return { card: overview, followUpCards: [complete] }
@@ -1514,6 +1519,8 @@ function guideStepReply(args: {
     incidentId: args.incidentId,
     escalateRoles,
     decisionBranches: decisionBranchesForStep(args.session, step.skillId),
+    chatId: args.chatId,
+    chatType: args.chatType,
   })
   if (args.includeOverview) {
     return { card: overview, followUpCards: [stepCard] }
@@ -1640,6 +1647,8 @@ async function ingestSupplementEvidence(args: {
       incidentId: session.lastReportId,
       escalateRoles: escalateRolesForStep(step, skillAction),
       decisionBranches: decisionBranchesForStep(session, step.skillId),
+      chatId: args.msg.chatId,
+      chatType: args.msg.chatType,
     }),
   }
 }
@@ -1761,9 +1770,14 @@ async function ingestEscalateeFeedback(args: {
       ),
     }
   }
+  const opSessionUser =
+    pending.operatorSessionUser || pending.operatorOpenId
+  const opChatType =
+    pending.operatorChatType ||
+    (opSessionUser === '__group__' ? 'group' : 'p2p')
   const opSession = await getSessionDurable(
     pending.operatorChatId,
-    pending.operatorOpenId,
+    opSessionUser,
   )
   const lang = opSession.preferredLang || pending.lang || 'zh-Hans'
   let escalateeName = ''
@@ -1783,8 +1797,8 @@ async function ingestEscalateeFeedback(args: {
   const fakeMsg: IncomingMessage = {
     messageId: args.messageId,
     chatId: pending.operatorChatId,
-    chatType: 'p2p',
-    openId: pending.operatorOpenId,
+    chatType: opChatType,
+    openId: opSessionUser === '__group__' ? pending.operatorOpenId : opSessionUser,
     messageType: 'text',
     text: labeled,
     mentionedBot: true,
@@ -1795,15 +1809,15 @@ async function ingestEscalateeFeedback(args: {
       opSession.pathSteps?.findIndex((s) => s.id === pending.stepId) ??
       opSession.pathStepIndex
     opSession.stepAwaiting = 'escalate_feedback'
-    await saveSessionDurable(pending.operatorChatId, pending.operatorOpenId, opSession)
+    await saveSessionDurable(pending.operatorChatId, opSessionUser, opSession)
     const advanced = await advanceGuideAfterUserInput({
-      msg: fakeMsg,
+      msg: { ...fakeMsg, openId: opSessionUser },
       lang,
       session: opSession,
       text: labeled,
       kind: 'escalate_feedback',
     })
-    // Notify operator that feedback arrived.
+    // Notify operator: receipt + next-step card (was previously dropped via void advanced).
     try {
       const { sendCardToOpenId, sendCardToChat } = await import('./client.js')
       const note = simpleCard(
@@ -1815,12 +1829,18 @@ async function ingestEscalateeFeedback(args: {
         labeled.slice(0, 1800),
         'green',
       )
-      if (pending.operatorChatId.startsWith('oc_')) {
-        await sendCardToChat(pending.operatorChatId, note)
-      } else if (pending.operatorOpenId.startsWith('ou_')) {
-        await sendCardToOpenId(pending.operatorOpenId, note)
+      const deliver = async (card: Record<string, unknown>) => {
+        if (pending.operatorOpenId.startsWith('ou_')) {
+          await sendCardToOpenId(pending.operatorOpenId, card)
+        } else if (pending.operatorChatId.startsWith('oc_')) {
+          await sendCardToChat(pending.operatorChatId, card)
+        }
       }
-      void advanced
+      await deliver(note)
+      if (advanced.card) await deliver(advanced.card)
+      for (const c of advanced.followUpCards || []) {
+        await deliver(c)
+      }
     } catch {
       /* best-effort */
     }
@@ -1831,7 +1851,7 @@ async function ingestEscalateeFeedback(args: {
       text: labeled,
       messageId: args.messageId,
     })
-    await saveSessionDurable(pending.operatorChatId, pending.operatorOpenId, opSession)
+    await saveSessionDurable(pending.operatorChatId, opSessionUser, opSession)
     await clearEscalationPending(args.escalateeOpenId)
   }
 
@@ -2152,6 +2172,8 @@ async function runInvestigation(args: {
       skills: skillLabels,
       knowledge: kb.map((k) => k.title),
       riskVerdict: rec.riskVerdict,
+      chatId: args.msg.chatId,
+      chatType: args.msg.chatType,
     })
     return {
       card: simpleCard(qTitle, (summary + bodyExtra).trim(), 'blue'),
@@ -2175,6 +2197,8 @@ async function runInvestigation(args: {
     knowledge: kb.map((k) => k.title),
     riskVerdict: rec.riskVerdict,
     showAddAlertHint,
+    chatId: args.msg.chatId,
+    chatType: args.msg.chatType,
   })
 }
 
@@ -2235,6 +2259,36 @@ async function handleCardActionCore(args: {
     langFromValue === 'zh-Hans' || langFromValue === 'zh-Hant' || langFromValue === 'en'
       ? (langFromValue as Lang)
       : session.preferredLang || 'zh-Hans'
+
+  // Guide / end / verdict cards: recover investigate session when chatId was lost
+  // (Yan-only redirect, empty open_chat_id, group __group__ vs p2p miss).
+  const invActions = new Set([
+    'guide_step_done',
+    'guide_step_skip',
+    'guide_step_supplement',
+    'guide_step_escalate',
+    'guide_step_cancel_await',
+    'end_investigation',
+    'end_and_report',
+    'end_without_report',
+    'generate_report',
+    'set_risk_verdict',
+    'archive',
+    'step_done',
+  ])
+  const invLive =
+    session.mode === 'investigate' ||
+    session.mode === 'report_draft' ||
+    (Array.isArray(session.pathSteps) && session.pathSteps.length > 0)
+  if (invActions.has(action) && !invLive && args.openId.startsWith('ou_')) {
+    const found = await findRecentInvestigateSession(args.openId)
+    if (found) {
+      chatId = found.chatId
+      sessionUser = found.sessionUser
+      session = found.state
+      if (!langFromValue) lang = session.preferredLang || lang
+    }
+  }
 
   if (action === 'weekly_opt_accept') {
     const weekKey =
@@ -2551,16 +2605,16 @@ async function handleCardActionCore(args: {
     })
     if (thenArchive) {
       await upsertIncidentDurable(inc)
-      await saveSessionDurable(args.chatId, sessionUser, session)
+      await saveSessionDurable(chatId || args.chatId, sessionUser, session)
       return archiveIncidentAndShowReview({
         lang,
-        chatId: args.chatId,
+        chatId: chatId || args.chatId,
         openId: sessionUser,
         incidentId: id,
       })
     }
     await upsertIncidentDurable(inc)
-    await saveSessionDurable(args.chatId, sessionUser, session)
+    await saveSessionDurable(chatId || args.chatId, sessionUser, session)
     if (session.mode === 'report_draft' && session.lastReportMarkdown) {
       const title =
         lang === 'zh-Hans'
@@ -2590,7 +2644,7 @@ async function handleCardActionCore(args: {
         openId: args.openId,
         reason: 'archive_without_id',
       })
-      await clearSessionDurable(args.chatId, sessionUser)
+      await clearSessionDurable(chatId || args.chatId, sessionUser)
       return {
         card: simpleCard(
           lang === 'zh-Hans' ? '已结束' : lang === 'zh-Hant' ? '已結束' : 'Closed',
@@ -2605,7 +2659,7 @@ async function handleCardActionCore(args: {
     }
     return archiveIncidentAndShowReview({
       lang,
-      chatId: args.chatId,
+      chatId: chatId || args.chatId,
       openId: sessionUser,
       incidentId: id,
     })
@@ -2618,12 +2672,14 @@ async function handleCardActionCore(args: {
       text: 'end_investigation',
       messageId: args.messageId,
     })
-    await saveSessionDurable(args.chatId, sessionUser, session)
+    await saveSessionDurable(chatId || args.chatId, sessionUser, session)
     return {
       card: investigationEndAskReportCard({
         lang,
         incidentId: incidentId || session.lastReportId || '',
         stepId: String(args.value.stepId || ''),
+        chatId: chatId || args.chatId,
+        chatType,
       }),
     }
   }
@@ -2660,7 +2716,7 @@ async function handleCardActionCore(args: {
     session.escalation = undefined
     session.lastReportId = undefined
     session.lastReportMarkdown = undefined
-    await saveSessionDurable(args.chatId, sessionUser, session)
+    await saveSessionDurable(chatId || args.chatId, sessionUser, session)
     const title =
       lang === 'zh-Hans'
         ? '排查已结束'
@@ -2720,7 +2776,7 @@ async function handleCardActionCore(args: {
       text: `guide_step_done:${step.id}`,
       messageId: args.messageId,
     })
-    await saveSessionDurable(args.chatId, sessionUser, session)
+    await saveSessionDurable(chatId || args.chatId, sessionUser, session)
     const doneFact =
       lang === 'zh-Hans'
         ? `值班人员已完成步骤：${step.label}`
@@ -2765,8 +2821,8 @@ async function handleCardActionCore(args: {
       text: `guide_step_cancel_await:${step.id}`,
       messageId: args.messageId,
     })
-    await clearEscalationsForOperator(args.chatId, sessionUser)
-    await saveSessionDurable(args.chatId, sessionUser, session)
+    await clearEscalationsForOperator(chatId || args.chatId, sessionUser)
+    await saveSessionDurable(chatId || args.chatId, sessionUser, session)
     const skillAction =
       session.lastHits.find((h) => h.id === step.skillId)?.action ||
       loadSkills().find((s) => s.id === step.skillId)?.action ||
@@ -2780,6 +2836,8 @@ async function handleCardActionCore(args: {
         incidentId: incidentId || session.lastReportId || '',
         escalateRoles: escalateRolesForStep(step, skillAction),
         decisionBranches: decisionBranchesForStep(session, step.skillId),
+        chatId: chatId || args.chatId,
+        chatType,
       }),
     }
   }
@@ -2812,7 +2870,7 @@ async function handleCardActionCore(args: {
       text: `guide_step_supplement:${step.id}`,
       messageId: args.messageId,
     })
-    await saveSessionDurable(args.chatId, sessionUser, session)
+    await saveSessionDurable(chatId || args.chatId, sessionUser, session)
     return {
       card: investigationSupplementPromptCard({
         lang,
@@ -2852,7 +2910,7 @@ async function handleCardActionCore(args: {
         text: `guide_step_skip_required:${step.id}`,
         messageId: args.messageId,
       })
-      await saveSessionDurable(args.chatId, sessionUser, session)
+      await saveSessionDurable(chatId || args.chatId, sessionUser, session)
       return {
         card: investigationRequiredSkipPromptCard({
           lang,
@@ -2860,6 +2918,8 @@ async function handleCardActionCore(args: {
           stepIndex: idx,
           totalSteps: steps.length,
           incidentId: incidentId || session.lastReportId || '',
+          chatId: chatId || args.chatId,
+          chatType,
         }),
       }
     }
@@ -2875,7 +2935,7 @@ async function handleCardActionCore(args: {
       text: `guide_step_skip_optional:${step.id}`,
       messageId: args.messageId,
     })
-    await saveSessionDurable(args.chatId, sessionUser, session)
+    await saveSessionDurable(chatId || args.chatId, sessionUser, session)
     const skipFact =
       lang === 'zh-Hans'
         ? `值班人员跳过可选步骤：${step.label}`
@@ -2955,8 +3015,10 @@ async function handleCardActionCore(args: {
       try {
         await sendCardToOpenId(oid, briefing)
         await rememberEscalationPending(oid, {
-          operatorChatId: args.chatId,
+          operatorChatId: chatId || args.chatId,
           operatorOpenId: args.openId,
+          operatorSessionUser: sessionUser,
+          operatorChatType: chatType,
           incidentId: caseId || undefined,
           stepId: step.id,
           stepLabel: step.label,
@@ -2978,8 +3040,10 @@ async function handleCardActionCore(args: {
       try {
         await sendCardToOpenId(resolved.openIds[0], briefing)
         await rememberEscalationPending(resolved.openIds[0], {
-          operatorChatId: args.chatId,
+          operatorChatId: chatId || args.chatId,
           operatorOpenId: args.openId,
+          operatorSessionUser: sessionUser,
+          operatorChatType: chatType,
           incidentId: caseId || undefined,
           stepId: step.id,
           stepLabel: step.label,
@@ -3014,7 +3078,7 @@ async function handleCardActionCore(args: {
       text: `guide_step_escalate:${step.id}→${rolesFinal.join('/')};notified=${notified}`,
       messageId: args.messageId,
     })
-    await saveSessionDurable(args.chatId, sessionUser, session)
+    await saveSessionDurable(chatId || args.chatId, sessionUser, session)
     return {
       card: investigationEscalatedWaitingCard({
         lang,
@@ -3024,6 +3088,8 @@ async function handleCardActionCore(args: {
         roles: rolesFinal,
         notifiedCount: notified,
         incidentId: caseId || undefined,
+        chatId: chatId || args.chatId,
+        chatType,
       }),
     }
   }

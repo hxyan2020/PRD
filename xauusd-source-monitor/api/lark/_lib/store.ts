@@ -195,6 +195,38 @@ export async function findRecentGatherSession(openId: string): Promise<{
   return best
 }
 
+/**
+ * Recover an in-flight investigation when a card callback loses chatId
+ * (e.g. Yan-only redirect: group session under __group__, tap arrives as p2p).
+ */
+export async function findRecentInvestigateSession(openId: string): Promise<{
+  chatId: string
+  sessionUser: string
+  state: InvestigationState
+} | null> {
+  await ensureSessionsDurable()
+  hydrate()
+  const candidates = [openId, '__group__'].filter(Boolean)
+  let best: { chatId: string; sessionUser: string; state: InvestigationState } | null = null
+  for (const [key, state] of Object.entries(memSessions)) {
+    if (!state) continue
+    const live =
+      state.mode === 'investigate' ||
+      state.mode === 'report_draft' ||
+      (Array.isArray(state.pathSteps) && state.pathSteps.length > 0)
+    if (!live) continue
+    const idx = key.lastIndexOf(':')
+    if (idx <= 0) continue
+    const chatId = key.slice(0, idx)
+    const sessionUser = key.slice(idx + 1)
+    if (!candidates.includes(sessionUser)) continue
+    if (!best || (state.updatedAt || 0) >= (best.state.updatedAt || 0)) {
+      best = { chatId, sessionUser, state }
+    }
+  }
+  return best
+}
+
 /** Ensure older persisted sessions have an interactions array. */
 export function ensureSessionInteractions(state: InvestigationState): InvestigationState {
   if (!Array.isArray(state.interactions)) state.interactions = []
