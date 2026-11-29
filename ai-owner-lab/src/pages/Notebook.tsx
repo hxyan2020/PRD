@@ -1065,9 +1065,6 @@ export function Notebook() {
                     <button type="button" className="btn primary" onClick={() => openNoteFullScreen(entry)}>
                       {t('openNoteFull')}
                     </button>
-                    <button type="button" className="btn ghost" onClick={() => unarchiveNote(entry.id)}>
-                      {t('unarchiveNote')}
-                    </button>
                     <button type="button" className="btn ghost" onClick={() => moveToDustbin(entry.id)}>
                       {t('moveToDustbin')}
                     </button>
@@ -1482,25 +1479,6 @@ export function Notebook() {
                         onClick={() => openNoteFullScreen(entry)}
                       >
                         {t('openNoteFull')}
-                      </button>
-                      <button
-                        type="button"
-                        className="btn ghost"
-                        onClick={() => void copyOpenedNoteContent(entry)}
-                      >
-                        {copyNoteId === entry.id && copyNoteStatus === 'ok'
-                          ? t('copyNoteContentDone')
-                          : t('copyNoteContent')}
-                      </button>
-                      <button type="button" className="btn ghost" onClick={() => startEdit(entry)}>
-                        {t('edit')}
-                      </button>
-                      <button
-                        type="button"
-                        className="btn ghost"
-                        onClick={() => archiveNote(entry.id)}
-                      >
-                        {t('archiveNote')}
                       </button>
                       <button
                         type="button"
