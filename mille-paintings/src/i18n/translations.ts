@@ -381,6 +381,9 @@ const zhTW = pack({
   collect: '收藏',
   collected: '已收藏',
   fullscreen: '全螢幕欣賞',
+  statsViewedHint: '你在 Mille 開啟並閱讀過的畫作數量。',
+  statsCollectedHint: '你儲存到個人收藏中的畫作數量。',
+  statsOpenCollection: '打開我的收藏',
   prefsTitle: '你的品味',
   prefsWorldNote:
     '偏好涵蓋世界各地文明——非洲、美洲與加勒比、亞洲、大洋洲、中東與歐洲——並非僅限西方經典。',
