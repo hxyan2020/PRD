@@ -3993,11 +3993,11 @@ async function handleMessageCore(msg: IncomingMessage): Promise<BotReply | null>
   }
 
   if (intent === 'oscillation') {
-    const { evaluateOscillation, buildOscillationStatusCard } = await import(
-      './oscillationAlert.js'
-    )
+    const { evaluateOscillation, buildOscillationStatusCard, localizeOscillationNews } =
+      await import('./oscillationAlert.js')
     const snap = await evaluateOscillation({ demo: false })
-    return { card: buildOscillationStatusCard(snap, lang) }
+    const localized = await localizeOscillationNews(snap, lang)
+    return { card: buildOscillationStatusCard(localized, lang) }
   }
 
   if (intent === 'daily_market') {
