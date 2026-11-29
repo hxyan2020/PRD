@@ -1,6 +1,9 @@
-/** Founding-team university affiliations shown on About. Logos hosted locally from Wikimedia Commons. */
+/** Founding-team university affiliations + simulated member profiles for About. */
+
+export type AffiliationId = "harvard" | "imperial" | "smu";
+
 export type Affiliation = {
-  id: string;
+  id: AffiliationId;
   name: string;
   shortName: string;
   location: string;
@@ -8,6 +11,16 @@ export type Affiliation = {
   logoSrc: string;
   logoWidth: number;
   logoHeight: number;
+};
+
+export type TeamMember = {
+  id: string;
+  affiliationId: AffiliationId;
+  name: string;
+  initials: string;
+  role: string;
+  focus: string;
+  avatarSrc: string;
 };
 
 export const FOUNDING_AFFILIATIONS: Affiliation[] = [
@@ -42,3 +55,107 @@ export const FOUNDING_AFFILIATIONS: Affiliation[] = [
     logoHeight: 547,
   },
 ];
+
+/**
+ * Simulated founding-team profiles (fictional). Used only for About page storytelling —
+ * not real people and not institutional spokespeople.
+ */
+export const SIMULATED_TEAM: TeamMember[] = [
+  // Harvard
+  {
+    id: "hv-mira",
+    affiliationId: "harvard",
+    name: "Mira Chen",
+    initials: "MC",
+    role: "Evidence epistemology",
+    focus:
+      "Designs how claims are summarised, scored, and presented without inventing backing facts.",
+    avatarSrc: "/affiliates/members/mira-chen.svg",
+  },
+  {
+    id: "hv-jordan",
+    affiliationId: "harvard",
+    name: "Jordan Hale",
+    initials: "JH",
+    role: "Catalogue architecture",
+    focus:
+      "Owns deduplication fingerprints, related-evidence graphs, and the multilingual index layout.",
+    avatarSrc: "/affiliates/members/jordan-hale.svg",
+  },
+  {
+    id: "hv-aisha",
+    affiliationId: "harvard",
+    name: "Aisha Rahman",
+    initials: "AR",
+    role: "Credibility metrics",
+    focus:
+      "Builds expandable rating rationales tied to live catalogue facts and original source URLs.",
+    avatarSrc: "/affiliates/members/aisha-rahman.svg",
+  },
+  // Imperial College London
+  {
+    id: "ic-elias",
+    affiliationId: "imperial",
+    name: "Elias Crowe",
+    initials: "EC",
+    role: "Hypothesis literature",
+    focus:
+      "Tracks simulation-hypothesis discourse across encyclopedias and academic-adjacent feeds.",
+    avatarSrc: "/affiliates/members/elias-crowe.svg",
+  },
+  {
+    id: "ic-priya",
+    affiliationId: "imperial",
+    name: "Priya Natarajan",
+    initials: "PN",
+    role: "Signal processing",
+    focus:
+      "Tunes scan pipelines that merge retellings of the same claim and keep unique evidence counting.",
+    avatarSrc: "/affiliates/members/priya-natarajan.svg",
+  },
+  {
+    id: "ic-tomoko",
+    affiliationId: "imperial",
+    name: "Tomoko Saito",
+    initials: "TS",
+    role: "Cross-lingual matching",
+    focus:
+      "Aligns foreign-language source text to the reader’s selected UI locale without mixed-language leaks.",
+    avatarSrc: "/affiliates/members/tomoko-saito.svg",
+  },
+  // Singapore Management University
+  {
+    id: "sm-wei",
+    affiliationId: "smu",
+    name: "Wei Lin Tan",
+    initials: "WT",
+    role: "Worldwide coverage",
+    focus:
+      "Expands forum and social source coverage across major languages and regional discussion hubs.",
+    avatarSrc: "/affiliates/members/wei-lin-tan.svg",
+  },
+  {
+    id: "sm-samuel",
+    affiliationId: "smu",
+    name: "Samuel Ortiz",
+    initials: "SO",
+    role: "Source health",
+    focus:
+      "Monitors feed availability, UTC refresh stamps, and degraded-path recovery for the Sources tab.",
+    avatarSrc: "/affiliates/members/samuel-ortiz.svg",
+  },
+  {
+    id: "sm-naomi",
+    affiliationId: "smu",
+    name: "Naomi Frost",
+    initials: "NF",
+    role: "Reader experience",
+    focus:
+      "Shapes localization, mobile HUD patterns, and the catalogue journey from home to claim detail.",
+    avatarSrc: "/affiliates/members/naomi-frost.svg",
+  },
+];
+
+export function membersFor(affiliationId: AffiliationId): TeamMember[] {
+  return SIMULATED_TEAM.filter((m) => m.affiliationId === affiliationId);
+}

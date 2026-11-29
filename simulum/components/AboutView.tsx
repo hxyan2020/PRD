@@ -1,8 +1,83 @@
 "use client";
 
 import Image from "next/image";
-import { FOUNDING_AFFILIATIONS } from "@/lib/data/affiliations";
+import {
+  FOUNDING_AFFILIATIONS,
+  membersFor,
+  type Affiliation,
+} from "@/lib/data/affiliations";
 import { useI18n } from "@/lib/i18n/context";
+
+function AffiliationBlock({ org }: { org: Affiliation }) {
+  const { t } = useI18n();
+  const members = membersFor(org.id);
+
+  return (
+    <li className="border border-line bg-panel/30">
+      <a
+        href={org.homeUrl}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="flex flex-col items-center gap-3 border-b border-line px-4 py-5 transition hover:bg-panel/50 sm:flex-row sm:items-center sm:gap-5 sm:px-5"
+      >
+        <div className="flex h-16 w-full max-w-[11rem] shrink-0 items-center justify-center rounded-sm bg-[#f7f5f0] px-3 py-2 sm:h-14 sm:w-40">
+          <Image
+            src={org.logoSrc}
+            alt={`${org.name} logo`}
+            width={org.logoWidth}
+            height={org.logoHeight}
+            className={
+              org.id === "smu"
+                ? "h-12 w-auto object-contain"
+                : "h-8 w-auto max-w-full object-contain"
+            }
+            unoptimized={org.logoSrc.endsWith(".svg")}
+          />
+        </div>
+        <div className="min-w-0 text-center sm:text-left">
+          <p className="font-display text-lg font-semibold text-ink">{org.name}</p>
+          <p className="mt-0.5 font-mono text-[10px] uppercase tracking-[0.16em] text-mist">
+            {org.shortName} · {org.location}
+          </p>
+        </div>
+      </a>
+
+      <ul className="grid gap-0 sm:grid-cols-3">
+        {members.map((member, index) => (
+          <li
+            key={member.id}
+            className={`flex gap-3 px-4 py-4 sm:px-5 ${
+              index < members.length - 1 ? "border-b border-line sm:border-b-0 sm:border-r" : ""
+            }`}
+          >
+            <Image
+              src={member.avatarSrc}
+              alt=""
+              width={56}
+              height={56}
+              className="h-14 w-14 shrink-0 border border-line object-cover"
+              unoptimized
+            />
+            <div className="min-w-0">
+              <p className="font-display text-base font-medium text-ink">
+                {member.name}
+              </p>
+              <p className="mt-0.5 font-mono text-[10px] uppercase tracking-[0.14em] text-signal">
+                {member.role}
+              </p>
+              <p className="mt-1.5 text-xs leading-relaxed text-ink-soft">
+                {member.focus}
+              </p>
+              <p className="mt-2 font-mono text-[9px] uppercase tracking-[0.18em] text-mist">
+                {t("about.simulatedBadge")}
+              </p>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </li>
+  );
+}
 
 export function AboutView() {
   const { t } = useI18n();
@@ -23,40 +98,16 @@ export function AboutView() {
           {t("about.foundingBlurb")}
         </p>
 
-        <ul className="mt-8 grid gap-5 sm:grid-cols-3 sm:gap-6">
+        <div className="mt-8">
+          <p className="hud-label">{t("about.team")}</p>
+          <p className="mt-3 max-w-2xl text-sm leading-relaxed text-ink-soft sm:text-base">
+            {t("about.teamBlurb")}
+          </p>
+        </div>
+
+        <ul className="mt-8 space-y-6">
           {FOUNDING_AFFILIATIONS.map((org) => (
-            <li key={org.id}>
-              <a
-                href={org.homeUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="group flex h-full flex-col items-center gap-4 rounded-sm border border-line bg-panel/40 px-4 py-6 transition hover:border-signal/40 hover:bg-panel/70"
-              >
-                <div className="flex h-24 w-full items-center justify-center rounded-sm bg-[#f7f5f0] px-4 py-3">
-                  <Image
-                    src={org.logoSrc}
-                    alt={`${org.name} logo`}
-                    width={org.logoWidth}
-                    height={org.logoHeight}
-                    className={
-                      org.id === "smu"
-                        ? "h-20 w-auto object-contain"
-                        : "h-10 w-auto max-w-full object-contain sm:h-12"
-                    }
-                    unoptimized={org.logoSrc.endsWith(".svg")}
-                  />
-                </div>
-                <div className="text-center">
-                  <p className="font-display text-base font-semibold text-ink group-hover:text-signal">
-                    {org.name}
-                  </p>
-                  <p className="mt-1 font-mono text-[10px] uppercase tracking-[0.16em] text-mist">
-                    {org.shortName}
-                  </p>
-                  <p className="mt-2 text-xs text-ink-soft">{org.location}</p>
-                </div>
-              </a>
-            </li>
+            <AffiliationBlock key={org.id} org={org} />
           ))}
         </ul>
 
