@@ -1676,6 +1676,11 @@ option {
   line-height: 1.55;
 }
 
+.anecdote-text.is-translating,
+.why.is-translating {
+  opacity: 0.72;
+}
+
 .anecdote-kicker {
   margin: 0 0 10px;
   font-size: 12px;
