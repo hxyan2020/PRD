@@ -44,6 +44,10 @@ const nextConfig: NextConfig = {
       { source: "/scanlog", destination: "/scan-log", permanent: false },
       { source: "/catalogue", destination: "/evidence", permanent: false },
       { source: "/catalog", destination: "/evidence", permanent: false },
+      { source: "/about-us", destination: "/about", permanent: false },
+      { source: "/terms-of-use", destination: "/terms", permanent: false },
+      { source: "/tos", destination: "/terms", permanent: false },
+      { source: "/legal", destination: "/terms", permanent: false },
       ...LOCALE_PREFIXES.flatMap((code) => [
         { source: `/${code}`, destination: "/", permanent: false },
         {
