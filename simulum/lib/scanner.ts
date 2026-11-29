@@ -2,6 +2,7 @@ import { SEED_EVIDENCE } from "@/lib/data/seed-evidence";
 import { ingestCandidates } from "@/lib/catalogue";
 import { countUniqueEvidence, getCatalogueStats, sql } from "@/lib/db";
 import { fetchWikipediaHdImage } from "@/lib/images";
+import { refreshAllSourceHealth } from "@/lib/source-health";
 import type { EvidenceCandidate, ScanResult } from "@/lib/types";
 
 async function enrichSeedWithImages(
@@ -40,32 +41,51 @@ export const DAILY_SCAN_LABEL = `daily ${DAILY_SCAN_LOCAL_TIME} ${DAILY_SCAN_TIM
 const WIKI_HOSTS = new Set([
   "en.wikipedia.org",
   "zh.wikipedia.org",
-  "fr.wikipedia.org",
+  "hi.wikipedia.org",
   "es.wikipedia.org",
-  "de.wikipedia.org",
-  "ru.wikipedia.org",
-  "ja.wikipedia.org",
-  "pt.wikipedia.org",
+  "fr.wikipedia.org",
   "ar.wikipedia.org",
+  "bn.wikipedia.org",
+  "pt.wikipedia.org",
+  "ru.wikipedia.org",
+  "id.wikipedia.org",
+  "de.wikipedia.org",
+  "ja.wikipedia.org",
+  "tr.wikipedia.org",
+  "vi.wikipedia.org",
   "ko.wikipedia.org",
   "it.wikipedia.org",
-  "hi.wikipedia.org",
+  "th.wikipedia.org",
+  "pl.wikipedia.org",
+  "nl.wikipedia.org",
+  "uk.wikipedia.org",
 ]);
 
+const PHIL = ["philosophy-metaphysics", "public-discourse"] as const;
+const COMP = ["computation-information", "physics-cosmology"] as const;
+
 const SEARCH_QUERIES: Array<{ lang: string; query: string; categories: string[] }> = [
-  { lang: "en", query: "simulation hypothesis universe", categories: ["philosophy-metaphysics", "public-discourse"] },
-  { lang: "en", query: "digital physics simulated reality", categories: ["computation-information", "physics-cosmology"] },
-  { lang: "zh", query: "模拟宇宙 假设", categories: ["philosophy-metaphysics", "public-discourse"] },
-  { lang: "fr", query: "hypothèse de la simulation", categories: ["philosophy-metaphysics", "public-discourse"] },
-  { lang: "es", query: "hipótesis de simulación", categories: ["philosophy-metaphysics", "public-discourse"] },
-  { lang: "de", query: "Simulationstheorie Universum", categories: ["philosophy-metaphysics", "public-discourse"] },
-  { lang: "ru", query: "гипотеза симуляции", categories: ["philosophy-metaphysics", "public-discourse"] },
-  { lang: "ja", query: "シミュレーション仮説", categories: ["philosophy-metaphysics", "public-discourse"] },
-  { lang: "pt", query: "hipótese da simulação", categories: ["philosophy-metaphysics", "public-discourse"] },
-  { lang: "ar", query: "فرضية المحاكاة", categories: ["philosophy-metaphysics", "public-discourse"] },
-  { lang: "ko", query: "시뮬레이션 가설", categories: ["philosophy-metaphysics", "public-discourse"] },
-  { lang: "it", query: "ipotesi della simulazione", categories: ["philosophy-metaphysics", "public-discourse"] },
-  { lang: "hi", query: "सिमुलेशन परिकल्पना", categories: ["philosophy-metaphysics", "public-discourse"] },
+  { lang: "en", query: "simulation hypothesis universe", categories: [...PHIL] },
+  { lang: "en", query: "digital physics simulated reality", categories: [...COMP] },
+  { lang: "zh", query: "模拟宇宙 假设", categories: [...PHIL] },
+  { lang: "hi", query: "सिमुलेशन परिकल्पना", categories: [...PHIL] },
+  { lang: "es", query: "hipótesis de simulación", categories: [...PHIL] },
+  { lang: "fr", query: "hypothèse de la simulation", categories: [...PHIL] },
+  { lang: "ar", query: "فرضية المحاكاة", categories: [...PHIL] },
+  { lang: "bn", query: "সিমুলেশন অনুমান", categories: [...PHIL] },
+  { lang: "pt", query: "hipótese da simulação", categories: [...PHIL] },
+  { lang: "ru", query: "гипотеза симуляции", categories: [...PHIL] },
+  { lang: "id", query: "hipotesis simulasi alam semesta", categories: [...PHIL] },
+  { lang: "de", query: "Simulationstheorie Universum", categories: [...PHIL] },
+  { lang: "ja", query: "シミュレーション仮説", categories: [...PHIL] },
+  { lang: "tr", query: "simülasyon hipotezi", categories: [...PHIL] },
+  { lang: "vi", query: "giả thuyết mô phỏng", categories: [...PHIL] },
+  { lang: "ko", query: "시뮬레이션 가설", categories: [...PHIL] },
+  { lang: "it", query: "ipotesi della simulazione", categories: [...PHIL] },
+  { lang: "th", query: "สมมติฐานจำลองจักรวาล", categories: [...PHIL] },
+  { lang: "pl", query: "hipoteza symulacji", categories: [...PHIL] },
+  { lang: "nl", query: "simulatiehypothese", categories: [...PHIL] },
+  { lang: "uk", query: "гіпотеза симуляції", categories: [...PHIL] },
 ];
 
 type WikiSearchItem = {
@@ -156,7 +176,174 @@ async function wikiItemToCandidate(
   };
 }
 
-/** Live multilingual Wikipedia scan (host allowlisted). Falls back silently on network errors. */
+async function fetchJson<T>(url: string, timeoutMs = 8000): Promise<T | null> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(url, {
+      signal: controller.signal,
+      headers: {
+        Accept: "application/json",
+        "User-Agent": "SimulumCatalogue/0.3 (+https://simulum.vercel.app)",
+      },
+      cache: "no-store",
+    });
+    if (!res.ok) return null;
+    return (await res.json()) as T;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** Public forum / social APIs that do not require keys. */
+async function fetchSocialCandidates(): Promise<{
+  candidates: EvidenceCandidate[];
+  sourcesScanned: number;
+}> {
+  const out: EvidenceCandidate[] = [];
+  const seen = new Set<string>();
+  let sourcesScanned = 0;
+
+  const push = (candidate: EvidenceCandidate | null) => {
+    if (!candidate) return;
+    if (seen.has(candidate.source.url)) return;
+    seen.add(candidate.source.url);
+    out.push(candidate);
+  };
+
+  // Hacker News (Algolia)
+  sourcesScanned += 1;
+  const hn = await fetchJson<{
+    hits?: Array<{ objectID?: string; title?: string; url?: string; story_text?: string }>;
+  }>(
+    "https://hn.algolia.com/api/v1/search?query=simulation%20hypothesis&tags=story&hitsPerPage=5",
+  );
+  for (const hit of hn?.hits ?? []) {
+    const title = (hit.title || "").trim();
+    if (!title || !RELEVANCE.test(title)) continue;
+    const url =
+      hit.url ||
+      (hit.objectID ? `https://news.ycombinator.com/item?id=${hit.objectID}` : "");
+    if (!url) continue;
+    push({
+      title,
+      summary: hit.story_text?.slice(0, 280) || `Hacker News discussion: ${title}`,
+      language: "en",
+      categorySlugs: ["public-discourse", "philosophy-metaphysics"],
+      source: {
+        url,
+        title,
+        snippet: hit.story_text?.slice(0, 280) || title,
+        language: "en",
+        publisher: "Hacker News",
+      },
+    });
+  }
+
+  // Philosophy Stack Exchange
+  sourcesScanned += 1;
+  const se = await fetchJson<{
+    items?: Array<{ link?: string; title?: string; body?: string }>;
+  }>(
+    "https://api.stackexchange.com/2.3/search/advanced?order=desc&sort=activity&q=simulation%20hypothesis&site=philosophy&pagesize=5&filter=default",
+  );
+  for (const item of se?.items ?? []) {
+    const title = stripHtml(item.title || "");
+    const url = item.link || "";
+    if (!title || !url || !RELEVANCE.test(title)) continue;
+    push({
+      title,
+      summary: `Philosophy Stack Exchange: ${title}`,
+      language: "en",
+      categorySlugs: ["philosophy-metaphysics", "public-discourse"],
+      source: {
+        url,
+        title,
+        snippet: title,
+        language: "en",
+        publisher: "Philosophy Stack Exchange",
+      },
+    });
+  }
+
+  // Lemmy federated search
+  sourcesScanned += 1;
+  const lemmy = await fetchJson<{
+    posts?: Array<{
+      post?: { name?: string; url?: string; body?: string; ap_id?: string };
+    }>;
+  }>("https://lemmy.world/api/v3/search?q=simulation%20hypothesis&type_=Posts&limit=5");
+  for (const row of lemmy?.posts ?? []) {
+    const post = row.post;
+    const title = (post?.name || "").trim();
+    const url = post?.url || post?.ap_id || "";
+    if (!title || !url || !RELEVANCE.test(`${title} ${post?.body || ""}`)) continue;
+    push({
+      title,
+      summary: (post?.body || title).slice(0, 280),
+      language: "en",
+      categorySlugs: ["public-discourse"],
+      source: {
+        url,
+        title,
+        snippet: (post?.body || title).slice(0, 280),
+        language: "en",
+        publisher: "Lemmy",
+      },
+    });
+  }
+
+  // arXiv preprints
+  sourcesScanned += 1;
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 8000);
+    const res = await fetch(
+      "https://export.arxiv.org/api/query?search_query=all:%22simulation+hypothesis%22+OR+all:%22simulated+reality%22&start=0&max_results=5",
+      {
+        signal: controller.signal,
+        headers: { "User-Agent": "SimulumCatalogue/0.3" },
+        cache: "no-store",
+      },
+    );
+    clearTimeout(timer);
+    if (res.ok) {
+      const xml = await res.text();
+      const entries = xml.split("<entry>").slice(1);
+      for (const entry of entries) {
+        const title = stripHtml(
+          entry.match(/<title>([\s\S]*?)<\/title>/)?.[1] || "",
+        );
+        const id = entry.match(/<id>([\s\S]*?)<\/id>/)?.[1]?.trim() || "";
+        const summary = stripHtml(
+          entry.match(/<summary>([\s\S]*?)<\/summary>/)?.[1] || "",
+        ).slice(0, 280);
+        if (!title || !id || !RELEVANCE.test(`${title} ${summary}`)) continue;
+        push({
+          title,
+          summary: summary || title,
+          language: "en",
+          categorySlugs: ["philosophy-metaphysics", "physics-cosmology"],
+          source: {
+            url: id,
+            title,
+            snippet: summary,
+            language: "en",
+            publisher: "arXiv",
+          },
+        });
+      }
+    }
+  } catch {
+    // ignore
+  }
+
+  return { candidates: out, sourcesScanned };
+}
+
+/** Live multilingual Wikipedia + social/forum scan. Falls back silently on network errors. */
 export async function fetchWebCandidates(): Promise<{
   candidates: EvidenceCandidate[];
   sourcesScanned: number;
@@ -167,7 +354,7 @@ export async function fetchWebCandidates(): Promise<{
 
   for (const q of SEARCH_QUERIES) {
     const items = await fetchWikiSearch(q.lang, q.query);
-    sourcesScanned += items.length;
+    sourcesScanned += items.length || 1;
     for (const item of items) {
       const candidate = await wikiItemToCandidate(q.lang, item, q.categories);
       if (!candidate) continue;
@@ -175,6 +362,14 @@ export async function fetchWebCandidates(): Promise<{
       seenUrls.add(candidate.source.url);
       out.push(candidate);
     }
+  }
+
+  const social = await fetchSocialCandidates();
+  sourcesScanned += social.sourcesScanned;
+  for (const candidate of social.candidates) {
+    if (seenUrls.has(candidate.source.url)) continue;
+    seenUrls.add(candidate.source.url);
+    out.push(candidate);
   }
 
   return { candidates: out, sourcesScanned };
@@ -230,6 +425,8 @@ export async function runWorldwideScan(options?: {
     const { candidates: web, sourcesScanned } = await fetchWebCandidates();
     const seeds = await enrichSeedWithImages(SEED_EVIDENCE);
     const candidates = [...seeds, ...web];
+    // Refresh source health in parallel with ingest (best-effort).
+    void refreshAllSourceHealth().catch(() => undefined);
     return ingestCandidates(candidates, options?.source ?? "worldwide-web-scan", {
       sourcesScanned: seeds.length + sourcesScanned,
       scheduleLabel: options?.scheduleLabel ?? "",

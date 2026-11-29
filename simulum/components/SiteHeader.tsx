@@ -17,6 +17,7 @@ export function SiteHeader() {
     { href: "/", label: t("nav.home") },
     { href: "/evidence", label: t("nav.evidence") },
     { href: "/categories", label: t("nav.categories") },
+    { href: "/sources", label: t("nav.sources") },
     { href: "/scan-log", label: t("nav.scanLog") },
   ];
 
