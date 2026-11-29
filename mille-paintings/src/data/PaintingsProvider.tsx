@@ -17,6 +17,8 @@ type Ctx = {
   status: 'loading' | 'error' | 'ready'
   message?: string
   paintings: Painting[]
+  /** Search hits not yet added to the personal gallery. */
+  pendingFinds: Painting[]
   coreCount: number
   /** Core catalogue + personal discoveries (deduped). */
   totalCount: number
@@ -27,6 +29,10 @@ type Ctx = {
   trackView: (id: string) => void
   toggleCollect: (id: string) => boolean
   collected: (id: string) => boolean
+  inGallery: (id: string) => boolean
+  findPainting: (id: string) => Painting | undefined
+  setPendingFinds: (items: Painting[]) => void
+  addToGallery: (items: Painting[]) => void
   mergeExtras: (items: Painting[]) => void
 }
 
@@ -38,6 +44,7 @@ export function PaintingsProvider({ children }: { children: ReactNode }) {
   const [message, setMessage] = useState<string>()
   const [core, setCore] = useState<Painting[]>([])
   const [extras, setExtras] = useState<Painting[]>([])
+  const [pendingFinds, setPendingFindsState] = useState<Painting[]>([])
   const [source, setSource] = useState<string>()
   const [stats, setStats] = useState(() => getStats())
 
@@ -101,6 +108,13 @@ export function PaintingsProvider({ children }: { children: ReactNode }) {
     }
   }, [reloadUserLibrary])
 
+  const galleryIds = useMemo(() => {
+    const ids = new Set<string>()
+    for (const p of core) ids.add(p.id)
+    for (const p of extras) ids.add(p.id)
+    return ids
+  }, [core, extras])
+
   const paintings = useMemo(() => {
     const byId = new Map<string, Painting>()
     for (const p of core) byId.set(p.id, { ...p, discovered: false })
@@ -110,10 +124,44 @@ export function PaintingsProvider({ children }: { children: ReactNode }) {
     return [...byId.values()].sort((a, b) => b.sitelinks - a.sitelinks)
   }, [core, extras])
 
+  const mergeExtras = useCallback(
+    (items: Painting[]) => {
+      const tagged = items
+        .map((p) => ({ ...p, discovered: true }))
+        .filter((p) => hasDisplayableImageUrl(p))
+      if (!tagged.length) return
+      const next = addExtraPaintings(tagged)
+        .map((p) => ({ ...p, discovered: true }))
+        .filter((p) => hasDisplayableImageUrl(p))
+      setExtras(next)
+      setStats(getStats())
+      const added = new Set(tagged.map((p) => p.id))
+      setPendingFindsState((prev) => prev.filter((p) => !added.has(p.id)))
+      void persistLibrary()
+    },
+    [persistLibrary],
+  )
+
+  const setPendingFinds = useCallback((items: Painting[]) => {
+    const cleaned = items
+      .map((p) => ({ ...p, discovered: true }))
+      .filter((p) => hasDisplayableImageUrl(p))
+    setPendingFindsState(cleaned)
+  }, [])
+
+  const inGallery = useCallback((id: string) => galleryIds.has(id), [galleryIds])
+
+  const findPainting = useCallback(
+    (id: string) =>
+      paintings.find((p) => p.id === id) || pendingFinds.find((p) => p.id === id),
+    [paintings, pendingFinds],
+  )
+
   const value: Ctx = {
     status,
     message,
     paintings,
+    pendingFinds,
     coreCount: core.length,
     totalCount: paintings.length,
     extraCount: extras.length,
@@ -126,23 +174,23 @@ export function PaintingsProvider({ children }: { children: ReactNode }) {
       void persistLibrary()
     },
     toggleCollect: (id) => {
+      const wasCollected = isCollected(id)
+      // Collecting also admits the work into the personal gallery.
+      if (!wasCollected) {
+        const painting = findPainting(id)
+        if (painting && !galleryIds.has(id)) mergeExtras([painting])
+      }
       toggleCollected(id)
       setStats(getStats())
       void persistLibrary()
       return isCollected(id)
     },
     collected: (id) => isCollected(id),
-    mergeExtras: (items) => {
-      const tagged = items
-        .map((p) => ({ ...p, discovered: true }))
-        .filter((p) => hasDisplayableImageUrl(p))
-      const next = addExtraPaintings(tagged)
-        .map((p) => ({ ...p, discovered: true }))
-        .filter((p) => hasDisplayableImageUrl(p))
-      setExtras(next)
-      setStats(getStats())
-      void persistLibrary()
-    },
+    inGallery,
+    findPainting,
+    setPendingFinds,
+    addToGallery: mergeExtras,
+    mergeExtras,
   }
 
   return <PaintingsContext.Provider value={value}>{children}</PaintingsContext.Provider>
