@@ -2226,6 +2226,14 @@ async function main() {
         clientSrc.includes('/open-apis/interactive/v1/card/update'),
       'delayed update via callback token',
     )
+    record(
+      'lark.yan_only_push_default_on',
+      clientSrc.includes('export function isYanOnlyPushMode') &&
+        clientSrc.includes("process.env.LARK_YAN_ONLY_PUSH ?? '1'") &&
+        clientSrc.includes('yan-only: sendCardToChat → open_id DM') &&
+        clientSrc.includes('yan-only: replyCard → open_id DM'),
+      'LARK_YAN_ONLY_PUSH defaults on; chat/reply redirect to Yan open_id',
+    )
   }
   if (hasKlineBars) {
     const tfCard = await rebuildMarketCardForInterval({
@@ -3183,9 +3191,10 @@ async function main() {
       weeklySrc.includes('sendCardToOpenId') &&
       weeklySrc.includes('DEFAULT_WEEKLY_GROUP_CHAT_ID') &&
       weeklySrc.includes('async function dualPush') &&
+      weeklySrc.includes('isYanOnlyPushMode') &&
       weeklySrc.includes('group + Yan Haixiang') &&
       cronHealthLibSrc.includes('群 + Yan DM'),
-    'Friday weekly cron pushes group + Yan DM',
+    'Friday weekly: group+Yan dual; group skipped under Yan-only',
   )
   record(
     'cron.token_usage_daily_scheduled',
@@ -3230,13 +3239,14 @@ async function main() {
     'oscillation beats on ping/no_trigger/dedupe; tick has ping fallback',
   )
   record(
-    'cron.oscillation_group_only',
+    'cron.oscillation_group_or_yan_only',
     oscHandlerSrc.includes('async function pushToGroup') &&
-      oscHandlerSrc.includes('group only (no Yan DM)') &&
+      oscHandlerSrc.includes('isYanOnlyPushMode') &&
+      oscHandlerSrc.includes('sendCardToOpenId') &&
+      oscHandlerSrc.includes('sendCardToChat') &&
       !oscHandlerSrc.includes('async function dualPush') &&
-      !oscHandlerSrc.includes('sendCardToOpenId') &&
       !oscHandlerSrc.includes('DEFAULT_OSC_DM_CHAT_ID'),
-    '震荡行情 pushes group only — no Yan / Haixiang DM',
+    '震荡行情: group by default; Yan open_id when LARK_YAN_ONLY_PUSH',
   )
   record(
     'cron.oscillation_eval_budget',
@@ -3279,10 +3289,10 @@ async function main() {
       cronHealthSrc.includes("channels.push('chat_id')") &&
       cronHealthSrc.includes('wantDual') &&
       cronHealthSrc.includes('open_id+chat_id') &&
-      cronHealthSrc.includes('!channels.length || wantDual') &&
-      cronHealthSrc.includes('!channels.length') &&
+      cronHealthSrc.includes('isYanOnlyPushMode') &&
+      cronHealthSrc.includes('!isYanOnlyPushMode() && (!channels.length || wantDual)') &&
       cronHealthSrc.includes('私聊'),
-    'health: open_id first; dual open_id+chat_id on force/stale catch-up',
+    'health: open_id first; dual chat skipped under Yan-only; else force/stale dual',
   )
   record(
     'cron.health_offset_schedule',

@@ -60,6 +60,7 @@ If `eventsDelivered` stays `false` after messaging, the Request URL is still wro
 | `LARK_ENCRYPT_KEY` | **Do not use** until decrypt is implemented — keep Encrypt Key off |
 | `DESK_GATEWAY_TOKEN` | Protects desk smoke `/api/lark/incidents` only; unrelated to Lark chat |
 | `LARK_ADMIN_OPEN_ID` | **Required for weekly + token-usage DM / group @mention** — Yan Haixiang’s Feishu `open_id` |
+| `LARK_YAN_ONLY_PUSH` | **Default `1` (test mode)** — all pushes / replies go to Yan’s `open_id` DM only; no group posts. Set `0` to restore group delivery |
 | `LARK_TOKEN_USAGE_CHAT_ID` | Optional Yan DM chat for daily Token report (falls back to `LARK_MARKET_CHAT_ID`) |
 | `LARK_TOKEN_USAGE_START` | Optional override for Token report start (default `18:00` SGT) |
 | `LARK_ADMIN_EMAIL` | Optional fallback to resolve open_id via Contact API |
