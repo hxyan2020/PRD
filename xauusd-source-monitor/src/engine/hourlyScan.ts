@@ -3,7 +3,7 @@
  * Never invents points: empty sections say so explicitly.
  */
 import type { BriefingCitation, SourceHealth } from '../types'
-import { toHans } from '../i18n/zh'
+import { toHans } from '../i18n/zh.js'
 
 export type ReportSectionKind = 'tldr' | 'opportunity' | 'risk'
 
