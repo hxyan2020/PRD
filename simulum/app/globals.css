@@ -213,6 +213,227 @@ body {
   animation: ticker 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+/* —— Home galaxy travel backdrop (shaded; never blocks copy) —— */
+.galaxy-travel {
+  z-index: 0;
+  isolation: isolate;
+}
+
+.galaxy-travel__space {
+  position: absolute;
+  inset: -10%;
+  background:
+    radial-gradient(ellipse 85% 65% at 58% 42%, #142038 0%, #0a1222 38%, #050910 70%, #02040a 100%);
+}
+
+.galaxy-travel__nebula {
+  position: absolute;
+  inset: -25%;
+  opacity: 0.55;
+  filter: blur(34px);
+  mix-blend-mode: screen;
+  animation: galaxy-nebula-drift 42s ease-in-out infinite alternate;
+}
+
+.galaxy-travel__nebula--a {
+  background:
+    radial-gradient(ellipse 46% 32% at 70% 28%, rgba(70, 140, 210, 0.55), transparent 70%),
+    radial-gradient(ellipse 34% 26% at 30% 55%, rgba(92, 225, 195, 0.22), transparent 68%);
+}
+
+.galaxy-travel__nebula--b {
+  opacity: 0.4;
+  animation-duration: 56s;
+  animation-direction: alternate-reverse;
+  background:
+    radial-gradient(ellipse 40% 34% at 82% 68%, rgba(180, 100, 45, 0.32), transparent 72%),
+    radial-gradient(ellipse 32% 28% at 48% 78%, rgba(80, 110, 190, 0.28), transparent 70%);
+}
+
+.galaxy-travel__nebula--c {
+  opacity: 0.3;
+  animation-duration: 68s;
+  background:
+    radial-gradient(ellipse 55% 40% at 58% 42%, rgba(50, 90, 160, 0.35), transparent 75%);
+}
+
+.galaxy-travel__core {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    circle at 58% 42%,
+    rgba(180, 210, 255, 0.14) 0%,
+    rgba(92, 225, 195, 0.05) 12%,
+    transparent 38%
+  );
+  animation: galaxy-core-pulse 7s ease-in-out infinite;
+}
+
+.galaxy-travel__dust {
+  position: absolute;
+  inset: 0;
+  opacity: 0.7;
+  background-image:
+    radial-gradient(1.2px 1.2px at 12% 18%, rgba(232, 238, 246, 0.7), transparent),
+    radial-gradient(1.4px 1.4px at 28% 64%, rgba(180, 210, 255, 0.55), transparent),
+    radial-gradient(1px 1px at 46% 28%, rgba(232, 238, 246, 0.45), transparent),
+    radial-gradient(1.4px 1.4px at 64% 76%, rgba(92, 225, 195, 0.45), transparent),
+    radial-gradient(1.2px 1.2px at 82% 22%, rgba(232, 238, 246, 0.6), transparent),
+    radial-gradient(1.4px 1.4px at 90% 58%, rgba(201, 120, 42, 0.35), transparent),
+    radial-gradient(1px 1px at 8% 84%, rgba(180, 210, 255, 0.4), transparent),
+    radial-gradient(1.2px 1.2px at 52% 48%, rgba(232, 238, 246, 0.35), transparent),
+    radial-gradient(1px 1px at 73% 41%, rgba(200, 220, 255, 0.5), transparent),
+    radial-gradient(1.3px 1.3px at 33% 12%, rgba(232, 238, 246, 0.4), transparent);
+  animation: galaxy-dust-drift 80s linear infinite;
+}
+
+.galaxy-travel__warp {
+  position: absolute;
+  inset: 0;
+}
+
+.galaxy-travel__streak {
+  position: absolute;
+  left: 58%;
+  top: 42%;
+  width: 2px;
+  height: 10px;
+  margin-left: -1px;
+  border-radius: 999px;
+  background: linear-gradient(
+    180deg,
+    rgba(220, 235, 255, 0) 0%,
+    rgba(220, 235, 255, 0.95) 55%,
+    rgba(160, 200, 255, 0.15) 100%
+  );
+  box-shadow: 0 0 8px rgba(160, 200, 255, 0.45);
+  transform-origin: 50% 0%;
+  opacity: 0;
+  animation: galaxy-warp var(--gs, 10s) linear infinite;
+  animation-delay: var(--gd, 0s);
+}
+
+.galaxy-travel__streak:nth-child(3n) {
+  background: linear-gradient(
+    180deg,
+    rgba(92, 225, 195, 0) 0%,
+    rgba(92, 225, 195, 0.95) 55%,
+    rgba(92, 225, 195, 0.12) 100%
+  );
+  box-shadow: 0 0 9px rgba(92, 225, 195, 0.4);
+}
+
+.galaxy-travel__streak:nth-child(4n) {
+  width: 1.5px;
+  margin-left: -0.75px;
+}
+
+.galaxy-travel__streak:nth-child(7n) {
+  background: linear-gradient(
+    180deg,
+    rgba(201, 120, 42, 0) 0%,
+    rgba(230, 170, 100, 0.9) 55%,
+    rgba(201, 120, 42, 0.12) 100%
+  );
+  box-shadow: 0 0 8px rgba(201, 120, 42, 0.35);
+}
+
+/* Shade veil — readable text column, motion still visible on the flanks */
+.galaxy-travel__shade {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(
+      ellipse 70% 65% at 20% 38%,
+      rgba(4, 7, 12, 0.78) 0%,
+      rgba(4, 7, 12, 0.42) 42%,
+      transparent 68%
+    ),
+    linear-gradient(
+      100deg,
+      rgba(3, 6, 11, 0.72) 0%,
+      rgba(3, 6, 11, 0.5) 24%,
+      rgba(3, 6, 11, 0.18) 48%,
+      rgba(3, 6, 11, 0.12) 68%,
+      rgba(3, 6, 11, 0.4) 100%
+    ),
+    radial-gradient(ellipse at 58% 42%, transparent 18%, rgba(2, 4, 10, 0.45) 100%);
+  pointer-events: none;
+}
+
+@keyframes galaxy-warp {
+  0% {
+    transform: rotate(var(--ga, 0deg)) translateY(0) scaleY(0.15);
+    opacity: 0;
+    height: 6px;
+  }
+  8% {
+    opacity: 0.85;
+  }
+  55% {
+    opacity: 0.55;
+  }
+  100% {
+    transform: rotate(var(--ga, 0deg)) translateY(min(48vh, 420px)) scaleY(2.4);
+    opacity: 0;
+    height: 56px;
+  }
+}
+
+@keyframes galaxy-nebula-drift {
+  from {
+    transform: translate3d(-2.5%, -1.5%, 0) scale(1);
+  }
+  to {
+    transform: translate3d(3.5%, 2.5%, 0) scale(1.08);
+  }
+}
+
+@keyframes galaxy-dust-drift {
+  from {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 0.8;
+  }
+  to {
+    transform: translate3d(-4%, 3%, 0) scale(1.12);
+    opacity: 0.55;
+  }
+}
+
+@keyframes galaxy-core-pulse {
+  0%,
+  100% {
+    opacity: 0.55;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.9;
+    transform: scale(1.04);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .galaxy-travel__streak,
+  .galaxy-travel__nebula,
+  .galaxy-travel__dust,
+  .galaxy-travel__core {
+    animation: none !important;
+  }
+
+  .galaxy-travel__streak {
+    opacity: 0.4;
+    transform: rotate(var(--ga, 0deg)) translateY(18vh) scaleY(1.2);
+    height: 28px;
+  }
+
+  .galaxy-travel__nebula {
+    opacity: 0.35;
+  }
+}
+
 /* Home hero logo — turns right / front / left (header mark stays static). */
 .hero-logo-stage {
   perspective: 720px;
