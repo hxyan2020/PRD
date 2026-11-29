@@ -1,13 +1,85 @@
 {
+  "headers": [
+    {
+      "source": "/api/lark/(alert-nudge|oscillation-alert|market-report|daily-market-report|weekly-demo|weekly-report|token-usage-report|cron-tick|cron-health|admin-console)",
+      "headers": [
+        { "key": "Cache-Control", "value": "no-store, max-age=0, must-revalidate" },
+        { "key": "CDN-Cache-Control", "value": "no-store" },
+        { "key": "Vercel-CDN-Cache-Control", "value": "no-store" }
+      ]
+    }
+  ],
   "rewrites": [
     { "source": "/api/lark/events", "destination": "/api/lark/event" },
     { "source": "/api/(.*)", "destination": "/api/$1" },
     { "source": "/((?!api/).*)", "destination": "/index.html" }
   ],
-  "crons": [
-    {
+  "schedules": {
+    "cron-tick": {
+      "schedule": "*/5 * * * *",
+      "path": "/api/lark/cron-tick",
+      "requestMethod": "GET",
+      "jitter": 1
+    },
+    "cron-health": {
+      "schedule": "*/30 * * * *",
+      "path": "/api/lark/cron-health",
+      "requestMethod": "GET",
+      "jitter": 1
+    },
+    "cron-health-offset": {
+      "schedule": "5,35 * * * *",
+      "path": "/api/lark/cron-health",
+      "requestMethod": "GET",
+      "jitter": 1
+    },
+    "alert-nudge": {
+      "schedule": "* * * * *",
+      "path": "/api/lark/alert-nudge",
+      "requestMethod": "GET",
+      "jitter": 1
+    },
+    "oscillation-alert": {
+      "schedule": "*/10 * * * *",
+      "path": "/api/lark/oscillation-alert",
+      "requestMethod": "GET",
+      "jitter": 1
+    },
+    "daily-market-report": {
+      "schedule": "0 1 * * *",
+      "path": "/api/lark/daily-market-report",
+      "requestMethod": "GET",
+      "jitter": 1
+    },
+    "daily-market-report-catchup-05": {
+      "schedule": "5 1 * * *",
+      "path": "/api/lark/daily-market-report",
+      "requestMethod": "GET",
+      "jitter": 1
+    },
+    "daily-market-report-catchup-15": {
+      "schedule": "15 1 * * *",
+      "path": "/api/lark/daily-market-report",
+      "requestMethod": "GET",
+      "jitter": 1
+    },
+    "token-usage-report": {
+      "schedule": "0 10 * * *",
+      "path": "/api/lark/token-usage-report",
+      "requestMethod": "GET",
+      "jitter": 1
+    },
+    "weekly-report": {
+      "schedule": "0 8 * * 5",
       "path": "/api/lark/weekly-report",
-      "schedule": "0 8 * * 5"
+      "requestMethod": "GET",
+      "jitter": 1
+    },
+    "weekly-demo": {
+      "schedule": "*/15 * * * *",
+      "path": "/api/lark/weekly-demo",
+      "requestMethod": "GET",
+      "jitter": 1
     }
-  ]
+  }
 }
