@@ -34,10 +34,6 @@ export function SiteHeader() {
     return () => document.body.classList.remove('nav-open')
   }, [open])
 
-  useEffect(() => {
-    document.title = t('documentTitle', { n: galleryCount })
-  }, [galleryCount, t])
-
   const close = () => setOpen(false)
 
   return (

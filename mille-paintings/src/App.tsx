@@ -2,6 +2,7 @@ import { HashRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { AiGuide } from './components/AiGuide'
 import { FlashToast } from './components/FlashToast'
 import { ScrollToTop } from './components/ScrollToTop'
+import { Seo } from './components/Seo'
 import { SiteHeader } from './components/SiteHeader'
 import { AuthProvider } from './data/AuthProvider'
 import { PaintingsProvider } from './data/PaintingsProvider'
@@ -31,6 +32,7 @@ export default function App() {
         <PaintingsProvider>
           <HashRouter>
             <ScrollToTop />
+            <Seo />
             <FlashToast />
             <div className="app-shell">
               <SiteHeader />
