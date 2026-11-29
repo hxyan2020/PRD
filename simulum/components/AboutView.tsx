@@ -121,10 +121,6 @@ export function AboutView() {
             <AffiliationBlock key={org.id} org={org} />
           ))}
         </ul>
-
-        <p className="mt-8 max-w-2xl text-xs leading-relaxed text-mist sm:text-sm">
-          {t("about.disclaimer")}
-        </p>
       </div>
     </section>
   );
