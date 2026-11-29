@@ -66,9 +66,7 @@ export function AuthPage() {
         </header>
         <section className="auth-card">
           <p className="auth-email">{user.email}</p>
-          <p className="auth-muted">
-            {cloudEnabled ? t('authCloudOn') : t('authCloudOff')}
-          </p>
+          {cloudEnabled ? <p className="auth-muted">{t('authCloudOn')}</p> : null}
           <div className="auth-actions">
             <button
               type="button"
@@ -186,7 +184,7 @@ export function AuthPage() {
                 : t('authSignIn')}
           </button>
         </form>
-        <p className="auth-muted">{cloudEnabled ? t('authCloudOn') : t('authLocalNote')}</p>
+        {cloudEnabled ? <p className="auth-muted">{t('authCloudOn')}</p> : null}
       </section>
     </main>
   )
