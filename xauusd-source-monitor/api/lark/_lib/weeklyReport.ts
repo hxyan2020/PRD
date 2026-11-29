@@ -96,6 +96,108 @@ function dedupeLines(lines: string[], max = 12): string[] {
   return out
 }
 
+/** Drop investigation-path chatter that is not a trading/ops lever. */
+function looksLikeGenericProbeStep(text: string): boolean {
+  const t = text.replace(/\s+/g, ' ').trim()
+  if (!t || t.length < 6) return true
+  // Pure skill navigation / “open desk” noise
+  if (/^(打开|打開|查看|前往|点击|點擊).{0,12}(看板|桌面|技能|知识库|知識庫)/i.test(t)) return true
+  if (/仅作记录|僅作記錄|无需操作|無需操作|继续观察|繼續觀察$/i.test(t) && t.length < 18) {
+    return true
+  }
+  return false
+}
+
+function compactProblem(inc: IncidentRecord): string {
+  const summary = (inc.summary || '')
+    .replace(/\s+/g, ' ')
+    .replace(/\s*\([^)]{0,40}\)\s*$/g, '') // drop trailing assist tags
+    .trim()
+  if (summary && summary.length >= 12) return summary.slice(0, 120)
+  const title = sanitizeIncidentTitle(inc.title)
+  return title.slice(0, 80) || '本周排查事件'
+}
+
+/**
+ * Concrete trading lever when the case has no stored recommendation lines.
+ * Keyworded off this week's incident title/summary — never a vague “加强监控”.
+ */
+function deriveConcreteAdvice(inc: IncidentRecord, hans: boolean): string {
+  const blob = `${inc.title}\n${inc.summary}\n${(inc.skills || []).join(' ')}`
+  if (/Mark\s*vs\s*Index|指数|指數|IDX-|无有效源|無有效源/i.test(blob)) {
+    return hans
+      ? '核对当日被剔除的 Index 源与权重；评估是否临时放宽 Mark–Index 阈值或降频整合，直至源恢复并回放当根 K 线偏差'
+      : 'Verify which Index source was excluded and its weight; consider temporarily widening Mark–Index thresholds or slowing aggregation until the feed recovers, then replay the affected bars'
+  }
+  if (/Funding|资金费率|資金費率|Premium|Clamp/i.test(blob)) {
+    return hans
+      ? '对照 OKX／Bybit 同周期 Funding／Premium 参数，确认平台费率公式与 clamp；超阈档位做人工复核后再决定是否改基础费率'
+      : 'Diff OKX/Bybit same-window Funding/Premium params vs our formula and clamp; manually review breached buckets before changing the base rate'
+  }
+  if (/深度|档位|檔位|盘口|盤口|Bid|Ask|Spread|价差|價差/i.test(blob)) {
+    return hans
+      ? '按合约＋方向复核当日报警阈值与窗口；对比主备 LP 报价质量，必要时单独收紧该合约档位／价差阈值并做 1h 回测'
+      : 'Re-check that contract+side threshold/window vs the day\'s alert; compare primary/backup LP quote quality and tighten that contract\'s depth/spread threshold with a 1h backtest if needed'
+  }
+  if (/LP|接仓|路由|拒单|拒單/i.test(blob)) {
+    return hans
+      ? '限流或切换主 LP，统计备用通道延迟／拒单码；核对 API key、IP 白名单后观察 30 分钟接仓成功率'
+      : 'Throttle or fail over the primary LP; track backup latency/reject codes; verify API key/IP allowlist then watch fill success for 30 minutes'
+  }
+  if (/Kitco|现货|現貨|断流|斷流|源健康/i.test(blob)) {
+    return hans
+      ? '临时降低该现货锚点权重并盯健康分；源恢复后回放断流窗口，确认是否需加备用源或告警冷却'
+      : 'Temporarily lower that spot-anchor weight and watch health; after recovery, replay the outage window and decide on a backup feed or alert cooldown'
+  }
+  const title = sanitizeIncidentTitle(inc.title).slice(0, 36)
+  return hans
+    ? `针对「${title}」复盘根因后，给出可落地的阈值／路由／源权重调整，并用当周数据回测验证再上线`
+    : `After root-causing「${title}」, propose a concrete threshold/routing/weight change and backtest it on this week’s data before ship`
+}
+
+/**
+ * One trading-opt line per weekly incident: specific problem + concrete advice.
+ * Prefer stored recommendations (filtered); otherwise derive from this case.
+ */
+export function buildTradingOptimisations(
+  incidents: IncidentRecord[],
+  lang: Lang = 'zh-Hans',
+  max = 8,
+): string[] {
+  const hans = lang === 'zh-Hans' || lang === 'zh-Hant'
+  const out: string[] = []
+  const seen = new Set<string>()
+
+  for (const inc of incidents) {
+    if (out.length >= max) break
+    // Flatten leading 【tag】title → "tag · title" so we never emit 【【…】】
+    let title = sanitizeIncidentTitle(inc.title).trim()
+    const tagged = title.match(/^【([^】]+)】\s*(.*)$/)
+    if (tagged) {
+      title = `${tagged[1]}${tagged[2] ? ` · ${tagged[2].trim()}` : ''}`
+    }
+    title = title.replace(/\s+/g, ' ').slice(0, 36)
+    if (!title) continue
+    const problem = compactProblem(inc)
+    const stored = dedupeLines(
+      (inc.recommendations || []).filter((r) => !looksLikeGenericProbeStep(r)),
+      3,
+    )
+    const advice =
+      stored.length > 0
+        ? stored.map((r) => r.replace(/\s+/g, ' ').trim().slice(0, 100)).join('；')
+        : deriveConcreteAdvice(inc, hans)
+    const line = hans
+      ? `【${title}】问题：${problem} → 建议：${advice}`
+      : `【${title}】Issue: ${problem} → Action: ${advice}`
+    const key = line.toLowerCase().slice(0, 96)
+    if (seen.has(key)) continue
+    seen.add(key)
+    out.push(line.slice(0, 280))
+  }
+  return out
+}
+
 export type WeeklyReportPayload = {
   window: WeeklyWindow
   incidents: IncidentRecord[]
@@ -251,21 +353,20 @@ export function buildWeeklyReport(
   const bySeverity: Record<string, number> = { P0: 0, P1: 0, P2: 0, P3: 0, 其他: 0 }
   const byRiskVerdict = countRiskVerdicts(weekIncidents)
   const skillCount = new Map<string, number>()
-  const recs: string[] = []
 
   for (const inc of weekIncidents) {
     bySeverity[severityBucket(inc.severity)] = (bySeverity[severityBucket(inc.severity)] || 0) + 1
     for (const s of inc.skills || []) {
       skillCount.set(s, (skillCount.get(s) || 0) + 1)
     }
-    for (const r of inc.recommendations || []) recs.push(r)
   }
 
   const topSkills = [...skillCount.entries()]
     .map(([id, count]) => ({ id, count }))
     .sort((a, b) => b.count - a.count)
     .slice(0, 8)
-  const recommendations = dedupeLines(recs, 12)
+  // One concrete trading opt per weekly problem — not a flat dump of generic next-steps.
+  const recommendations = buildTradingOptimisations(weekIncidents, lang, 8)
   const recommendationItems: WeeklyRecommendationItem[] = recommendations.map((text) => ({
     id: weeklyOptRecId(text),
     text,
@@ -375,8 +476,12 @@ function formatWeeklyMarkdown(args: {
 
   const recLines =
     args.recommendations.length === 0
-      ? [hans ? '_暂无汇总建议 — 本周无 Preferred Action / 下一步记录。_' : '_No aggregated recommendations._']
-      : args.recommendations.map((r) => `• ${r.slice(0, 220)}`)
+      ? [
+          hans
+            ? '_暂无交易优化项 — 本周事件尚未形成可落地的阈值／路由／源权重建议。_'
+            : '_No trading optimisations yet — no concrete threshold/routing/weight actions from this week’s cases._',
+        ]
+      : args.recommendations.map((r, i) => `${i + 1}. ${r.slice(0, 280)}`)
 
   if (hans) {
     return [
@@ -397,7 +502,7 @@ function formatWeeklyMarkdown(args: {
       // Blank line between events for mobile readability
       eventLines.join('\n\n'),
       '',
-      '💡 **建议汇总**',
+      '🛠️ **交易优化项**（每条对应本周具体问题＋可执行建议）',
       '',
       ...recLines,
       '',
@@ -424,7 +529,7 @@ function formatWeeklyMarkdown(args: {
     '',
     eventLines.join('\n\n'),
     '',
-    '💡 **Recommendations**',
+    '🛠️ **Trading optimisations** (each ties to a concrete weekly issue + action)',
     '',
     ...recLines,
     '',
@@ -474,8 +579,8 @@ export function weeklyReportCard(
       text: {
         tag: 'lark_md',
         content: hans
-          ? '☑️ **勾选采纳的优化项**（采纳后写入日志，可发 **采纳日志** 查看）'
-          : '☑️ **Tick accepted optimisations** (logged; send **accepted opts** to review)',
+          ? '☑️ **勾选采纳的交易优化项**（采纳后写入日志，可发 **采纳日志** 查看）'
+          : '☑️ **Tick accepted trading optimisations** (logged; send **accepted opts** to review)',
       },
     })
     for (const item of items.slice(0, 12)) {

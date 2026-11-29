@@ -2829,16 +2829,19 @@ async function main() {
     'weekly.report_has_events_and_recs',
     weekly.incidents.length === 2 &&
       weekly.markdown.includes('周报') &&
+      weekly.markdown.includes('交易优化项') &&
+      !weekly.markdown.includes('建议汇总') &&
       weekly.markdown.includes('<at id="ou_smoke_admin"></at>') &&
       weekly.markdown.includes('<at id="ou_smoke_owner"></at>') &&
       !weekly.markdown.includes('@_user_') &&
       !weekly.markdown.includes('[chat-history]') &&
       weekly.markdown.includes('IDX-01') &&
       /\n\n2\./.test(weekly.markdown) &&
-      weekly.markdown.includes('Align timestamps') &&
+      weekly.recommendations.every((r) => /问题：/.test(r) && /建议：/.test(r)) &&
+      weekly.recommendations.some((r) => /IDX-01|Mark/.test(r)) &&
       weekly.recommendations.length >= 1 &&
       weekly.recommendationItems.length >= 1,
-    weekly.markdown.slice(0, 240),
+    weekly.markdown.slice(0, 280),
   )
   const weeklyCard = weeklyReportCard(weekly, { lang: 'zh-Hans' })
   const weeklyCardJson = JSON.stringify(weeklyCard)

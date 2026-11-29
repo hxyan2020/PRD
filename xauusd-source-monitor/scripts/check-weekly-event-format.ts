@@ -88,5 +88,23 @@ console.log('--- events snippet ---')
 const start = md.indexOf('📋 **本周事件**')
 console.log(md.slice(start, start + 550))
 
+if (!md.includes('交易优化项') || md.includes('建议汇总')) {
+  fails.push('section title should be 交易优化项 (not 建议汇总)')
+}
+if (!report.recommendations.length) {
+  fails.push('expected trading opt lines')
+}
+for (const r of report.recommendations) {
+  if (!/问题：/.test(r) || !/建议：/.test(r) || !/【/.test(r)) {
+    fails.push(`opt missing 问题/建议 binding: ${r.slice(0, 120)}`)
+  }
+}
+// Must reference this week's concrete cases, not a floating generic line
+if (!report.recommendations.some((r) => /funding|档位深度|深度异常/i.test(r))) {
+  fails.push('opts should cite weekly incident titles/problems')
+}
+console.log('--- opts ---')
+for (const r of report.recommendations) console.log(r.slice(0, 200))
+
 console.log(fails.length ? `FAIL ${fails.length}\n${fails.join('\n')}` : 'WEEKLY_EVENT_FORMAT_OK')
 process.exit(fails.length ? 1 : 0)
