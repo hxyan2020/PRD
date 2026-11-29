@@ -3,8 +3,15 @@ import { useLocation } from 'react-router-dom'
 import { usePaintingsStore } from '../data/PaintingsProvider'
 import { useI18n } from '../i18n/I18nContext'
 
-const SITE_URL = 'https://hxyan2020.github.io/PRD/mille/'
-const DEFAULT_IMAGE = `${SITE_URL}favicon.svg`
+function siteUrl(): string {
+  const base = import.meta.env.BASE_URL.endsWith('/')
+    ? import.meta.env.BASE_URL
+    : `${import.meta.env.BASE_URL}/`
+  if (typeof window !== 'undefined' && window.location?.origin) {
+    return `${window.location.origin}${base}`
+  }
+  return `https://hxyan2020.github.io${base.startsWith('/PRD') ? base : '/PRD/mille/'}`
+}
 
 function upsertMeta(attr: 'name' | 'property', key: string, content: string) {
   let el = document.head.querySelector(`meta[${attr}="${key}"]`) as HTMLMetaElement | null
@@ -97,6 +104,19 @@ export function Seo() {
       description = t('seoHomeDescription', { n: galleryCount })
     }
 
+    const origin = siteUrl()
+    const defaultImage = `${origin}favicon.svg`
+    const paintingPath = painting
+      ? `${origin.replace(/\/$/, '')}/painting/${encodeURIComponent(painting.id)}`
+      : origin
+    // HashRouter hosts keep hash deep links for sharing from GitHub Pages.
+    const paintingShareUrl = import.meta.env.BASE_URL.includes('/PRD/mille')
+      ? `${origin}#/painting/${encodeURIComponent(painting?.id || '')}`
+      : paintingPath
+    const galleryShareUrl = import.meta.env.BASE_URL.includes('/PRD/mille')
+      ? `${origin}#/gallery`
+      : `${origin.replace(/\/$/, '')}/gallery`
+
     document.title = title
     upsertMeta('name', 'description', description)
     upsertMeta('name', 'keywords', keywords)
@@ -105,26 +125,26 @@ export function Seo() {
     upsertMeta('property', 'og:site_name', 'Mille')
     upsertMeta('property', 'og:title', title)
     upsertMeta('property', 'og:description', description)
-    upsertMeta('property', 'og:url', SITE_URL)
-    upsertMeta('property', 'og:image', painting?.image || DEFAULT_IMAGE)
+    upsertMeta('property', 'og:url', painting ? paintingShareUrl : origin)
+    upsertMeta('property', 'og:image', painting?.image || defaultImage)
     upsertMeta('property', 'og:locale', lang.replace('-', '_'))
     upsertMeta('name', 'twitter:card', 'summary_large_image')
     upsertMeta('name', 'twitter:title', title)
     upsertMeta('name', 'twitter:description', description)
-    upsertMeta('name', 'twitter:image', painting?.image || DEFAULT_IMAGE)
-    upsertLink('canonical', SITE_URL)
+    upsertMeta('name', 'twitter:image', painting?.image || defaultImage)
+    upsertLink('canonical', painting ? paintingShareUrl : origin)
 
     upsertJsonLd('mille-ld-website', {
       '@context': 'https://schema.org',
       '@type': 'WebSite',
       name: 'Mille',
       alternateName: 'One Thousand Paintings',
-      url: SITE_URL,
+      url: origin,
       description: t('seoHomeDescription', { n: galleryCount }),
       inLanguage: lang,
       potentialAction: {
         '@type': 'SearchAction',
-        target: `${SITE_URL}#/gallery`,
+        target: galleryShareUrl,
         'query-input': 'required name=search_term_string',
       },
     })
@@ -134,7 +154,7 @@ export function Seo() {
         '@context': 'https://schema.org',
         '@type': 'VisualArtwork',
         name: painting.name,
-        url: `${SITE_URL}#/painting/${encodeURIComponent(painting.id)}`,
+        url: paintingShareUrl,
         image: painting.imageFull || painting.image,
         artform: painting.genre,
         creator: {
@@ -146,7 +166,7 @@ export function Seo() {
         isPartOf: {
           '@type': 'CollectionPage',
           name: 'Mille',
-          url: SITE_URL,
+          url: origin,
         },
       })
     } else {
@@ -155,7 +175,7 @@ export function Seo() {
         '@context': 'https://schema.org',
         '@type': 'CollectionPage',
         name: title,
-        url: SITE_URL,
+        url: origin,
         description,
         about: {
           '@type': 'Thing',

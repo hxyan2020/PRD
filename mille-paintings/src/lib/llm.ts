@@ -3,6 +3,13 @@ export type ChatMessage = { role: 'system' | 'user' | 'assistant'; content: stri
 const DEFAULT_ENDPOINT = 'https://text.pollinations.ai/openai'
 const DEFAULT_MODEL = 'openai'
 
+function localApiUrl(): string {
+  const base = import.meta.env.BASE_URL.endsWith('/')
+    ? import.meta.env.BASE_URL
+    : `${import.meta.env.BASE_URL}/`
+  return `${base}api/chat`
+}
+
 function endpoint(): string {
   return (import.meta.env.VITE_LLM_API_URL as string | undefined)?.trim() || DEFAULT_ENDPOINT
 }
@@ -15,24 +22,23 @@ function model(): string {
   return (import.meta.env.VITE_LLM_MODEL as string | undefined)?.trim() || DEFAULT_MODEL
 }
 
-/** OpenAI-compatible chat completion against Pollinations (default) or a custom endpoint. */
-export async function chatCompletion(
+async function postChat(
+  url: string,
   messages: ChatMessage[],
-  opts?: { signal?: AbortSignal },
+  opts?: { signal?: AbortSignal; bearer?: string; modelName?: string },
 ): Promise<string> {
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
     Accept: 'application/json',
   }
-  const key = apiKey()
-  if (key) headers.Authorization = `Bearer ${key}`
+  if (opts?.bearer) headers.Authorization = `Bearer ${opts.bearer}`
 
-  const res = await fetch(endpoint(), {
+  const res = await fetch(url, {
     method: 'POST',
     headers,
     signal: opts?.signal,
     body: JSON.stringify({
-      model: model(),
+      model: opts?.modelName || model(),
       messages,
       stream: false,
       temperature: 0.7,
@@ -50,11 +56,38 @@ export async function chatCompletion(
     error?: string
   }
 
-  if (data.error) throw new Error(data.error)
+  if (data.error) throw new Error(typeof data.error === 'string' ? data.error : 'LLM error')
 
   const text = data.choices?.[0]?.message?.content || data.content
   if (!text?.trim()) throw new Error('Empty response from the art guide')
   return text.trim()
+}
+
+/**
+ * Prefer same-origin `/api/chat` (Vercel + OPENAI_API_KEY), then optional
+ * VITE_LLM_* override, then Pollinations anonymous OpenAI-compatible API.
+ */
+export async function chatCompletion(
+  messages: ChatMessage[],
+  opts?: { signal?: AbortSignal },
+): Promise<string> {
+  const custom = (import.meta.env.VITE_LLM_API_URL as string | undefined)?.trim()
+
+  if (!custom) {
+    try {
+      return await postChat(localApiUrl(), messages, {
+        signal: opts?.signal,
+        modelName: (import.meta.env.VITE_LLM_MODEL as string | undefined)?.trim() || 'gpt-4o-mini',
+      })
+    } catch {
+      // Fall through to public endpoint when the serverless route is absent / unconfigured.
+    }
+  }
+
+  return postChat(endpoint(), messages, {
+    signal: opts?.signal,
+    bearer: apiKey(),
+  })
 }
 
 export const ART_GUIDE_SYSTEM = `You are Mille's art guide — a warm, knowledgeable companion for a gallery of ~1000 famous paintings and user discoveries.

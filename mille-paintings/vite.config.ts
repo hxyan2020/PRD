@@ -1,8 +1,17 @@
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 
-// Local: `/` ; GitHub Pages project site under /PRD/mille/
-export default defineConfig(({ mode }) => ({
-  plugins: [react()],
-  base: mode === 'production' ? '/PRD/mille/' : '/',
-}))
+// Default `/` for Vercel + local.
+// GitHub Pages: `DEPLOY_TARGET=gh-pages npm run build` → `/PRD/mille/`
+export default defineConfig(({ mode }) => {
+  const base =
+    process.env.VITE_BASE ||
+    (process.env.DEPLOY_TARGET === 'gh-pages' && mode === 'production'
+      ? '/PRD/mille/'
+      : '/')
+
+  return {
+    plugins: [react()],
+    base,
+  }
+})
