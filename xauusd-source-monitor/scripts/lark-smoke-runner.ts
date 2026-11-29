@@ -3396,9 +3396,11 @@ async function main() {
   record(
     'cron.health_report_shape',
     Boolean(healthRep.slotKey) &&
-      healthRep.jobs.length >= 8 &&
+      healthRep.jobs.length >= 7 &&
       healthRep.jobs.some((j) => j.id === 'cron-tick') &&
       healthRep.jobs.some((j) => j.id === 'cron-health') &&
+      !healthRep.jobs.some((j) => j.id === 'weekly-demo') &&
+      !healthRep.markdown.includes('周报 DEMO') &&
       Boolean(marketJob) &&
       marketJob!.ok === true &&
       marketJob!.expected === false &&

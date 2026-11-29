@@ -16,7 +16,6 @@ import {
 } from './oscillationAlert.js'
 import { shanghaiWeekKey } from './weeklyReport.js'
 import { DAILY_MARKET_START_HM, isDailyMarketSlot } from '../daily-market-report.js'
-import { WEEKLY_DEMO_DAY, WEEKLY_DEMO_START_HM, isWeeklyDemoSlot } from '../weekly-demo.js'
 import { TOKEN_USAGE_START_HM, isTokenUsageSlot, sgtDayKey } from './tokenUsage.js'
 
 export type CronJobHealth = {
@@ -96,7 +95,6 @@ export async function buildCronHealthReport(args?: {
   const dailySent = await readSentMap('market-daily-sent.json')
   const tokenSent = await readSentMap('token-usage-daily-sent.json')
   const weeklySent = await readSentMap('weekly-sent.json')
-  const weeklyDemo = (await readDurableJson<{ day?: string; at?: number }>('weekly-demo-sent.json')) || {}
   const oscState =
     (await readDurableJson<{
       lastAlertAt?: number
@@ -248,33 +246,6 @@ export async function buildCronHealthReport(args?: {
             ? `周五未到 16:00`
             : `非周五（${weekKey}）`,
       lastAt: sentAt,
-    })
-  }
-
-  // —— weekly demo ——
-  {
-    const expected =
-      day === WEEKLY_DEMO_DAY &&
-      hm >= addHmGrace(WEEKLY_DEMO_START_HM, 5) &&
-      hm < '18:00'
-    const sent = weeklyDemo.day === WEEKLY_DEMO_DAY
-    const ok = !expected || sent
-    jobs.push({
-      id: 'weekly-demo',
-      label: '周报 DEMO',
-      schedule: `${WEEKLY_DEMO_DAY} ${WEEKLY_DEMO_START_HM} CST`,
-      expected,
-      ok,
-      detail: sent
-        ? `DEMO 日已推送`
-        : expected
-          ? `DEMO 槽未推送（${WEEKLY_DEMO_START_HM}–18:00）`
-          : day === WEEKLY_DEMO_DAY
-            ? isWeeklyDemoSlot(now)
-              ? `DEMO 宽限中`
-              : `未到 DEMO 槽`
-            : `非 DEMO 日`,
-      lastAt: weeklyDemo.at,
     })
   }
 
