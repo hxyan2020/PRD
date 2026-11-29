@@ -307,118 +307,120 @@ async function handleCardActionRequest(
     // Fall through to toast + waitUntil multi-card dispatch below.
   }
 
-  // 「结束排查」must show 生成报告 / 不生成报告 buttons — toast alone is not enough.
-  // Sync-post ask-report as a NEW message; also return card in the callback body so
-  // Feishu can replace the step card immediately. Claim dedupe only after send.
+  // 「结束排查」: Feishu error 200341 if callback >3s. Building/sending the
+  // ask-report card after durable session IO used to blow the limit. Toast-ack
+  // immediately with a sync ask-report card (from button value); persist +
+  // re-send in waitUntil (same pattern as start_analysis / K-line TF).
   if (actionName === 'end_investigation') {
-    try {
-      if (key && !claimOnce(key)) {
-        // Retry after a prior success — still try to surface buttons once more.
-        logInbound({
-          at: new Date().toISOString(),
-          kind: 'card_action',
-          eventType: args.eventType,
-          messageId,
-          result: 'end_investigation:retry_after_claim',
-        })
-      }
-      const reply = await handleCardAction({
-        openId,
-        chatId,
-        messageId,
-        value,
-        chatType:
-          String(value.chatType || '') === 'group' || String(value.chatType || '') === 'p2p'
-            ? String(value.chatType)
-            : 'p2p',
-      })
-      const { updateCardByCallbackToken, sendCardToChat, sendCardToOpenId } =
-        await import('./_lib/client.js')
-      const { simpleCard } = await import('./_lib/cards.js')
-      const askCard = reply?.card
-      let via = 'none'
-      if (askCard) {
+    const endLang: 'zh-Hans' | 'zh-Hant' | 'en' =
+      toastLang === 'zh-Hant' || toastLang === 'en'
+        ? toastLang
+        : 'zh-Hans'
+    const endChatType =
+      String(value.chatType || '') === 'group' || String(value.chatType || '') === 'p2p'
+        ? String(value.chatType)
+        : 'p2p'
+    // Sync card build only — no durable session / outbound API on the hot path.
+    const { investigationEndAskReportCard } = await import('./_lib/cards.js')
+    const askCard = investigationEndAskReportCard({
+      lang: endLang,
+      incidentId: String(value.incidentId || ''),
+      stepId: String(value.stepId || ''),
+      chatId,
+      chatType: endChatType,
+    })
+    waitUntil(
+      (async () => {
+        const typing = startTypingSession(messageId)
         try {
-          if (chatId) {
-            await sendCardToChat(chatId, askCard)
-            via = 'new_ask_report'
-          } else if (openId.startsWith('ou_')) {
-            await sendCardToOpenId(openId, askCard)
-            via = 'new_ask_report_open_id'
+          if (key && !claimOnce(key)) {
+            logInbound({
+              at: new Date().toISOString(),
+              kind: 'card_action',
+              eventType: args.eventType,
+              messageId,
+              result: 'end_investigation:retry_after_claim',
+            })
           }
-        } catch (sendErr) {
-          // Fall through to open_id / waitUntil
-          if (openId.startsWith('ou_') && chatId) {
-            try {
-              await sendCardToOpenId(openId, askCard)
-              via = 'new_ask_report_open_id_fallback'
-            } catch {
-              waitUntil(dispatchReply(messageId, chatId, reply).then(() => undefined))
-              via = `dispatch_after_send_fail:${sendErr instanceof Error ? sendErr.message : 'err'}`
+          const reply = await handleCardAction({
+            openId,
+            chatId,
+            messageId,
+            value,
+            chatType: endChatType === 'group' || endChatType === 'p2p' ? endChatType : 'p2p',
+          })
+          const card = reply?.card || askCard
+          const { updateCardByCallbackToken, sendCardToChat, sendCardToOpenId } =
+            await import('./_lib/client.js')
+          let via = 'none'
+          try {
+            if (chatId) {
+              await sendCardToChat(chatId, card)
+              via = 'new_ask_report'
+            } else if (openId.startsWith('ou_')) {
+              await sendCardToOpenId(openId, card)
+              via = 'new_ask_report_open_id'
             }
-          } else {
-            waitUntil(dispatchReply(messageId, chatId, reply).then(() => undefined))
-            via = 'dispatch_fallback'
+          } catch (sendErr) {
+            if (openId.startsWith('ou_')) {
+              try {
+                await sendCardToOpenId(openId, card)
+                via = 'new_ask_report_open_id_fallback'
+              } catch {
+                await dispatchReply(messageId, chatId, reply || { card })
+                via = `dispatch_after_send_fail:${sendErr instanceof Error ? sendErr.message : 'err'}`
+              }
+            } else {
+              await dispatchReply(messageId, chatId, reply || { card })
+              via = 'dispatch_fallback'
+            }
           }
-        }
-      }
-      if (callbackToken) {
-        waitUntil(
-          (async () => {
+          if (callbackToken) {
             try {
               await new Promise((r) => setTimeout(r, 150))
-              // Prefer replacing the step card with the ask-report buttons when possible.
-              const ackOrAsk =
-                askCard ||
-                simpleCard(
-                  'VE Risk Copilot',
-                  '结束排查 — 请点下方选择是否生成报告',
-                  'orange',
-                )
-              await updateCardByCallbackToken(callbackToken, ackOrAsk, {
+              await updateCardByCallbackToken(callbackToken, card, {
                 openIds: openId.startsWith('ou_') ? [openId] : [],
               })
+              via = `${via}+callback_token`
             } catch {
-              /* non-fatal — ask-report already posted as new message */
+              /* non-fatal — ask-report already posted */
             }
-          })(),
-        )
-      }
-      logInbound({
-        at: new Date().toISOString(),
-        kind: 'card_action',
-        eventType: args.eventType,
-        openId,
-        chatId,
-        messageId,
-        result: `ok:end_investigation:${via}`,
-      })
-      // toast + card: toast is zh-primary; card helps clients that apply callback body.
-      return res.status(200).json({
-        toast: investigationActionToast('end_investigation', toastLang),
-        ...(askCard ? { card: askCard } : {}),
-      })
-    } catch (e) {
-      logInbound({
-        at: new Date().toISOString(),
-        kind: 'card_action',
-        eventType: args.eventType,
-        error: e instanceof Error ? e.message : 'end_investigation error',
-        result: 'error',
-      })
-      return res.status(200).json({
-        toast: {
-          type: 'error',
-          content: '结束排查失败，请再试一次',
-          i18n: {
-            zh_cn: '结束排查失败，请再试一次',
-            zh_hk: '結束排查失敗，請再試一次',
-            zh_tw: '結束排查失敗，請再試一次',
-            en_us: 'End case failed — tap again',
-          },
-        },
-      })
-    }
+          }
+          await typing.stop()
+          logInbound({
+            at: new Date().toISOString(),
+            kind: 'card_action',
+            eventType: args.eventType,
+            openId,
+            chatId,
+            messageId,
+            result: `ok:end_investigation:${via}`,
+          })
+        } catch (e) {
+          await typing.stop()
+          logInbound({
+            at: new Date().toISOString(),
+            kind: 'card_action',
+            eventType: args.eventType,
+            error: e instanceof Error ? e.message : 'end_investigation error',
+            result: 'error:end_investigation_async',
+          })
+        }
+      })(),
+    )
+    logInbound({
+      at: new Date().toISOString(),
+      kind: 'card_action',
+      eventType: args.eventType,
+      openId,
+      chatId,
+      messageId,
+      result: 'ok:end_investigation:toast_ack',
+    })
+    return res.status(200).json({
+      toast: investigationActionToast('end_investigation', toastLang),
+      card: askCard,
+    })
   }
 
   // Step option already used (Done/Skip/补充/升级 on same step / stale card).
