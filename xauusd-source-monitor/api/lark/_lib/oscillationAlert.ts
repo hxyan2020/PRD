@@ -616,22 +616,51 @@ export function shouldFireAlert(snap: OscillationSnapshot): boolean {
   return snap.triggers.some((t) => t !== 'demo')
 }
 
-export function oscillationSources(snap: OscillationSnapshot): OscSource[] {
+export function oscillationSources(
+  snap: OscillationSnapshot,
+  lang: 'en' | 'zh-Hans' | 'zh-Hant' = 'zh-Hans',
+): OscSource[] {
   // Cite exchange trade / K-line UI and news pages — never raw JSON API hosts.
+  const okxLabel =
+    lang === 'en'
+      ? 'OKX XAU-USDT-SWAP K-line (backup)'
+      : lang === 'zh-Hant'
+        ? 'OKX XAU-USDT-SWAP K線（備用）'
+        : 'OKX XAU-USDT-SWAP K线（备用）'
+  const binanceLabel =
+    lang === 'en' ? 'Binance XAUUSDT K-line' : 'Binance XAUUSDT K线'
+  const newsFallback =
+    lang === 'en' ? 'Breaking news' : lang === 'zh-Hant' ? '突發新聞' : '突发新闻'
   const src: OscSource[] =
     snap.venue === 'okx'
       ? [
-          { label: 'OKX XAU-USDT-SWAP K线（备用）', url: OKX_TRADE },
-          { label: 'Binance XAUUSDT K线', url: BINANCE_TRADE },
+          { label: okxLabel, url: OKX_TRADE },
+          { label: binanceLabel, url: BINANCE_TRADE },
         ]
       : [
-          { label: 'Binance XAUUSDT K线', url: BINANCE_TRADE },
-          { label: 'OKX XAU-USDT-SWAP K线（备用）', url: OKX_TRADE },
+          { label: binanceLabel, url: BINANCE_TRADE },
+          { label: okxLabel, url: OKX_TRADE },
         ]
   if (snap.newsUrl) {
-    src.push({ label: snap.newsHeadline || '突发新闻', url: snap.newsUrl })
+    src.push({ label: snap.newsHeadline || newsFallback, url: snap.newsUrl })
   }
   return src
+}
+
+/**
+ * Translate breaking-news headline into the push / UI language before cards.
+ * No-op when headline already matches the target script.
+ */
+export async function localizeOscillationNews(
+  snap: OscillationSnapshot,
+  lang: 'en' | 'zh-Hans' | 'zh-Hant',
+): Promise<OscillationSnapshot> {
+  const raw = (snap.newsHeadline || '').trim()
+  if (!raw) return snap
+  const { translateHeadlineForLang } = await import('./llm.js')
+  const translated = await translateHeadlineForLang(raw, lang)
+  if (!translated || translated === raw) return snap
+  return { ...snap, newsHeadline: translated }
 }
 
 function fmt(n: number | null, d = 2): string {
@@ -722,7 +751,7 @@ export function buildOscillationStatusCard(
         `• ${newsLine}`,
         '',
         '🔗 **数据源**',
-        ...oscillationSources(snap).map((s) => `• [${s.label}](${s.url})`),
+        ...oscillationSources(snap, 'zh-Hans').map((s) => `• [${s.label}](${s.url})`),
       ]
         .filter(Boolean)
         .join('\n')
@@ -747,7 +776,7 @@ export function buildOscillationStatusCard(
           `• ${newsLine}`,
           '',
           '🔗 **資料來源**',
-          ...oscillationSources(snap).map((s) => `• [${s.label}](${s.url})`),
+          ...oscillationSources(snap, 'zh-Hant').map((s) => `• [${s.label}](${s.url})`),
         ]
           .filter(Boolean)
           .join('\n')
@@ -771,7 +800,7 @@ export function buildOscillationStatusCard(
           `• ${newsLine}`,
           '',
           '🔗 **Sources**',
-          ...oscillationSources(snap).map((s) => `• [${s.label}](${s.url})`),
+          ...oscillationSources(snap, 'en').map((s) => `• [${s.label}](${s.url})`),
         ]
           .filter(Boolean)
           .join('\n')
@@ -789,49 +818,116 @@ export function buildOscillationStatusCard(
 export function buildOscillationAlertCard(
   snap: OscillationSnapshot,
   adminOpenId?: string,
+  lang: 'en' | 'zh-Hans' | 'zh-Hant' = 'zh-Hans',
 ): Record<string, unknown> {
   const demo = snap.demo
-  const title = demo ? '【DEMO】震荡行情预警' : '震荡行情预警'
+  const hans = lang === 'zh-Hans'
+  const hant = lang === 'zh-Hant'
+  const title = hans
+    ? demo
+      ? '【DEMO】震荡行情预警'
+      : '震荡行情预警'
+    : hant
+      ? demo
+        ? '【DEMO】震盪行情預警'
+        : '震盪行情預警'
+      : demo
+        ? '[DEMO] Oscillation alert'
+        : 'Oscillation alert'
   const id = (adminOpenId || '').trim()
   const atAdmin = id && id.startsWith('ou_') ? `<at id="${id}"></at>` : '**@Yan Haixiang**'
   const reasons: string[] = []
   if (snap.triggers.includes('vol_spike')) {
     reasons.push(
-      `价格持续震荡：近 6 根 1H 振幅均 ${fmt(snap.volRecentPct, 3)}%，约历史均值 ${fmt(snap.volMeanPct, 3)}% 的 **${fmt(snap.volRatio, 2)}×**`,
+      hans
+        ? `价格持续震荡：近 6 根 1H 振幅均 ${fmt(snap.volRecentPct, 3)}%，约历史均值 ${fmt(snap.volMeanPct, 3)}% 的 **${fmt(snap.volRatio, 2)}×**`
+        : hant
+          ? `價格持續震盪：近 6 根 1H 振幅均 ${fmt(snap.volRecentPct, 3)}%，約歷史均值 ${fmt(snap.volMeanPct, 3)}% 的 **${fmt(snap.volRatio, 2)}×**`
+          : `Sustained vol: last-6×1H mean range ${fmt(snap.volRecentPct, 3)}% ≈ **${fmt(snap.volRatio, 2)}×** hist mean ${fmt(snap.volMeanPct, 3)}%`,
     )
   }
   if (snap.triggers.includes('funding_leverage')) {
     reasons.push(
-      `杠杆拥挤代理（资金费率）偏高：当前 ${fmt(snap.fundingPct, 4)}%，约历史 |费率| 均值 ${fmt(snap.fundingMeanAbsPct, 4)}% 的 **${fmt(snap.fundingRatio, 2)}×**`,
+      hans
+        ? `杠杆拥挤代理（资金费率）偏高：当前 ${fmt(snap.fundingPct, 4)}%，约历史 |费率| 均值 ${fmt(snap.fundingMeanAbsPct, 4)}% 的 **${fmt(snap.fundingRatio, 2)}×**`
+        : hant
+          ? `槓桿擁擠代理（資金費率）偏高：當前 ${fmt(snap.fundingPct, 4)}%，約歷史 |費率| 均值 ${fmt(snap.fundingMeanAbsPct, 4)}% 的 **${fmt(snap.fundingRatio, 2)}×**`
+          : `Crowded leverage proxy (funding) elevated: ${fmt(snap.fundingPct, 4)}% ≈ **${fmt(snap.fundingRatio, 2)}×** hist |funding| mean ${fmt(snap.fundingMeanAbsPct, 4)}%`,
     )
   }
   if (snap.triggers.includes('breaking_news') && snap.newsHeadline) {
-    reasons.push(`突发新闻：${snap.newsHeadline}`)
+    reasons.push(
+      hans
+        ? `突发新闻：${snap.newsHeadline}`
+        : hant
+          ? `突發新聞：${snap.newsHeadline}`
+          : `Breaking news: ${snap.newsHeadline}`,
+    )
   }
   if (demo && reasons.length === 0) {
     reasons.push(
-      '演示：当前未触及实盘阈值，展示预警卡片样式与推送通道（仅群，不私聊 Yan）。',
+      hans
+        ? '演示：当前未触及实盘阈值，展示预警卡片样式与推送通道（仅群，不私聊 Yan）。'
+        : hant
+          ? '演示：當前未觸及實盤閾值，展示預警卡片樣式與推送通道（僅群，不私聊 Yan）。'
+          : 'Demo: live thresholds not hit — showing alert card style and group-only delivery.',
     )
   }
 
-  const sources = oscillationSources(snap)
-  const body = [
-    demo ? '🧪 **这是 DEMO 预警**（今天 10:00 东八区演练）' : '⚠️ **震荡／杠杆／新闻预警**',
-    '',
-    `${atAdmin} 请留意下方预警`,
-    '',
-    `• ${venueLine(snap, 'zh-Hans')}`,
-    `• **原因：**`,
-    ...reasons.map((r) => `  - ${r}`),
-    '',
-    '• **可能风险：** 波动放大下高杠杆仓位易触发 **连锁强平**／穿仓传染；关注资金费率、持仓与跨所价差是否同步恶化。',
-    snap.oi != null ? `• **持仓（OI）：** ${fmt(snap.oi, 0)}` : '',
-    '',
-    '🔗 **数据源**',
-    ...sources.map((s) => `• [${s.label}](${s.url})`),
-  ]
-    .filter(Boolean)
-    .join('\n')
+  const sources = oscillationSources(snap, lang)
+  const body = hans
+    ? [
+        demo ? '🧪 **这是 DEMO 预警**（今天 10:00 东八区演练）' : '⚠️ **震荡／杠杆／新闻预警**',
+        '',
+        `${atAdmin} 请留意下方预警`,
+        '',
+        `• ${venueLine(snap, 'zh-Hans')}`,
+        `• **原因：**`,
+        ...reasons.map((r) => `  - ${r}`),
+        '',
+        '• **可能风险：** 波动放大下高杠杆仓位易触发 **连锁强平**／穿仓传染；关注资金费率、持仓与跨所价差是否同步恶化。',
+        snap.oi != null ? `• **持仓（OI）：** ${fmt(snap.oi, 0)}` : '',
+        '',
+        '🔗 **数据源**',
+        ...sources.map((s) => `• [${s.label}](${s.url})`),
+      ]
+        .filter(Boolean)
+        .join('\n')
+    : hant
+      ? [
+          demo ? '🧪 **這是 DEMO 預警**（今天 10:00 東八區演練）' : '⚠️ **震盪／槓桿／新聞預警**',
+          '',
+          `${atAdmin} 請留意下方預警`,
+          '',
+          `• ${venueLine(snap, 'zh-Hant')}`,
+          `• **原因：**`,
+          ...reasons.map((r) => `  - ${r}`),
+          '',
+          '• **可能風險：** 波動放大下高槓桿倉位易觸發 **連鎖強平**／穿倉傳染；關注資金費率、持倉與跨所價差是否同步惡化。',
+          snap.oi != null ? `• **持倉（OI）：** ${fmt(snap.oi, 0)}` : '',
+          '',
+          '🔗 **資料來源**',
+          ...sources.map((s) => `• [${s.label}](${s.url})`),
+        ]
+          .filter(Boolean)
+          .join('\n')
+      : [
+          demo ? '🧪 **DEMO alert** (10:00 Asia/Shanghai drill)' : '⚠️ **Oscillation / leverage / news alert**',
+          '',
+          `${atAdmin} please review the alert below`,
+          '',
+          `• ${venueLine(snap, 'en')}`,
+          `• **Why:**`,
+          ...reasons.map((r) => `  - ${r}`),
+          '',
+          '• **Risk:** elevated vol can cascade liquidations / contagion under high leverage — watch funding, OI, and cross-venue basis.',
+          snap.oi != null ? `• **OI:** ${fmt(snap.oi, 0)}` : '',
+          '',
+          '🔗 **Sources**',
+          ...sources.map((s) => `• [${s.label}](${s.url})`),
+        ]
+          .filter(Boolean)
+          .join('\n')
 
   return {
     config: { wide_screen_mode: true },

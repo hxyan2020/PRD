@@ -24,11 +24,12 @@ import {
   buildOscillationAlertCard,
   evaluateOscillation,
   isOscDemoSlot,
+  localizeOscillationNews,
   shanghaiHm,
   shouldFireAlert,
   type OscillationSnapshot,
 } from './_lib/oscillationAlert.js'
-import { shanghaiDayKey } from './_lib/market.js'
+import { resolveDailyMarketLang, shanghaiDayKey } from './_lib/market.js'
 
 export const config = {
   maxDuration: 60,
@@ -183,7 +184,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     })
   }
 
-  const card = buildOscillationAlertCard(snap, admin.openId)
+  // Push language follows remembered chat / admin preference (default 简体).
+  const { lang: pushLang, source: langSource } = await resolveDailyMarketLang({
+    chatId: groupId,
+    openId: admin.openId,
+  })
+  const localizedSnap = await localizeOscillationNews(snap, pushLang)
+  const card = buildOscillationAlertCard(localizedSnap, admin.openId, pushLang)
 
   if (dry && !cron) {
     return res.status(200).json({
@@ -194,8 +201,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       demoDay: OSC_DEMO_DAY,
       demoStart: OSC_DEMO_START_HM,
       isDemoSlot: isOscDemoSlot(now),
-      shouldFire: shouldFireAlert(snap),
-      snap,
+      shouldFire: shouldFireAlert(localizedSnap),
+      lang: pushLang,
+      langSource,
+      snap: localizedSnap,
       card,
       groupId,
       recipient: 'group only (no Yan DM)',

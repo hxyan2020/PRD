@@ -7,6 +7,7 @@ import {
 } from './safety.js'
 import { cleanLarkMd } from './plain.js'
 import { estimateTokensFromText, recordTokenUsage } from './tokenUsage.js'
+import { normalizeZhScript } from '../../../src/i18n/zhScript.js'
 import type { Lang } from './types.js'
 
 const SYSTEM_EN = `You are V Exchange Risk Copilot on Lark — warm, conversational, concise (like a helpful teammate, not a FAQ bot).
@@ -55,6 +56,80 @@ function systemFor(lang: Lang): string {
   if (lang === 'zh-Hans') return SYSTEM_ZH_HANS
   if (lang === 'zh-Hant') return SYSTEM_ZH_HANT
   return SYSTEM_EN
+}
+
+async function translateHeadlineFallback(text: string, lang: Lang): Promise<string | null> {
+  const pair =
+    lang === 'en'
+      ? 'zh-CN|en'
+      : lang === 'zh-Hant'
+        ? 'en|zh-TW'
+        : 'en|zh-CN'
+  try {
+    const url =
+      'https://api.mymemory.translated.net/get?q=' +
+      encodeURIComponent(text.slice(0, 500)) +
+      '&langpair=' +
+      encodeURIComponent(pair)
+    const r = await fetch(url, {
+      signal: AbortSignal.timeout(12_000),
+      headers: { Accept: 'application/json' },
+    })
+    if (!r.ok) return null
+    const data = (await r.json()) as {
+      responseData?: { translatedText?: string }
+    }
+    const out = String(data?.responseData?.translatedText || '').trim()
+    if (!out || /^MYMEMORY WARNING/i.test(out)) return null
+    return out
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Translate a news headline into the user's reply language before push/UI.
+ * Already-matching script is returned as-is (ZH → OpenCC for Hans/Hant).
+ * Prefers OpenAI; falls back to MyMemory when the LLM key is unavailable.
+ */
+export async function translateHeadlineForLang(
+  text: string,
+  lang: Lang,
+): Promise<string> {
+  const t = (text || '').trim()
+  if (!t) return t
+  const han = (t.match(/[\u4e00-\u9fff]/g) || []).length
+  const latin = (t.match(/[A-Za-z]/g) || []).length
+  if (lang === 'en') {
+    if (han < 2) return t
+  } else if (han >= Math.max(3, Math.floor(latin / 4))) {
+    return normalizeZhScript(t, lang === 'zh-Hant' ? 'zh-Hant' : 'zh-Hans')
+  }
+
+  const out = await chatComplete({
+    lang,
+    temperature: 0.1,
+    user: t,
+    systemExtra: [
+      'Translate this news headline into the reply language.',
+      'Return ONLY the translated headline — no quotes, labels, or explanation.',
+      'Keep well-known proper nouns (Fed, CNBC, XAU, CPI) when natural.',
+    ].join('\n'),
+  })
+  let cleaned = (out || '')
+    .trim()
+    .replace(/^["「『]+|["」』]+$/g, '')
+    .replace(/^(标题|標題|Headline|Translation)\s*[:：]\s*/i, '')
+    .trim()
+  if (!cleaned) {
+    cleaned = (await translateHeadlineFallback(t, lang)) || ''
+  }
+  if (!cleaned) {
+    return lang === 'en' ? t : normalizeZhScript(t, lang === 'zh-Hant' ? 'zh-Hant' : 'zh-Hans')
+  }
+  return lang === 'en'
+    ? cleaned
+    : normalizeZhScript(cleaned, lang === 'zh-Hant' ? 'zh-Hant' : 'zh-Hans')
 }
 
 export async function chatComplete(args: {
