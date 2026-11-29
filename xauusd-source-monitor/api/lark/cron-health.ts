@@ -13,6 +13,7 @@
  */
 import type { VercelRequest, VercelResponse } from '@vercel/node'
 import {
+  isYanOnlyPushMode,
   larkConfigured,
   resolveAdminOpenId,
   sendCardToChat,
@@ -258,7 +259,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     errors.push('open_id:missing_admin')
   }
 
-  if (!channels.length || wantDual) {
+  // Skip chat_id companion in Yan-only mode (would duplicate open_id DM).
+  if (!isYanOnlyPushMode() && (!channels.length || wantDual)) {
     try {
       await sendCardToChat(chat.chatId, report.card)
       channels.push('chat_id')

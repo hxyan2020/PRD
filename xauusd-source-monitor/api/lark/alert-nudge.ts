@@ -9,6 +9,7 @@ import type { VercelRequest, VercelResponse } from '@vercel/node'
 import {
   larkConfigured,
   resolveAdminOpenId,
+  isYanOnlyPushMode,
   sendCardToChat,
   sendCardToOpenId,
 } from './_lib/client.js'
@@ -241,7 +242,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     preferChatId: claim.state.chatId || chat.chatId,
   })
   const openId = admin.openId || claim.state.openId
-  const delivery = claim.state.delivery === 'p2p' ? 'p2p' : 'group'
+  const delivery =
+    isYanOnlyPushMode() || claim.state.delivery === 'p2p' ? 'p2p' : 'group'
   const card = buildAlertNudgeCard({
     openId,
     message: claim.state.message || ALERT_NUDGE_MESSAGE,
@@ -250,6 +252,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   })
 
   try {
+    if (delivery === 'p2p' && !openId) {
+      throw new Error('p2p delivery requires admin open_id')
+    }
     const sent =
       delivery === 'p2p'
         ? await sendCardToOpenId(openId, card)

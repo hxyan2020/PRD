@@ -6,6 +6,7 @@
  */
 import type { VercelRequest, VercelResponse } from '@vercel/node'
 import {
+  isYanOnlyPushMode,
   larkConfigured,
   resolveAdminOpenId,
   sendCardToChat,
@@ -67,15 +68,18 @@ async function dualPush(
   openId: string | undefined,
 ): Promise<{ channel: string; ok: boolean; error?: string }[]> {
   const results: { channel: string; ok: boolean; error?: string }[] = []
-  try {
-    await sendCardToChat(groupId, card)
-    results.push({ channel: 'group', ok: true })
-  } catch (e) {
-    results.push({
-      channel: 'group',
-      ok: false,
-      error: e instanceof Error ? e.message : 'group send failed',
-    })
+  // Yan-only test mode: never hit the risk group (open_id DM only).
+  if (!isYanOnlyPushMode()) {
+    try {
+      await sendCardToChat(groupId, card)
+      results.push({ channel: 'group', ok: true })
+    } catch (e) {
+      results.push({
+        channel: 'group',
+        ok: false,
+        error: e instanceof Error ? e.message : 'group send failed',
+      })
+    }
   }
   if (openId) {
     try {

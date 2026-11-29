@@ -17,6 +17,25 @@ export function larkConfigured() {
   return Boolean(process.env.LARK_APP_ID && process.env.LARK_APP_SECRET)
 }
 
+/**
+ * Test / desk mode: never post to Feishu groups — only Yan Haixiang DM by open_id.
+ * Default ON. Set LARK_YAN_ONLY_PUSH=0 to restore group delivery.
+ */
+export function isYanOnlyPushMode(): boolean {
+  const v = (process.env.LARK_YAN_ONLY_PUSH ?? '1').trim().toLowerCase()
+  return v !== '0' && v !== 'false' && v !== 'off' && v !== 'no'
+}
+
+async function yanOnlyOpenIdOrThrow(reason: string): Promise<string> {
+  const admin = await resolveAdminOpenId()
+  if (!admin.openId) {
+    throw new Error(
+      `${reason}: LARK_YAN_ONLY_PUSH requires LARK_ADMIN_OPEN_ID / LARK_YAN_OPEN_ID`,
+    )
+  }
+  return admin.openId
+}
+
 /** True when Lark sent an encrypted envelope we cannot read without Encrypt Key support. */
 export function isEncryptedEnvelope(body: Record<string, unknown>): boolean {
   return Boolean(body.encrypt && typeof body.encrypt === 'string' && !body.challenge && !body.header)
@@ -109,6 +128,11 @@ function extractMessageId(data: unknown): string {
 export type LarkSendResult = { messageId: string; raw: unknown }
 
 export async function replyText(messageId: string, text: string): Promise<LarkSendResult> {
+  if (isYanOnlyPushMode()) {
+    const openId = await yanOnlyOpenIdOrThrow('replyText')
+    console.warn('[lark] yan-only: replyText → open_id DM (skip group thread)')
+    return sendTextToOpenId(openId, text)
+  }
   const raw = await larkFetch(`/open-apis/im/v1/messages/${encodeURIComponent(messageId)}/reply`, {
     method: 'POST',
     body: JSON.stringify({
@@ -123,6 +147,11 @@ export async function replyCard(
   messageId: string,
   card: Record<string, unknown>,
 ): Promise<LarkSendResult> {
+  if (isYanOnlyPushMode()) {
+    const openId = await yanOnlyOpenIdOrThrow('replyCard')
+    console.warn('[lark] yan-only: replyCard → open_id DM (skip group thread)')
+    return sendCardToOpenId(openId, card)
+  }
   const raw = await larkFetch(`/open-apis/im/v1/messages/${encodeURIComponent(messageId)}/reply`, {
     method: 'POST',
     body: JSON.stringify({
@@ -134,6 +163,14 @@ export async function replyCard(
 }
 
 export async function sendTextToChat(chatId: string, text: string): Promise<LarkSendResult> {
+  if (isYanOnlyPushMode()) {
+    const openId = await yanOnlyOpenIdOrThrow('sendTextToChat')
+    console.warn(
+      '[lark] yan-only: sendTextToChat → open_id DM',
+      String(chatId || '').slice(0, 10),
+    )
+    return sendTextToOpenId(openId, text)
+  }
   const raw = await larkFetch(`/open-apis/im/v1/messages?receive_id_type=chat_id`, {
     method: 'POST',
     body: JSON.stringify({
@@ -149,6 +186,14 @@ export async function sendCardToChat(
   chatId: string,
   card: Record<string, unknown>,
 ): Promise<LarkSendResult> {
+  if (isYanOnlyPushMode()) {
+    const openId = await yanOnlyOpenIdOrThrow('sendCardToChat')
+    console.warn(
+      '[lark] yan-only: sendCardToChat → open_id DM',
+      String(chatId || '').slice(0, 10),
+    )
+    return sendCardToOpenId(openId, card)
+  }
   const raw = await larkFetch(`/open-apis/im/v1/messages?receive_id_type=chat_id`, {
     method: 'POST',
     body: JSON.stringify({
