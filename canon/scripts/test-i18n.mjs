@@ -162,7 +162,15 @@ assert.match(t("en", "aboutDataBody"), /optional Canon profile/);
 assert.match(t("en", "terms5Body"), /My profile/);
 assert.match(
   readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../src/SitePages.jsx"), "utf8"),
-  /\["profile", "profileNav"\]/,
+  /\["profile", "profileNav", "profile"\]/,
+);
+assert.match(
+  readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../src/SitePages.jsx"), "utf8"),
+  /menu-nav-icon/,
+);
+assert.match(
+  readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../src/styles.css"), "utf8"),
+  /\.menu-nav-icon/,
 );
 const lyricsPanel = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../src/LyricsPanel.jsx"), "utf8");
 assert.match(lyricsPanel, /if \(!open \|\| !trackKey\) return null/);
