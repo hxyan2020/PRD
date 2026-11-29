@@ -158,6 +158,9 @@ assert.ok(authKeys.includes("profileSignUpHere"));
 assert.ok(authKeys.includes("authErrorInvalidEmail"));
 assert.ok(authKeys.includes("authErrorShortPassword"));
 assert.ok(authKeys.includes("profileSignedInSuccess"));
+assert.ok(authKeys.includes("profileSignOutConfirm"));
+assert.ok(authKeys.includes("profileSignOutConfirmYes"));
+assert.ok(authKeys.includes("profileSignOutConfirmNo"));
 assert.match(
   readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../src/Profile.jsx"), "utf8"),
   /profileSignUpHere/,
@@ -177,6 +180,14 @@ assert.match(
 assert.match(
   readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../src/Profile.jsx"), "utf8"),
   /profileSignedInSuccess/,
+);
+assert.match(
+  readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../src/Profile.jsx"), "utf8"),
+  /confirmSignOut/,
+);
+assert.match(
+  readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../src/Profile.jsx"), "utf8"),
+  /requestSignOut/,
 );
 assert.doesNotMatch(
   readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../src/Profile.jsx"), "utf8"),

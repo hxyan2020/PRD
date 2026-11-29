@@ -47,6 +47,7 @@ export default function Profile({ onSignedIn, onSignedOut }) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [changePasswordOpen, setChangePasswordOpen] = useState(false);
+  const [signOutConfirmOpen, setSignOutConfirmOpen] = useState(false);
   const [nameEditing, setNameEditing] = useState(() => !String(getCurrentUser()?.name || "").trim());
 
   useEffect(() => {
@@ -203,7 +204,17 @@ export default function Profile({ onSignedIn, onSignedOut }) {
     setStatus("");
   }
 
-  function onSignOut() {
+  function requestSignOut() {
+    setError("");
+    setStatus("");
+    setSignOutConfirmOpen(true);
+  }
+
+  function cancelSignOut() {
+    setSignOutConfirmOpen(false);
+  }
+
+  function confirmSignOut() {
     const email = user?.email || "";
     logout();
     onSignedOut?.(email);
@@ -211,6 +222,7 @@ export default function Profile({ onSignedIn, onSignedOut }) {
     setForm(emptyForm());
     setMode("signin");
     setChangePasswordOpen(false);
+    setSignOutConfirmOpen(false);
     setNameEditing(true);
     flash("profileSignedOut");
   }
@@ -298,9 +310,23 @@ export default function Profile({ onSignedIn, onSignedOut }) {
                     ) : null}
                   </>
                 ) : null}
-                <button type="button" className="ghost" onClick={onSignOut} disabled={busy}>
-                  {t("profileSignOut")}
-                </button>
+                {signOutConfirmOpen ? (
+                  <div className="profile-signout-confirm" role="group" aria-label={t("profileSignOutConfirm")}>
+                    <p className="profile-hint">{t("profileSignOutConfirm")}</p>
+                    <div className="daily-actions">
+                      <button type="button" onClick={confirmSignOut} disabled={busy}>
+                        {t("profileSignOutConfirmYes")}
+                      </button>
+                      <button type="button" className="ghost" onClick={cancelSignOut} disabled={busy}>
+                        {t("profileSignOutConfirmNo")}
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <button type="button" className="ghost" onClick={requestSignOut} disabled={busy}>
+                    {t("profileSignOut")}
+                  </button>
+                )}
               </div>
             </form>
 
