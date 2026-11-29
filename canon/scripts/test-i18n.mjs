@@ -167,8 +167,12 @@ assert.match(
   /validateEmailPassword/,
 );
 assert.match(
-  readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../src/Profile.jsx"), "utf8"),
-  /SIGN_IN_TOAST_MS/,
+  readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../src/App.jsx"), "utf8"),
+  /AUTH_TOAST_MS/,
+);
+assert.match(
+  readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../src/App.jsx"), "utf8"),
+  /takeAuthReturnHash/,
 );
 assert.match(
   readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../src/Profile.jsx"), "utf8"),
