@@ -59,8 +59,60 @@ export function countRiskVerdicts(incidents: IncidentRecord[]): RiskVerdictCount
   return out
 }
 
+/**
+ * True when the operator supplied mid-case evidence (supplement paste, skip
+ * reason, escalate feedback, or free-text evidence after step actions started).
+ * Opening alert gather alone does **not** count — Done-only click-throughs
+ * should recommend 尚不明确, not 有风险 from severity.
+ */
+export function hasOperatorStepEvidence(session: {
+  interactions?: { kind: string; text?: string }[]
+}): boolean {
+  const ix = session.interactions || []
+  for (const i of ix) {
+    const t = (i.text || '').trim()
+    if (i.kind === 'escalate_feedback' && t) return true
+    if (i.kind === 'evidence' && /^supplement:/i.test(t)) return true
+    // Required-skip text reply (button tap is guide_step_skip_*).
+    if (i.kind === 'step_skip' && t && !/^guide_step_skip/i.test(t)) return true
+  }
+  let stepFlowStarted = false
+  for (const i of ix) {
+    const t = (i.text || '').trim()
+    if (
+      i.kind === 'step_done' ||
+      i.kind === 'step_skip' ||
+      i.kind === 'escalate' ||
+      (i.kind === 'command' && /guide_step_/.test(t))
+    ) {
+      stepFlowStarted = true
+      continue
+    }
+    if (!stepFlowStarted) continue
+    if (
+      (i.kind === 'evidence' ||
+        i.kind === 'alert' ||
+        i.kind === 'note' ||
+        i.kind === 'escalate_feedback') &&
+      t &&
+      !/^guide_step_/i.test(t) &&
+      !/^(?:值班人员已完成步骤|值班人員已完成步驟|Operator marked step done|值班人员跳过|值班人員跳過|Operator skipped)/i.test(
+        t,
+      )
+    ) {
+      return true
+    }
+  }
+  return false
+}
+
 /** Soft suggestion only — never auto-write without human confirm. */
-export function suggestRiskVerdict(severity: string): RiskVerdict {
+export function suggestRiskVerdict(
+  severity: string,
+  opts?: { hasOperatorEvidence?: boolean },
+): RiskVerdict {
+  // Clicked Done/Skip through the path with no evidence → never bias to 有风险.
+  if (opts && opts.hasOperatorEvidence === false) return 'unclear'
   const s = (severity || '').toUpperCase()
   if (s.includes('P0') || s.includes('P1')) return 'at_risk'
   if (s.includes('P3')) return 'no_risk'
