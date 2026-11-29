@@ -754,19 +754,25 @@ button.surprise {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 44px;
-  height: 44px;
+  width: 48px;
+  height: 48px;
   padding: 0;
-  border: 1px solid rgba(201, 164, 90, 0.55);
+  border: 1px solid rgba(201, 164, 90, 0.85);
   border-radius: 999px;
-  background: transparent;
-  color: var(--brass);
+  background: var(--brass);
+  color: var(--ink);
   cursor: pointer;
+}
+
+.profile-name-edit svg {
+  width: 26px;
+  height: 26px;
+  display: block;
 }
 
 .profile-name-edit:hover,
 .profile-name-edit:focus-visible {
-  background: rgba(201, 164, 90, 0.16);
+  filter: brightness(1.06);
   outline: none;
 }
 
