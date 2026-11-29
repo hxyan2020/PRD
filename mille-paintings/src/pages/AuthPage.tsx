@@ -47,6 +47,7 @@ export function AuthPage() {
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [confirmSignOut, setConfirmSignOut] = useState(false)
 
   if (!ready) {
     return (
@@ -72,11 +73,7 @@ export function AuthPage() {
               type="button"
               className="btn ghost"
               disabled={busy || syncing}
-              onClick={async () => {
-                setBusy(true)
-                await signOut()
-                setBusy(false)
-              }}
+              onClick={() => setConfirmSignOut(true)}
             >
               {t('authSignOut')}
             </button>
@@ -85,6 +82,52 @@ export function AuthPage() {
             </Link>
           </div>
         </section>
+
+        {confirmSignOut ? (
+          <div
+            className="auth-confirm-backdrop"
+            role="presentation"
+            onClick={() => !busy && setConfirmSignOut(false)}
+          >
+            <div
+              className="auth-confirm"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="auth-signout-title"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <p className="auth-confirm-eyebrow">{t('navAccount')}</p>
+              <h2 id="auth-signout-title">{t('authSignOutConfirmTitle')}</h2>
+              <p>{t('authSignOutConfirmBody')}</p>
+              <div className="auth-confirm-actions">
+                <button
+                  type="button"
+                  className="btn primary"
+                  disabled={busy || syncing}
+                  onClick={async () => {
+                    setBusy(true)
+                    try {
+                      await signOut()
+                      setConfirmSignOut(false)
+                    } finally {
+                      setBusy(false)
+                    }
+                  }}
+                >
+                  {busy || syncing ? t('authWorking') : t('authSignOutConfirm')}
+                </button>
+                <button
+                  type="button"
+                  className="btn ghost"
+                  disabled={busy || syncing}
+                  onClick={() => setConfirmSignOut(false)}
+                >
+                  {t('authSignOutCancel')}
+                </button>
+              </div>
+            </div>
+          </div>
+        ) : null}
       </main>
     )
   }
