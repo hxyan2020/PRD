@@ -9,7 +9,9 @@
     "lint": "oxlint",
     "preview": "vite preview",
     "data:fetch": "python3 scripts/fetch_paintings.py",
-    "deploy:pages": "npm run build && python3 scripts/deploy_gh_pages.py"
+    "build:pages": "DEPLOY_TARGET=gh-pages npm run build",
+    "deploy:pages": "npm run build:pages && python3 scripts/deploy_gh_pages.py",
+    "deploy:vercel": "vercel deploy --prod --yes"
   },
   "dependencies": {
     "react": "^19.2.8",
