@@ -4616,17 +4616,21 @@ async function main() {
     Boolean(cardReply?.text || cardReply?.card),
     cardBlob.slice(0, 100),
   )
+  const remainingAfterDone = (afterDoneSession.pathSteps || []).filter(
+    (s) => s.status === 'pending',
+  ).length
+  // 已完成此步 must advance to the next pending step — never jump to path-complete
+  // while other steps remain (alert keywords used to auto-cover the rest).
   record(
     'turn.guide_step_done_advances_next',
     doneStep?.status === 'done' &&
       Boolean(cardReply?.card) &&
-      (cardBlob.includes('排查步骤') ||
-        cardBlob.includes('Investigation step') ||
-        cardBlob.includes('排查链路已走完') ||
-        cardBlob.includes('path complete') ||
-        cardBlob.includes('最终判定') ||
-        cardBlob.includes('Final risk')),
-    `status=${doneStep?.status} blob=${cardBlob.slice(0, 120)}`,
+      (remainingAfterDone === 0
+        ? /排查链路已走完|排查鏈路已走完|path complete|最终判定|Final risk/i.test(cardBlob)
+        : /排查步骤|Investigation step/i.test(cardBlob) &&
+          !/排查链路已走完|排查鏈路已走完|path complete/i.test(cardBlob) &&
+          (afterDoneSession.pathStepIndex ?? -1) >= 1),
+    `status=${doneStep?.status} idx=${afterDoneSession.pathStepIndex} pending=${remainingAfterDone} blob=${cardBlob.slice(0, 120)}`,
   )
   // Mid-case evidence paste still advances / refreshes the guide.
   const evidenceAfterDone = await turn(

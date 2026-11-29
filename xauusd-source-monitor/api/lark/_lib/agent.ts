@@ -2010,7 +2010,13 @@ async function runInvestigation(args: {
   // Opening alerts often echo Bid1/Ask1/Spread (or operator paraphrase) and would
   // otherwise mark early atoms done → tip says「第 1 步」while push is 4/4.
   // Also drop stale checkedSteps from a previous case so we never resume at step 7/13.
+  //
+  // Done/Skip (guideAdvanceOnly): also disable inference + re-rank. The opening
+  // alert paste already contains 剔除/恢复/线性过渡 keywords that would mark the
+  // rest of the Skill.check chain covered and jump to「排查链路已走完」or skip
+  // ahead — operators expect 已完成此步 to mean “show the next step only”.
   const openCaseGuide = showAddAlertHint
+  const advanceOneStep = Boolean(args.guideAdvanceOnly)
   if (openCaseGuide || args.fromGather) {
     session.checkedSteps = []
   }
@@ -2021,10 +2027,10 @@ async function runInvestigation(args: {
     lang: args.lang,
     max: 3,
     latestFact: args.newFact,
-    inferCoverage: !openCaseGuide,
+    inferCoverage: !openCaseGuide && !advanceOneStep,
   })
   // Persist evidence-inferred coverage so out-of-order pastes stick across turns.
-  if (!openCaseGuide) {
+  if (!openCaseGuide && !advanceOneStep) {
     for (const c of pathPlan.newlyCovered) {
       if (!session.checkedSteps.some((s) => s.toLowerCase() === c.toLowerCase())) {
         session.checkedSteps.push(c)
@@ -2038,15 +2044,17 @@ async function runInvestigation(args: {
     openCaseGuide ? undefined : session.pathSteps,
   )
   // Prefer re-ranked remaining steps when latest evidence points elsewhere (mid-case only).
-  const preferIds = openCaseGuide
-    ? undefined
-    : pathPlan.fullSteps
-        .filter((s) => !s.covered)
-        .sort((a, b) => {
-          if (b.latestScore !== a.latestScore) return b.latestScore - a.latestScore
-          return a.authorIdx - b.authorIdx
-        })
-        .map((s) => s.id)
+  // Done/Skip stays in Skill.check author order so the next pending step is next.
+  const preferIds =
+    openCaseGuide || advanceOneStep
+      ? undefined
+      : pathPlan.fullSteps
+          .filter((s) => !s.covered)
+          .sort((a, b) => {
+            if (b.latestScore !== a.latestScore) return b.latestScore - a.latestScore
+            return a.authorIdx - b.authorIdx
+          })
+          .map((s) => s.id)
   session.pathStepIndex = firstPendingGuideIndex(session.pathSteps, preferIds)
   session.stepAwaiting = session.stepAwaiting || 'none'
   if (session.pathStepIndex < 0) {
