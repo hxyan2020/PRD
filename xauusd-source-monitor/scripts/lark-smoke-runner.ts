@@ -4399,7 +4399,7 @@ async function main() {
     done.blob.slice(0, 120),
   )
 
-  // 12) Step card: row1 补充/跳过/升级/结束排查 · row2 已完成
+  // 12) Step card: row1 补充/跳过/升级/结束排查 · row2 已完成此步
   // (final verdict only after path complete — not mid-flow)
   record(
     'turn.investigate_card_action_buttons',
