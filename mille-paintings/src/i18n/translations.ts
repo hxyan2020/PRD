@@ -207,6 +207,26 @@ const en: Dict = {
   aiSelectionLabel: 'Selected text',
   aiSelectionPrompt:
     'Explain this selected passage from Mille. Clarify meaning, art-historical context, and suggest 2 follow-up questions the reader might ask next.',
+  seoKeywords:
+    'famous paintings, art gallery, art history, painters, museums, Mona Lisa, classical art, world art, daily painting, Mille',
+  seoHomeTitle: 'Mille — {n} Famous Paintings',
+  seoHomeDescription:
+    'Explore {n} of the world’s most famous paintings: HD images, artists, museums, stories, daily picks, and your personal gallery.',
+  seoGalleryTitle: 'Browse {n} Paintings — Mille Gallery',
+  seoGalleryDescription:
+    'Filter and sort {n} famous paintings by genre, country, collection, and popularity on Mille.',
+  seoTodayTitle: 'Today’s Painting Recommendation — Mille',
+  seoTodayDescription:
+    'One painting recommendation each day, shaped by your taste — fullscreen, collect, or surprise me.',
+  seoCollectionTitle: 'Your Collected Paintings — Mille',
+  seoCollectionDescription: 'Revisit the paintings you have saved into your personal Mille collection.',
+  seoPrefsTitle: 'Art Preferences & Discoveries — Mille',
+  seoPrefsDescription:
+    'Tell Mille what you love, then discover more museum and archive works beyond the core catalogue.',
+  seoAccountTitle: 'Sign in — Mille',
+  seoAccountDescription: 'Sign in to restore your collection, preferences, and discoveries on this device.',
+  seoPaintingTitle: '{name} by {painter} — Mille',
+  seoPaintingDescription: '{name} by {painter}. Genre: {genre}. View the artwork, story, and painter on Mille.',
 }
 
 /** Compact overlay helper for languages with partial coverage. */
@@ -410,6 +430,22 @@ const zh = pack({
   aiSelectionLabel: '选中文字',
   aiSelectionPrompt:
     '请解释这段来自 Mille 的选中文字：澄清含义与艺术史语境，并给出读者接下来可问的 2 个跟进问题。',
+  seoKeywords: '世界名画,艺术画廊,艺术史,画家,博物馆,蒙娜丽莎,每日一画,Mille,名画收藏',
+  seoHomeTitle: 'Mille — {n} 幅人类史上名画',
+  seoHomeDescription:
+    '浏览约 {n} 幅人类史上最知名的画作：高清图像、画家、馆藏、故事、每日推荐与个人画廊。',
+  seoGalleryTitle: '浏览 {n} 幅名画 — Mille 画廊',
+  seoGalleryDescription: '按类型、国籍、收藏与热度筛选排序 {n} 幅名画。',
+  seoTodayTitle: '今日一画推荐 — Mille',
+  seoTodayDescription: '每天一幅随品味变化的推荐——可全屏欣赏、收藏或再来一幅。',
+  seoCollectionTitle: '我的收藏 — Mille',
+  seoCollectionDescription: '回看你保存在 Mille 个人收藏中的画作。',
+  seoPrefsTitle: '品味偏好与发现 — Mille',
+  seoPrefsDescription: '告诉 Mille 你的喜好，并从博物馆与档案中发现核心藏品之外的新作。',
+  seoAccountTitle: '登录 — Mille',
+  seoAccountDescription: '登录后可在本设备恢复收藏、偏好与发现。',
+  seoPaintingTitle: '{name} · {painter} — Mille',
+  seoPaintingDescription: '{name}，画家 {painter}。类型：{genre}。在 Mille 查看作品、故事与画家。',
 })
 
 const zhTW = pack({
