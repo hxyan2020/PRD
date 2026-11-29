@@ -448,7 +448,7 @@ export function investigationPathOverviewCard(args: {
 /**
  * Shared step actions.
  * Row 1: 补充信息 / 跳过 / 升级 / 结束排查
- * Row 2: 已完成
+ * Row 2: 已完成此步
  * 「结束排查」opens a follow-up asking whether to generate a report.
  */
 /** Stash chat routing on investigation buttons (survives empty open_chat_id / Yan-only). */
@@ -537,7 +537,10 @@ function stepGuideActionElements(args: {
   const row3: Record<string, unknown>[] = [
     {
       tag: 'button',
-      text: { tag: 'plain_text', content: hans ? '已完成' : zh ? '已完成' : 'Done' },
+      text: {
+        tag: 'plain_text',
+        content: hans ? '已完成此步' : zh ? '已完成此步' : 'Done this step',
+      },
       type: 'danger',
       value: {
         action: 'guide_step_done',
@@ -637,7 +640,7 @@ export function investigationEndAskReportCard(args: {
   }
 }
 
-/** Message 2+: step card — row1 补充/跳过 · row2 升级/结束 · row3 已完成. */
+/** Message 2+: step card — row1 补充/跳过 · row2 升级/结束 · row3 已完成此步. */
 export function investigationStepGuideCard(args: {
   lang: Lang
   step: GuideStep
@@ -682,7 +685,7 @@ export function investigationStepGuideCard(args: {
         ...branches.map((b) => `• ${b}`),
       ]
     : []
-  // Buttons only — no 已完成／跳过／升级 prose under the step line.
+  // Buttons only — no 已完成此步／跳过／升级 prose under the step line.
   const body = hans
     ? [
         `📍 **当前步骤（${optBadge}）**`,
@@ -805,7 +808,7 @@ export function investigationSupplementAckCard(args: {
         '',
         `📍 **当前仍在第 ${args.stepIndex + 1}/${args.totalSteps} 步** — ${args.step.label}`,
         '',
-        '⌨️ **继续操作：** 补充信息／跳过／升级／结束排查 · 已完成',
+        '⌨️ **继续操作：** 补充信息／跳过／升级／结束排查 · 已完成此步',
       ].join('\n')
     : zh
       ? [
@@ -817,7 +820,7 @@ export function investigationSupplementAckCard(args: {
           '',
           `📍 **當前仍在第 ${args.stepIndex + 1}/${args.totalSteps} 步** — ${args.step.label}`,
           '',
-          '⌨️ **繼續操作：** 補充資訊／跳過／升級／結束排查 · 已完成',
+          '⌨️ **繼續操作：** 補充資訊／跳過／升級／結束排查 · 已完成此步',
         ].join('\n')
       : [
           `📥 **You submitted:**`,
@@ -828,7 +831,7 @@ export function investigationSupplementAckCard(args: {
           '',
           `📍 **Still on step ${args.stepIndex + 1}/${args.totalSteps}** — ${args.step.label}`,
           '',
-          '⌨️ **Continue:** Add info / Skip / Escalate / End case · Done',
+          '⌨️ **Continue:** Add info / Skip / Escalate / End case · Done this step',
         ].join('\n')
   void args.decisionBranches
   return {
