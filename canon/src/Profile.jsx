@@ -251,10 +251,14 @@ export default function Profile({ onSignedIn, onSignedOut }) {
                       aria-label={t("profileEditName")}
                       title={t("profileEditName")}
                     >
-                      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
                         <path
-                          fill="currentColor"
-                          d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zm14.71-9.04a1 1 0 0 0 0-1.41l-2.51-2.51a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 2z"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="1.8"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          d="M14.1 4.9 19.1 9.9 8.5 20.5 3.5 21.5 4.5 16.5 15.1 5.9z M12.7 6.3 17.7 11.3"
                         />
                       </svg>
                     </button>
