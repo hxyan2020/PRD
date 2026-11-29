@@ -7,6 +7,8 @@ type Dict = Record<string, string>
 const en: Dict = {
   brand: 'Mille',
   brandSub: 'One Thousand Paintings',
+  brandSubCount: '{n} Paintings',
+  documentTitle: 'Mille — {n} Paintings',
   navHome: 'Home',
   navGallery: 'Gallery',
   navToday: 'Today',
@@ -197,6 +199,8 @@ function pack(overrides: Dict): Dict {
 
 const zh = pack({
   brandSub: '人类史上一千幅名画',
+  brandSubCount: '人类史上{n}幅名画',
+  documentTitle: 'Mille — {n}幅名画',
   navHome: '首页',
   navGallery: '画廊',
   navToday: '今日',
@@ -377,6 +381,8 @@ const zh = pack({
 const zhTW = pack({
   ...zh,
   brandSub: '人類史上一千幅名畫',
+  brandSubCount: '人類史上{n}幅名畫',
+  documentTitle: 'Mille — {n}幅名畫',
   navHome: '首頁',
   navGallery: '畫廊',
   navToday: '今日',

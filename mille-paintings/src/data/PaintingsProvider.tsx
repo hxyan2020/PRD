@@ -18,6 +18,9 @@ type Ctx = {
   message?: string
   paintings: Painting[]
   coreCount: number
+  /** Core catalogue + personal discoveries (deduped). */
+  totalCount: number
+  extraCount: number
   source?: string
   stats: { viewed: number; collected: number; extras: number }
   refreshStats: () => void
@@ -112,6 +115,8 @@ export function PaintingsProvider({ children }: { children: ReactNode }) {
     message,
     paintings,
     coreCount: core.length,
+    totalCount: paintings.length,
+    extraCount: extras.length,
     source,
     stats,
     refreshStats: () => setStats(getStats()),

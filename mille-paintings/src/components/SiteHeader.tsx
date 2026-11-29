@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
 import { useAuth } from '../data/AuthProvider'
+import { usePaintingsStore } from '../data/PaintingsProvider'
 import { useI18n } from '../i18n/I18nContext'
 import { LanguagePicker } from './LanguagePicker'
 import { StatsCounter } from './StatsCounter'
@@ -9,8 +10,12 @@ import './SiteHeader.css'
 export function SiteHeader() {
   const { t } = useI18n()
   const { user } = useAuth()
+  const store = usePaintingsStore()
   const location = useLocation()
   const [open, setOpen] = useState(false)
+  const galleryCount = store.status === 'ready' ? store.totalCount : 1000
+  const brandSub =
+    store.status === 'ready' ? t('brandSubCount', { n: galleryCount }) : t('brandSub')
 
   useEffect(() => {
     setOpen(false)
@@ -29,13 +34,17 @@ export function SiteHeader() {
     return () => document.body.classList.remove('nav-open')
   }, [open])
 
+  useEffect(() => {
+    document.title = t('documentTitle', { n: galleryCount })
+  }, [galleryCount, t])
+
   const close = () => setOpen(false)
 
   return (
     <header className={`site-header ${open ? 'menu-open' : ''}`}>
       <Link to="/" className="brand" onClick={close}>
         <span className="brand-mark">{t('brand')}</span>
-        <span className="brand-sub">{t('brandSub')}</span>
+        <span className="brand-sub">{brandSub}</span>
       </Link>
 
       <div className="header-stats-slot">
