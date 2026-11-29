@@ -17,9 +17,13 @@ function modeLabel(result, translate) {
   return translate("matchedToYou");
 }
 
+function reasonKeyOf(result) {
+  return result?.reasonKey || result?.mode || "";
+}
+
 function reasonText(result, translate) {
-  const key = result?.reasonKey || result?.mode;
-  if (!key || key === "none") return translate("reason.empty");
+  const key = reasonKeyOf(result);
+  if (!key || key === "none" || key === "popular") return "";
   return translate(`reason.${key}`);
 }
 
@@ -151,7 +155,7 @@ export default function DailyRecommend({
             <p className="meta-line">
               {yearLabel(track.year, t)} · {displayGenre(track.genre, locale)} · {playsLabel(track.streams, t)}
             </p>
-            <p className="daily-reason">{reasonText(result, t)}</p>
+            {reasonText(result, t) ? <p className="daily-reason">{reasonText(result, t)}</p> : null}
             {track.anecdote ? <TranslatedProse className="anecdote-text" text={track.anecdote} /> : null}
             {hasPrefs ? (
               <p className="daily-stamp">{t("prefsNow", { prefs: activePrefs.join(" · ") })}</p>
