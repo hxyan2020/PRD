@@ -248,6 +248,18 @@ assert.match(
   /onSignedOut\?\.\(email\)/,
 );
 assert.match(
+  readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../src/Profile.jsx"), "utf8"),
+  /profile-name-edit/,
+);
+assert.match(
+  readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../src/Profile.jsx"), "utf8"),
+  /profileEditName/,
+);
+assert.match(
+  readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../src/auth-messages.js"), "utf8"),
+  /profileEditName:\s*"Edit display name"/,
+);
+assert.match(
   readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../src/App.jsx"), "utf8"),
   /parkPersonalOnSignOut/,
 );

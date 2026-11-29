@@ -723,6 +723,58 @@ button.surprise {
   max-width: 26rem;
 }
 
+.profile-name-view {
+  display: grid;
+  gap: 8px;
+}
+
+.profile-name-label {
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--brass);
+}
+
+.profile-name-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+}
+
+.profile-name-value {
+  margin: 0;
+  font-size: 1.15rem;
+  color: var(--paper);
+  word-break: break-word;
+}
+
+.profile-name-edit {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid rgba(201, 164, 90, 0.55);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--brass);
+  cursor: pointer;
+}
+
+.profile-name-edit:hover,
+.profile-name-edit:focus-visible {
+  background: rgba(201, 164, 90, 0.16);
+  outline: none;
+}
+
+.profile-name-edit:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
 .profile-change-password-toggle {
   margin-top: 8px;
   max-width: 26rem;

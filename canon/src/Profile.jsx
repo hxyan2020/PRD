@@ -45,6 +45,7 @@ export default function Profile({ onSignedIn, onSignedOut }) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [changePasswordOpen, setChangePasswordOpen] = useState(false);
+  const [nameEditing, setNameEditing] = useState(() => !String(getCurrentUser()?.name || "").trim());
 
   useEffect(() => {
     if (!getCurrentUser()) return undefined;
@@ -83,6 +84,7 @@ export default function Profile({ onSignedIn, onSignedOut }) {
       email: result.user?.email || prev.email,
       name: result.user?.name || "",
     }));
+    setNameEditing(!String(result.user?.name || "").trim());
     if (successKey) flash(successKey);
     else {
       setError("");
@@ -168,8 +170,21 @@ export default function Profile({ onSignedIn, onSignedOut }) {
       }
       setUser(result.user);
       setForm((prev) => ({ ...prev, name: result.user?.name || fields.name }));
+      setNameEditing(false);
       flash("profileNameSaved");
     });
+  }
+
+  function startEditName() {
+    setForm((prev) => ({ ...prev, name: user?.name || prev.name || "" }));
+    setNameEditing(true);
+  }
+
+  function cancelEditName() {
+    setForm((prev) => ({ ...prev, name: user?.name || "" }));
+    setNameEditing(false);
+    setError("");
+    setStatus("");
   }
 
   function onSignOut() {
@@ -180,10 +195,14 @@ export default function Profile({ onSignedIn, onSignedOut }) {
     setForm(emptyForm());
     setMode("signin");
     setChangePasswordOpen(false);
+    setNameEditing(true);
     flash("profileSignedOut");
   }
 
-  const displayName = user?.name || user?.email || "";
+  const savedName = String(user?.name || "").trim();
+  const hasSavedName = Boolean(savedName);
+  const showNameEditor = !hasSavedName || nameEditing;
+  const displayName = savedName || user?.email || "";
   const working = busy ? t("profileWorking") : "";
 
   return (
@@ -207,24 +226,58 @@ export default function Profile({ onSignedIn, onSignedOut }) {
         {user ? (
           <>
             <form className="daily-form profile-form" onSubmit={onSaveName} aria-busy={busy}>
-              <label>
-                {t("profileName")}
-                <input
-                  type="text"
-                  name="name"
-                  autoComplete="nickname"
-                  value={form.name}
-                  onChange={(event) => field("name", event.target.value)}
-                />
-              </label>
+              {showNameEditor ? (
+                <label>
+                  {t("profileName")}
+                  <input
+                    type="text"
+                    name="name"
+                    autoComplete="nickname"
+                    value={form.name}
+                    onChange={(event) => field("name", event.target.value)}
+                    autoFocus={hasSavedName && nameEditing}
+                  />
+                </label>
+              ) : (
+                <div className="profile-name-view">
+                  <span className="profile-name-label">{t("profileName")}</span>
+                  <div className="profile-name-row">
+                    <p className="profile-name-value">{savedName}</p>
+                    <button
+                      type="button"
+                      className="profile-name-edit"
+                      onClick={startEditName}
+                      disabled={busy}
+                      aria-label={t("profileEditName")}
+                      title={t("profileEditName")}
+                    >
+                      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+                        <path
+                          fill="currentColor"
+                          d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zm14.71-9.04a1 1 0 0 0 0-1.41l-2.51-2.51a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 2z"
+                        />
+                      </svg>
+                    </button>
+                  </div>
+                </div>
+              )}
               <label>
                 {t("profileEmail")}
                 <input type="email" value={user.email} readOnly />
               </label>
               <div className="daily-actions">
-                <button type="submit" disabled={busy}>
-                  {busy ? working : t("profileSaveName")}
-                </button>
+                {showNameEditor ? (
+                  <>
+                    <button type="submit" disabled={busy}>
+                      {busy ? working : t("profileSaveName")}
+                    </button>
+                    {hasSavedName ? (
+                      <button type="button" className="ghost" onClick={cancelEditName} disabled={busy}>
+                        {t("close")}
+                      </button>
+                    ) : null}
+                  </>
+                ) : null}
                 <button type="button" className="ghost" onClick={onSignOut} disabled={busy}>
                   {t("profileSignOut")}
                 </button>
