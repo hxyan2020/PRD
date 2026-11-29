@@ -2217,6 +2217,22 @@ async function main() {
         /isKlineTf[\s\S]{0,4000}?return res\.status\(200\)\.json\(\{\s*\n\s*toast:/.test(eventSrc),
       'toast-first + waitUntil updateCardByCallbackToken',
     )
+    // start_analysis must also toast within 3s (200341) — stash then waitUntil.
+    {
+      const startBlock = eventSrc.match(
+        /if \(actionName === 'start_analysis'\) \{[\s\S]*?(?=\n  \/\/ 「结束排查」|\n  if \(actionName === 'end_investigation'\))/,
+      )
+      record(
+        'inv.start_analysis_callback_acks_under_3s',
+        Boolean(
+          startBlock &&
+            eventSrc.includes('persistStartAnalysisStash') &&
+            !/await handleCardAction\(/.test(startBlock[0]) &&
+            /Fall through to toast/.test(startBlock[0]),
+        ),
+        'toast-first + durable stash; no sync runInvestigation',
+      )
+    }
     const clientSrc = await import('node:fs').then((fs) =>
       fs.promises.readFile(new URL('../api/lark/_lib/client.ts', import.meta.url), 'utf8'),
     )
