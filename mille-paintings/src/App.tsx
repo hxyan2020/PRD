@@ -1,4 +1,5 @@
 import { HashRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { AiGuide } from './components/AiGuide'
 import { FlashToast } from './components/FlashToast'
 import { ScrollToTop } from './components/ScrollToTop'
 import { SiteHeader } from './components/SiteHeader'
@@ -44,6 +45,7 @@ export default function App() {
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Routes>
               <Footer />
+              <AiGuide />
             </div>
           </HashRouter>
         </PaintingsProvider>
