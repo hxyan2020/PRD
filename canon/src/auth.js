@@ -20,6 +20,13 @@ export function isValidEmail(email) {
   return EMAIL_RE.test(normalizeEmail(email));
 }
 
+/** Returns an auth error code, or null when email + password look usable. */
+export function validateEmailPassword({ email, password } = {}) {
+  if (!isValidEmail(email)) return "invalid_email";
+  if (String(password || "").length < MIN_PASSWORD_LENGTH) return "short_password";
+  return null;
+}
+
 function bytesToHex(bytes) {
   return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
@@ -332,6 +339,8 @@ function finishLocal(result, storage) {
 }
 
 export async function createAccount({ email, password, name } = {}, storage) {
+  const invalid = validateEmailPassword({ email, password });
+  if (invalid) return fail(invalid);
   const remote = await remoteHandler({ action: "create", email, password, name });
   if (remote?.ok && remote.record) {
     upsertLocal(remote.record, storage);
@@ -346,6 +355,8 @@ export async function createAccount({ email, password, name } = {}, storage) {
 }
 
 export async function login({ email, password } = {}, storage) {
+  const invalid = validateEmailPassword({ email, password });
+  if (invalid) return fail(invalid);
   const localUsers = loadUsers(storage);
   const local = findUser(email, storage);
   if (local) {
