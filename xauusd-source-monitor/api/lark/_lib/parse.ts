@@ -46,6 +46,76 @@ export function sanitizeIncidentTitle(title: string): string {
   return t || String(title || '').replace(/\s+/g, ' ').trim().slice(0, 64)
 }
 
+/** YYYY-MM-DD in Asia/Singapore (desk timezone). */
+export function sgtDateKey(ms = Date.now()): string {
+  return new Date(ms).toLocaleDateString('en-CA', { timeZone: 'Asia/Singapore' })
+}
+
+/**
+ * Pull the alert name from a paste — prefer 【…告警／监控】 tags.
+ * Examples: `指数价格源告警：【指数源变更剔除告警】` → `指数源变更剔除告警`
+ */
+export function extractAlertNameFromText(text: string): string {
+  const raw = String(text || '')
+  const tagged =
+    raw.match(
+      /(?:告警|预警|預警|监控|監控)\s*[：:]\s*【\s*([^】]{2,48}?)\s*】/,
+    ) ||
+    raw.match(
+      /【\s*([^】]{2,48}?(?:告警|预警|預警|监控|監控|开始|開始|结束|結束)[^】]{0,24}?)\s*】/,
+    ) ||
+    raw.match(/【\s*([^】]{2,48}?)\s*】/)
+  if (tagged?.[1]) {
+    return tagged[1].replace(/\s+/g, ' ').trim()
+  }
+  // English / unbracketed first line
+  const line = sanitizeIncidentTitle(raw.split('\n')[0] || raw)
+    .replace(/^(?:investigate|排查|group chat history|群聊记录|群聊記錄)\s*/i, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+  if (!line || /^(?:排查|investigate)\b/i.test(line)) return ''
+  // Keep a short alert-ish phrase
+  return line.slice(0, 40)
+}
+
+/** Prefer 触发时间 date; else SGT day of `fallbackMs`. */
+export function extractAlertDateFromText(text: string, fallbackMs = Date.now()): string {
+  const m =
+    String(text || '').match(
+      /(?:触发时间|觸發時間|时间|時間|Time)\s*[：:=]\s*(\d{4}-\d{2}-\d{2})/i,
+    ) || String(text || '').match(/(\d{4}-\d{2}-\d{2})[ T]\d{2}:\d{2}/)
+  if (m?.[1]) return m[1]
+  return sgtDateKey(fallbackMs)
+}
+
+/** Report / incident title: `【告警名】· YYYY-MM-DD`. */
+export function alertReportTitle(
+  facts: string[],
+  opts?: { fallbackMs?: number; lang?: 'en' | 'zh-Hans' | 'zh-Hant' },
+): string {
+  const lang = opts?.lang || 'zh-Hans'
+  const fallbackMs = opts?.fallbackMs ?? Date.now()
+  const bodies = (facts || [])
+    .map((f) => f.trim())
+    .filter(
+      (f) =>
+        f &&
+        !f.startsWith('[chat-history]') &&
+        !/^(?:值班人员已完成步骤|值班人員已完成步驟|Operator marked step done|值班人员跳过|值班人員跳過|Operator skipped)/i.test(
+          f,
+        ),
+    )
+  for (const body of bodies) {
+    const name = extractAlertNameFromText(body)
+    if (!name) continue
+    const date = extractAlertDateFromText(body, fallbackMs)
+    return `【${name}】· ${date}`
+  }
+  const date = sgtDateKey(fallbackMs)
+  if (lang === 'en') return `Untitled alert · ${date}`
+  return `【未命名告警】· ${date}`
+}
+
 /** Our own cron / desk pushes — never treat as inbound alerts (echo loop). */
 export function looksLikeOurOutboundCard(text: string): boolean {
   return /小时行情|小時行情|Half-hourly market|每日\s*24h|每日早报|每日早報|Cron 健康|震荡行情|震盪行情|每周复盘|每週複盤|告警提醒|知道了|已升级等待反馈|已升級等待反饋|Investigation escalate|排查升级|排查升級|V Exchange Risk Copilot/i.test(
