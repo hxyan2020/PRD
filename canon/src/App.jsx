@@ -43,6 +43,7 @@ import { displayEraLabel, displayGenre, displayReleaseCountry } from "./display-
 import { releaseIncludesCountry, uniqueSingleCountries } from "./country-flags.js";
 import { hxPathForRoute, sendHxBeacon } from "./hx.js";
 import { pageAllowsTrack, parseRoute, routeHash } from "./pages.js";
+import { applyPageSeo } from "./seo.js";
 import { SiteDoc, SiteFooter, SiteMenu } from "./SitePages.jsx";
 import { publicUrl } from "./urls.js";
 import CoverImage from "./CoverImage.jsx";
@@ -201,6 +202,14 @@ export default function App() {
   }, [archiveTracks, extras, outside]);
   const selected = library.find((item) => item.id === selectedId) || null;
   const playing = library.find((item) => item.id === playingId) || selected;
+
+  useEffect(() => {
+    applyPageSeo({
+      locale,
+      page,
+      track: selected,
+    });
+  }, [locale, page, selectedId, selected?.name, selected?.singer, selected?.band, selected?.genre, selected?.year]);
 
   useEffect(() => {
     if (selected) spotify.checkSaved(selected);

@@ -324,7 +324,7 @@ for (const locale of LANGUAGE_IDS) {
   assert.deepEqual(Object.keys(PORTRAITS[locale]).sort(), portraitKeys, `${locale} portrait copy keys`);
   assert.match(t(locale, "portraitsOf", { name: "Queen" }), /Queen/);
 }
-assert.match(t("en", "docTitle"), /1000 Music/);
+assert.match(t("en", "docTitle"), /1000 songs/);
 assert.match(t("en", "lyricsMissing"), /Music/);
 assert.equal(t("en", "emptyFilters").includes("recordings"), false);
 
