@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { CountryFlags } from '../components/CountryFlags'
 import { GenreIcon } from '../components/GenreIcon'
@@ -51,7 +51,7 @@ function stepIcon(status: DiscoverStep['status']): string {
 export function PreferencesPage() {
   const { t, lang } = useI18n()
   const store = usePaintingsStore()
-  const { persistLibrary } = useAuth()
+  const { user, persistLibrary } = useAuth()
   const { requireAuth, promptOpen, promptReason, closePrompt, goSignIn } = useRequireAuth()
   const [prefs, setPrefs] = useState<Preferences>(() => getPreferences())
   const [savedMsg, setSavedMsg] = useState('')
@@ -59,6 +59,17 @@ export function PreferencesPage() {
   const [genMsg, setGenMsg] = useState('')
   const [lastBatch, setLastBatch] = useState<Painting[]>([])
   const [progress, setProgress] = useState<DiscoverProgress | null>(null)
+
+  useEffect(() => {
+    const reload = () => setPrefs(getPreferences())
+    reload()
+    window.addEventListener('mille:library-restored', reload)
+    window.addEventListener('mille:auth-changed', reload)
+    return () => {
+      window.removeEventListener('mille:library-restored', reload)
+      window.removeEventListener('mille:auth-changed', reload)
+    }
+  }, [user?.id])
 
   const guardPrefs = (): boolean => requireAuth('prefs')
 

@@ -149,18 +149,51 @@ export function importLibrarySnapshot(snap: UserLibrarySnapshot) {
   setExtraPaintings(snap.extras || [])
 }
 
+export function librarySnapshotWeight(snap: UserLibrarySnapshot | null | undefined): number {
+  if (!snap) return 0
+  const prefs = snap.prefs || DEFAULT_PREFS
+  return (
+    (snap.viewed?.length || 0) +
+    (snap.collected?.length || 0) +
+    (snap.extras?.length || 0) +
+    (prefs.genres?.length || 0) +
+    (prefs.countries?.length || 0) +
+    (prefs.eras?.length || 0) +
+    (prefs.moods?.length || 0)
+  )
+}
+
+/** Keep the richer snapshot; break ties with newer updatedAt. */
+export function pickRicherLibrary(
+  a: UserLibrarySnapshot | null | undefined,
+  b: UserLibrarySnapshot | null | undefined,
+): UserLibrarySnapshot | null {
+  if (!a && !b) return null
+  if (!a) return b ?? null
+  if (!b) return a
+  const wa = librarySnapshotWeight(a)
+  const wb = librarySnapshotWeight(b)
+  if (wa !== wb) return wa > wb ? a : b
+  const ta = Date.parse(a.updatedAt || '') || 0
+  const tb = Date.parse(b.updatedAt || '') || 0
+  return ta >= tb ? a : b
+}
+
 /**
  * Copy guest (logged-out) library into the active user namespace when the
  * user account is empty — so signup doesn't lose in-progress browsing.
  */
 export function migrateGuestLibraryIfEmpty() {
   if (!activeUserId) return
+  const prefs = getPreferences()
   const userHasData =
     getViewedIds().length > 0 ||
     getCollectedIds().length > 0 ||
     getExtraPaintings().length > 0 ||
-    getPreferences().genres.length > 0 ||
-    getPreferences().countries.length > 0
+    prefs.genres.length > 0 ||
+    prefs.countries.length > 0 ||
+    prefs.eras.length > 0 ||
+    prefs.moods.length > 0
 
   if (userHasData) return
 
@@ -174,7 +207,9 @@ export function migrateGuestLibraryIfEmpty() {
     !guestCollected.length &&
     !guestExtras.length &&
     !guestPrefs.genres?.length &&
-    !guestPrefs.countries?.length
+    !guestPrefs.countries?.length &&
+    !guestPrefs.eras?.length &&
+    !guestPrefs.moods?.length
   ) {
     return
   }
