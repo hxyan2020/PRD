@@ -9,8 +9,14 @@ type Gaze = "right" | "front" | "left";
 const SEQUENCE: Gaze[] = ["right", "front", "left", "front"];
 const HOLD_MS = 1200;
 
+const FACE_SRC: Record<Gaze, string> = {
+  right: "/logo-mark-right.png",
+  front: "/logo-mark-front.png",
+  left: "/logo-mark-left.png",
+};
+
 /**
- * Brand mark that turns right / front / left.
+ * Brand mark that turns by swapping right / front / left faces.
  * Used on the home hero, and in the site header on non-home pages.
  */
 export function HeroLogo({
@@ -19,7 +25,6 @@ export function HeroLogo({
   priority = false,
 }: {
   className?: string;
-  /** Header uses a milder yaw so the compact mark stays crisp. */
   variant?: "hero" | "header";
   priority?: boolean;
 }) {
@@ -49,17 +54,22 @@ export function HeroLogo({
     <div
       className={`hero-logo-stage hero-logo-stage--${variant} relative shrink-0 ${className}`.trim()}
       aria-hidden
+      data-gaze={gaze}
     >
-      <div className={`hero-logo-turn hero-logo-turn--${gaze}`} data-gaze={gaze}>
+      {/* Preload all faces so swaps stay instant */}
+      {(Object.keys(FACE_SRC) as Gaze[]).map((face) => (
         <Image
-          src="/logo-mark.png"
+          key={face}
+          src={FACE_SRC[face]}
           alt=""
           width={size}
           height={size}
-          priority={priority}
-          className="hero-logo-frame h-full w-full object-contain"
+          priority={priority && face === "right"}
+          className={`hero-logo-frame absolute inset-0 h-full w-full object-contain transition-opacity duration-300 ${
+            face === gaze ? "opacity-100" : "opacity-0"
+          }`}
         />
-      </div>
+      ))}
     </div>
   );
 }
