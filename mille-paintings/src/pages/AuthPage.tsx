@@ -1,5 +1,6 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
+import { setAuthFlash } from '../components/FlashToast'
 import { useAuth } from '../data/AuthProvider'
 import { useI18n } from '../i18n/I18nContext'
 import './AuthPage.css'
@@ -97,6 +98,7 @@ export function AuthPage() {
     try {
       if (mode === 'signup') await signUp(email, password)
       else await signIn(email, password)
+      setAuthFlash(mode === 'signup' ? 'signup' : 'signin')
       navigate(returnTo, { replace: true })
     } catch (err) {
       setError(authErrorMessage(t, err))

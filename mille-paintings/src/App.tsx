@@ -1,4 +1,5 @@
 import { HashRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { FlashToast } from './components/FlashToast'
 import { ScrollToTop } from './components/ScrollToTop'
 import { SiteHeader } from './components/SiteHeader'
 import { AuthProvider } from './data/AuthProvider'
@@ -29,6 +30,7 @@ export default function App() {
         <PaintingsProvider>
           <HashRouter>
             <ScrollToTop />
+            <FlashToast />
             <div className="app-shell">
               <SiteHeader />
               <Routes>
