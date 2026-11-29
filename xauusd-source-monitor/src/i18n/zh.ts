@@ -1,23 +1,5 @@
-import * as OpenCC from 'opencc-js'
 import { isZh, type AppLang } from './messages'
-
-const toHans = OpenCC.Converter({ from: 'tw', to: 'cn' })
-const toHant = OpenCC.Converter({ from: 'cn', to: 'tw' })
-
-/**
- * Force a Chinese string into one script.
- * Mixed 简/繁 blobs (common in scraped Kitco / Yahoo copy) are normalized by
- * collapsing to Hans first, then expanding to Hant when needed.
- */
-export function normalizeZhScript(
-  text: string,
-  lang: AppLang | 'zh-Hans' | 'zh-Hant',
-): string {
-  if (!text) return text
-  if (lang === 'zh-Hans') return toHans(text)
-  if (lang === 'zh-Hant') return toHant(toHans(text))
-  return text
-}
+import { normalizeZhScript, toHans, toHant } from './zhScript'
 
 /**
  * Pick Chinese vs English content for bilingual fields.
@@ -42,5 +24,5 @@ export function zhFromHans(lang: AppLang, hans: string): string {
   return hans
 }
 
-export { isZh, toHans, toHant }
+export { isZh, normalizeZhScript, toHans, toHant }
 export type { AppLang }

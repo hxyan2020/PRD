@@ -14,7 +14,7 @@ import {
   type RankedPoint,
   type ReportSource,
 } from '../../../src/engine/hourlyScan.js'
-import { normalizeZhScript } from '../../../src/i18n/zh.js'
+import { normalizeZhScript } from '../../../src/i18n/zhScript.js'
 import { larkConfigured, resolveFaviconImgKey } from './client.js'
 import { simpleCard } from './cards.js'
 import { readDurableJson, writeDurableJson } from './durableJson.js'
