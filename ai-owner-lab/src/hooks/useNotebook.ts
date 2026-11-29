@@ -17,6 +17,7 @@ export interface NotebookEntry {
   id: string
   createdAt: string
   updatedAt?: string
+  archivedAt?: string
   type: NotebookEntryType
   title?: string
   selectedText: string
@@ -71,6 +72,8 @@ export function useNotebook() {
     addExplanation: notebookStore.addExplanation,
     addNote: notebookStore.addNote,
     updateEntry: notebookStore.update,
+    archiveEntry: notebookStore.archive,
+    unarchiveEntry: notebookStore.unarchive,
     removeEntry: notebookStore.remove,
     restoreEntry: notebookStore.restore,
     purgeTrashEntry: notebookStore.purgeTrash,

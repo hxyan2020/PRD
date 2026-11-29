@@ -1898,6 +1898,48 @@ export const notebookStore = {
     })
     return updated
   },
+  async archive(id: string) {
+    let archived: NotebookEntry | null = null
+    await mutateEntries((entries) => {
+      const index = entries.findIndex((e) => e.id === id)
+      if (index < 0) return entries
+      const current = entries[index]
+      if (current.archivedAt) {
+        archived = current
+        return entries
+      }
+      archived = {
+        ...current,
+        archivedAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      }
+      const next = [...entries]
+      next[index] = archived
+      return next
+    })
+    return archived
+  },
+  async unarchive(id: string) {
+    let unarchived: NotebookEntry | null = null
+    await mutateEntries((entries) => {
+      const index = entries.findIndex((e) => e.id === id)
+      if (index < 0) return entries
+      const current = entries[index]
+      if (!current.archivedAt) {
+        unarchived = current
+        return entries
+      }
+      unarchived = {
+        ...current,
+        archivedAt: undefined,
+        updatedAt: new Date().toISOString(),
+      }
+      const next = [...entries]
+      next[index] = unarchived
+      return next
+    })
+    return unarchived
+  },
   async setAttachments(id: string, attachments: NotebookAttachment[]) {
     return notebookStore.update(id, { attachments })
   },
