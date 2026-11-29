@@ -5,23 +5,32 @@ import Link from "next/link";
 import { EvidenceCounter } from "@/components/EvidenceCounter";
 import { useI18n } from "@/lib/i18n/context";
 
+function formatScanTime(iso: string, locale: string): string {
+  return new Date(iso).toLocaleString(locale, {
+    timeZone: "Asia/Singapore",
+    dateStyle: "medium",
+    timeStyle: "short",
+  });
+}
+
 export function Hero({
   uniqueEvidence,
   languageCount,
   lastScanAt,
+  nextScanAt,
+  lastSourcesScanned,
+  lastCredibleCited,
 }: {
   uniqueEvidence: number;
   languageCount: number;
   lastScanAt: string | null;
+  nextScanAt: string;
+  lastSourcesScanned: number;
+  lastCredibleCited: number;
 }) {
   const { t, locale } = useI18n();
-  const scanned =
-    lastScanAt &&
-    new Date(lastScanAt).toLocaleString(locale, {
-      timeZone: "Asia/Singapore",
-      dateStyle: "medium",
-      timeStyle: "short",
-    });
+  const lastScanLabel = lastScanAt ? formatScanTime(lastScanAt, locale) : null;
+  const nextScanLabel = formatScanTime(nextScanAt, locale);
 
   return (
     <section className="relative flex min-h-[min(88dvh,860px)] flex-col justify-center overflow-hidden pb-12 pt-4 sm:min-h-[90vh] sm:pb-20 sm:pt-10">
@@ -83,15 +92,29 @@ export function Hero({
             <p className="hud-label">{t("hero.counting")}</p>
             <EvidenceCounter value={uniqueEvidence} />
           </div>
-          <div className="space-y-1 pb-2 font-mono text-[11px] uppercase tracking-[0.16em] text-mist">
+          <div className="space-y-1.5 pb-2 font-mono text-[11px] uppercase tracking-[0.16em] text-mist">
             <p>
               <span className="text-ember">{languageCount}</span> {t("hero.languages")}
             </p>
-            {scanned ? (
-              <p className="max-w-[16rem] normal-case tracking-normal text-mist/90">
-                {t("hero.lastScan")} {scanned}
-              </p>
+            {lastScanLabel ? (
+              <div className="max-w-[20rem] space-y-0.5 normal-case tracking-normal text-mist/90">
+                <p>
+                  {t("hero.lastScan")} {lastScanLabel}
+                </p>
+                <p className="text-[10px] uppercase tracking-[0.14em] text-mist">
+                  <span className="text-signal tabular-nums">{lastSourcesScanned}</span>{" "}
+                  {t("hero.sourcesScanned")}
+                  <span className="mx-1.5 text-line" aria-hidden>
+                    ·
+                  </span>
+                  <span className="text-ember tabular-nums">{lastCredibleCited}</span>{" "}
+                  {t("hero.credibleCited")}
+                </p>
+              </div>
             ) : null}
+            <p className="max-w-[20rem] normal-case tracking-normal text-mist/90">
+              {t("hero.nextScan")} {nextScanLabel}
+            </p>
           </div>
         </div>
       </div>

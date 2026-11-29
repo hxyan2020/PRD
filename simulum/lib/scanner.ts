@@ -38,6 +38,25 @@ export const DAILY_SCAN_TIMEZONE = "Asia/Singapore";
 export const DAILY_SCAN_CRON_UTC = "0 23 * * *";
 export const DAILY_SCAN_LABEL = `daily ${DAILY_SCAN_LOCAL_TIME} ${DAILY_SCAN_TIMEZONE}`;
 
+/** Singapore has no DST — fixed UTC+8. */
+const SINGAPORE_OFFSET_MS = 8 * 60 * 60 * 1000;
+
+/**
+ * Next daily scan instant (07:00 Asia/Singapore), as UTC ISO.
+ */
+export function getNextDailyScanAt(now = new Date()): string {
+  const local = new Date(now.getTime() + SINGAPORE_OFFSET_MS);
+  const y = local.getUTCFullYear();
+  const m = local.getUTCMonth();
+  const d = local.getUTCDate();
+  // Local 07:00 SGT → UTC = 07:00 − 8h
+  let nextMs = Date.UTC(y, m, d, 7, 0, 0) - SINGAPORE_OFFSET_MS;
+  if (nextMs <= now.getTime()) {
+    nextMs = Date.UTC(y, m, d + 1, 7, 0, 0) - SINGAPORE_OFFSET_MS;
+  }
+  return new Date(nextMs).toISOString();
+}
+
 const WIKI_HOSTS = new Set([
   "en.wikipedia.org",
   "zh.wikipedia.org",
