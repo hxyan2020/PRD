@@ -4236,9 +4236,13 @@ async function main() {
   record(
     'turn.review_open_incident_buttons',
     rev.blob.includes('open_incident') &&
-      (rev.blob.includes('查看完整') || rev.blob.includes('Open full')) &&
-      /"tag":"button"/.test(rev.blob),
-    rev.blob.includes('open_incident') ? 'buttons present' : 'missing open_incident buttons',
+      /"tag":"button"/.test(rev.blob) &&
+      !rev.blob.includes('查看完整') &&
+      !rev.blob.includes('Open full') &&
+      /1\.\s*.*·/.test(rev.blob),
+    rev.blob.includes('open_incident')
+      ? 'title-first open buttons (no 查看完整 prefix)'
+      : 'missing open_incident buttons',
   )
   const openFromReview = await handleCardAction({
     openId: 'smoke_user',

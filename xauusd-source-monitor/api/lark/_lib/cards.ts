@@ -1601,10 +1601,10 @@ export function reviewCard(args: {
     .join('\n')
 
   const listTitle = hans
-    ? '📋 **近期告警／报告**（点下方按钮查看完整内容）'
+    ? '📋 **近期告警／报告**（点下方编号打开完整报告）'
     : zh
-      ? '📋 **近期告警／報告**（點下方按鈕查看完整內容）'
-      : '📋 **Recent alerts & reports** (tap a button below for the full report)'
+      ? '📋 **近期告警／報告**（點下方編號打開完整報告）'
+      : '📋 **Recent alerts & reports** (tap a numbered button for the full report)'
 
   const topIncidents = args.incidents.slice(0, 8)
   const lines =
@@ -1639,27 +1639,23 @@ export function reviewCard(args: {
           })
           .join('\n\n')
 
-  const openButtons = topIncidents.map((inc, i) => {
-    const label = truncateBtnLabel(
-      hans || zh ? `${i + 1}. 查看完整` : `${i + 1}. Open full`,
-      inc.title,
-      40,
-    )
+  // One button per row + title-first label so mobile shows the incident name
+  // (old "查看完整 · …" prefix ate ~half the visible width and hid the title).
+  const openActionRows: Record<string, unknown>[] = topIncidents.map((inc, i) => {
+    const se = severityEmoji(inc.severity)
+    const label = truncateBtnLabel(`${i + 1}. ${se}`, inc.title, REVIEW_OPEN_BTN_MAX)
     return {
-      tag: 'button',
-      text: { tag: 'plain_text', content: label },
-      type: i === 0 ? 'primary' : 'default',
-      value: { action: 'open_incident', incidentId: inc.id },
+      tag: 'action',
+      actions: [
+        {
+          tag: 'button',
+          text: { tag: 'plain_text', content: label },
+          type: i === 0 ? 'primary' : 'default',
+          value: { action: 'open_incident', incidentId: inc.id },
+        },
+      ],
     }
   })
-  // Feishu action rows: up to ~3 buttons per row for mobile readability.
-  const openActionRows: Record<string, unknown>[] = []
-  for (let i = 0; i < openButtons.length; i += 2) {
-    openActionRows.push({
-      tag: 'action',
-      actions: openButtons.slice(i, i + 2),
-    })
-  }
 
   const intro = hans
     ? '🗂️ **Lark 侧告警／报告可视化**（下方为看板；桌面完整版链接见卡片底部）'
@@ -1766,12 +1762,22 @@ export function reviewCard(args: {
   }
 }
 
-function truncateBtnLabel(prefix: string, title: string, max: number): string {
-  const clean = (title || '').replace(/\s+/g, ' ').trim()
-  const base = `${prefix} · ${clean}`
-  if (base.length <= max) return base
-  const room = Math.max(4, max - prefix.length - 3)
-  return `${prefix} · ${clean.slice(0, room)}…`
+/** Full-width mobile Lark buttons: keep labels under this char budget. */
+export const REVIEW_OPEN_BTN_MAX = 42
+
+/**
+ * Build a short action-button label: `{prefix} · {title}` clipped to `max`.
+ * Prefer the title start (alert names / skill titles are distinctive up front).
+ */
+export function truncateBtnLabel(prefix: string, title: string, max: number): string {
+  const clean = (title || '').replace(/\s+/g, ' ').trim() || '—'
+  const sep = ' · '
+  const base = `${prefix}${sep}${clean}`
+  if ([...base].length <= max) return base
+  const prefixLen = [...prefix].length
+  const room = Math.max(4, max - prefixLen - [...sep].length - 1)
+  const clipped = [...clean].slice(0, room).join('')
+  return `${prefix}${sep}${clipped}…`
 }
 
 /** Full incident report card opened from the review board. */
