@@ -338,6 +338,9 @@ h1 {
 }
 
 .menu-nav a {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   color: var(--brass);
   text-decoration: none;
   font-size: 12px;
@@ -345,9 +348,24 @@ h1 {
   text-transform: uppercase;
 }
 
+.menu-nav-icon {
+  flex: 0 0 auto;
+  opacity: 0.9;
+}
+
 .menu-nav a:hover,
 .menu-nav a.is-on {
+  text-decoration: none;
+}
+
+.menu-nav a:hover span,
+.menu-nav a.is-on span {
   text-decoration: underline;
+}
+
+.menu-nav a:hover .menu-nav-icon,
+.menu-nav a.is-on .menu-nav-icon {
+  opacity: 1;
 }
 
 .site-doc {
@@ -1943,6 +1961,7 @@ body.portrait-lightbox-open {
   .menu-nav a {
     display: flex;
     align-items: center;
+    gap: 10px;
     min-height: 44px;
     padding: 8px 12px;
     border-radius: 10px;
@@ -1950,8 +1969,17 @@ body.portrait-lightbox-open {
     font-size: 12px;
   }
 
+  .menu-nav-icon {
+    width: 18px;
+    height: 18px;
+  }
+
   .menu-nav a.is-on {
     background: rgba(201, 164, 90, 0.12);
+    text-decoration: none;
+  }
+
+  .menu-nav a.is-on span {
     text-decoration: none;
   }
 
