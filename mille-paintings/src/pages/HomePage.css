@@ -411,7 +411,7 @@
     min-width: 3.4rem;
     min-height: 3.4rem;
     padding: 0;
-    align-self: flex-start;
+    align-self: center;
     border-radius: 50%;
   }
 
