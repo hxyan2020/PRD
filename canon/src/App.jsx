@@ -5,6 +5,7 @@ import Collections from "./Collections.jsx";
 import DailyRecommend from "./DailyRecommend.jsx";
 import ListenPrefs from "./ListenPrefs.jsx";
 import Profile from "./Profile.jsx";
+import MusicChat from "./MusicChat.jsx";
 import { loadListenPrefs } from "./listenPrefs.js";
 import { useI18n } from "./I18n.jsx";
 import RecommendLog from "./RecommendLog.jsx";
@@ -405,6 +406,7 @@ export default function App() {
   return (
     <div className={`app ${selected ? "has-drawer" : ""}`}>
       {authToastNode}
+      <MusicChat track={playing || selected} />
       <SiteMenu page={page} archiveCount={archiveCount} />
       {spotify.status ? (
         <p className="spotify-status app-spotify-status" role="status">

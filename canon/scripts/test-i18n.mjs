@@ -380,6 +380,12 @@ for (const locale of LANGUAGE_IDS) {
   assert.deepEqual(Object.keys(PORTRAITS[locale]).sort(), portraitKeys, `${locale} portrait copy keys`);
   assert.match(t(locale, "portraitsOf", { name: "Queen" }), /Queen/);
 }
+assert.equal(t("en", "chatTitle"), "Ask about music");
+assert.equal(t("zh", "chatTitle"), "聊聊音乐");
+assert.match(
+  readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../src/App.jsx"), "utf8"),
+  /MusicChat/,
+);
 assert.match(t("en", "docTitle"), /1000 Music/);
 assert.match(t("en", "lyricsMissing"), /Music/);
 assert.equal(t("en", "emptyFilters").includes("recordings"), false);

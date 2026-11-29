@@ -2439,3 +2439,219 @@ body.portrait-lightbox-open {
     overflow-wrap: anywhere;
   }
 }
+
+.music-chat {
+  position: fixed;
+  z-index: 40;
+  inset-inline-end: max(16px, env(safe-area-inset-right, 0px));
+  bottom: calc(168px + env(safe-area-inset-bottom, 0px));
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 12px;
+  pointer-events: none;
+}
+
+.app.has-drawer .music-chat {
+  inset-inline-end: max(16px, calc(min(440px, 100vw) + 16px));
+}
+
+.music-chat-fab,
+.music-chat-panel,
+.music-chat-form,
+.music-chat-suggestions button,
+.music-chat-close {
+  pointer-events: auto;
+}
+
+.music-chat-fab {
+  width: 56px;
+  height: 56px;
+  border: 1px solid rgba(201, 164, 90, 0.55);
+  border-radius: 50%;
+  background: var(--brass);
+  color: var(--ink);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.35);
+}
+
+.music-chat-fab:hover,
+.music-chat-fab:focus-visible {
+  filter: brightness(1.05);
+}
+
+.music-chat-panel {
+  width: min(360px, calc(100vw - 32px));
+  max-height: min(520px, calc(100vh - 220px));
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  gap: 0;
+  border: 1px solid rgba(201, 164, 90, 0.28);
+  border-radius: 22px;
+  background: #140f0c;
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+
+.music-chat-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 16px 12px;
+  border-bottom: 1px solid rgba(243, 234, 214, 0.08);
+}
+
+.music-chat-eyebrow {
+  margin: 0 0 4px;
+  color: var(--brass);
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.music-chat-head h2 {
+  margin: 0;
+  font-size: 22px;
+  line-height: 1.1;
+}
+
+.music-chat-lead {
+  margin: 6px 0 0;
+  color: rgba(243, 234, 214, 0.68);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.music-chat-close {
+  border: 1px solid rgba(201, 164, 90, 0.35);
+  background: transparent;
+  color: var(--brass);
+  border-radius: 999px;
+  padding: 6px 10px;
+  font: inherit;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.music-chat-messages {
+  overflow: auto;
+  padding: 14px 16px;
+  display: grid;
+  gap: 10px;
+  align-content: start;
+}
+
+.music-chat-empty p {
+  margin: 0 0 12px;
+  color: rgba(243, 234, 214, 0.78);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.music-chat-suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.music-chat-suggestions button {
+  border: 1px solid rgba(201, 164, 90, 0.35);
+  background: rgba(255, 248, 234, 0.04);
+  color: var(--paper);
+  border-radius: 999px;
+  padding: 8px 12px;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.music-chat-bubble {
+  margin: 0;
+  max-width: 92%;
+  padding: 10px 12px;
+  border-radius: 16px;
+  font-size: 14px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+}
+
+.music-chat-bubble.is-user {
+  justify-self: end;
+  background: rgba(201, 164, 90, 0.18);
+  color: var(--paper);
+}
+
+.music-chat-bubble.is-assistant {
+  justify-self: start;
+  background: rgba(255, 248, 234, 0.06);
+  color: rgba(243, 234, 214, 0.92);
+}
+
+.music-chat-bubble.is-pending {
+  opacity: 0.72;
+  font-style: italic;
+}
+
+.music-chat-error {
+  margin: 0;
+  color: #f3c4b8;
+  font-size: 13px;
+}
+
+.music-chat-form {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px;
+  padding: 12px 14px 14px;
+  border-top: 1px solid rgba(243, 234, 214, 0.08);
+}
+
+.music-chat-form input {
+  min-width: 0;
+  border: 1px solid rgba(201, 164, 90, 0.28);
+  border-radius: 12px;
+  background: #0c0907;
+  color: var(--paper);
+  padding: 10px 12px;
+  font: inherit;
+}
+
+.music-chat-form button {
+  border: 0;
+  border-radius: 12px;
+  background: var(--brass);
+  color: var(--ink);
+  padding: 10px 14px;
+  font: inherit;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.music-chat-form button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+@media (max-width: 980px) {
+  .music-chat {
+    bottom: calc(168px + env(safe-area-inset-bottom, 0px));
+    inset-inline-end: max(12px, env(safe-area-inset-right, 0px));
+  }
+
+  .app.has-drawer .music-chat {
+    inset-inline-end: max(12px, env(safe-area-inset-right, 0px));
+  }
+
+  .music-chat-panel {
+    width: min(100vw - 24px, 360px);
+    max-height: min(58vh, 480px);
+  }
+}
