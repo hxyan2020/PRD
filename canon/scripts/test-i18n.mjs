@@ -320,6 +320,10 @@ assert.match(
   readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../src/PortraitGallery.jsx"), "utf8"),
   /ArrowLeft/,
 );
+assert.match(
+  readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../src/styles.css"), "utf8"),
+  /\.portrait-lightbox-nav\s*\{\s*display:\s*none;/s,
+);
 for (const locale of LANGUAGE_IDS) {
   assert.deepEqual(Object.keys(PORTRAITS[locale]).sort(), portraitKeys, `${locale} portrait copy keys`);
   assert.match(t(locale, "portraitsOf", { name: "Queen" }), /Queen/);
