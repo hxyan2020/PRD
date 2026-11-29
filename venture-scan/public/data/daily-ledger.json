@@ -1,38 +1,37 @@
 {
-  "day": "2026-11-28",
-  "scannedAt": "2026-11-28T04:24:18.523Z",
+  "day": "2026-11-29",
+  "scannedAt": "2026-11-29T03:23:39.524Z",
   "timezone": "Asia/Shanghai",
   "todaySlugs": [
     "ramp-spend",
     "elevenlabs-voice",
-    "mercury-banking",
-    "clerk-auth",
-    "playpane-classroom",
-    "fi-money",
     "tabby-bnpl-gcc",
-    "farmstack-coldchain",
-    "nightshift-nursing-ai",
-    "alan-health",
-    "cuecraft-ads",
-    "iron-dome-devsecops",
-    "attio-crm",
-    "brex-finance",
-    "spore-kitchen",
-    "elderloop-companion",
-    "incident-ops",
-    "watershed-climate",
-    "posthog-product-os",
-    "fjord-battery-secondlife",
-    "sideshift-care",
-    "linear-issue-ops",
-    "ledgerlane-freight",
+    "kiln-microfactory",
+    "qonto-sme-bank",
+    "dub-link-os",
+    "piggyvest-savings",
+    "swan-baas",
+    "bushfire-mesh-sensors",
+    "mono-africa-open-banking",
+    "hanok-energy-retrofit",
+    "meshpay-remit",
     "cursor-coding",
-    "resend-email-api",
+    "yassir-maghreb",
+    "linear-issue-ops",
+    "posthog-product-os",
     "batterysmart-swap",
-    "mono-africa-open-banking"
+    "sideshift-care",
+    "sylvera-carbon",
+    "incident-ops",
+    "iron-dome-devsecops",
+    "antora-heat-battery",
+    "spore-kitchen",
+    "saigon-microgrid-coops",
+    "motherduck-analytics",
+    "farmstack-coldchain"
   ],
   "headlineCount": 40,
-  "feedsOk": 6,
+  "feedsOk": 5,
   "feedsTotal": 8,
   "matchedIdeaCount": 2,
   "headlines": [
@@ -203,7 +202,133 @@
       "matchedSlugs": []
     },
     {
-      "id": "techinasia-18",
+      "id": "eu-startups-18",
+      "sourceId": "eu-startups",
+      "title": "Zurich-based nextesy raises €9.48 million to put business administration on autopilot with AI agents",
+      "url": "https://www.eu-startups.com/2026/11/zurich-based-nextesy-raises-e9-48-million-to-put-business-administration-on-autopilot-with-ai-agents/",
+      "excerpt": "nextesy, a Zurich-based AI startup automating business administration, has closed a €9.48 million ($10.4 million) Seed round to accelerate growth in Switzerland, advance the development of its AI agents, and expand internationally over the course of next year. The round was led b",
+      "publishedAt": "Fri, 27 Nov 2026 12:37:07 +0000",
+      "matchedSlugs": []
+    },
+    {
+      "id": "eu-startups-19",
+      "sourceId": "eu-startups",
+      "title": "Profitable French startup Korben raises €10.2 million to give Europe control over its robots’ brains",
+      "url": "https://www.eu-startups.com/2026/11/profitable-french-startup-korben-raises-e10-2-million-to-give-europe-control-over-its-robots-brains/",
+      "excerpt": "Korben, a Paris-based robotics software and AI platform publisher for service robots, has raised €10.2 million in Seed funding at a €36.2 million valuation. The round brings together Tiresias Angels, BPIFrance and two private banks. TIRESIAS Angels, the investor club led by found",
+      "publishedAt": "Fri, 27 Nov 2026 10:18:05 +0000",
+      "matchedSlugs": []
+    },
+    {
+      "id": "eu-startups-20",
+      "sourceId": "eu-startups",
+      "title": "Dutch startup SPCTR raises €2.8 million to bring real-time tumour margin assessment to cancer surgery",
+      "url": "https://www.eu-startups.com/2026/11/dutch-startup-spctr-raises-e2-8-million-to-bring-real-time-tumour-margin-assessment-to-cancer-surgery/",
+      "excerpt": "SPCTR, a Dutch MedTech startup developing AI-driven optical technology that enables surgeons to assess the margins of removed tissue during cancer surgery, has secured €2.8 million in funding. The funding comes from the VGZ Voorop in Zorg fund, Future Tech Ventures, the Investmen",
+      "publishedAt": "Fri, 27 Nov 2026 08:31:52 +0000",
+      "matchedSlugs": []
+    },
+    {
+      "id": "eu-startups-21",
+      "sourceId": "eu-startups",
+      "title": "Lisbon&#8217;s Lampsy Health raises €1.1 million for its AI bedside lamp that detects epileptic seizures during sleep",
+      "url": "https://www.eu-startups.com/2026/11/lisbons-lampsy-health-raises-e1-1-million-for-its-ai-powered-bedside-lamp-that-detects-epileptic-seizures-during-sleep/",
+      "excerpt": "Lampsy Health, a Lisbon-based HealthTech startup that has built a bedside lamp to monitor epileptic seizures during sleep, has raised €1.1 million. The round was led by Fundação Ageas and Portugal Ventures, with participation from Angels Way, Phira Ventures and strategic business",
+      "publishedAt": "Fri, 27 Nov 2026 07:24:37 +0000",
+      "matchedSlugs": []
+    },
+    {
+      "id": "eu-startups-22",
+      "sourceId": "eu-startups",
+      "title": "Hungary joins Europe Startup Nations Alliance, strengthening European startup co-operation",
+      "url": "https://www.eu-startups.com/2026/11/hungary-joins-europe-startup-nations-alliance-strengthening-european-startup-co-operation/",
+      "excerpt": "Europe Startup Nations Alliance (ESNA) and has officially welcomed Hungary as its 29th signatory country at an official signing in Budapest, reinforcing the shared commitment to fostering innovation, entrepreneurship and startup-friendly policies across Europe. Undertaken at a si",
+      "publishedAt": "Thu, 26 Nov 2026 15:19:24 +0000",
+      "matchedSlugs": []
+    },
+    {
+      "id": "eu-startups-23",
+      "sourceId": "eu-startups",
+      "title": "Munich-based Starforge launches with €6.6 million to mass-produce compact nuclear fusion reactors",
+      "url": "https://www.eu-startups.com/2026/11/munich-based-starforge-launches-with-e6-6-million-to-mass-produce-compact-nuclear-fusion-reactors/",
+      "excerpt": "Starforge, a Munich-based fusion company building smaller fusion reactors on factory production lines rather than one power plant at a time, launched today with a €6.6 million pre-Seed round. The heavily oversubscribed round was raised in eight weeks over the summer and was led b",
+      "publishedAt": "Thu, 26 Nov 2026 12:14:34 +0000",
+      "matchedSlugs": []
+    },
+    {
+      "id": "eu-startups-24",
+      "sourceId": "eu-startups",
+      "title": "Swiss startup Synature secures €5.48 million to turn animal sounds into actionable biodiversity data using AI",
+      "url": "https://www.eu-startups.com/2026/11/swiss-startup-synature-secures-e5-48-million-to-turn-animal-sounds-into-actionable-biodiversity-data-using-ai/",
+      "excerpt": "Synature, the Lausanne-based EPFL spin-off that converts animal sounds into actionable biodiversity data, has announced the first close of its €5.48 million (CHF 5 million) Seed round. The round was led by Geneva-based Anaïs Ventures, with participation from the Bloom Foundation ",
+      "publishedAt": "Thu, 26 Nov 2026 09:21:46 +0000",
+      "matchedSlugs": []
+    },
+    {
+      "id": "eu-startups-25",
+      "sourceId": "eu-startups",
+      "title": "Warsaw-based WaterSense secures €5.75 million to make sense of Europe’s water using AI and satellite data",
+      "url": "https://www.eu-startups.com/2026/11/warsaw-based-watersense-secures-e5-75-million-to-build-and-scale-water-intelligence-infrastructure-across-europe/",
+      "excerpt": "WaterSense, a Warsaw-based DeepTech startup building Europe’s water intelligence infrastructure, has secured €5.75 million in a pre-Seed funding round to scale its technology across Europe. The funding round comprises a pre-Seed round co-led by b2venture and Movens Capital, with ",
+      "publishedAt": "Thu, 26 Nov 2026 08:32:22 +0000",
+      "matchedSlugs": []
+    },
+    {
+      "id": "eu-startups-26",
+      "sourceId": "eu-startups",
+      "title": "ARK Capture Solutions raises over €5.4 million to scale all-electric CO2 capture from industrial flue gases",
+      "url": "https://www.eu-startups.com/2026/11/ark-capture-solutions-raises-over-e5-4-million-to-scale-all-electric-co2-capture-from-industrial-flue-gases/",
+      "excerpt": "ARK Capture Solutions, a Louvain-la-Neuve-based CleanTech solutions startup developing fully electric equipment to capture CO2 from industrial flue gases, has raised over €5.4 million in a Seed funding round. The raise comes 20 months after its €2.2 million pre-Seed round, and th",
+      "publishedAt": "Thu, 26 Nov 2026 06:00:02 +0000",
+      "matchedSlugs": []
+    },
+    {
+      "id": "eu-startups-27",
+      "sourceId": "eu-startups",
+      "title": "Salvia BioElectronics secures €25 million from EIB to tackle resistant migraine with ultra-thin implants",
+      "url": "https://www.eu-startups.com/2026/11/eindhovens-salvia-bioelectronics-secures-e25-million-from-eib-to-tackle-resistant-migraine-with-ultra-thin-implants/",
+      "excerpt": "Salvia BioElectronics, an Eindhoven-based clinical‑stage MedTech company innovating neuromodulation therapy for patients with chronic migraine, has secured €25 million in venture debt from the European Investment Bank (EIB). The EIB financing, supported under the European Commiss",
+      "publishedAt": "Wed, 25 Nov 2026 11:55:23 +0000",
+      "matchedSlugs": []
+    },
+    {
+      "id": "techinasia-28",
+      "sourceId": "techinasia",
+      "title": "Indonesian SaaS firm Mekari prepares phased service restoration",
+      "url": "https://www.techinasia.com/news/indonesian-saas-firm-mekari-prepares-phased-service-restoration",
+      "excerpt": "Users may receive delayed one-time passcodes or email notifications during Mekari's recovery.",
+      "publishedAt": "Sun, 29 Nov 2026 02:55:30 +0000",
+      "matchedSlugs": []
+    },
+    {
+      "id": "techinasia-29",
+      "sourceId": "techinasia",
+      "title": "Australian AI firm Arvica secures $28m investment commitment",
+      "url": "https://www.techinasia.com/news/australian-ai-firm-arvica-secures-28m-investment-commitment",
+      "excerpt": "The proposed Swanbank project has a planning target of about 2.2 MW of IT capacity.",
+      "publishedAt": "Sun, 29 Nov 2026 01:58:36 +0000",
+      "matchedSlugs": []
+    },
+    {
+      "id": "techinasia-30",
+      "sourceId": "techinasia",
+      "title": "Binance wins in-principle approval for Bhutan operations",
+      "url": "https://www.techinasia.com/news/binance-wins-inprinciple-approval-bhutan-operations",
+      "excerpt": "Bhutan's investment arm has partnered with Singapore's Bitdeer on green digital asset mining.",
+      "publishedAt": "Sat, 28 Nov 2026 08:29:46 +0000",
+      "matchedSlugs": []
+    },
+    {
+      "id": "techinasia-31",
+      "sourceId": "techinasia",
+      "title": "20 largest exits in SEA",
+      "url": "https://www.techinasia.com/20-largest-exits-sea",
+      "excerpt": "Here's our regularly updated list of the region's biggest startup exits.",
+      "publishedAt": "Sat, 28 Nov 2026 07:00:00 +0000",
+      "matchedSlugs": []
+    },
+    {
+      "id": "techinasia-32",
       "sourceId": "techinasia",
       "title": "Philippine EV startup TechFlow launches condo charging system",
       "url": "https://www.techinasia.com/news/philippine-ev-startup-techflow-launches-condo-charging-system",
@@ -212,7 +337,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "techinasia-19",
+      "id": "techinasia-33",
       "sourceId": "techinasia",
       "title": "Verizon in talks to buy US fiber operator Fidium for $6b",
       "url": "https://www.techinasia.com/news/verizon-talks-buy-fiber-operator-fidium-6b",
@@ -221,7 +346,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "techinasia-20",
+      "id": "techinasia-34",
       "sourceId": "techinasia",
       "title": "Anthropic stock rises 11%, climbs above $83 IPO price",
       "url": "https://www.techinasia.com/news/anthropic-shares-rebound-11-volatile-ipo-week",
@@ -230,7 +355,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "techinasia-21",
+      "id": "techinasia-35",
       "sourceId": "techinasia",
       "title": "Can you really see everything?",
       "url": "https://www.techinasia.com/can-you-really-see-everything",
@@ -239,7 +364,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "techinasia-22",
+      "id": "techinasia-36",
       "sourceId": "techinasia",
       "title": "Mapping India&#8217;s ecommerce standouts",
       "url": "https://www.techinasia.com/visual-story/india-ecommerce-landscape-map",
@@ -248,7 +373,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "techinasia-23",
+      "id": "techinasia-37",
       "sourceId": "techinasia",
       "title": "Singapore investment firm TBV holds first close for $30m fund",
       "url": "https://www.techinasia.com/news/singapore-investment-firm-tbv-holds-close-30m-fund",
@@ -257,7 +382,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "techinasia-24",
+      "id": "techinasia-38",
       "sourceId": "techinasia",
       "title": "Chinese startup Cosmic Dawn plans OS kernel for AI agents",
       "url": "https://www.techinasia.com/news/chinese-startup-cosmic-dawn-plans-os-kernel-ai-agents",
@@ -266,138 +391,12 @@
       "matchedSlugs": []
     },
     {
-      "id": "techinasia-25",
+      "id": "techinasia-39",
       "sourceId": "techinasia",
       "title": "AI-powered platform moves Indian nurses abroad",
       "url": "https://www.techinasia.com/aipowered-platform-moves-indian-nurses",
       "excerpt": "Founded by former upGrad and OYO executives, BorderPlus recently raised US$7 million to manage end-to-end relocation for healthcare talent.",
       "publishedAt": "Fri, 27 Nov 2026 03:00:43 +0000",
-      "matchedSlugs": []
-    },
-    {
-      "id": "techinasia-26",
-      "sourceId": "techinasia",
-      "title": "Who’s investing in India’s fintech startups?",
-      "url": "https://www.techinasia.com/whos-investing-indias-fintech-startups",
-      "excerpt": "We've compiled a list of investors pouring money into India’s fintech startups.",
-      "publishedAt": "Fri, 27 Nov 2026 02:00:00 +0000",
-      "matchedSlugs": []
-    },
-    {
-      "id": "techinasia-27",
-      "sourceId": "techinasia",
-      "title": "Israeli chipmaker Altair raises $100m in series A",
-      "url": "https://www.techinasia.com/news/israeli-chipmaker-altair-raises-100m-series",
-      "excerpt": "Altair is targeting devices such as wearables and smart glasses that could connect to cloud-based AI services without relying on a smartphone.",
-      "publishedAt": "Fri, 27 Nov 2026 01:03:14 +0000",
-      "matchedSlugs": []
-    },
-    {
-      "id": "yourstory-28",
-      "sourceId": "yourstory",
-      "title": "[Weekly funding roundup Nov 21-27] VC inflow dips on modest deal activity",
-      "url": "https://yourstory.com/2026/11/weekly-funding-roundup-nov-21-27-vc-inflow-dips-on-modest-deal-activity",
-      "excerpt": "The last week of November saw a dip in venture capital funding and this was primarily due to lower number of deals.",
-      "publishedAt": "Fri, 27 Nov 2026 13:40:22 GMT",
-      "matchedSlugs": []
-    },
-    {
-      "id": "yourstory-29",
-      "sourceId": "yourstory",
-      "title": "Startup news and updates: daily roundup (November 26, 2026)",
-      "url": "https://yourstory.com/2026/11/startup-news-and-updates-daily-roundup-november-26-2026",
-      "excerpt": "YourStory presents the daily news roundup from the Indian startup ecosystem and beyond. Here's the roundup for Thursday, November 26, 2026.",
-      "publishedAt": "Thu, 26 Nov 2026 12:44:38 GMT",
-      "matchedSlugs": []
-    },
-    {
-      "id": "yourstory-30",
-      "sourceId": "yourstory",
-      "title": "Agnikul’s rocket ambitions gather pace, but commercial revenue yet to take off",
-      "url": "https://yourstory.com/2026/11/agnikuls-rocket-ambitions-gather-pace-but-commercial-revenue-is-yet-to-take-off",
-      "excerpt": "The spacetech company is investing heavily in its launch ambitions and attracting fresh funding, but, with no operating revenue yet, commercialisation remains its biggest test.",
-      "publishedAt": "Thu, 26 Nov 2026 12:30:21 GMT",
-      "matchedSlugs": []
-    },
-    {
-      "id": "yourstory-31",
-      "sourceId": "yourstory",
-      "title": "Startup news and updates: daily roundup (November 27, 2026)",
-      "url": "https://yourstory.com/2026/11/startup-news-and-updates-daily-roundup-november-27-2026",
-      "excerpt": "YourStory presents the daily news roundup from the Indian startup ecosystem and beyond. Here's the roundup for Friday, November 27, 2026.",
-      "publishedAt": "Fri, 27 Nov 2026 11:04:52 GMT",
-      "matchedSlugs": []
-    },
-    {
-      "id": "yourstory-32",
-      "sourceId": "yourstory",
-      "title": "Swara Baby Products' Rs 800-cr IPO to open on Dec 2; price band fixed at Rs 105-111",
-      "url": "https://yourstory.com/2026/11/swara-baby-products-rs-800-cr-ipo-dec-2-price-band-fixed-at-rs-105-111",
-      "excerpt": "The three-day issue will close on December 4, while the bidding for anchor investors will take place on December 1, according to a public notice on Friday.",
-      "publishedAt": "Fri, 27 Nov 2026 05:20:48 GMT",
-      "matchedSlugs": []
-    },
-    {
-      "id": "yourstory-33",
-      "sourceId": "yourstory",
-      "title": "What’s next for Kalyan Krishnamurthy after Flipkart? 5 possible paths",
-      "url": "https://yourstory.com/2026/11/whats-next-for-kalyan-krishnamurthy-after-flipkart-5-possible-paths",
-      "excerpt": "From building a startup and backing founders to running another company, joining a board or advising the government, Kalyan Krishnamurthy has several paths open after nearly a decade at Flipkart’s helm.",
-      "publishedAt": "Fri, 27 Nov 2026 12:36:08 GMT",
-      "matchedSlugs": []
-    },
-    {
-      "id": "yourstory-34",
-      "sourceId": "yourstory",
-      "title": "Vegapay raises $10M in Series A round co-led by Vertex Ventures, Prosus",
-      "url": "https://yourstory.com/2026/11/vegapay-raises-10m-in-series-a-round-co-led-by-vertex-ventures-prosus",
-      "excerpt": "Vegapay raises $10 million in a Series A round co-led by Vertex Ventures and Prosus to expand its Credit Line on UPI offerings, launch secured credit products and strengthen its banking technology platform.",
-      "publishedAt": "Thu, 26 Nov 2026 12:17:45 GMT",
-      "matchedSlugs": []
-    },
-    {
-      "id": "inc42-35",
-      "sourceId": "inc42",
-      "title": "FirstCry Halves Stake Sale To ₹150 Cr In Swara Baby IPO",
-      "url": "https://inc42.com/buzz/firstcry-halves-stake-sale-to-%e2%82%b9150-cr-in-swara-baby-ipo/",
-      "excerpt": "Swara Baby Products, a subsidiary of FirstCry parent Brainbees Solutions, has reduced the size of its proposed initial public offering&#8230;",
-      "publishedAt": "Fri, 27 Nov 2026 10:43:48 +0000",
-      "matchedSlugs": []
-    },
-    {
-      "id": "inc42-36",
-      "sourceId": "inc42",
-      "title": "Kabeer Biswas&#8217; M Raises $9 Mn Led By RTP Global",
-      "url": "https://inc42.com/buzz/kabeer-biswas-m-raises-9-mn-led-by-rtp-global/",
-      "excerpt": "Dunzo cofounder Kabeer Biswas’ AI startup M has raised $9 Mn (₹82 Cr) in a fresh funding round led by&#8230;",
-      "publishedAt": "Fri, 27 Nov 2026 10:33:52 +0000",
-      "matchedSlugs": []
-    },
-    {
-      "id": "inc42-37",
-      "sourceId": "inc42",
-      "title": "indē wild Slips Into Red In FY26 Despite 2.4X YoY Surge In Operating Revenue",
-      "url": "https://inc42.com/buzz/inde-wild-slips-into-red-in-fy26-despite-2-4x-yoy-surge-in-operating-revenue/",
-      "excerpt": "Nikhil Kamath-backed beauty and personal care (BPC) startup indē wild slipped back into the red in the financial year ended&#8230;",
-      "publishedAt": "Fri, 27 Nov 2026 10:24:44 +0000",
-      "matchedSlugs": []
-    },
-    {
-      "id": "inc42-38",
-      "sourceId": "inc42",
-      "title": "Haleon In Talks To Acquire Controlling Stake In HealthKart At $1.4 Bn Valuation: Report",
-      "url": "https://inc42.com/buzz/haleon-in-talks-to-acquire-controlling-stake-in-healthkart-at-1-4-bn-valuation-report/",
-      "excerpt": "UK-based consumer healthcare major Haleon is in early-stage discussions to acquire a controlling stake in nutrition and supplements soonicorn HealthKart&#8230;",
-      "publishedAt": "Fri, 27 Nov 2026 09:26:03 +0000",
-      "matchedSlugs": []
-    },
-    {
-      "id": "inc42-39",
-      "sourceId": "inc42",
-      "title": "Norwest Sells ₹262 Cr Stake In Amagi Through Block Deal",
-      "url": "https://inc42.com/buzz/norwest-sells-%e2%82%b9262-cr-stake-in-amagi-through-block-deal/",
-      "excerpt": "US-based VC firm Norwest Venture Partners sold shares worth ₹262.4 Cr in listed media technology company Amagi Media Labs for&#8230;",
-      "publishedAt": "Fri, 27 Nov 2026 05:09:22 +0000",
       "matchedSlugs": []
     }
   ]
