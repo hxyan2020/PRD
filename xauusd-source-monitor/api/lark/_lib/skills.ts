@@ -671,10 +671,13 @@ export function planInvestigationPath(args: {
     const atoms = splitSkillSteps(h.check)
     const parts = atoms.length ? atoms : [h.check]
     for (const raw of parts) {
-      const prefix = zh ? `【${h.id}】` : `[${h.id}]`
-      const label = `${prefix} ${raw}`
+      // Skill id is shown up front on the overview (命中 Skill); step lines
+      // keep only the check text so the path stays scannable (1. / 2. / …).
+      const label = raw.trim()
+      const legacyLabel = `${zh ? `【${h.id}】` : `[${h.id}]`} ${raw}`
       const wasChecked =
         checkedLower.has(label.toLowerCase()) ||
+        checkedLower.has(legacyLabel.toLowerCase()) ||
         checkedLower.has(raw.toLowerCase()) ||
         checkedLower.has(`${h.id}:${raw}`.toLowerCase()) ||
         checkedLower.has(h.id.toLowerCase())
