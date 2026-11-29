@@ -213,6 +213,8 @@ export function Notebook() {
     trashCount,
     addNote,
     updateEntry,
+    archiveEntry,
+    unarchiveEntry,
     removeEntry,
     restoreEntry,
     purgeTrashEntry,
@@ -221,7 +223,9 @@ export function Notebook() {
     recoverFromBackups,
   } = useNotebook()
   const { lang, t } = useLanguage()
-  const [view, setView] = useState<'notes' | 'add' | 'tree' | 'categories' | 'dustbin'>('notes')
+  const [view, setView] = useState<
+    'notes' | 'add' | 'tree' | 'categories' | 'archived' | 'dustbin'
+  >('notes')
   const [editingId, setEditingId] = useState<string | null>(null)
   const [draftTitle, setDraftTitle] = useState('')
   const [draftText, setDraftText] = useState('')
@@ -302,11 +306,21 @@ export function Notebook() {
   }, [categories])
 
   /** Active notes only — never show dustbin items in the tree or note list. */
-  const activeEntries = useMemo(() => {
+  const nonTrashEntries = useMemo(() => {
     if (!trash.length) return entries
     const trashedIds = new Set(trash.map((e) => e.id))
     return entries.filter((e) => !trashedIds.has(e.id))
   }, [entries, trash])
+
+  const activeEntries = useMemo(
+    () => nonTrashEntries.filter((e) => !e.archivedAt),
+    [nonTrashEntries],
+  )
+
+  const archivedEntries = useMemo(
+    () => nonTrashEntries.filter((e) => Boolean(e.archivedAt)),
+    [nonTrashEntries],
+  )
 
   const visibleEntries = useMemo(() => {
     const filtered = filterEntries(activeEntries, query, categoryFilter, categories)
@@ -314,8 +328,8 @@ export function Notebook() {
   }, [activeEntries, query, categoryFilter, categories, sort, lang])
 
   const openedNote = useMemo(
-    () => (openedNoteId ? activeEntries.find((e) => e.id === openedNoteId) ?? null : null),
-    [openedNoteId, activeEntries],
+    () => (openedNoteId ? nonTrashEntries.find((e) => e.id === openedNoteId) ?? null : null),
+    [openedNoteId, nonTrashEntries],
   )
 
   useEffect(() => {
@@ -337,6 +351,12 @@ export function Notebook() {
       (a, b) => new Date(b.deletedAt).getTime() - new Date(a.deletedAt).getTime(),
     )
   }, [trash, query, categories])
+
+  const visibleArchived = useMemo(() => {
+    const filtered = filterEntries(archivedEntries, query, categoryFilter, categories)
+    return sortEntries(filtered, sort, lang)
+  }, [archivedEntries, query, categoryFilter, categories, sort, lang])
+  const notesCount = activeEntries.length
 
   function changeSort(next: NotebookSort) {
     setSort(next)
@@ -506,6 +526,29 @@ export function Notebook() {
     }, 1600)
   }
 
+  function archiveNote(id: string) {
+    void archiveEntry(id).catch((err) => {
+      const message =
+        err instanceof NotebookStorageError && err.code === 'quota'
+          ? t('notebookStorageFull')
+          : t('noteSaveFailed')
+      window.alert(message)
+    })
+    if (editingId === id) cancelEdit()
+    if (openedNoteId === id) setOpenedNoteId(null)
+    if (treeFocusId === id) setTreeFocusId(null)
+  }
+
+  function unarchiveNote(id: string) {
+    void unarchiveEntry(id).catch((err) => {
+      const message =
+        err instanceof NotebookStorageError && err.code === 'quota'
+          ? t('notebookStorageFull')
+          : t('noteSaveFailed')
+      window.alert(message)
+    })
+  }
+
   function moveToDustbin(id: string) {
     void removeEntry(id).catch((err) => {
       const message =
@@ -553,7 +596,7 @@ export function Notebook() {
 
   const categoryFiltering = categoryFilter.length > 0
   const filtering =
-    view === 'notes'
+    view === 'notes' || view === 'archived'
       ? Boolean(query.trim()) || categoryFiltering
       : Boolean(query.trim())
 
@@ -568,6 +611,8 @@ export function Notebook() {
               ? t('treeTitle')
               : view === 'categories'
                 ? t('categoriesTitle')
+                : view === 'archived'
+                  ? t('archivedTitle')
                 : view === 'add'
                   ? t('viewAdd')
                   : t('notebookTitle')}
@@ -579,6 +624,8 @@ export function Notebook() {
               ? t('treeLede')
               : view === 'categories'
                 ? t('categoriesLede')
+                : view === 'archived'
+                  ? t('archivedLede')
                 : view === 'add'
                   ? t('viewAddLede')
                   : t('notebookLede')}
@@ -653,6 +700,17 @@ export function Notebook() {
           <button
             type="button"
             role="tab"
+            aria-selected={view === 'archived'}
+            className={`notebook-view-tab${view === 'archived' ? ' on' : ''}`}
+            onClick={() => setView('archived')}
+          >
+            <span aria-hidden="true" className="notebook-view-icon notebook-view-icon-archived" />
+            {t('viewArchived')}
+            <span className="notebook-view-count">{archivedEntries.length}</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
             aria-selected={view === 'dustbin'}
             className={`notebook-view-tab${view === 'dustbin' ? ' on' : ''}`}
             onClick={() => setView('dustbin')}
@@ -662,18 +720,29 @@ export function Notebook() {
             <span className="notebook-view-count">{trashCount}</span>
           </button>
         </div>
-        {view === 'notes' || view === 'dustbin' ? (
+        {view === 'notes' || view === 'archived' || view === 'dustbin' ? (
           <div className="notebook-toolbar">
             <p className="notebook-count">
               {view === 'dustbin'
                 ? filtering && trashCount > 0
                   ? t('searchShowing', { shown: visibleTrash.length, total: trashCount })
                   : t('dustbinCount', { n: trashCount })
-                : filtering && count > 0
-                  ? t('searchShowing', { shown: visibleEntries.length, total: count })
-                  : `${count} ${count === 1 ? t('note') : t('notes')}`}
+                : view === 'archived'
+                  ? filtering && archivedEntries.length > 0
+                    ? t('searchShowing', {
+                        shown: visibleArchived.length,
+                        total: archivedEntries.length,
+                      })
+                    : t('archivedCount', { n: archivedEntries.length })
+                : filtering && notesCount > 0
+                  ? t('searchShowing', { shown: visibleEntries.length, total: notesCount })
+                  : `${notesCount} ${notesCount === 1 ? t('note') : t('notes')}`}
             </p>
-            {(view === 'notes' ? count > 0 : trashCount > 0) ? (
+            {(view === 'notes'
+              ? notesCount > 0
+              : view === 'archived'
+                ? archivedEntries.length > 0
+                : trashCount > 0) ? (
               <div className="notebook-toolbar-controls">
                 <label className="notebook-search">
                   <span className="sr-only">{t('searchNotes')}</span>
@@ -685,7 +754,7 @@ export function Notebook() {
                     aria-label={t('searchNotes')}
                   />
                 </label>
-                {view === 'notes' ? (
+                {view === 'notes' || view === 'archived' ? (
                   <label className="notebook-sort">
                     <span>{t('sortNotes')}</span>
                     <select
@@ -767,6 +836,9 @@ export function Notebook() {
                       {formatTimestamp(openedNote.createdAt, lang)}
                     </time>
                     <span className="notebook-type">{typeLabel(openedNote.type, t)}</span>
+                    {openedNote.archivedAt ? (
+                      <span className="notebook-status-badge archived">{t('archivedLabel')}</span>
+                    ) : null}
                     {(openedNote.categoryIds ?? [])
                       .map((id) => categoryMap.get(id))
                       .filter((c): c is NotebookCategory => Boolean(c))
@@ -820,6 +892,17 @@ export function Notebook() {
                     onClick={() => editOpenedNote(openedNote)}
                   >
                     {t('edit')}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn ghost"
+                    onClick={() =>
+                      openedNote.archivedAt
+                        ? unarchiveNote(openedNote.id)
+                        : archiveNote(openedNote.id)
+                    }
+                  >
+                    {openedNote.archivedAt ? t('unarchiveNote') : t('archiveNote')}
                   </button>
                   <button
                     type="button"
@@ -907,6 +990,86 @@ export function Notebook() {
                       onClick={() => void deleteForeverFromDustbin(entry)}
                     >
                       {t('deleteForever')}
+                    </button>
+                  </div>
+                </li>
+              )
+            })}
+          </ol>
+        )
+      ) : view === 'archived' ? (
+        archivedEntries.length === 0 ? (
+          <div className="callout">
+            <h2>{t('archivedEmpty')}</h2>
+            <p>{t('archivedEmptyBody')}</p>
+          </div>
+        ) : visibleArchived.length === 0 ? (
+          <div className="callout">
+            <h2>{t('searchNoResults')}</h2>
+            <p>{categoryFiltering ? t('filterNoResults') : t('searchNotesPlaceholder')}</p>
+            {categoryFiltering ? (
+              <button type="button" className="btn ghost" onClick={() => setCategoryFilter([])}>
+                {t('clearCategoryFilter')}
+              </button>
+            ) : null}
+          </div>
+        ) : (
+          <ol className="notebook-timeline">
+            {visibleArchived.map((entry) => {
+              const entryCategories = (entry.categoryIds ?? [])
+                .map((id) => categoryMap.get(id))
+                .filter((c): c is NotebookCategory => Boolean(c))
+              return (
+                <li
+                  key={entry.id}
+                  data-entry-id={entry.id}
+                  className={`notebook-entry notebook-entry-card ${entry.type}`}
+                >
+                  <div className="notebook-meta">
+                    <time dateTime={entry.createdAt}>{formatTimestamp(entry.createdAt, lang)}</time>
+                    <span className="notebook-type">{typeLabel(entry.type, t)}</span>
+                    <span className="notebook-status-badge archived">{t('archivedLabel')}</span>
+                    {entry.archivedAt ? (
+                      <span title={formatTimestamp(entry.archivedAt, lang)}>
+                        {t('archivedAt')} {formatTimestamp(entry.archivedAt, lang)}
+                      </span>
+                    ) : null}
+                    {entryCategories.length
+                      ? entryCategories.map((cat) => (
+                          <button
+                            key={cat.id}
+                            type="button"
+                            className={`notebook-category-badge filterable${
+                              categoryFilter.includes(cat.id) ? ' on' : ''
+                            }`}
+                            style={categoryColorStyle(cat.color) as CSSProperties}
+                            title={t('filterByThisCategory', { name: cat.name })}
+                            aria-label={t('filterByThisCategory', { name: cat.name })}
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              setCategoryFilter([cat.id])
+                            }}
+                          >
+                            <span className="category-dot" aria-hidden="true" />
+                            {cat.name}
+                          </button>
+                        ))
+                      : null}
+                  </div>
+                  {entry.title ? <h3 className="notebook-entry-title">{entry.title}</h3> : null}
+                  <NoteCardImages html={entry.selectedText} attachments={entry.attachments} limit={3} />
+                  <p className="notebook-entry-summary">
+                    {(htmlToPlainText(entry.selectedText) || entry.selectedText).trim()}
+                  </p>
+                  <div className="notebook-actions notebook-entry-card-actions">
+                    <button type="button" className="btn primary" onClick={() => openNoteFullScreen(entry)}>
+                      {t('openNoteFull')}
+                    </button>
+                    <button type="button" className="btn ghost" onClick={() => unarchiveNote(entry.id)}>
+                      {t('unarchiveNote')}
+                    </button>
+                    <button type="button" className="btn ghost" onClick={() => moveToDustbin(entry.id)}>
+                      {t('moveToDustbin')}
                     </button>
                   </div>
                 </li>
@@ -1057,7 +1220,7 @@ export function Notebook() {
         </section>
       ) : (
         <>
-      {count > 0 || categories.length > 0 ? (
+      {notesCount > 0 || categories.length > 0 ? (
         <section className="notebook-filter-bar" aria-label={t('filterByCategory')}>
           <div className="notebook-filter-bar-head">
             <h2>{t('filterByCategory')}</h2>
@@ -1113,7 +1276,7 @@ export function Notebook() {
         </section>
       ) : null}
 
-      {entries.length === 0 ? (
+      {notesCount === 0 ? (
         <div className="callout">
           <h2>{t('emptyNotebook')}</h2>
           <p>
@@ -1169,6 +1332,9 @@ export function Notebook() {
                     </span>
                   ) : null}
                   <span className="notebook-type">{typeLabel(entry.type, t)}</span>
+                  {entry.archivedAt ? (
+                    <span className="notebook-status-badge archived">{t('archivedLabel')}</span>
+                  ) : null}
                   {entryCategories.length
                     ? entryCategories.map((cat) => (
                         <button
@@ -1328,6 +1494,13 @@ export function Notebook() {
                       </button>
                       <button type="button" className="btn ghost" onClick={() => startEdit(entry)}>
                         {t('edit')}
+                      </button>
+                      <button
+                        type="button"
+                        className="btn ghost"
+                        onClick={() => archiveNote(entry.id)}
+                      >
+                        {t('archiveNote')}
                       </button>
                       <button
                         type="button"
