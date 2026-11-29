@@ -1,3 +1,4 @@
+import type { UserLibrarySnapshot } from '../storage'
 import { hashPassword, isValidEmail, normalizeEmail, randomSaltHex, verifyPassword } from './crypto'
 
 const ACCOUNTS_KEY = 'mille.accounts'
@@ -9,6 +10,8 @@ export type LocalAccount = {
   salt: string
   hash: string
   createdAt: string
+  /** Latest collection / prefs / history snapshot for this account. */
+  library?: UserLibrarySnapshot
 }
 
 export type SessionUser = {
@@ -30,6 +33,44 @@ function readAccounts(): AccountMap {
 
 function writeAccounts(map: AccountMap) {
   localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(map))
+}
+
+function findAccountById(userId: string): LocalAccount | null {
+  const accounts = readAccounts()
+  return Object.values(accounts).find((a) => a.id === userId) ?? null
+}
+
+/** Persist the signed-in user's library onto their account record. */
+export function saveAccountLibrary(userId: string, library: UserLibrarySnapshot) {
+  const accounts = readAccounts()
+  const entry = Object.entries(accounts).find(([, a]) => a.id === userId)
+  if (!entry) return
+  const [email, account] = entry
+  accounts[email] = {
+    ...account,
+    library: {
+      viewed: library.viewed || [],
+      collected: library.collected || [],
+      prefs: library.prefs || { genres: [], countries: [], eras: [], moods: [] },
+      extras: library.extras || [],
+      updatedAt: library.updatedAt || new Date().toISOString(),
+    },
+  }
+  writeAccounts(accounts)
+}
+
+/** Read the library snapshot stored on the account, if any. */
+export function loadAccountLibrary(userId: string): UserLibrarySnapshot | null {
+  const account = findAccountById(userId)
+  const library = account?.library
+  if (!library) return null
+  return {
+    viewed: library.viewed || [],
+    collected: library.collected || [],
+    prefs: library.prefs || { genres: [], countries: [], eras: [], moods: [] },
+    extras: library.extras || [],
+    updatedAt: library.updatedAt || '',
+  }
 }
 
 export function getSession(): SessionUser | null {

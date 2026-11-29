@@ -91,7 +91,11 @@ export function PaintingsProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const onAuth = () => reloadUserLibrary()
     window.addEventListener('mille:auth-changed', onAuth)
-    return () => window.removeEventListener('mille:auth-changed', onAuth)
+    window.addEventListener('mille:library-restored', onAuth)
+    return () => {
+      window.removeEventListener('mille:auth-changed', onAuth)
+      window.removeEventListener('mille:library-restored', onAuth)
+    }
   }, [reloadUserLibrary])
 
   const paintings = useMemo(() => {
