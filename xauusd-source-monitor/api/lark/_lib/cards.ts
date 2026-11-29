@@ -75,11 +75,13 @@ function severityEmoji(sev: string): string {
   return '📌'
 }
 
-/** Bold skill id for scannable steps (renders via lark_md). */
+/** Step number + check text only (skill id lives on the overview header). */
+function stripSkillIdPrefix(raw: string): string {
+  return raw.replace(/^(?:\[[^\]]+\]|【[^】]+】)\s*/, '').trim() || raw.trim()
+}
+
 function formatStepLine(raw: string, index: number): string {
-  const m = raw.match(/^(\[[^\]]+\]|【[^】]+】)\s*(.*)$/)
-  if (m) return `${index + 1}. **${m[1]}** ${m[2]}`
-  return `${index + 1}. ${raw}`
+  return `${index + 1}. ${stripSkillIdPrefix(raw)}`
 }
 
 export function investigationCard(args: {
@@ -223,8 +225,7 @@ function formatGuidePathLines(steps: GuideStep[], lang: Lang): string {
           : zh
             ? '可選'
             : 'optional'
-      const m = s.label.match(/^(\[[^\]]+\]|【[^】]+】)\s*(.*)$/)
-      const body = m ? `**${m[1]}** ${m[2]}` : s.label
+      const body = stripSkillIdPrefix(s.label)
       return `${mark} ${i + 1}. ${body} _(${opt})_`
     })
     .join('\n')

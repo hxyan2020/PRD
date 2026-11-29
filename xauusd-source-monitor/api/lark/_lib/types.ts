@@ -90,7 +90,7 @@ export interface GuideStep {
   /** Stable key: `${skillId}:${authorIdx}` */
   id: string
   skillId: string
-  /** Display label with skill prefix, e.g. 【L1-01】读取Lark… */
+  /** Display label for the check atom (no skill id prefix — skill is shown up front). */
   label: string
   raw: string
   /** false → Skip is free; true → Skip requires a text reply. */
