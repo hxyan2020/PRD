@@ -6,8 +6,10 @@ import {
   getCurrentUser,
   login,
   logout,
+  MIN_PASSWORD_LENGTH,
   syncSessionToRemote,
   updateProfileName,
+  validateEmailPassword,
 } from "./auth.js";
 import { useI18n } from "./I18n.jsx";
 
@@ -19,6 +21,7 @@ const ERROR_KEYS = {
   bad_password: "authErrorBadPassword",
   not_signed_in: "authErrorNotSignedIn",
   unavailable: "authErrorUnavailable",
+  mismatch: "authErrorMismatch",
 };
 
 function emptyForm() {
@@ -59,6 +62,9 @@ export default function Profile({ onSignedIn, onSignedOut }) {
 
   function field(name, value) {
     setForm((prev) => ({ ...prev, [name]: value }));
+    if (error === "authErrorInvalidEmail" || error === "authErrorShortPassword" || error === "authErrorMismatch") {
+      setError("");
+    }
   }
 
   function flash(key) {
@@ -107,9 +113,13 @@ export default function Profile({ onSignedIn, onSignedOut }) {
 
   async function onCreate(event) {
     await submit(event, async (fields) => {
+      const invalid = validateEmailPassword({ email: fields.email, password: fields.password });
+      if (invalid) {
+        fail(invalid);
+        return;
+      }
       if (fields.password !== fields.confirm) {
-        setStatus("");
-        setError("authErrorMismatch");
+        fail("mismatch");
         return;
       }
       await apply(await createAccount({ email: fields.email, password: fields.password, name: fields.name }), "profileCreated");
@@ -118,15 +128,23 @@ export default function Profile({ onSignedIn, onSignedOut }) {
 
   async function onSignIn(event) {
     await submit(event, async (fields) => {
+      const invalid = validateEmailPassword({ email: fields.email, password: fields.password });
+      if (invalid) {
+        fail(invalid);
+        return;
+      }
       await apply(await login({ email: fields.email, password: fields.password }), "");
     });
   }
 
   async function onChangePassword(event) {
     await submit(event, async (fields) => {
+      if (String(fields.newPassword || "").length < MIN_PASSWORD_LENGTH) {
+        fail("short_password");
+        return;
+      }
       if (fields.newPassword !== fields.confirm) {
-        setStatus("");
-        setError("authErrorMismatch");
+        fail("mismatch");
         return;
       }
       const result = await changePassword({
@@ -281,6 +299,7 @@ export default function Profile({ onSignedIn, onSignedOut }) {
                 className="daily-form profile-form profile-change-password"
                 onSubmit={onChangePassword}
                 aria-busy={busy}
+                noValidate
               >
                 <label>
                   {t("profileCurrentPassword")}
@@ -301,7 +320,8 @@ export default function Profile({ onSignedIn, onSignedOut }) {
                     autoComplete="new-password"
                     value={form.newPassword}
                     onChange={(event) => field("newPassword", event.target.value)}
-                    minLength={8}
+                    minLength={MIN_PASSWORD_LENGTH}
+                    aria-invalid={error === "authErrorShortPassword" || error === "authErrorMismatch"}
                     required
                   />
                 </label>
@@ -313,7 +333,8 @@ export default function Profile({ onSignedIn, onSignedOut }) {
                     autoComplete="new-password"
                     value={form.confirm}
                     onChange={(event) => field("confirm", event.target.value)}
-                    minLength={8}
+                    minLength={MIN_PASSWORD_LENGTH}
+                    aria-invalid={error === "authErrorShortPassword" || error === "authErrorMismatch"}
                     required
                   />
                 </label>
@@ -338,7 +359,7 @@ export default function Profile({ onSignedIn, onSignedOut }) {
         ) : (
           <>
             {mode === "create" ? (
-              <form className="daily-form profile-form" onSubmit={onCreate} aria-busy={busy}>
+              <form className="daily-form profile-form" onSubmit={onCreate} aria-busy={busy} noValidate>
                 <label>
                   {t("profileName")}
                   <input
@@ -355,8 +376,10 @@ export default function Profile({ onSignedIn, onSignedOut }) {
                     type="email"
                     name="email"
                     autoComplete="email"
+                    inputMode="email"
                     value={form.email}
                     onChange={(event) => field("email", event.target.value)}
+                    aria-invalid={error === "authErrorInvalidEmail"}
                     required
                   />
                 </label>
@@ -368,7 +391,8 @@ export default function Profile({ onSignedIn, onSignedOut }) {
                     autoComplete="new-password"
                     value={form.password}
                     onChange={(event) => field("password", event.target.value)}
-                    minLength={8}
+                    minLength={MIN_PASSWORD_LENGTH}
+                    aria-invalid={error === "authErrorShortPassword" || error === "authErrorMismatch"}
                     required
                   />
                 </label>
@@ -380,7 +404,8 @@ export default function Profile({ onSignedIn, onSignedOut }) {
                     autoComplete="new-password"
                     value={form.confirm}
                     onChange={(event) => field("confirm", event.target.value)}
-                    minLength={8}
+                    minLength={MIN_PASSWORD_LENGTH}
+                    aria-invalid={error === "authErrorShortPassword" || error === "authErrorMismatch"}
                     required
                   />
                 </label>
@@ -397,15 +422,17 @@ export default function Profile({ onSignedIn, onSignedOut }) {
                 </p>
               </form>
             ) : (
-              <form className="daily-form profile-form" onSubmit={onSignIn} aria-busy={busy}>
+              <form className="daily-form profile-form" onSubmit={onSignIn} aria-busy={busy} noValidate>
                 <label>
                   {t("profileEmail")}
                   <input
                     type="email"
                     name="email"
                     autoComplete="email"
+                    inputMode="email"
                     value={form.email}
                     onChange={(event) => field("email", event.target.value)}
+                    aria-invalid={error === "authErrorInvalidEmail"}
                     required
                   />
                 </label>
@@ -417,7 +444,8 @@ export default function Profile({ onSignedIn, onSignedOut }) {
                     autoComplete="current-password"
                     value={form.password}
                     onChange={(event) => field("password", event.target.value)}
-                    minLength={8}
+                    minLength={MIN_PASSWORD_LENGTH}
+                    aria-invalid={error === "authErrorShortPassword"}
                     required
                   />
                 </label>

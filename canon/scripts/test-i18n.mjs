@@ -155,9 +155,15 @@ assert.ok(authKeys.includes("profileReset"));
 assert.ok(authKeys.includes("profileSignOut"));
 assert.ok(authKeys.includes("profileNoAccountYet"));
 assert.ok(authKeys.includes("profileSignUpHere"));
+assert.ok(authKeys.includes("authErrorInvalidEmail"));
+assert.ok(authKeys.includes("authErrorShortPassword"));
 assert.match(
   readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../src/Profile.jsx"), "utf8"),
   /profileSignUpHere/,
+);
+assert.match(
+  readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../src/Profile.jsx"), "utf8"),
+  /validateEmailPassword/,
 );
 assert.doesNotMatch(
   readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../src/Profile.jsx"), "utf8"),

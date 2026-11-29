@@ -843,6 +843,11 @@ button.surprise {
   color: #f3c4b8;
 }
 
+.profile-form input[aria-invalid="true"] {
+  border-color: rgba(243, 196, 184, 0.7);
+  box-shadow: 0 0 0 1px rgba(243, 196, 184, 0.35);
+}
+
 .profile-banner.is-ok {
   color: #d7e8c3;
 }
