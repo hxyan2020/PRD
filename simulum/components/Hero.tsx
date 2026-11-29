@@ -4,6 +4,7 @@ import Link from "next/link";
 import { EvidenceCounter } from "@/components/EvidenceCounter";
 import { GalaxyTravelBackdrop } from "@/components/GalaxyTravelBackdrop";
 import { HeroLogo } from "@/components/HeroLogo";
+import { ToyText } from "@/components/ToyText";
 import { useI18n } from "@/lib/i18n/context";
 
 function formatScanTime(iso: string, locale: string): string {
@@ -41,11 +42,22 @@ export function Hero({
         {t("hero.kicker")}
       </p>
 
-      <div className="animate-rise relative z-[1] mt-5 flex items-start gap-3 sm:mt-6 sm:gap-5 [animation-delay:70ms]">
+      <div className="relative z-[1] mt-5 flex items-start gap-3 sm:mt-6 sm:gap-5">
         <HeroLogo className="mt-1 h-14 w-14 sm:mt-2 sm:h-20 sm:w-20 md:h-24 md:w-24" />
-        <h1 className="max-w-[14ch] font-display text-[clamp(2.2rem,9.5vw,5rem)] font-semibold leading-[0.95] tracking-[0.01em] text-ink drop-shadow-[0_2px_18px_rgba(7,10,14,0.85)] sm:max-w-none">
-          {t("brand.name")}
-        </h1>
+        <div className="min-w-0">
+          <h1 className="max-w-[14ch] font-display text-[clamp(2.2rem,9.5vw,5rem)] font-semibold leading-[0.95] tracking-[0.01em] text-ink drop-shadow-[0_2px_18px_rgba(7,10,14,0.85)] sm:max-w-none">
+            <ToyText text={t("brand.name")} as="span" tone="title" staggerMs={36} />
+          </h1>
+          <p className="mt-2 font-mono text-[11px] uppercase tracking-[0.22em] text-signal sm:mt-3 sm:text-xs">
+            <ToyText
+              text={t("brand.tag")}
+              as="span"
+              tone="tag"
+              delayMs={420}
+              staggerMs={42}
+            />
+          </p>
+        </div>
       </div>
 
       <p className="animate-rise relative z-[1] mt-5 max-w-md text-[0.95rem] leading-relaxed text-ink-soft drop-shadow-[0_1px_12px_rgba(7,10,14,0.9)] sm:mt-6 sm:max-w-lg sm:text-lg [animation-delay:130ms]">
