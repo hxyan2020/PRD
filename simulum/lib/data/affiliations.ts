@@ -51,8 +51,8 @@ export const FOUNDING_AFFILIATIONS: Affiliation[] = [
     location: "Singapore",
     homeUrl: "https://www.smu.edu.sg",
     logoSrc: "/affiliates/smu.png",
-    logoWidth: 350,
-    logoHeight: 547,
+    logoWidth: 632,
+    logoHeight: 259,
   },
 ];
 

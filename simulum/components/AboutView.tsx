@@ -20,18 +20,20 @@ function AffiliationBlock({ org }: { org: Affiliation }) {
         rel="noopener noreferrer"
         className="flex flex-col items-center gap-3 border-b border-line px-4 py-5 transition hover:bg-panel/50 sm:flex-row sm:items-center sm:gap-5 sm:px-5"
       >
-        <div className="flex h-16 w-full max-w-[11rem] shrink-0 items-center justify-center rounded-sm bg-[#f7f5f0] px-3 py-2 sm:h-14 sm:w-40">
+        <div
+          className={`flex shrink-0 items-center justify-center rounded-sm bg-[#f7f5f0] px-3 py-2 ${
+            org.id === "smu"
+              ? "h-16 w-full max-w-[16rem] sm:h-[3.75rem] sm:w-56"
+              : "h-16 w-full max-w-[11rem] sm:h-14 sm:w-40"
+          }`}
+        >
           <Image
             src={org.logoSrc}
             alt={`${org.name} logo`}
             width={org.logoWidth}
             height={org.logoHeight}
-            className={
-              org.id === "smu"
-                ? "h-12 w-auto object-contain"
-                : "h-8 w-auto max-w-full object-contain"
-            }
-            unoptimized={org.logoSrc.endsWith(".svg")}
+            className="h-8 w-auto max-w-full object-contain"
+            unoptimized={org.logoSrc.endsWith(".svg") || org.id === "smu"}
           />
         </div>
         <div className="min-w-0 text-center sm:text-left">
