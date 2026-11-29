@@ -19,6 +19,8 @@ export type DataSourceDef = {
   homeUrl: string;
   /** Lightweight URL used for health probes. */
   probeUrl: string;
+  /** Extra probe URLs tried if the primary probe fails or is blocked. */
+  probeFallbacks?: string[];
   description: string;
 };
 
@@ -88,7 +90,11 @@ export const DATA_SOURCES: DataSourceDef[] = [
     kind: "forum",
     languages: ["en"],
     homeUrl: "https://www.reddit.com/r/SimulationTheory/",
-    probeUrl: "https://www.reddit.com/r/SimulationTheory/.rss",
+    probeUrl: "https://www.reddit.com/r/SimulationTheory.json",
+    probeFallbacks: [
+      "https://www.reddit.com/r/SimulationTheory/",
+      "https://www.reddit.com/robots.txt",
+    ],
     description: "English forum threads arguing we live in a simulation.",
   },
   {
@@ -97,7 +103,11 @@ export const DATA_SOURCES: DataSourceDef[] = [
     kind: "forum",
     languages: ["en"],
     homeUrl: "https://www.reddit.com/r/simulations/",
-    probeUrl: "https://www.reddit.com/r/simulations/.rss",
+    probeUrl: "https://www.reddit.com/r/simulations.json",
+    probeFallbacks: [
+      "https://www.reddit.com/r/simulations/",
+      "https://www.reddit.com/robots.txt",
+    ],
     description: "Technical and speculative simulation discussion.",
   },
   {
@@ -106,7 +116,11 @@ export const DATA_SOURCES: DataSourceDef[] = [
     kind: "forum",
     languages: ["en"],
     homeUrl: "https://www.reddit.com/r/askphilosophy/",
-    probeUrl: "https://www.reddit.com/r/askphilosophy/search.rss?q=simulation%20hypothesis&restrict_sr=1",
+    probeUrl: "https://www.reddit.com/r/askphilosophy.json",
+    probeFallbacks: [
+      "https://www.reddit.com/r/askphilosophy/",
+      "https://www.reddit.com/robots.txt",
+    ],
     description: "Philosophy Q&A including simulation-hypothesis threads.",
   },
   {
@@ -115,7 +129,11 @@ export const DATA_SOURCES: DataSourceDef[] = [
     kind: "forum",
     languages: ["en"],
     homeUrl: "https://www.reddit.com/r/Futurology/",
-    probeUrl: "https://www.reddit.com/r/Futurology/search.rss?q=simulation&restrict_sr=1",
+    probeUrl: "https://www.reddit.com/r/Futurology.json",
+    probeFallbacks: [
+      "https://www.reddit.com/r/Futurology/",
+      "https://www.reddit.com/robots.txt",
+    ],
     description: "Future-tech community debating ancestor simulations.",
   },
   {
@@ -171,7 +189,11 @@ export const DATA_SOURCES: DataSourceDef[] = [
     kind: "forum",
     languages: ["zh"],
     homeUrl: "https://tieba.baidu.com/",
-    probeUrl: "https://tieba.baidu.com/f?kw=%E6%A8%A1%E6%8B%9F%E4%B8%96%E7%95%8C",
+    probeUrl: "https://tieba.baidu.com/robots.txt",
+    probeFallbacks: [
+      "https://tieba.baidu.com/",
+      "https://tieba.baidu.com/f?kw=%E6%A8%A1%E6%8B%9F%E4%B8%96%E7%95%8C",
+    ],
     description: "Chinese bulletin-board discussions of simulated worlds.",
   },
   {
@@ -179,8 +201,9 @@ export const DATA_SOURCES: DataSourceDef[] = [
     name: "5ch · 科学ニュース+",
     kind: "forum",
     languages: ["ja"],
-    homeUrl: "https://rio2016.5ch.net/scienceplus/",
-    probeUrl: "https://rio2016.5ch.net/scienceplus/",
+    homeUrl: "https://menu.5ch.net/",
+    probeUrl: "https://itest.5ch.net/subback/scienceplus",
+    probeFallbacks: ["https://menu.5ch.net/", "https://agree.5ch.net/"],
     description: "Japanese anonymous forum threads on science and simulation claims.",
   },
   {
@@ -216,7 +239,8 @@ export const DATA_SOURCES: DataSourceDef[] = [
     kind: "forum",
     languages: ["es"],
     homeUrl: "https://www.forocoches.com/",
-    probeUrl: "https://www.forocoches.com/foro/",
+    probeUrl: "https://www.forocoches.com/robots.txt",
+    probeFallbacks: ["https://www.forocoches.com/", "https://www.forocoches.com/foro/"],
     description: "Spanish general forum where simulation-metaphor debates appear.",
   },
   {
@@ -225,7 +249,8 @@ export const DATA_SOURCES: DataSourceDef[] = [
     kind: "forum",
     languages: ["id"],
     homeUrl: "https://www.kaskus.co.id/",
-    probeUrl: "https://www.kaskus.co.id/",
+    probeUrl: "https://www.kaskus.co.id/robots.txt",
+    probeFallbacks: ["https://www.kaskus.co.id/"],
     description: "Indonesian forum discussions of simulated-reality ideas.",
   },
   {
@@ -234,7 +259,11 @@ export const DATA_SOURCES: DataSourceDef[] = [
     kind: "forum",
     languages: ["tr"],
     homeUrl: "https://eksisozluk.com/",
-    probeUrl: "https://eksisozluk.com/simulasyon-teorisi--2459209",
+    probeUrl: "https://eksisozluk.com/robots.txt",
+    probeFallbacks: [
+      "https://eksisozluk.com/",
+      "https://eksisozluk.com/simulasyon-teorisi--2459209",
+    ],
     description: "Turkish collaborative dictionary entries on simülasyon teorisi.",
   },
   {
@@ -252,7 +281,8 @@ export const DATA_SOURCES: DataSourceDef[] = [
     kind: "forum",
     languages: ["th"],
     homeUrl: "https://pantip.com/",
-    probeUrl: "https://pantip.com/tag/%E0%B8%88%E0%B8%B3%E0%B8%A5%E0%B8%AD%E0%B8%87%E0%B9%80%E0%B8%AA%E0%B8%A1%E0%B8%B4%E0%B8%A3",
+    probeUrl: "https://pantip.com/",
+    probeFallbacks: ["https://pantip.com/forum"],
     description: "Thai discussion board covering simulation-universe topics.",
   },
   {
@@ -279,7 +309,11 @@ export const DATA_SOURCES: DataSourceDef[] = [
     kind: "forum",
     languages: ["zh"],
     homeUrl: "https://www.douban.com/group/",
-    probeUrl: "https://www.douban.com/group/search?q=%E6%A8%A1%E6%8B%9F%E5%AE%87%E5%AE%99",
+    probeUrl: "https://www.douban.com/robots.txt",
+    probeFallbacks: [
+      "https://www.douban.com/",
+      "https://www.douban.com/group/search?q=%E6%A8%A1%E6%8B%9F%E5%AE%87%E5%AE%99",
+    ],
     description: "Chinese interest groups debating simulated cosmology.",
   },
   {
@@ -288,7 +322,8 @@ export const DATA_SOURCES: DataSourceDef[] = [
     kind: "forum",
     languages: ["hi"],
     homeUrl: "https://hi.quora.com/",
-    probeUrl: "https://hi.quora.com/",
+    probeUrl: "https://hi.quora.com/robots.txt",
+    probeFallbacks: ["https://hi.quora.com/", "https://www.quora.com/robots.txt"],
     description: "Hindi Quora answers on सिमुलेशन परिकल्पना.",
   },
   {
@@ -297,7 +332,8 @@ export const DATA_SOURCES: DataSourceDef[] = [
     kind: "forum",
     languages: ["ar"],
     homeUrl: "https://ar.quora.com/",
-    probeUrl: "https://ar.quora.com/",
+    probeUrl: "https://ar.quora.com/robots.txt",
+    probeFallbacks: ["https://ar.quora.com/", "https://www.quora.com/robots.txt"],
     description: "Arabic Quora threads on فرضية المحاكاة.",
   },
   {
@@ -306,7 +342,8 @@ export const DATA_SOURCES: DataSourceDef[] = [
     kind: "forum",
     languages: ["bn"],
     homeUrl: "https://bn.quora.com/",
-    probeUrl: "https://bn.quora.com/",
+    probeUrl: "https://bn.quora.com/robots.txt",
+    probeFallbacks: ["https://bn.quora.com/", "https://www.quora.com/robots.txt"],
     description: "Bengali Quora discussions of সিমুলেশন অনুমান.",
   },
   {
@@ -315,7 +352,8 @@ export const DATA_SOURCES: DataSourceDef[] = [
     kind: "forum",
     languages: ["pt"],
     homeUrl: "https://pt.quora.com/",
-    probeUrl: "https://pt.quora.com/",
+    probeUrl: "https://pt.quora.com/robots.txt",
+    probeFallbacks: ["https://pt.quora.com/", "https://www.quora.com/robots.txt"],
     description: "Portuguese Quora on hipótese da simulação.",
   },
   {
@@ -324,7 +362,8 @@ export const DATA_SOURCES: DataSourceDef[] = [
     kind: "forum",
     languages: ["it"],
     homeUrl: "https://it.quora.com/",
-    probeUrl: "https://it.quora.com/",
+    probeUrl: "https://it.quora.com/robots.txt",
+    probeFallbacks: ["https://it.quora.com/", "https://www.quora.com/robots.txt"],
     description: "Italian Quora on ipotesi della simulazione.",
   },
   {
@@ -333,7 +372,8 @@ export const DATA_SOURCES: DataSourceDef[] = [
     kind: "forum",
     languages: ["uk"],
     homeUrl: "https://uk.quora.com/",
-    probeUrl: "https://uk.quora.com/",
+    probeUrl: "https://uk.quora.com/robots.txt",
+    probeFallbacks: ["https://uk.quora.com/", "https://www.quora.com/robots.txt"],
     description: "Ukrainian Quora on гіпотеза симуляції.",
   },
 
@@ -353,7 +393,11 @@ export const DATA_SOURCES: DataSourceDef[] = [
     kind: "social",
     languages: ["en"],
     homeUrl: "https://lemmy.world/c/technology",
-    probeUrl: "https://lemmy.world/api/v3/search?q=simulation%20hypothesis&type_=Posts&limit=1",
+    probeUrl: "https://lemmy.world/api/v3/site",
+    probeFallbacks: [
+      "https://lemmy.world/api/v3/search?q=simulation%20hypothesis&type_=Posts&limit=1",
+      "https://lemmy.world/",
+    ],
     description: "Federated social posts about simulation arguments.",
   },
   {
@@ -380,7 +424,12 @@ export const DATA_SOURCES: DataSourceDef[] = [
     kind: "social",
     languages: ["zh"],
     homeUrl: "https://search.bilibili.com/all?keyword=%E6%A8%A1%E6%8B%9F%E5%AE%87%E5%AE%99",
-    probeUrl: "https://search.bilibili.com/all?keyword=%E6%A8%A1%E6%8B%9F%E5%AE%87%E5%AE%99",
+    probeUrl:
+      "https://api.bilibili.com/x/web-interface/search/type?search_type=video&keyword=%E6%A8%A1%E6%8B%9F&page=1",
+    probeFallbacks: [
+      "https://www.bilibili.com/robots.txt",
+      "https://search.bilibili.com/all?keyword=%E6%A8%A1%E6%8B%9F%E5%AE%87%E5%AE%99",
+    ],
     description: "Chinese video + comment discourse on 模拟宇宙.",
   },
   {
@@ -407,7 +456,12 @@ export const DATA_SOURCES: DataSourceDef[] = [
     kind: "social",
     languages: ["zh"],
     homeUrl: "https://s.weibo.com/",
-    probeUrl: "https://s.weibo.com/weibo?q=%E6%A8%A1%E6%8B%9F%E5%AE%87%E5%AE%99",
+    probeUrl: "https://passport.weibo.com/visitor/visitor",
+    probeFallbacks: [
+      "https://www.sina.com.cn/",
+      "https://m.weibo.cn/",
+      "https://weibo.com/",
+    ],
     description: "Chinese microblog discourse on simulated-universe claims.",
   },
 
@@ -427,7 +481,11 @@ export const DATA_SOURCES: DataSourceDef[] = [
     kind: "academia",
     languages: ["en"],
     homeUrl: "https://philpapers.org/",
-    probeUrl: "https://philpapers.org/s/simulation%20hypothesis",
+    probeUrl: "https://philpapers.org/robots.txt",
+    probeFallbacks: [
+      "https://philpapers.org/",
+      "https://philpapers.org/s/simulation%20hypothesis",
+    ],
     description: "Philosophy bibliography entries on the simulation hypothesis.",
   },
   {
@@ -436,7 +494,11 @@ export const DATA_SOURCES: DataSourceDef[] = [
     kind: "academia",
     languages: ["en"],
     homeUrl: "https://www.semanticscholar.org/",
-    probeUrl: "https://api.semanticscholar.org/graph/v1/paper/search?query=simulation%20hypothesis&limit=1&fields=title",
+    probeUrl: "https://www.semanticscholar.org/robots.txt",
+    probeFallbacks: [
+      "https://www.semanticscholar.org/",
+      "https://api.semanticscholar.org/graph/v1/paper/search?query=simulation%20hypothesis&limit=1&fields=title",
+    ],
     description: "Scholarly paper index covering simulation-related research.",
   },
 

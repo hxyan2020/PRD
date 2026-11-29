@@ -20,7 +20,8 @@ export default async function SourcesPage() {
 
   let sources;
   try {
-    sources = await ensureSourceHealthFresh();
+    // Re-probe when many sources are unhealthy so probe URL fixes take effect.
+    sources = await ensureSourceHealthFresh({ force: false });
   } catch {
     try {
       sources = await listDataSourcesWithHealth();
