@@ -1,5 +1,5 @@
 import { DEFAULT_APP_LANG, LANG_LABEL, messages, type AppLang } from '../src/i18n/messages.ts'
-import { isZh, zhUi } from '../src/i18n/zh.ts'
+import { isZh, normalizeZhScript, zhField, zhUi } from '../src/i18n/zh.ts'
 
 const langs = Object.keys(LANG_LABEL) as AppLang[]
 const fails: string[] = []
@@ -33,6 +33,41 @@ if (!/語言/.test(messages['zh-Hant'].menuLanguage || '')) {
 if (!isZh('zh-Hans') || !isZh('zh-Hant') || isZh('en')) fails.push('isZh helper broken')
 if (zhUi('zh-Hans', '風險工具') !== '风险工具') {
   fails.push(`zhUi Hans convert failed: ${zhUi('zh-Hans', '風險工具')}`)
+}
+
+/** Traditional-only glyphs (not shared with Hans) — must not survive zh-Hans output. */
+const HANT_ONLY = /[設觀點債無聯準報實質機維壓黃調鷹會顯與軟經長線動]/
+
+// Mixed Kitco / Yahoo lines from live 早报 (Trad opp + Hans risk + Trad risk)
+const mixedOpp =
+  'Kitco 建設性觀點：債息明顯下行與美元走軟仍是無孳息黃金的經典利好組合，長期基本面未破；即便聯準會按兵不動且短線有所回吐，跌破。'
+const mixedRiskHans =
+  'Yahoo 美元指数 DX-Y.NYB 报 104.035，美元偏强推高持有黄金的汇率机会成本，通常会压抑 XAUUSD 永续。'
+const mixedRiskHant =
+  'Yahoo ^TNX（美債 10 年）報 4.936%，實質利率壓力偏高，推升無孳息黃金的機會成本，益率維持高位期間壓抑。'
+
+const oppHans = normalizeZhScript(mixedOpp, 'zh-Hans')
+const riskHans = normalizeZhScript(mixedRiskHans, 'zh-Hans')
+const risk2Hans = normalizeZhScript(mixedRiskHant, 'zh-Hans')
+const oppHant = normalizeZhScript(mixedOpp, 'zh-Hant')
+
+if (HANT_ONLY.test(oppHans) || !/建设性观点/.test(oppHans) || !/联准会/.test(oppHans)) {
+  fails.push(`normalizeZhScript opp→Hans still Hant: ${oppHans.slice(0, 80)}`)
+}
+if (HANT_ONLY.test(risk2Hans) || !/美债/.test(risk2Hans) || !/实质/.test(risk2Hans)) {
+  fails.push(`normalizeZhScript TNX→Hans still Hant: ${risk2Hans.slice(0, 80)}`)
+}
+if (!/报/.test(riskHans) || /報/.test(riskHans)) {
+  fails.push(`normalizeZhScript DXY Hans regress: ${riskHans.slice(0, 80)}`)
+}
+if (!/建設性觀點/.test(oppHant) || /建设性观点/.test(oppHant)) {
+  fails.push(`normalizeZhScript opp→Hant not Traditional: ${oppHant.slice(0, 80)}`)
+}
+if (zhField('zh-Hans', mixedOpp, 'en') !== oppHans) {
+  fails.push('zhField(zh-Hans) did not normalize mixed Opp')
+}
+if (zhField('zh-Hant', mixedRiskHans, 'en') !== normalizeZhScript(mixedRiskHans, 'zh-Hant')) {
+  fails.push('zhField(zh-Hant) did not normalize mixed Risk')
 }
 
 console.log(

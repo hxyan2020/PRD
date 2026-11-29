@@ -3,6 +3,7 @@
  * Never invents points: empty sections say so explicitly.
  */
 import type { BriefingCitation, SourceHealth } from '../types'
+import { toHans } from '../i18n/zhScript.js'
 
 export type ReportSectionKind = 'tldr' | 'opportunity' | 'risk'
 
@@ -1048,7 +1049,8 @@ function makeSource(
   return {
     id,
     captionEn,
-    captionZh,
+    // Canonical zh storage is Simplified — card/UI convert to Hant when needed.
+    captionZh: toHans(captionZh),
     url,
     domain,
     logoUrl: logoFor(domain),
@@ -1734,7 +1736,8 @@ function rankPoints(
     ...r,
     rank: i + 1,
     en: clampSummary(r.en, { maxLines: 3, maxSentences: 3 }),
-    zh: clampSummary(r.zh, { maxLines: 3, maxSentences: 3 }),
+    // Kitco / Yahoo / Fed templates mix 繁體 into `zh` — store Hans only.
+    zh: toHans(clampSummary(r.zh, { maxLines: 3, maxSentences: 3 })),
   }))
 }
 
@@ -1906,7 +1909,7 @@ export function buildOneLineTldr(args: {
     {
       rank: 1,
       en: en.join(' ').replace(/\s+/g, ' ').trim(),
-      zh: zh.join(' ').replace(/\s+/g, ' ').trim(),
+      zh: toHans(zh.join(' ').replace(/\s+/g, ' ').trim()),
       sourceIds: [...new Set(sourceIds)],
     },
   ]
@@ -2616,8 +2619,9 @@ export async function generateHourlyScan(args: {
 
   const vexNoteEn =
     'V Exchange proprietary indicators: placeholder only — feed not connected; no indicator points this hour.'
-  const vexNoteZh =
-    'V Exchange 自有指標：目前僅為占位，數據源未接入；本小時無指標要點。'
+  const vexNoteZh = toHans(
+    'V Exchange 自有指标：目前仅为占位，数据源未接入；本小时无指标要点。',
+  )
 
   // Opinion bullets: informative article summaries (not bare headlines); never restated in TL;DR
   for (const entry of SOURCE_CATALOG.filter((e) => e.opinion)) {

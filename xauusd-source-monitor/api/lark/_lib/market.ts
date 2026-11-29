@@ -14,6 +14,7 @@ import {
   type RankedPoint,
   type ReportSource,
 } from '../../../src/engine/hourlyScan.js'
+import { normalizeZhScript } from '../../../src/i18n/zhScript.js'
 import { larkConfigured, resolveFaviconImgKey } from './client.js'
 import { simpleCard } from './cards.js'
 import { readDurableJson, writeDurableJson } from './durableJson.js'
@@ -183,22 +184,15 @@ export async function resolveDailyMarketLang(opts: {
   return { lang: LARK_MARKET_LANG, source: 'default_zh_hans' }
 }
 
-/** Sentiment labels from the hourly engine are 简体 — map for 繁體 cards. */
+/** Sentiment labels from the hourly engine — normalize to the card script. */
 export function marketSentimentLabel(
   lang: Lang,
   labelZh: string,
   labelEn: string,
 ): string {
   if (lang === 'en') return labelEn
-  if (lang === 'zh-Hant') {
-    const map: Record<string, string> = {
-      偏空: '偏空',
-      偏谨慎: '偏謹慎',
-      中性: '中性',
-      偏建设性: '偏建設性',
-      偏多: '偏多',
-    }
-    return map[labelZh] || labelZh
+  if (lang === 'zh-Hans' || lang === 'zh-Hant') {
+    return normalizeZhScript(labelZh || labelEn, lang)
   }
   return labelZh
 }
@@ -814,7 +808,10 @@ export function asciiCandleRow(bars: KlineBar[], width = 12): string {
 }
 
 function pointText(p: RankedPoint, lang: Lang): string {
-  if (lang === 'zh-Hans' || lang === 'zh-Hant') return p.zh || p.en
+  if (lang === 'zh-Hans' || lang === 'zh-Hant') {
+    // Hourly engine `zh` often mixes 简/繁 (Kitco/Yahoo scrapes) — force one script.
+    return normalizeZhScript(p.zh || p.en, lang)
+  }
   return p.en
 }
 
@@ -852,15 +849,17 @@ export function pointSources(
 }
 
 /** Short human label for a source chip (exchange / news / social host — never API path). */
-function sourceChipLabel(s: ReportSource): string {
+function sourceChipLabel(s: ReportSource, lang: Lang = 'zh-Hans'): string {
   const host = (s.domain || '').replace(/^www\./, '')
   const url = s.url || ''
+  const zh = (hans: string) =>
+    lang === 'en' ? hans : normalizeZhScript(hans, lang === 'zh-Hant' ? 'zh-Hant' : 'zh-Hans')
   // TradingView BINANCE/OKX:XAUUSDT.P are geo-safe K-line targets
-  if (/tradingview\.com/i.test(host) && /BINANCE/i.test(url)) return 'Binance K线'
-  if (/tradingview\.com/i.test(host) && /OKX|XAUUSDT/i.test(url)) return 'OKX K线'
-  if (/binance\.com/i.test(host)) return 'Binance K线'
-  if (/okx\.com/i.test(host)) return 'OKX K线'
-  if (/bitget\.com/i.test(host)) return 'Bitget K线'
+  if (/tradingview\.com/i.test(host) && /BINANCE/i.test(url)) return zh('Binance K线')
+  if (/tradingview\.com/i.test(host) && /OKX|XAUUSDT/i.test(url)) return zh('OKX K线')
+  if (/binance\.com/i.test(host)) return zh('Binance K线')
+  if (/okx\.com/i.test(host)) return zh('OKX K线')
+  if (/bitget\.com/i.test(host)) return zh('Bitget K线')
   if (/kitco\.com/i.test(host)) {
     const cap = `${s.captionEn || ''} ${s.captionZh || ''}`
     if (/survey|調查|调查/i.test(cap)) return 'Kitco Survey'
@@ -870,11 +869,11 @@ function sourceChipLabel(s: ReportSource): string {
     if (/news|新聞|新闻/i.test(cap)) return 'Kitco News'
     return 'Kitco'
   }
-  if (/yahoo\.com/i.test(host)) return 'Yahoo行情'
-  if (/federalreserve\.gov/i.test(host)) return '美联储'
+  if (/yahoo\.com/i.test(host)) return zh('Yahoo行情')
+  if (/federalreserve\.gov/i.test(host)) return zh('美联储')
   if (/x\.com|twitter\.com/i.test(host)) return 'X'
-  if (/reuters\.com/i.test(host)) return '路透'
-  if (/bloomberg\.com/i.test(host)) return '彭博'
+  if (/reuters\.com/i.test(host)) return zh('路透')
+  if (/bloomberg\.com/i.test(host)) return zh('彭博')
   if (/cnbc\.com/i.test(host)) return 'CNBC'
   if (/wsj\.com/i.test(host)) return 'WSJ'
   if (/ft\.com/i.test(host)) return 'FT'
@@ -882,24 +881,24 @@ function sourceChipLabel(s: ReportSource): string {
   if (/theblock\.co/i.test(host)) return 'The Block'
   if (/cointelegraph\.com/i.test(host)) return 'Cointelegraph'
   if (/decrypt\.co/i.test(host)) return 'Decrypt'
-  if (/ecb\.europa\.eu/i.test(host)) return '欧洲央行'
-  if (/treasury\.gov/i.test(host)) return '美财政部'
+  if (/ecb\.europa\.eu/i.test(host)) return zh('欧洲央行')
+  if (/treasury\.gov/i.test(host)) return zh('美财政部')
   if (/bls\.gov/i.test(host)) return 'BLS'
   if (/imf\.org/i.test(host)) return 'IMF'
   if (/bis\.org/i.test(host)) return 'BIS'
-  if (/gold\.org/i.test(host)) return '黄金协会'
-  if (/caixinglobal\.com|caixin\.com/i.test(host)) return '财新'
-  if (/nikkei\.com/i.test(host)) return '日经'
-  if (/apnews\.com/i.test(host)) return '美联社'
+  if (/gold\.org/i.test(host)) return zh('黄金协会')
+  if (/caixinglobal\.com|caixin\.com/i.test(host)) return zh('财新')
+  if (/nikkei\.com/i.test(host)) return zh('日经')
+  if (/apnews\.com/i.test(host)) return zh('美联社')
   if (/lbma\.org/i.test(host)) return 'LBMA'
   if (/bybit\.com/i.test(host)) return 'Bybit'
-  return host.slice(0, 18) || '来源'
+  return host.slice(0, 18) || zh('来源')
 }
 
 /** Inline markdown chips — human UI links (K-line / news / social), not JSON APIs. */
-function sourceChipLine(sources: ReportSource[]): string {
+function sourceChipLine(sources: ReportSource[], lang: Lang = 'zh-Hans'): string {
   if (!sources.length) return ''
-  return sources.map((s) => `[${sourceChipLabel(s)}](${s.url})`).join(' · ')
+  return sources.map((s) => `[${sourceChipLabel(s, lang)}](${s.url})`).join(' · ')
 }
 
 function renderSection(
@@ -931,7 +930,7 @@ function renderSection(
   for (const p of points.slice(0, 4)) {
     out.push(`${p.rank}. ${pointText(p, lang)}`)
     if (byId) {
-      const chips = sourceChipLine(pointSources(p, byId))
+      const chips = sourceChipLine(pointSources(p, byId), lang)
       if (chips) out.push(`  🔗 ${chips}`)
     }
   }
@@ -943,12 +942,15 @@ function mdDiv(content: string): Record<string, unknown> {
 }
 
 /** Lark action row: each source is a button with site favicon as the clickable logo. */
-async function logoLinkActions(sources: ReportSource[]): Promise<Record<string, unknown> | null> {
+async function logoLinkActions(
+  sources: ReportSource[],
+  lang: Lang = 'zh-Hans',
+): Promise<Record<string, unknown> | null> {
   if (!sources.length) return null
   const slice = sources.slice(0, LOGO_ROW_SIZE)
   const keys = await Promise.all(slice.map((s) => resolveFaviconImgKey(s.domain, s.logoUrl)))
   const actions: Record<string, unknown>[] = slice.map((s, i) => {
-    const label = sourceChipLabel(s).slice(0, 24)
+    const label = sourceChipLabel(s, lang).slice(0, 24)
     const btn: Record<string, unknown> = {
       tag: 'button',
       type: 'default',
@@ -971,6 +973,7 @@ async function logoLinkActions(sources: ReportSource[]): Promise<Record<string, 
 /** Multiple action rows so 早报 can surface more than 5 desk sources. */
 async function logoLinkActionRows(
   sources: ReportSource[],
+  lang: Lang = 'zh-Hans',
   maxRows = LOGO_ROW_MAX,
 ): Promise<Record<string, unknown>[]> {
   if (!sources.length) return []
@@ -978,7 +981,7 @@ async function logoLinkActionRows(
   const list = sources.slice(0, cap)
   const rows: Record<string, unknown>[] = []
   for (let i = 0; i < list.length; i += LOGO_ROW_SIZE) {
-    const row = await logoLinkActions(list.slice(i, i + LOGO_ROW_SIZE))
+    const row = await logoLinkActions(list.slice(i, i + LOGO_ROW_SIZE), lang)
     if (row) rows.push(row)
   }
   return rows
@@ -1195,8 +1198,10 @@ function marketFooterBlock(
   const bare = isBareMarketQuery(question)
   const lines: string[] = []
   if (mode === 'hourly' && hourly?.vexPlaceholder) {
-    if (lang === 'zh-Hans') lines.push(`📊 **V Exchange 指标**`, `• ${hourly.vexNoteZh}`, '')
-    else if (lang === 'zh-Hant') lines.push(`📊 **V Exchange 指標**`, `• ${hourly.vexNoteZh}`, '')
+    if (lang === 'zh-Hans' || lang === 'zh-Hant') {
+      const title = lang === 'zh-Hant' ? '📊 **V Exchange 指標**' : '📊 **V Exchange 指标**'
+      lines.push(title, `• ${normalizeZhScript(hourly.vexNoteZh || '', lang)}`, '')
+    }
     else lines.push(`📊 **V Exchange indicators**`, `• ${hourly.vexNoteEn}`, '')
   }
   if (mode === 'hourly' && !bare && question.trim()) {
@@ -1322,13 +1327,14 @@ export async function buildMarketCard(opts: {
   else {
     for (const p of opps) {
       elements.push(mdDiv(`${p.rank}. ${pointText(p, lang)}`))
-      const row = await logoLinkActions(pointSources(p, byId))
+      const row = await logoLinkActions(pointSources(p, byId), lang)
       if (row) elements.push(row)
     }
   }
   if (mode === 'daily' && dailyOppSources.length) {
     const rows = await logoLinkActionRows(
       dailyOppSources.slice(0, LOGO_ROW_MAX * LOGO_ROW_SIZE),
+      lang,
       LOGO_ROW_MAX,
     )
     for (const row of rows) elements.push(row)
@@ -1341,13 +1347,14 @@ export async function buildMarketCard(opts: {
   else {
     for (const p of risks) {
       elements.push(mdDiv(`${p.rank}. ${pointText(p, lang)}`))
-      const row = await logoLinkActions(pointSources(p, byId))
+      const row = await logoLinkActions(pointSources(p, byId), lang)
       if (row) elements.push(row)
     }
   }
   if (mode === 'daily' && dailyRiskSources.length) {
     const rows = await logoLinkActionRows(
       dailyRiskSources.slice(0, LOGO_ROW_MAX * LOGO_ROW_SIZE),
+      lang,
       LOGO_ROW_MAX,
     )
     for (const row of rows) elements.push(row)
