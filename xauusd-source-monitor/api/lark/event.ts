@@ -2,8 +2,12 @@
  * Lark / Feishu event webhook — POST /api/lark/event
  *
  * Subscribe in Lark Developer Console:
- *   Request URL: https://vex-llm-proxy.vercel.app/api/lark/event
+ *   Event Request URL: https://vex-llm-proxy.vercel.app/api/lark/event
  *   Events: im.message.receive_v1, card.action.trigger
+ *   Card Request URL (消息卡片请求网址): same URL (or /api/lark/card)
+ *   — without Card Request URL, tapping buttons shows
+ *     “Card callback isn't configured”. Investigation cards ship
+ *     step / report / archive / review buttons that call this handler.
  *
  * Minimum secrets: LARK_APP_ID + LARK_APP_SECRET (set on Vercel).
  * Optional: LARK_VERIFICATION_TOKEN (recommended), LARK_BOT_OPEN_ID (auto-fetched).
@@ -15,19 +19,19 @@ import type { VercelRequest, VercelResponse } from '@vercel/node'
 import { waitUntil } from '@vercel/functions'
 import { handleCardAction, handleMessage } from './_lib/agent.js'
 import {
+  fetchUserDisplayName,
   isEncryptedEnvelope,
   larkConfigured,
+  looksLikeAdminName,
   probeLarkConnection,
-  replyCard,
-  replyText,
+  rememberAdminOpenId,
   resolveBotOpenId,
-  sendCardToChat,
-  sendTextToChat,
   verifyToken,
 } from './_lib/client.js'
-import { claimOnce } from './_lib/dedupe.js'
+import { claimOnce, claimOnceDurable, dedupeKey } from './_lib/dedupe.js'
 import { logInbound, readInbound } from './_lib/inboundLog.js'
 import { parseIncomingEvent, shouldRespond } from './_lib/parse.js'
+import { dispatchReplyWithTypingEffect, startTypingSession } from './_lib/typing.js'
 
 const APP_ID = process.env.LARK_APP_ID || ''
 const BOT_APPLINK_FEISHU = APP_ID
@@ -54,45 +58,841 @@ function readBody(req: VercelRequest): Record<string, unknown> {
 }
 
 /**
- * Send exactly one outbound message. Do NOT fall back from reply→sendChat:
- * a reply that succeeds then throws on parse would otherwise double-post.
+ * Send outbound reply with typing indicator + progressive reveal.
+ * Do NOT fall back from reply→sendChat after a successful first post (double-post risk).
  */
 async function dispatchReply(
   messageId: string,
   chatId: string,
-  reply: { text?: string; card?: Record<string, unknown> },
+  reply: {
+    text?: string
+    card?: Record<string, unknown>
+    followUpCards?: Record<string, unknown>[]
+  },
 ): Promise<{ ok: boolean; via?: string; error?: string }> {
-  try {
-    if (reply.card) {
-      if (messageId) {
-        await replyCard(messageId, reply.card)
-        return { ok: true, via: 'replyCard' }
-      }
-      await sendCardToChat(chatId, reply.card)
-      return { ok: true, via: 'sendCardToChat' }
-    }
-    if (reply.text) {
-      if (messageId) {
-        await replyText(messageId, reply.text)
-        return { ok: true, via: 'replyText' }
-      }
-      await sendTextToChat(chatId, reply.text)
-      return { ok: true, via: 'sendTextToChat' }
-    }
-    return { ok: false, error: 'empty reply' }
-  } catch (e) {
-    const msg = e instanceof Error ? e.message : String(e)
-    console.error('[lark/dispatch] failed', msg)
-    return { ok: false, error: msg }
+  const result = await dispatchReplyWithTypingEffect(messageId, chatId, reply)
+  if (!result.ok) {
+    console.error('[lark/dispatch] failed', result.error || 'unknown')
   }
+  return result
 }
 
-function dedupeKey(header: Record<string, unknown>, messageId?: string, cardToken?: string) {
-  const eventId = String(header.event_id || '')
-  if (eventId) return `evt:${eventId}`
-  if (cardToken) return `card:${cardToken}`
-  if (messageId) return `msg:${messageId}`
-  return ''
+/** Shared card-action path for event subscription + Card Request URL callbacks. */
+async function handleCardActionRequest(
+  _req: VercelRequest,
+  res: VercelResponse,
+  args: {
+    header: Record<string, unknown>
+    event: Record<string, unknown>
+    eventType: string
+  },
+) {
+  const operator = (args.event.operator || {}) as { open_id?: string }
+  const action = (args.event.action || args.event) as {
+    value?: Record<string, unknown> | string
+    tag?: string
+  }
+  const context = (args.event.context || {}) as {
+    open_message_id?: string
+    open_chat_id?: string
+  }
+  // Legacy Card Request URL may put ids on the root event
+  const openId =
+    operator.open_id ||
+    String(args.event.open_id || args.event.openId || 'unknown')
+  const messageId =
+    context.open_message_id ||
+    String(args.event.open_message_id || args.event.openMessageId || '')
+  let value: Record<string, unknown> = {}
+  try {
+    value =
+      typeof action.value === 'string'
+        ? (JSON.parse(action.value) as Record<string, unknown>)
+        : (action.value as Record<string, unknown>) || {}
+  } catch {
+    value = {}
+  }
+  // Prefer context chat id; fall back to button-stashed chatId (gather → 开始分析).
+  const chatId =
+    context.open_chat_id ||
+    String(
+      args.event.open_chat_id ||
+        args.event.openChatId ||
+        args.event.chat_id ||
+        value.chatId ||
+        value.openChatId ||
+        '',
+    )
+  const key = dedupeKey(
+    args.header,
+    messageId,
+    `${messageId}:${String(value.action || '')}:${String(value.incidentId || '')}:${String(value.bar || '')}`,
+  )
+  // end_investigation: claim AFTER successful card send so Feishu retries still deliver buttons.
+  const deferDedupe = String(value.action || '') === 'end_investigation'
+  if (key && !deferDedupe && !claimOnce(key)) {
+    logInbound({
+      at: new Date().toISOString(),
+      kind: 'card_action',
+      eventType: args.eventType,
+      messageId,
+      result: 'skipped:deduped',
+    })
+    return res.status(200).json({
+      toast: {
+        type: 'info',
+        content: '已处理',
+        i18n: { zh_cn: '已处理', zh_hk: '已處理', zh_tw: '已處理', en_us: 'Already handled' },
+      },
+    })
+  }
+
+  // Market K-line interval switch — MUST ack Feishu within 3s (error 200341 on timeout).
+  // Rebuild fetches OKX + hourly scan (often >3s); toast first, then delayed-update via
+  // callback token (interactive/v1/card/update). Message PUT alone often leaves the
+  // chart stuck on the old interval after a toast-only ack.
+  const isKlineTf = String(value.action || '') === 'market_kline_tf'
+  if (isKlineTf) {
+    const bar = String(value.bar || '1H')
+    // card.action.trigger → event.token; Card Request URL → body.token on event root
+    const callbackToken = String(
+      args.event.token || (args.event as { action_token?: string }).action_token || '',
+    ).trim()
+    waitUntil(
+      (async () => {
+        try {
+          // Feishu: delayed update must run AFTER the toast HTTP response, not in parallel.
+          await new Promise((r) => setTimeout(r, 150))
+          const reply = await handleCardAction({
+            openId,
+            chatId,
+            messageId,
+            value,
+            // Feishu p2p chats also use oc_ ids — never infer group from prefix.
+            chatType:
+              String(value.chatType || '') === 'group' || String(value.chatType || '') === 'p2p'
+                ? String(value.chatType)
+                : 'p2p',
+          })
+          if (!reply.card) {
+            logInbound({
+              at: new Date().toISOString(),
+              kind: 'card_action',
+              eventType: args.eventType,
+              openId,
+              chatId,
+              messageId,
+              result: 'fail:kline_tf_no_card',
+            })
+            return
+          }
+          const { updateCardByCallbackToken, updateMessageCard } = await import(
+            './_lib/client.js'
+          )
+          let via = 'callback_token'
+          if (callbackToken) {
+            await updateCardByCallbackToken(callbackToken, reply.card, {
+              openIds: openId.startsWith('ou_') ? [openId] : [],
+            })
+          } else if (messageId) {
+            via = 'message_put_fallback'
+            await updateMessageCard(messageId, reply.card)
+          } else {
+            logInbound({
+              at: new Date().toISOString(),
+              kind: 'card_action',
+              eventType: args.eventType,
+              openId,
+              chatId,
+              messageId,
+              result: 'fail:kline_tf_no_token_or_message',
+            })
+            return
+          }
+          logInbound({
+            at: new Date().toISOString(),
+            kind: 'card_action',
+            eventType: args.eventType,
+            openId,
+            chatId,
+            messageId,
+            result: `ok:kline_tf_async:${bar}:${via}`,
+          })
+        } catch (e) {
+          logInbound({
+            at: new Date().toISOString(),
+            kind: 'card_action',
+            eventType: args.eventType,
+            error: e instanceof Error ? e.message : 'kline tf error',
+            result: 'error:kline_tf_async',
+          })
+        }
+      })(),
+    )
+    return res.status(200).json({
+      toast: {
+        type: 'info',
+        content: `Switching to ${bar}…`,
+        i18n: {
+          zh_cn: `正在切换到 ${bar}…`,
+          zh_hk: `正在切換到 ${bar}…`,
+          zh_tw: `正在切換到 ${bar}…`,
+          en_us: `Switching to ${bar}…`,
+        },
+      },
+    })
+  }
+
+  const actionName = String(value.action || '')
+  const callbackToken = String(
+    args.event.token || (args.event as { action_token?: string }).action_token || '',
+  ).trim()
+  const toastLang = String(value.lang || 'zh-Hans')
+
+  // 「开始分析」: sync-handle so button-stashed alerts are used before toast returns.
+  // waitUntil-only previously raced durable session across serverless instances.
+  if (actionName === 'start_analysis') {
+    try {
+      if (key && !claimOnce(key)) {
+        logInbound({
+          at: new Date().toISOString(),
+          kind: 'card_action',
+          eventType: args.eventType,
+          messageId,
+          result: 'start_analysis:retry_after_claim',
+        })
+      }
+      const reply = await handleCardAction({
+        openId,
+        chatId,
+        messageId,
+        value,
+        chatType:
+          String(value.chatType || '') === 'group' || String(value.chatType || '') === 'p2p'
+            ? String(value.chatType)
+            : 'p2p',
+      })
+      const { updateCardByCallbackToken, sendCardToChat, sendCardToOpenId } =
+        await import('./_lib/client.js')
+      const { simpleCard } = await import('./_lib/cards.js')
+      let via = 'none'
+      const cards = [
+        ...(reply?.card ? [reply.card] : []),
+        ...((reply?.followUpCards || []) as Record<string, unknown>[]),
+      ]
+      for (const c of cards) {
+        if (chatId) await sendCardToChat(chatId, c)
+        else if (openId.startsWith('ou_')) await sendCardToOpenId(openId, c)
+      }
+      if (cards.length) via = chatId ? 'new_messages' : 'open_id'
+      if (callbackToken) {
+        waitUntil(
+          (async () => {
+            try {
+              await new Promise((r) => setTimeout(r, 150))
+              await updateCardByCallbackToken(
+                callbackToken,
+                simpleCard(
+                  'VE Risk Copilot',
+                  toastLang.startsWith('zh')
+                    ? '✅ 已开始分析 — 下方为 **排查总览** → **第 1 步**'
+                    : '✅ Analysis started — overview then step 1 below',
+                  'green',
+                ),
+                { openIds: openId.startsWith('ou_') ? [openId] : [] },
+              )
+            } catch {
+              /* non-fatal */
+            }
+          })(),
+        )
+      }
+      logInbound({
+        at: new Date().toISOString(),
+        kind: 'card_action',
+        eventType: args.eventType,
+        openId,
+        chatId,
+        messageId,
+        result: `ok:start_analysis:${via}:alerts=${Array.isArray(value.alerts) ? value.alerts.length : 0}`,
+      })
+      return res.status(200).json({
+        toast: investigationActionToast('start_analysis', toastLang),
+        ...(reply?.card ? { card: reply.card } : {}),
+      })
+    } catch (e) {
+      logInbound({
+        at: new Date().toISOString(),
+        kind: 'card_action',
+        eventType: args.eventType,
+        error: e instanceof Error ? e.message : 'start_analysis error',
+        result: 'error',
+      })
+      return res.status(200).json({
+        toast: {
+          type: 'error',
+          content: toastLang.startsWith('zh') ? '开始分析失败，请再试一次' : 'Start analysis failed — tap again',
+          i18n: {
+            zh_cn: '开始分析失败，请再试一次',
+            zh_hk: '開始分析失敗，請再試一次',
+            zh_tw: '開始分析失敗，請再試一次',
+            en_us: 'Start analysis failed — tap again',
+          },
+        },
+      })
+    }
+  }
+
+  // 「结束排查」must show 生成报告 / 不生成报告 buttons — toast alone is not enough.
+  // Sync-post ask-report as a NEW message; also return card in the callback body so
+  // Feishu can replace the step card immediately. Claim dedupe only after send.
+  if (actionName === 'end_investigation') {
+    try {
+      if (key && !claimOnce(key)) {
+        // Retry after a prior success — still try to surface buttons once more.
+        logInbound({
+          at: new Date().toISOString(),
+          kind: 'card_action',
+          eventType: args.eventType,
+          messageId,
+          result: 'end_investigation:retry_after_claim',
+        })
+      }
+      const reply = await handleCardAction({
+        openId,
+        chatId,
+        messageId,
+        value,
+        chatType:
+          String(value.chatType || '') === 'group' || String(value.chatType || '') === 'p2p'
+            ? String(value.chatType)
+            : 'p2p',
+      })
+      const { updateCardByCallbackToken, sendCardToChat, sendCardToOpenId } =
+        await import('./_lib/client.js')
+      const { simpleCard } = await import('./_lib/cards.js')
+      const askCard = reply?.card
+      let via = 'none'
+      if (askCard) {
+        try {
+          if (chatId) {
+            await sendCardToChat(chatId, askCard)
+            via = 'new_ask_report'
+          } else if (openId.startsWith('ou_')) {
+            await sendCardToOpenId(openId, askCard)
+            via = 'new_ask_report_open_id'
+          }
+        } catch (sendErr) {
+          // Fall through to open_id / waitUntil
+          if (openId.startsWith('ou_') && chatId) {
+            try {
+              await sendCardToOpenId(openId, askCard)
+              via = 'new_ask_report_open_id_fallback'
+            } catch {
+              waitUntil(dispatchReply(messageId, chatId, reply).then(() => undefined))
+              via = `dispatch_after_send_fail:${sendErr instanceof Error ? sendErr.message : 'err'}`
+            }
+          } else {
+            waitUntil(dispatchReply(messageId, chatId, reply).then(() => undefined))
+            via = 'dispatch_fallback'
+          }
+        }
+      }
+      if (callbackToken) {
+        waitUntil(
+          (async () => {
+            try {
+              await new Promise((r) => setTimeout(r, 150))
+              // Prefer replacing the step card with the ask-report buttons when possible.
+              const ackOrAsk =
+                askCard ||
+                simpleCard(
+                  'VE Risk Copilot',
+                  '结束排查 — 请点下方选择是否生成报告',
+                  'orange',
+                )
+              await updateCardByCallbackToken(callbackToken, ackOrAsk, {
+                openIds: openId.startsWith('ou_') ? [openId] : [],
+              })
+            } catch {
+              /* non-fatal — ask-report already posted as new message */
+            }
+          })(),
+        )
+      }
+      logInbound({
+        at: new Date().toISOString(),
+        kind: 'card_action',
+        eventType: args.eventType,
+        openId,
+        chatId,
+        messageId,
+        result: `ok:end_investigation:${via}`,
+      })
+      // toast + card: toast is zh-primary; card helps clients that apply callback body.
+      return res.status(200).json({
+        toast: investigationActionToast('end_investigation', toastLang),
+        ...(askCard ? { card: askCard } : {}),
+      })
+    } catch (e) {
+      logInbound({
+        at: new Date().toISOString(),
+        kind: 'card_action',
+        eventType: args.eventType,
+        error: e instanceof Error ? e.message : 'end_investigation error',
+        result: 'error',
+      })
+      return res.status(200).json({
+        toast: {
+          type: 'error',
+          content: '结束排查失败，请再试一次',
+          i18n: {
+            zh_cn: '结束排查失败，请再试一次',
+            zh_hk: '結束排查失敗，請再試一次',
+            zh_tw: '結束排查失敗，請再試一次',
+            en_us: 'End case failed — tap again',
+          },
+        },
+      })
+    }
+  }
+
+  // Nudge「知道了」must durable-ack BEFORE toast — waitUntil alone raced cron
+  // when Blob writes failed silently and state lived only in /tmp.
+  const isNudgeAck = actionName === 'alert_nudge_ack'
+  if (isNudgeAck) {
+    try {
+      const reply = await handleCardAction({
+        openId,
+        chatId,
+        messageId,
+        value,
+        chatType:
+          String(value.chatType || '') === 'group' || String(value.chatType || '') === 'p2p'
+            ? String(value.chatType)
+            : 'p2p',
+      })
+      if (messageId || chatId) {
+        waitUntil(dispatchReply(messageId, chatId, reply).then(() => undefined))
+      }
+      logInbound({
+        at: new Date().toISOString(),
+        kind: 'card_action',
+        eventType: args.eventType,
+        openId,
+        chatId,
+        messageId,
+        result: 'ok:nudge_ack_sync',
+      })
+      return res.status(200).json({
+        toast: {
+          type: 'success',
+          content: '已停止提醒',
+          i18n: { zh_cn: '已停止提醒', zh_hk: '已停止提醒', en_us: 'Stopped' },
+        },
+      })
+    } catch (e) {
+      logInbound({
+        at: new Date().toISOString(),
+        kind: 'card_action',
+        eventType: args.eventType,
+        error: e instanceof Error ? e.message : 'nudge ack error',
+        result: 'error',
+      })
+      return res.status(200).json({
+        toast: {
+          type: 'error',
+          content: '停止失败，请回复：知道了',
+          i18n: { zh_cn: '停止失败，请回复：知道了', zh_hk: '停止失敗，請回覆：知道了', en_us: 'Reply 知道了' },
+        },
+      })
+    }
+  }
+
+  // Same pattern as K-line TF: toast within 3s, then delayed update via callback
+  // token. replyCard on the interactive message often fails after toast-only ack
+  // (operator saw「已处理」but never got the next step card).
+  waitUntil(
+    (async () => {
+      const typing = startTypingSession(messageId)
+      try {
+        // Let the toast HTTP response flush before delayed card update.
+        await new Promise((r) => setTimeout(r, 150))
+        let reply = await handleCardAction({
+          openId,
+          chatId,
+          messageId,
+          value,
+          chatType:
+          String(value.chatType || '') === 'group' || String(value.chatType || '') === 'p2p'
+            ? String(value.chatType)
+            : 'p2p',
+        })
+        await typing.stop()
+        const { updateCardByCallbackToken, sendCardToChat, sendCardToOpenId } =
+          await import('./_lib/client.js')
+        const { simpleCard } = await import('./_lib/cards.js')
+        // Callback-token update needs a card; wrap bare text so every tap updates UI.
+        if (reply && !reply.card && reply.text) {
+          reply = {
+            ...reply,
+            card: simpleCard('VE Risk Copilot', reply.text, 'wathet'),
+          }
+        }
+        let dispatched: { ok: boolean; via?: string; error?: string } = { ok: false }
+        const multiCard = Boolean(reply?.card && reply.followUpCards?.length)
+
+        const sendNew = async (card: Record<string, unknown>) => {
+          if (chatId) {
+            await sendCardToChat(chatId, card)
+            return
+          }
+          if (openId.startsWith('ou_')) {
+            await sendCardToOpenId(openId, card)
+            return
+          }
+          throw new Error('no chatId or openId for card send')
+        }
+
+        // Multi-card (排查总览 → 步骤): always post as NEW messages in order.
+        // Do not replace the gather/button card with the overview alone — that
+        // hid the “总分析” bubble before the step card on some clients.
+        if (multiCard && reply?.card) {
+          try {
+            if (callbackToken && actionName === 'start_analysis') {
+              try {
+                await updateCardByCallbackToken(
+                  callbackToken,
+                  simpleCard(
+                    'VE Risk Copilot',
+                    '✅ 已开始分析 / Analysis started — 下方：**排查总览** → **第 1 步**',
+                    'green',
+                  ),
+                  { openIds: openId.startsWith('ou_') ? [openId] : [] },
+                )
+              } catch {
+                /* non-fatal — still send overview + step */
+              }
+            }
+            await sendNew(reply.card)
+            for (const c of reply.followUpCards || []) await sendNew(c)
+            dispatched = { ok: true, via: 'new_messages_overview_then_step' }
+          } catch (e) {
+            dispatched = {
+              ok: false,
+              error: e instanceof Error ? e.message : 'multi_card_send_failed',
+            }
+          }
+        } else if (reply?.card && callbackToken) {
+          try {
+            await updateCardByCallbackToken(callbackToken, reply.card, {
+              openIds: openId.startsWith('ou_') ? [openId] : [],
+            })
+            dispatched = { ok: true, via: 'callback_token' }
+          } catch (e) {
+            dispatched = {
+              ok: false,
+              error: e instanceof Error ? e.message : 'callback_token_failed',
+            }
+          }
+        }
+        if (!dispatched.ok && (messageId || chatId || openId.startsWith('ou_'))) {
+          const fallback = await dispatchReply(messageId, chatId, reply || {})
+          if (fallback.ok) {
+            dispatched = fallback
+          } else if (!chatId && openId.startsWith('ou_') && reply?.card) {
+            try {
+              await sendCardToOpenId(openId, reply.card)
+              if (reply.followUpCards?.length) {
+                for (const c of reply.followUpCards) await sendCardToOpenId(openId, c)
+              }
+              dispatched = { ok: true, via: 'open_id_fallback' }
+            } catch (e) {
+              dispatched = {
+                ok: false,
+                error:
+                  fallback.error ||
+                  (e instanceof Error ? e.message : 'open_id_fallback_failed'),
+              }
+            }
+          } else {
+            dispatched = fallback
+          }
+        }
+        logInbound({
+          at: new Date().toISOString(),
+          kind: 'card_action',
+          eventType: args.eventType,
+          openId,
+          chatId,
+          messageId,
+          result: dispatched.ok
+            ? `ok:${dispatched.via}`
+            : `fail:${dispatched.error || 'no_dispatch'}`,
+        })
+      } catch (e) {
+        await typing.stop()
+        logInbound({
+          at: new Date().toISOString(),
+          kind: 'card_action',
+          eventType: args.eventType,
+          error: e instanceof Error ? e.message : 'card error',
+          result: 'error',
+        })
+      }
+    })(),
+  )
+  // Feishu expects a toast (or card) on card callback — not only {ok:true}.
+  // Per-action copy so every investigation tap shows the right feedback.
+  return res.status(200).json({ toast: investigationActionToast(actionName, toastLang) })
+}
+
+/**
+ * Immediate toast for investigation (and related) card buttons.
+ * `content` follows the user's language (button/session lang); i18n covers clients that pick locale.
+ */
+function investigationActionToast(
+  action: string,
+  langHint = 'zh-Hans',
+): {
+  type: string
+  content: string
+  i18n: Record<string, string>
+} {
+  const zh = langHint.startsWith('zh')
+  const hant = langHint === 'zh-Hant' || langHint === 'zh-HK' || langHint === 'zh-TW'
+  const pick = (hans: string, hantText: string, en: string) =>
+    zh ? (hant ? hantText : hans) : en
+  switch (action) {
+    case 'guide_step_done':
+    case 'step_done':
+      return {
+        type: 'success',
+        content: pick('已完成，进入下一步', '已完成，進入下一步', 'Done — next step'),
+        i18n: {
+          zh_cn: '已完成，进入下一步',
+          zh_hk: '已完成，進入下一步',
+          zh_tw: '已完成，進入下一步',
+          en_us: 'Done — next step',
+        },
+      }
+    case 'guide_step_skip':
+      return {
+        type: 'info',
+        content: pick('已跳过／请说明原因', '已跳過／請說明原因', 'Skip received'),
+        i18n: {
+          zh_cn: '已跳过／请说明原因',
+          zh_hk: '已跳過／請說明原因',
+          zh_tw: '已跳過／請說明原因',
+          en_us: 'Skip received',
+        },
+      }
+    case 'guide_step_escalate':
+      return {
+        type: 'info',
+        content: pick('已升级等待反馈', '已升級等待反饋', 'Escalated — awaiting feedback'),
+        i18n: {
+          zh_cn: '已升级等待反馈',
+          zh_hk: '已升級等待反饋',
+          zh_tw: '已升級等待反饋',
+          en_us: 'Escalated — awaiting feedback',
+        },
+      }
+    case 'guide_step_supplement':
+      return {
+        type: 'info',
+        content: pick('请回复补充信息', '請回覆補充資訊', 'Add info — reply with evidence'),
+        i18n: {
+          zh_cn: '请回复补充信息',
+          zh_hk: '請回覆補充資訊',
+          zh_tw: '請回覆補充資訊',
+          en_us: 'Add info — reply with evidence',
+        },
+      }
+    case 'guide_step_cancel_await':
+      return {
+        type: 'success',
+        content: pick('已返回步骤选项', '已返回步驟選項', 'Back to step options'),
+        i18n: {
+          zh_cn: '已返回步骤选项',
+          zh_hk: '已返回步驟選項',
+          zh_tw: '已返回步驟選項',
+          en_us: 'Back to step options',
+        },
+      }
+    case 'end_investigation':
+      return {
+        type: 'info',
+        content: pick('请选择是否生成报告', '請選擇是否生成報告', 'Choose whether to generate a report'),
+        i18n: {
+          zh_cn: '请选择是否生成报告',
+          zh_hk: '請選擇是否生成報告',
+          zh_tw: '請選擇是否生成報告',
+          en_us: 'Choose whether to generate a report',
+        },
+      }
+    case 'end_and_report':
+    case 'generate_report':
+      return {
+        type: 'success',
+        content: pick('正在生成排查报告', '正在生成排查報告', 'Generating report…'),
+        i18n: {
+          zh_cn: '正在生成排查报告',
+          zh_hk: '正在生成排查報告',
+          zh_tw: '正在生成排查報告',
+          en_us: 'Generating report…',
+        },
+      }
+    case 'end_without_report':
+      return {
+        type: 'success',
+        content: pick('已结束（无报告）', '已結束（無報告）', 'Ended without report'),
+        i18n: {
+          zh_cn: '已结束（无报告）',
+          zh_hk: '已結束（無報告）',
+          zh_tw: '已結束（無報告）',
+          en_us: 'Ended without report',
+        },
+      }
+    case 'start_analysis':
+      return {
+        type: 'success',
+        content: pick('开始分析', '開始分析', 'Starting analysis'),
+        i18n: {
+          zh_cn: '开始分析',
+          zh_hk: '開始分析',
+          zh_tw: '開始分析',
+          en_us: 'Starting analysis',
+        },
+      }
+    case 'set_risk_verdict':
+      return {
+        type: 'success',
+        content: pick('判定已保存', '判定已保存', 'Verdict saved'),
+        i18n: {
+          zh_cn: '判定已保存',
+          zh_hk: '判定已保存',
+          zh_tw: '判定已保存',
+          en_us: 'Verdict saved',
+        },
+      }
+    case 'archive':
+      return {
+        type: 'success',
+        content: pick('已归档', '已歸檔', 'Archived'),
+        i18n: {
+          zh_cn: '已归档',
+          zh_hk: '已歸檔',
+          zh_tw: '已歸檔',
+          en_us: 'Archived',
+        },
+      }
+    case 'open_incident':
+      return {
+        type: 'info',
+        content: pick('打开报告', '打開報告', 'Opening report'),
+        i18n: {
+          zh_cn: '打开报告',
+          zh_hk: '打開報告',
+          zh_tw: '打開報告',
+          en_us: 'Opening report',
+        },
+      }
+    case 'review':
+      return {
+        type: 'info',
+        content: pick('打开看板', '打開看板', 'Opening board'),
+        i18n: {
+          zh_cn: '打开看板',
+          zh_hk: '打開看板',
+          zh_tw: '打開看板',
+          en_us: 'Opening board',
+        },
+      }
+    case 'weekly_opt_accept':
+      return {
+        type: 'success',
+        content: pick('已采纳并记入日志', '已採納並記入日誌', 'Accepted & logged'),
+        i18n: {
+          zh_cn: '已采纳并记入日志',
+          zh_hk: '已採納並記入日誌',
+          zh_tw: '已採納並記入日誌',
+          en_us: 'Accepted & logged',
+        },
+      }
+    case 'weekly_opt_log':
+      return {
+        type: 'info',
+        content: pick('打开采纳日志', '打開採納日誌', 'Opening accept log'),
+        i18n: {
+          zh_cn: '打开采纳日志',
+          zh_hk: '打開採納日誌',
+          zh_tw: '打開採納日誌',
+          en_us: 'Opening accept log',
+        },
+      }
+    case 'admin_console_refresh':
+      return {
+        type: 'success',
+        content: pick('刷新控制台', '刷新控制台', 'Refreshing console'),
+        i18n: {
+          zh_cn: '刷新控制台',
+          zh_hk: '刷新控制台',
+          zh_tw: '刷新控制台',
+          en_us: 'Refreshing console',
+        },
+      }
+    case 'admin_console_cron':
+      return {
+        type: 'info',
+        content: pick('打开 Cron 健康', '打開 Cron 健康', 'Opening cron health'),
+        i18n: {
+          zh_cn: '打开 Cron 健康',
+          zh_hk: '打開 Cron 健康',
+          zh_tw: '打開 Cron 健康',
+          en_us: 'Opening cron health',
+        },
+      }
+    case 'admin_console_token':
+      return {
+        type: 'info',
+        content: pick('打开 Token 用量', '打開 Token 用量', 'Opening token usage'),
+        i18n: {
+          zh_cn: '打开 Token 用量',
+          zh_hk: '打開 Token 用量',
+          zh_tw: '打開 Token 用量',
+          en_us: 'Opening token usage',
+        },
+      }
+    case 'admin_console_queue':
+      return {
+        type: 'info',
+        content: pick('打开待审批', '打開待審批', 'Opening submissions'),
+        i18n: {
+          zh_cn: '打开待审批',
+          zh_hk: '打開待審批',
+          zh_tw: '打開待審批',
+          en_us: 'Opening submissions',
+        },
+      }
+    case 'alert_nudge_ack':
+      return {
+        type: 'success',
+        content: pick('已停止提醒', '已停止提醒', 'Stopped'),
+        i18n: {
+          zh_cn: '已停止提醒',
+          zh_hk: '已停止提醒',
+          zh_tw: '已停止提醒',
+          en_us: 'Stopped',
+        },
+      }
+    default:
+      return {
+        type: 'success',
+        content: pick('已处理', '已處理', 'Done'),
+        i18n: { zh_cn: '已处理', zh_hk: '已處理', zh_tw: '已處理', en_us: 'Done' },
+      }
+  }
 }
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
@@ -167,11 +967,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     })
   }
 
-  // Warm bot open_id cache (non-blocking best-effort) so group @ matching improves after first events
-  if (larkConfigured() && !process.env.LARK_BOT_OPEN_ID) {
-    void resolveBotOpenId().then((id) => {
+  // Resolve bot open_id before parse so group @ matching is precise (not "any @").
+  if (larkConfigured()) {
+    try {
+      const id = await resolveBotOpenId()
       if (id) process.env.LARK_BOT_OPEN_ID = id
-    })
+    } catch {
+      /* soft-fail — parse falls back to bot display-name match */
+    }
   }
 
   // URL verification (challenge)
@@ -199,76 +1002,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     if (eventType === 'im.message.receive_v1' || body.event) {
       const event = (body.event || body) as Record<string, unknown>
 
-      // Card action (schema 2.0 may use card.action.trigger)
+      // Card action (schema 2.0 event subscription)
       if (eventType === 'card.action.trigger') {
-        const operator = (event.operator || {}) as { open_id?: string }
-        const action = (event.action || {}) as {
-          value?: Record<string, unknown>
-          tag?: string
-        }
-        const context = (event.context || {}) as {
-          open_message_id?: string
-          open_chat_id?: string
-        }
-        const value =
-          typeof action.value === 'string'
-            ? (JSON.parse(action.value) as Record<string, unknown>)
-            : action.value || {}
-        const key = dedupeKey(
+        return handleCardActionRequest(req, res, {
           header,
-          context.open_message_id,
-          `${context.open_message_id}:${String(value.action || '')}:${String(value.incidentId || '')}`,
-        )
-        if (key && !claimOnce(key)) {
-          logInbound({
-            at: new Date().toISOString(),
-            kind: 'card_action',
-            eventType,
-            messageId: context.open_message_id,
-            result: 'skipped:deduped',
-          })
-          return res.status(200).json({ ok: true, deduped: true })
-        }
-        waitUntil(
-          (async () => {
-            try {
-              const reply = await handleCardAction({
-                openId: operator.open_id || 'unknown',
-                chatId: context.open_chat_id || '',
-                messageId: context.open_message_id || '',
-                value,
-              })
-              let dispatched = { ok: false as boolean, via?: string, error?: string }
-              if (context.open_message_id && context.open_chat_id) {
-                dispatched = await dispatchReply(
-                  context.open_message_id,
-                  context.open_chat_id,
-                  reply,
-                )
-              }
-              logInbound({
-                at: new Date().toISOString(),
-                kind: 'card_action',
-                eventType,
-                openId: operator.open_id,
-                chatId: context.open_chat_id,
-                messageId: context.open_message_id,
-                result: dispatched.ok
-                  ? `ok:${dispatched.via}`
-                  : `fail:${dispatched.error || 'no_dispatch'}`,
-              })
-            } catch (e) {
-              logInbound({
-                at: new Date().toISOString(),
-                kind: 'card_action',
-                eventType,
-                error: e instanceof Error ? e.message : 'card error',
-                result: 'error',
-              })
-            }
-          })(),
-        )
-        return res.status(200).json({ ok: true, accepted: true })
+          event,
+          eventType,
+        })
       }
 
       if (eventType === 'im.message.receive_v1' || (event as { message?: unknown }).message) {
@@ -283,7 +1023,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           return res.status(200).json({ ok: true, skipped: 'parse_or_bot' })
         }
         const key = dedupeKey(header, msg.messageId)
-        if (key && !claimOnce(key)) {
+        if (key && !(await claimOnceDurable(key))) {
           logInbound({
             at: new Date().toISOString(),
             kind: 'message',
@@ -296,6 +1036,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           })
           return res.status(200).json({ ok: true, deduped: true })
         }
+        // Also claim event_id so mixed-key retries collapse when message_id was missing once.
+        const eventId = String(header.event_id || '').trim()
+        if (eventId && key.startsWith('msg:')) void claimOnceDurable(`evt:${eventId}`)
         if (!shouldRespond(msg)) {
           logInbound({
             at: new Date().toISOString(),
@@ -323,8 +1066,19 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         }
         waitUntil(
           (async () => {
+            const typing = startTypingSession(msg.messageId)
             try {
+              // Learn Yan’s open_id when he messages (name match) so cron can DM without env
+              if (msg.openId && msg.openId !== 'unknown') {
+                try {
+                  const nm = await fetchUserDisplayName(msg.openId)
+                  if (looksLikeAdminName(nm)) rememberAdminOpenId(msg.openId, 'inbound_name')
+                } catch {
+                  /* ignore */
+                }
+              }
               const reply = await handleMessage(msg)
+              await typing.stop()
               const dispatched = reply
                 ? await dispatchReply(msg.messageId, msg.chatId, reply)
                 : { ok: false, error: 'null_reply' }
@@ -343,6 +1097,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 error: dispatched.ok ? undefined : dispatched.error,
               })
             } catch (e) {
+              await typing.stop()
               logInbound({
                 at: new Date().toISOString(),
                 kind: 'handler_error',
@@ -356,6 +1111,25 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         )
         return res.status(200).json({ ok: true, accepted: true })
       }
+    }
+
+    // Card Request URL callback (no header.event_type) — open_message_id + action.value
+    if (
+      body.action ||
+      body.open_message_id ||
+      (body.event &&
+        typeof body.event === 'object' &&
+        ((body.event as Record<string, unknown>).action ||
+          (body.event as Record<string, unknown>).open_message_id))
+    ) {
+      const event = (body.event && typeof body.event === 'object'
+        ? body.event
+        : body) as Record<string, unknown>
+      return handleCardActionRequest(req, res, {
+        header,
+        event,
+        eventType: eventType || 'card.request_url',
+      })
     }
 
     // Older callback style: { uuid, event: { type, ... } }

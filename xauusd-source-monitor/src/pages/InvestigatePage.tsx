@@ -117,7 +117,7 @@ export function InvestigatePage() {
 
   const briefings = useMemo(() => {
     const all = loadMonitorBriefings()
-    return all.filter((b) => !b.lang || b.lang === (lang === 'zh-Hant' ? 'zh-Hant' : 'en'))
+    return all.filter((b) => !b.lang || b.lang === lang)
   }, [lang])
 
   const previewBound = useMemo(() => {
@@ -690,8 +690,8 @@ export function InvestigatePage() {
                 >
                   {t('copilotCopy')}
                 </button>
-                <NavLink className="archive-btn" to="/stats">
-                  {t('navStats')}
+                <NavLink className="archive-btn" to="/reports">
+                  {t('navReports')}
                 </NavLink>
               </div>
               <p className="sub">{t('investigateArchiveNote')}</p>
