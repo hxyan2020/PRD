@@ -58,8 +58,9 @@ export function SiteHeader() {
               alt=""
               width={36}
               height={36}
-              className="h-8 w-8 shrink-0 object-contain sm:h-9 sm:w-9"
+              className="h-8 w-8 shrink-0 bg-transparent object-contain sm:h-9 sm:w-9"
               priority
+              unoptimized
             />
           )}
           <span className="truncate font-display text-[0.95rem] font-semibold leading-tight tracking-[0.02em] text-ink sm:text-lg md:text-xl">

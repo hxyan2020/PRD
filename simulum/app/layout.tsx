@@ -75,7 +75,7 @@ export default async function RootLayout({
             aria-hidden
           />
           <SiteHeader />
-          <main className="relative mx-auto min-h-[70vh] max-w-6xl px-4 pb-[max(5rem,calc(env(safe-area-inset-bottom)+3.5rem))] pt-3 sm:px-6 sm:pt-6">
+          <main className="relative z-[1] mx-auto min-h-[70vh] max-w-6xl px-4 pb-[max(5rem,calc(env(safe-area-inset-bottom)+3.5rem))] pt-3 sm:px-6 sm:pt-6">
             {children}
           </main>
           <FooterNote />

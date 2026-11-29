@@ -64,7 +64,10 @@ function streakStyle(star: Star): CSSProperties {
 
 export function GalaxyTravelBackdrop() {
   return (
-    <div className="galaxy-travel pointer-events-none absolute inset-0 overflow-hidden" aria-hidden>
+    <div
+      className="galaxy-travel pointer-events-none fixed inset-0 z-0 overflow-hidden"
+      aria-hidden
+    >
       <div className="galaxy-travel__space" />
       <div className="galaxy-travel__nebula galaxy-travel__nebula--a" />
       <div className="galaxy-travel__nebula galaxy-travel__nebula--b" />

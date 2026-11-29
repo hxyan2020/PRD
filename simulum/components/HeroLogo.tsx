@@ -52,24 +52,28 @@ export function HeroLogo({
 
   return (
     <div
-      className={`hero-logo-stage hero-logo-stage--${variant} relative shrink-0 ${className}`.trim()}
+      className={`hero-logo-stage hero-logo-stage--${variant} relative shrink-0 bg-transparent ${className}`.trim()}
       aria-hidden
       data-gaze={gaze}
     >
-      {/* Preload all faces so swaps stay instant */}
-      {(Object.keys(FACE_SRC) as Gaze[]).map((face) => (
-        <Image
-          key={face}
-          src={FACE_SRC[face]}
-          alt=""
-          width={size}
-          height={size}
-          priority={priority && face === "right"}
-          className={`hero-logo-frame absolute inset-0 h-full w-full object-contain transition-opacity duration-300 ${
-            face === gaze ? "opacity-100" : "opacity-0"
-          }`}
-        />
-      ))}
+      {/* Keep inactive faces mounted for instant swaps, but hide from painting via visibility */}
+      {(Object.keys(FACE_SRC) as Gaze[]).map((face) => {
+        const active = face === gaze;
+        return (
+          <Image
+            key={face}
+            src={FACE_SRC[face]}
+            alt=""
+            width={size}
+            height={size}
+            priority={priority && face === "right"}
+            unoptimized
+            className={`hero-logo-frame absolute inset-0 h-full w-full bg-transparent object-contain transition-opacity duration-300 ${
+              active ? "visible opacity-100" : "invisible opacity-0"
+            }`}
+          />
+        );
+      })}
     </div>
   );
 }

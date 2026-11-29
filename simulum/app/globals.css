@@ -281,10 +281,13 @@ body {
   }
 }
 
-/* —— Home galaxy travel backdrop (shaded; never blocks copy) —— */
+/* —— Home galaxy travel backdrop — full viewport (shaded; never blocks copy) —— */
 .galaxy-travel {
-  z-index: 0;
   isolation: isolate;
+  /* Escape the max-w main column; cover the whole screen */
+  width: 100vw;
+  height: 100dvh;
+  min-height: 100%;
 }
 
 .galaxy-travel__space {
@@ -505,10 +508,12 @@ body {
 /* Brand mark — swaps right / front / left face assets (hero + non-home header). */
 .hero-logo-stage {
   position: relative;
+  background: transparent;
 }
 
 .hero-logo-frame {
   display: block;
+  background: transparent !important;
   filter: drop-shadow(0 0 12px rgba(92, 225, 195, 0.12));
 }
 

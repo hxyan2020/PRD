@@ -35,7 +35,7 @@ export function Hero({
   const nextScanLabel = formatScanTime(nextScanAt, locale);
 
   return (
-    <section className="relative flex min-h-[min(88dvh,860px)] flex-col justify-center overflow-hidden pb-12 pt-4 sm:min-h-[90vh] sm:pb-20 sm:pt-10">
+    <section className="relative z-[1] flex min-h-[min(88dvh,860px)] flex-col justify-center pb-12 pt-4 sm:min-h-[90vh] sm:pb-20 sm:pt-10">
       <GalaxyTravelBackdrop />
 
       <p className="animate-rise relative z-[1] hud-label animate-flicker">
