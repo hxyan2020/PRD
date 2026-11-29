@@ -10,9 +10,11 @@ import {
   fallbackPersonAnecdote,
   fallbackSongAnecdote,
   isPlaceholderCredit,
+  isSongAnecdote,
   pickAnecdote,
   searchName,
   anecdoteFits,
+  songAnecdoteOrFallback,
   splitCredits,
   uniqueImages,
   titleFitsName,
@@ -235,23 +237,30 @@ function looksWrongSong(track, summary) {
   if (/\b(corporation|beverage producer|fashion house|luxury goods|township|census)\b/.test(blob) && !/\b(song|single|album)\b/.test(blob)) {
     return true;
   }
+  if (/\b(color between|wavelength|planet from the sun|mass wasting|flowering plants|winged insects|public holidays|italian dish|mineral form|fundamental interaction)\b/.test(blob)) {
+    return true;
+  }
   const token = songToken(track);
   if (token && !new RegExp(`\\b${token.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i").test(blob)) return true;
   const artist = (splitCredits(track.singer)[0] || splitCredits(track.band)[0] || "").toLowerCase();
   const artistToken = searchName(artist).split(/\s+/).filter((word) => word.length > 2 && word !== "the")[0];
   const musical = /song|single|track|ballad|recording|album/.test(blob);
-  if (artistToken && !blob.includes(artistToken) && !musical) return true;
+  if (!musical) return true;
+  if (artistToken && !blob.includes(artistToken)) return true;
   return false;
 }
 
 async function resolveSongPage(track) {
   const artist = splitCredits(track.singer)[0] || splitCredits(track.band)[0] || "";
   const fromUrl = wikiTitleFromUrl(track.wikipediaUrl);
+  const cleanName = String(track.name || "").replace(/\s*\(song\)\s*$/i, "").trim();
   const exact = [
     fromUrl,
-    artist ? `${track.name} (${searchName(artist) || artist} song)` : "",
-    `${track.name} (song)`,
-    `${track.name} (single)`,
+    artist ? `${cleanName} (${searchName(artist) || artist} song)` : "",
+    artist ? `${cleanName} (${searchName(artist) || artist} single)` : "",
+    `${cleanName} (song)`,
+    `${cleanName} (single)`,
+    cleanName,
   ].filter(Boolean);
   for (const title of exact) {
     const summary = await wikiSummary(title);
@@ -509,24 +518,22 @@ async function main() {
   console.log(`   wikidata enwiki titles: ${wikiTitles.size}`);
   done = 0;
   await mapPool(catalog.tracks, 3, async (track) => {
-    if (
-      cache.songs[track.id]?.anecdote &&
-      !/remains in the canon because listeners/.test(cache.songs[track.id].anecdote) &&
-      !/\b(corporation|beverage producer|fashion house|luxury goods)\b/i.test(cache.songs[track.id].anecdote)
-    ) {
+    if (cache.songs[track.id]?.anecdote && isSongAnecdote(track, cache.songs[track.id].anecdote)) {
       done += 1;
       return;
     }
     let extract = track.extract;
-    if (!extract || extract.length < 60) {
+    if (!extract || extract.length < 60 || !isSongAnecdote(track, pickAnecdote(extract, ""))) {
       const wikiTitle = wikiTitles.get(track.id);
       const fromWd = wikiTitle ? await wikiSummary(wikiTitle) : null;
       const summary = fromWd && !looksWrongSong(track, fromWd) ? fromWd : await resolveSongPage(track);
       extract = summary?.extract || "";
     }
-    let anecdote = pickAnecdote(extract, "");
-    if (!anecdote || anecdote.length < 60) {
-      anecdote = (await itunesSongNote(track)) || fallbackSongAnecdote(track);
+    let anecdote = songAnecdoteOrFallback(track, extract);
+    if (!isSongAnecdote(track, anecdote)) {
+      const itunes = await itunesSongNote(track);
+      if (itunes && isSongAnecdote(track, itunes)) anecdote = itunes;
+      else anecdote = fallbackSongAnecdote(track);
     }
     cache.songs[track.id] = { anecdote };
     done += 1;

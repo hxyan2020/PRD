@@ -5,8 +5,10 @@ import {
   imageKey,
   anecdoteFits,
   isPlaceholderCredit,
+  isSongAnecdote,
   pickAnecdote,
   searchName,
+  songAnecdoteOrFallback,
   splitCredits,
   titleFitsName,
   uniqueImages,
@@ -48,6 +50,46 @@ const fallback = fallbackSongAnecdote({
 });
 assert.match(fallback, /Blinding Lights/);
 assert.match(fallback, /The Weeknd/);
+assert.equal(
+  isSongAnecdote(
+    { name: "Blinding Lights", singer: "The Weeknd" },
+    "Blinding Lights is a song by Canadian singer the Weeknd. It was released through XO and Republic Records."
+  ),
+  true
+);
+assert.equal(
+  isSongAnecdote(
+    { name: "Yellow", singer: "Coldplay", band: "—" },
+    "Yellow is a color between green and orange on the spectrum of light. It is evoked by light with a dominant wavelength of roughly 575–585 nm."
+  ),
+  false
+);
+assert.equal(
+  isSongAnecdote(
+    { name: "Yellow", singer: "Coldplay", band: "—" },
+    '"Yellow" is a song by the British rock band Coldplay. The band wrote the song and co-produced it with British record producer Ken Nelson for their debut album, Parachutes.'
+  ),
+  true
+);
+assert.equal(
+  isSongAnecdote(
+    { name: "Slow Dancing (song)", singer: "V" },
+    '"Slow Dancing" is a song recorded by South Korean singer V of BTS for his debut EP Layover. It was released by Big Hit Music on September 8, 2023.'
+  ),
+  true
+);
+assert.match(
+  songAnecdoteOrFallback(
+    { name: "Yellow", singer: "Coldplay" },
+    "Yellow is a color between green and orange on the spectrum of light."
+  ),
+  /recording by Coldplay|Coldplay/
+);
+assert.equal(
+  isSongAnecdote({ name: "Yellow", singer: "Coldplay" }, fallbackSongAnecdote({ name: "Yellow", singer: "Coldplay" })),
+  true
+);
+assert.equal(isSongAnecdote({ name: "Blinding Lights", singer: "The Weeknd" }, fallback), true);
 
 const images = uniqueImages(
   [
