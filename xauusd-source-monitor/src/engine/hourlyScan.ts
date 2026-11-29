@@ -4,6 +4,12 @@
  */
 import type { BriefingCitation, SourceHealth } from '../types'
 import { toHans } from '../i18n/zhScript.js'
+import {
+  isLikelyArticleUrl,
+  isLikelyNewsLandingUrl,
+  resolveNewsArticleCiteUrl,
+  shouldPreferNewsArticle,
+} from './newsArticleCite.js'
 
 export type ReportSectionKind = 'tldr' | 'opportunity' | 'risk'
 
@@ -269,11 +275,14 @@ export async function probeCiteHttpStatus(url: string, timeoutMs = 8000): Promis
 export function citeFallbackUrl(url: string, id = ''): string | null {
   const u = url || ''
   const key = id.toLowerCase()
+  // News / press: never fall back to a section landing page — callers resolve a
+  // live article via resolveNewsArticleCiteUrl, or drop the cite entirely.
+  if (shouldPreferNewsArticle(key, u) && !/kitco\.com\/charts/i.test(u)) {
+    return null
+  }
   if (/okx\.com/i.test(u) && /trade|swap/i.test(u)) return OKX_KLINE_URL
   if (/kitco\.com/i.test(u)) {
-    if (/\/news\//i.test(u) || key.startsWith('kitco-')) {
-      return 'https://www.kitco.com/news/category/metals'
-    }
+    // Charts / price pages only — news articles are handled above.
     return KITCO_GOLD_URL
   }
   if (/bitget\.com/i.test(u) && /support|announc/i.test(u)) return BITGET_SUPPORT_URL
@@ -281,23 +290,10 @@ export function citeFallbackUrl(url: string, id = ''): string | null {
   if (/binance\.com/i.test(u) && /fapi|\bapi\b/i.test(u)) return BINANCE_KLINE_URL
   if (/binance\.com/i.test(u)) return 'https://www.binance.com/en/futures/XAUUSDT'
   if (/bybit\.com/i.test(u)) return 'https://www.bybit.com/trade/usdt/XAUUSDT'
-  if (/federalreserve\.gov/i.test(u)) {
-    return 'https://www.federalreserve.gov/newsevents/pressreleases.htm'
-  }
-  if (/ecb\.europa\.eu/i.test(u)) return 'https://www.ecb.europa.eu/press/pr/html/index.en.html'
-  if (/treasury\.gov/i.test(u)) return 'https://home.treasury.gov/news/press-releases'
-  if (/imf\.org/i.test(u)) return 'https://www.imf.org/en/News'
-  if (/bis\.org/i.test(u)) return 'https://www.bis.org/'
-  if (/bls\.gov/i.test(u)) return 'https://www.bls.gov/'
-  if (/coindesk\.com/i.test(u)) return 'https://www.coindesk.com/markets/'
-  if (/theblock\.co/i.test(u)) return 'https://www.theblock.co/latest'
-  if (/cointelegraph\.com/i.test(u)) return 'https://cointelegraph.com/tags/markets'
-  if (/decrypt\.co/i.test(u)) return 'https://decrypt.co/news'
-  if (/gold\.org/i.test(u)) return 'https://www.gold.org/goldhub'
-  if (/caixinglobal\.com/i.test(u)) return 'https://www.caixinglobal.com/'
   if (/fred\.stlouisfed\.org|stlouisfed\.org/i.test(u)) {
     return 'https://fred.stlouisfed.org/'
   }
+  if (/gold\.org/i.test(u)) return 'https://www.gold.org/goldhub'
   if (/tradingview\.com/i.test(u) && /BINANCE/i.test(u)) return BINANCE_KLINE_URL
   if (/tradingview\.com/i.test(u)) return OKX_KLINE_URL
   return null
@@ -305,16 +301,39 @@ export function citeFallbackUrl(url: string, id = ''): string | null {
 
 /**
  * Resolve a citation URL that is not HTTP 404/410.
- * Rewrites to a stable fallback when the primary page is missing; returns null if still missing.
+ * News cites upgrade landing pages → a live article URL (never quote a hub).
+ * Other desks rewrite to a stable fallback when the primary page is missing.
  */
 export async function resolveCiteUrlOrNull(
   url: string,
   id = '',
+  kind?: SourceKind,
 ): Promise<{ url: string; status: number | null; rewritten: boolean } | null> {
   const primary = (url || '').trim()
   if (!primary) return null
+
+  if (shouldPreferNewsArticle(id, primary, kind)) {
+    const article = await resolveNewsArticleCiteUrl(id, primary)
+    if (!article) return null
+    const st = await probeCiteHttpStatus(article.url)
+    if (isMissingHttpStatus(st)) return null
+    return {
+      url: article.url,
+      status: st,
+      rewritten: article.fromFeed || article.url !== primary,
+    }
+  }
+
   const st = await probeCiteHttpStatus(primary)
   if (!isMissingHttpStatus(st)) {
+    // Non-news but still a news landing URL somehow — refuse to quote hubs.
+    if (isLikelyNewsLandingUrl(primary) && !isLikelyArticleUrl(primary)) {
+      const article = await resolveNewsArticleCiteUrl(id, primary)
+      if (!article) return null
+      const stA = await probeCiteHttpStatus(article.url)
+      if (isMissingHttpStatus(stA)) return null
+      return { url: article.url, status: stA, rewritten: true }
+    }
     return { url: primary, status: st, rewritten: false }
   }
   const fb = citeFallbackUrl(primary, id)
@@ -1069,14 +1088,14 @@ function citeUrl(entry: CatalogEntry): string {
 
 /**
  * Ensure the human cite URL is not HTTP 404/410 before attaching it to a source.
- * Missing pages rewrite to a stable fallback; still-missing → `down` (not cited in 早报).
+ * News: landing → live article (or down). Other desks: stable fallback; still-missing → down.
  */
 async function finalizeCiteSource(
   entry: CatalogEntry,
   base: ReportSource,
   json: unknown | null,
 ): Promise<{ source: ReportSource; json: unknown | null }> {
-  const resolved = await resolveCiteUrlOrNull(base.url, entry.id)
+  const resolved = await resolveCiteUrlOrNull(base.url, entry.id, entry.kind)
   if (!resolved) {
     return {
       source: {
@@ -1088,6 +1107,9 @@ async function finalizeCiteSource(
     }
   }
   if (resolved.rewritten) {
+    const newsUpgrade =
+      shouldPreferNewsArticle(entry.id, base.url, entry.kind) ||
+      isLikelyNewsLandingUrl(base.url)
     return {
       source: makeSource(
         entry.id,
@@ -1099,7 +1121,9 @@ async function finalizeCiteSource(
         base.checkedAt,
         {
           latencyMs: base.latencyMs,
-          detail: `${base.detail || 'ok'} · cite rewritten (primary 404)`,
+          detail: newsUpgrade
+            ? `${base.detail || 'ok'} · cite → article (landing skipped)`
+            : `${base.detail || 'ok'} · cite rewritten (primary 404)`,
         },
       ),
       json,

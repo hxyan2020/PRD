@@ -14,6 +14,10 @@ import {
   type RankedPoint,
   type ReportSource,
 } from '../../../src/engine/hourlyScan.js'
+import {
+  isLikelyArticleUrl,
+  isLikelyNewsLandingUrl,
+} from '../../../src/engine/newsArticleCite.js'
 import { normalizeZhScript } from '../../../src/i18n/zhScript.js'
 import { larkConfigured, resolveFaviconImgKey } from './client.js'
 import { simpleCard } from './cards.js'
@@ -549,6 +553,14 @@ export function isCiteableSource(s: ReportSource | undefined | null): boolean {
   if (s.health === 'down' && /HTTP 404|HTTP 410/i.test(s.detail || '')) return false
   // Explicitly never cite when detail says cite was rejected as missing
   if (/cite URL HTTP 404\/410/i.test(s.detail || '')) return false
+  // News hubs must not appear as quoted sources — only article pages.
+  if (
+    (s.kind === 'news' || /reuters|bloomberg|cnbc|wsj|ft\.com|kitco.*news|coindesk/i.test(s.id)) &&
+    isLikelyNewsLandingUrl(s.url) &&
+    !isLikelyArticleUrl(s.url)
+  ) {
+    return false
+  }
   return true
 }
 
@@ -558,14 +570,8 @@ export function isCiteableSource(s: ReportSource | undefined | null): boolean {
  * Resolved in parallel so a larger source set still fits cron maxDuration.
  */
 export async function dailySourceHyperlinksLive(): Promise<string> {
-  const settled = await Promise.all(
-    DAILY_FIXED_LINKS.map(async (l) => {
-      const resolved = await resolveCiteUrlOrNull(l.url, l.id)
-      if (!resolved) return null
-      return `[${l.label}](${resolved.url})`
-    }),
-  )
-  return settled.filter(Boolean).join(' · ')
+  const live = await dailyFixedSourcesLive()
+  return live.map((s) => `[${s.captionEn}](${s.url})`).join(' · ')
 }
 
 /**
@@ -684,14 +690,12 @@ export async function dailyFixedSourcesLive(): Promise<ReportSource[]> {
   const now = Date.now()
   const settled = await Promise.all(
     DAILY_FIXED_LINKS.map(async (l) => {
-      const resolved = await resolveCiteUrlOrNull(l.url, l.id)
-      if (!resolved) return null
       const kind: ReportSource['kind'] =
         /x\.com|twitter/i.test(l.domain)
           ? 'social'
-          : /reuters|bloomberg|cnbc|wsj|ft\.com|kitco|marketwatch|investing|coindesk/i.test(
-                l.domain,
-              )
+          : /reuters|bloomberg|cnbc|wsj|ft\.com|kitco\.com\/news|marketwatch|investing|coindesk/i.test(
+                `${l.domain} ${l.url} ${l.id}`,
+              ) || /kitco-news|reuters|bloomberg|cnbc|wsj|ft-|coindesk/i.test(l.id)
             ? 'news'
             : /federalreserve|fred|stlouisfed/i.test(l.domain)
               ? 'macro'
@@ -700,6 +704,16 @@ export async function dailyFixedSourcesLive(): Promise<ReportSource[]> {
                 : /yahoo\.com/i.test(l.domain)
                   ? 'price'
                   : 'exchange'
+      // Kitco charts / Yahoo quotes stay instrument cites; news ids upgrade to articles.
+      const resolved = await resolveCiteUrlOrNull(l.url, l.id, kind)
+      if (!resolved) return null
+      if (
+        kind === 'news' &&
+        isLikelyNewsLandingUrl(resolved.url) &&
+        !isLikelyArticleUrl(resolved.url)
+      ) {
+        return null
+      }
       return {
         id: l.id,
         captionEn: l.label,
@@ -710,7 +724,11 @@ export async function dailyFixedSourcesLive(): Promise<ReportSource[]> {
         kind,
         health: 'ok' as const,
         checkedAt: now,
-        detail: resolved.rewritten ? 'cite rewritten (primary 404)' : 'desk fixed link',
+        detail: resolved.rewritten
+          ? kind === 'news'
+            ? 'cite → article (landing skipped)'
+            : 'cite rewritten (primary 404)'
+          : 'desk fixed link',
       } satisfies ReportSource
     }),
   )
