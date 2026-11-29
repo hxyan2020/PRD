@@ -195,6 +195,18 @@ const en: Dict = {
   discoveredBadge: 'Discovered',
   loadingTranslation: 'Loading translation…',
   searchPlaceholder: 'Mona Lisa, Vermeer, Louvre…',
+  aiOpen: 'Open art guide chat',
+  aiTitle: 'Art guide',
+  aiLede: 'Ask anything about paintings, painters, and looking at art.',
+  aiEmpty: 'Try “Why is the Mona Lisa famous?” or select text on a page to explain it.',
+  aiPlaceholder: 'Ask about a painting…',
+  aiSend: 'Send',
+  aiThinking: 'Thinking…',
+  aiError: 'The art guide could not reply. Try again in a moment.',
+  aiExplainSelection: 'Explain selection',
+  aiSelectionLabel: 'Selected text',
+  aiSelectionPrompt:
+    'Explain this selected passage from Mille. Clarify meaning, art-historical context, and suggest 2 follow-up questions the reader might ask next.',
 }
 
 /** Compact overlay helper for languages with partial coverage. */
@@ -386,6 +398,18 @@ const zh = pack({
   discoveredBadge: '发现',
   loadingTranslation: '正在加载译文…',
   searchPlaceholder: '蒙娜丽莎、维米尔、卢浮宫…',
+  aiOpen: '打开艺术导览对话',
+  aiTitle: '艺术导览',
+  aiLede: '关于画作、画家与如何看画，尽管问我。',
+  aiEmpty: '试试「蒙娜丽莎为什么有名？」或选中页面文字来解释。',
+  aiPlaceholder: '问问这幅画…',
+  aiSend: '发送',
+  aiThinking: '思考中…',
+  aiError: '导览暂时无法回复，请稍后再试。',
+  aiExplainSelection: '解释选中文字',
+  aiSelectionLabel: '选中文字',
+  aiSelectionPrompt:
+    '请解释这段来自 Mille 的选中文字：澄清含义与艺术史语境，并给出读者接下来可问的 2 个跟进问题。',
 })
 
 const zhTW = pack({
