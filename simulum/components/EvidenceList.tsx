@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { CategoryIcon } from "@/components/CategoryIcon";
 import { categoryName } from "@/lib/i18n/category-labels";
 import { useI18n } from "@/lib/i18n/context";
 import { presentEvidence } from "@/lib/i18n/present";
@@ -56,8 +57,9 @@ export function EvidenceList({
               <Link
                 key={cat.id}
                 href={`/categories/${cat.slug}`}
-                className="touch-target inline-flex items-center font-mono text-[11px] tracking-wider text-signal underline-offset-4 hover:underline"
+                className="touch-target inline-flex items-center gap-1.5 font-mono text-[11px] tracking-wider text-signal underline-offset-4 hover:underline"
               >
+                <CategoryIcon slug={cat.slug} className="h-3 w-3 opacity-90" />
                 {categoryName(cat.slug, locale, cat.name)}
               </Link>
             ))}
