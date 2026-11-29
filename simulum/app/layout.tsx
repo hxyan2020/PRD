@@ -3,6 +3,7 @@ import { Chakra_Petch, JetBrains_Mono, Space_Grotesk } from "next/font/google";
 import { cookies } from "next/headers";
 import "./globals.css";
 import { SiteHeader } from "@/components/SiteHeader";
+import { NavigationProgress } from "@/components/NavigationProgress";
 import { I18nProvider } from "@/lib/i18n/context";
 import { isLocale } from "@/lib/i18n/locales";
 import { FooterNote } from "@/components/FooterNote";
@@ -68,6 +69,7 @@ export default async function RootLayout({
     >
       <body className="font-sans antialiased">
         <I18nProvider initialLocale={initialLocale}>
+          <NavigationProgress />
           <div className="pointer-events-none fixed inset-0 starfield" aria-hidden />
           <div className="pointer-events-none fixed inset-0 grid-veil" aria-hidden />
           <div
