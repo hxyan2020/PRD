@@ -157,6 +157,7 @@ assert.ok(authKeys.includes("profileNoAccountYet"));
 assert.ok(authKeys.includes("profileSignUpHere"));
 assert.ok(authKeys.includes("authErrorInvalidEmail"));
 assert.ok(authKeys.includes("authErrorShortPassword"));
+assert.ok(authKeys.includes("profileSignedInSuccess"));
 assert.match(
   readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../src/Profile.jsx"), "utf8"),
   /profileSignUpHere/,
@@ -164,6 +165,14 @@ assert.match(
 assert.match(
   readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../src/Profile.jsx"), "utf8"),
   /validateEmailPassword/,
+);
+assert.match(
+  readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../src/Profile.jsx"), "utf8"),
+  /SIGN_IN_TOAST_MS/,
+);
+assert.match(
+  readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../src/Profile.jsx"), "utf8"),
+  /profileSignedInSuccess/,
 );
 assert.doesNotMatch(
   readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../src/Profile.jsx"), "utf8"),

@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   changePassword,
   createAccount,
@@ -12,6 +13,8 @@ import {
   validateEmailPassword,
 } from "./auth.js";
 import { useI18n } from "./I18n.jsx";
+
+const SIGN_IN_TOAST_MS = 3000;
 
 const ERROR_KEYS = {
   invalid_email: "authErrorInvalidEmail",
@@ -48,6 +51,8 @@ export default function Profile({ onSignedIn, onSignedOut }) {
   const [busy, setBusy] = useState(false);
   const [changePasswordOpen, setChangePasswordOpen] = useState(false);
   const [nameEditing, setNameEditing] = useState(() => !String(getCurrentUser()?.name || "").trim());
+  const [toast, setToast] = useState("");
+  const toastTimer = useRef(0);
 
   useEffect(() => {
     if (!getCurrentUser()) return undefined;
@@ -57,6 +62,12 @@ export default function Profile({ onSignedIn, onSignedOut }) {
     });
     return () => {
       cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimer.current) window.clearTimeout(toastTimer.current);
     };
   }, []);
 
@@ -70,6 +81,17 @@ export default function Profile({ onSignedIn, onSignedOut }) {
   function flash(key) {
     setError("");
     setStatus(key);
+  }
+
+  function showSignInToast(key = "profileSignedInSuccess") {
+    setError("");
+    setStatus("");
+    setToast(key);
+    if (toastTimer.current) window.clearTimeout(toastTimer.current);
+    toastTimer.current = window.setTimeout(() => {
+      setToast((current) => (current === key ? "" : current));
+      toastTimer.current = 0;
+    }, SIGN_IN_TOAST_MS);
   }
 
   function fail(code) {
@@ -90,6 +112,10 @@ export default function Profile({ onSignedIn, onSignedOut }) {
       name: result.user?.name || "",
     }));
     setNameEditing(!String(result.user?.name || "").trim());
+    if (successKey === "profileSignedInSuccess" || successKey === "profileCreated") {
+      showSignInToast(successKey === "profileCreated" ? "profileCreated" : "profileSignedInSuccess");
+      return;
+    }
     if (successKey) flash(successKey);
     else {
       setError("");
@@ -133,7 +159,7 @@ export default function Profile({ onSignedIn, onSignedOut }) {
         fail(invalid);
         return;
       }
-      await apply(await login({ email: fields.email, password: fields.password }), "");
+      await apply(await login({ email: fields.email, password: fields.password }), "profileSignedInSuccess");
     });
   }
 
@@ -211,8 +237,19 @@ export default function Profile({ onSignedIn, onSignedOut }) {
   const displayName = savedName || user?.email || "";
   const working = busy ? t("profileWorking") : "";
 
+  const toastNode =
+    toast && typeof document !== "undefined"
+      ? createPortal(
+          <div className="profile-toast" role="status" aria-live="polite">
+            {t(toast)}
+          </div>,
+          document.body
+        )
+      : null;
+
   return (
     <section className="daily daily-prefs profile" aria-label={t("profileTitle")}>
+      {toastNode}
       <div className="daily-copy">
         <p className="eyebrow">{t("profileEyebrow")}</p>
         <h2>{t("profileTitle")}</h2>
