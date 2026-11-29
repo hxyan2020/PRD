@@ -13,8 +13,8 @@
   border-bottom: 1px solid rgba(214, 167, 86, 0.12);
 }
 
-/* backdrop-filter creates a fixed-position containing block; drop it while the
-   mobile menu is open so the backdrop/panel can cover the full viewport. */
+/* While open, become a full-viewport overlay (avoids fixed-position children
+   being trapped by sticky + backdrop-filter containing blocks). */
 .site-header.menu-open {
   z-index: 200;
   backdrop-filter: none;
@@ -136,38 +136,39 @@
     display: inline-block;
   }
 
-  .site-header.menu-open .brand,
-  .site-header.menu-open .header-stats-slot,
-  .site-header.menu-open .menu-toggle {
-    position: relative;
-    z-index: 3;
-  }
-
-  .nav-backdrop {
-    display: block;
+  .site-header.menu-open {
     position: fixed;
     inset: 0;
-    z-index: 1;
-    border: 0;
-    padding: 0;
-    margin: 0;
-    background: rgba(4, 6, 5, 0.72);
-    cursor: pointer;
+    width: 100%;
+    height: 100%;
+    height: 100dvh;
+    max-height: 100dvh;
+    display: flex;
+    flex-wrap: wrap;
+    align-content: flex-start;
+    align-items: center;
+    overflow: hidden;
+    border-bottom: 0;
+    padding-bottom: 0;
+  }
+
+  /* Header itself is the overlay; backdrop not needed. */
+  .nav-backdrop {
+    display: none;
   }
 
   .header-panel {
-    position: fixed;
-    inset: 0;
-    z-index: 2;
+    position: relative;
     display: none;
+    flex: 1 1 100%;
+    width: 100%;
     flex-direction: column;
     align-items: stretch;
     gap: 0.35rem;
-    padding: calc(4.65rem + env(safe-area-inset-top, 0px)) 1rem
-      calc(1.25rem + env(safe-area-inset-bottom, 0px));
-    background: rgba(10, 13, 11, 0.98);
+    padding: 0.35rem 0 calc(1.25rem + env(safe-area-inset-bottom, 0px));
+    background: transparent;
     border-bottom: 0;
-    max-height: none;
+    max-height: calc(100dvh - 5.1rem - env(safe-area-inset-top, 0px));
     overflow: auto;
     -webkit-overflow-scrolling: touch;
   }
