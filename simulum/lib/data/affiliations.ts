@@ -70,7 +70,7 @@ export const SIMULATED_TEAM: TeamMember[] = [
     role: "Evidence epistemology",
     focus:
       "Designs how claims are summarised, scored, and presented without inventing backing facts.",
-    avatarSrc: "/affiliates/members/mira-chen.svg",
+    avatarSrc: "/affiliates/members/mira-chen.jpg",
   },
   {
     id: "hv-jordan",
@@ -80,7 +80,7 @@ export const SIMULATED_TEAM: TeamMember[] = [
     role: "Catalogue architecture",
     focus:
       "Owns deduplication fingerprints, related-evidence graphs, and the multilingual index layout.",
-    avatarSrc: "/affiliates/members/jordan-hale.svg",
+    avatarSrc: "/affiliates/members/jordan-hale.jpg",
   },
   {
     id: "hv-aisha",
@@ -90,7 +90,7 @@ export const SIMULATED_TEAM: TeamMember[] = [
     role: "Credibility metrics",
     focus:
       "Builds expandable rating rationales tied to live catalogue facts and original source URLs.",
-    avatarSrc: "/affiliates/members/aisha-rahman.svg",
+    avatarSrc: "/affiliates/members/aisha-rahman.jpg",
   },
   // Imperial College London
   {
@@ -101,7 +101,7 @@ export const SIMULATED_TEAM: TeamMember[] = [
     role: "Hypothesis literature",
     focus:
       "Tracks simulation-hypothesis discourse across encyclopedias and academic-adjacent feeds.",
-    avatarSrc: "/affiliates/members/elias-crowe.svg",
+    avatarSrc: "/affiliates/members/elias-crowe.jpg",
   },
   {
     id: "ic-priya",
@@ -111,7 +111,7 @@ export const SIMULATED_TEAM: TeamMember[] = [
     role: "Signal processing",
     focus:
       "Tunes scan pipelines that merge retellings of the same claim and keep unique evidence counting.",
-    avatarSrc: "/affiliates/members/priya-natarajan.svg",
+    avatarSrc: "/affiliates/members/priya-natarajan.jpg",
   },
   {
     id: "ic-tomoko",
@@ -121,7 +121,7 @@ export const SIMULATED_TEAM: TeamMember[] = [
     role: "Cross-lingual matching",
     focus:
       "Aligns foreign-language source text to the reader’s selected UI locale without mixed-language leaks.",
-    avatarSrc: "/affiliates/members/tomoko-saito.svg",
+    avatarSrc: "/affiliates/members/tomoko-saito.jpg",
   },
   // Singapore Management University
   {
@@ -132,7 +132,7 @@ export const SIMULATED_TEAM: TeamMember[] = [
     role: "Worldwide coverage",
     focus:
       "Expands forum and social source coverage across major languages and regional discussion hubs.",
-    avatarSrc: "/affiliates/members/wei-lin-tan.svg",
+    avatarSrc: "/affiliates/members/wei-lin-tan.jpg",
   },
   {
     id: "sm-samuel",
@@ -142,7 +142,7 @@ export const SIMULATED_TEAM: TeamMember[] = [
     role: "Source health",
     focus:
       "Monitors feed availability, UTC refresh stamps, and degraded-path recovery for the Sources tab.",
-    avatarSrc: "/affiliates/members/samuel-ortiz.svg",
+    avatarSrc: "/affiliates/members/samuel-ortiz.jpg",
   },
   {
     id: "sm-naomi",
@@ -152,7 +152,7 @@ export const SIMULATED_TEAM: TeamMember[] = [
     role: "Reader experience",
     focus:
       "Shapes localization, mobile HUD patterns, and the catalogue journey from home to claim detail.",
-    avatarSrc: "/affiliates/members/naomi-frost.svg",
+    avatarSrc: "/affiliates/members/naomi-frost.jpg",
   },
 ];
 

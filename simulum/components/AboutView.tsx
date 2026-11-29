@@ -50,14 +50,23 @@ function AffiliationBlock({ org }: { org: Affiliation }) {
               index < members.length - 1 ? "border-b border-line sm:border-b-0 sm:border-r" : ""
             }`}
           >
-            <Image
-              src={member.avatarSrc}
-              alt=""
-              width={56}
-              height={56}
-              className="h-14 w-14 shrink-0 border border-line object-cover"
-              unoptimized
-            />
+            <div className="relative h-16 w-16 shrink-0 overflow-hidden border border-line bg-panel sm:h-[4.5rem] sm:w-[4.5rem]">
+              <Image
+                src={member.avatarSrc}
+                alt=""
+                width={96}
+                height={96}
+                className="h-full w-full object-cover"
+              />
+              <span
+                className="pointer-events-none absolute inset-0 bg-[linear-gradient(rgba(92,225,195,0.08)_1px,transparent_1px)] bg-[length:100%_3px] mix-blend-screen"
+                aria-hidden
+              />
+              <span
+                className="pointer-events-none absolute inset-x-0 top-0 h-px bg-signal/40"
+                aria-hidden
+              />
+            </div>
             <div className="min-w-0">
               <p className="font-display text-base font-medium text-ink">
                 {member.name}
