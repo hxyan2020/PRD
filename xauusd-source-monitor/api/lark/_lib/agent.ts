@@ -2208,6 +2208,164 @@ async function runInvestigation(args: {
   })
 }
 
+function parseStashedAlerts(value: Record<string, unknown>): string[] {
+  const raw = value.alerts
+  if (Array.isArray(raw)) {
+    return raw.map((a) => String(a || '').trim()).filter(Boolean)
+  }
+  if (typeof raw === 'string' && raw.trim()) {
+    try {
+      const parsed = JSON.parse(raw) as unknown
+      if (Array.isArray(parsed)) {
+        return parsed.map((a) => String(a || '').trim()).filter(Boolean)
+      }
+    } catch {
+      /* ignore */
+    }
+    return [raw.trim()]
+  }
+  return []
+}
+
+/**
+ * Fast durable hydrate for 「开始分析」: stash button alerts into the session
+ * and flush before Feishu's 3s card-callback window. Heavy runInvestigation
+ * must run after the toast ack (see event.ts) — otherwise error 200341.
+ */
+async function hydrateStartAnalysisSession(args: {
+  openId: string
+  chatId: string
+  messageId: string
+  value: Record<string, unknown>
+  chatType: string
+  session: InvestigationState
+  sessionUser: string
+  lang: Lang
+  langFromValue: boolean
+}): Promise<{
+  chatId: string
+  sessionUser: string
+  session: InvestigationState
+  lang: Lang
+  hasAlerts: boolean
+}> {
+  let { chatId, sessionUser, session, lang } = args
+  const stashedAlerts = parseStashedAlerts(args.value)
+  let hasAlerts = session.facts.some((f) => !f.startsWith('[chat-history]'))
+  if (!hasAlerts) {
+    const found = await findRecentGatherSession(args.openId)
+    if (found) {
+      chatId = found.chatId
+      sessionUser = found.sessionUser
+      session = found.state
+      hasAlerts = session.facts.some((f) => !f.startsWith('[chat-history]'))
+      if (!args.langFromValue) lang = session.preferredLang || lang
+    }
+  }
+  if (!hasAlerts && stashedAlerts.length) {
+    for (const a of stashedAlerts) {
+      if (!session.facts.some((f) => f === a || f.includes(a.slice(0, 80)))) {
+        session.facts.push(a)
+      }
+    }
+    session.mode = 'gather_alerts'
+    session.preferredLang = lang
+    hasAlerts = true
+    if (!chatId) chatId = String(args.value.chatId || args.chatId || '').trim()
+  }
+  if (!hasAlerts) {
+    return { chatId, sessionUser, session, lang, hasAlerts: false }
+  }
+  if (session.mode !== 'gather_alerts' && session.mode !== 'investigate') {
+    session.mode = 'gather_alerts'
+  }
+  session.preferredLang = lang
+  const saveChatId = chatId || String(args.value.chatId || '').trim() || `p2p_${args.openId}`
+  pushInteraction(session, {
+    role: 'user',
+    kind: 'command',
+    text:
+      lang === 'zh-Hans'
+        ? '开始分析'
+        : lang === 'zh-Hant'
+          ? '開始分析'
+          : 'Start analysis',
+    messageId: args.messageId,
+  })
+  await saveSessionDurable(saveChatId, sessionUser, session)
+  return { chatId: saveChatId, sessionUser, session, lang, hasAlerts: true }
+}
+
+/**
+ * Card callback hot path: persist stashed alerts / recover gather session
+ * without running investigation or logging the tap. Call before returning
+ * the Feishu toast so waitUntil handleCardAction sees durable facts.
+ */
+export async function persistStartAnalysisStash(args: {
+  openId: string
+  chatId: string
+  messageId: string
+  value: Record<string, unknown>
+  chatType?: string
+}): Promise<{ hasAlerts: boolean; chatId: string }> {
+  const chatTypeFromValue = String(args.value.chatType || '').trim()
+  const chatType =
+    args.chatType ||
+    (chatTypeFromValue === 'group' || chatTypeFromValue === 'p2p'
+      ? chatTypeFromValue
+      : 'p2p')
+  let chatId =
+    String(args.chatId || '').trim() ||
+    String(args.value.chatId || args.value.openChatId || '').trim()
+  let sessionUser = sessionOpenIdFor(chatType, args.openId)
+  let session = await getSessionDurable(chatId, sessionUser)
+  const sessionHasWork = (s: InvestigationState) =>
+    s.mode !== 'idle' || s.facts.some((f) => !f.startsWith('[chat-history]'))
+  if (!sessionHasWork(session) && args.openId.startsWith('ou_') && chatId) {
+    const altUser = sessionUser === '__group__' ? args.openId : '__group__'
+    const alt = await getSessionDurable(chatId, altUser)
+    if (sessionHasWork(alt)) {
+      sessionUser = altUser
+      session = alt
+    }
+  }
+  const langFromValue = String(args.value.lang || '').trim()
+  const lang: Lang =
+    langFromValue === 'zh-Hans' || langFromValue === 'zh-Hant' || langFromValue === 'en'
+      ? (langFromValue as Lang)
+      : session.preferredLang || 'zh-Hans'
+  const stashedAlerts = parseStashedAlerts(args.value)
+  let hasAlerts = session.facts.some((f) => !f.startsWith('[chat-history]'))
+  if (!hasAlerts) {
+    const found = await findRecentGatherSession(args.openId)
+    if (found) {
+      chatId = found.chatId
+      sessionUser = found.sessionUser
+      session = found.state
+      hasAlerts = session.facts.some((f) => !f.startsWith('[chat-history]'))
+    }
+  }
+  if (!hasAlerts && stashedAlerts.length) {
+    for (const a of stashedAlerts) {
+      if (!session.facts.some((f) => f === a || f.includes(a.slice(0, 80)))) {
+        session.facts.push(a)
+      }
+    }
+    session.mode = 'gather_alerts'
+    session.preferredLang = lang
+    hasAlerts = true
+    if (!chatId) chatId = String(args.value.chatId || '').trim()
+  }
+  if (!hasAlerts) return { hasAlerts: false, chatId }
+  if (session.mode !== 'gather_alerts' && session.mode !== 'investigate') {
+    session.mode = 'gather_alerts'
+  }
+  session.preferredLang = lang
+  const saveChatId = chatId || String(args.value.chatId || '').trim() || `p2p_${args.openId}`
+  await saveSessionDurable(saveChatId, sessionUser, session)
+  return { hasAlerts: true, chatId: saveChatId }
+}
+
 export async function handleCardAction(args: {
   openId: string
   chatId: string
@@ -2387,49 +2545,22 @@ async function handleCardActionCore(args: {
   }
 
   if (action === 'start_analysis') {
-    const stashedAlerts = (() => {
-      const raw = args.value.alerts
-      if (Array.isArray(raw)) {
-        return raw.map((a) => String(a || '').trim()).filter(Boolean)
-      }
-      if (typeof raw === 'string' && raw.trim()) {
-        try {
-          const parsed = JSON.parse(raw) as unknown
-          if (Array.isArray(parsed)) {
-            return parsed.map((a) => String(a || '').trim()).filter(Boolean)
-          }
-        } catch {
-          /* ignore */
-        }
-        return [raw.trim()]
-      }
-      return [] as string[]
-    })()
-    let hasAlerts = session.facts.some((f) => !f.startsWith('[chat-history]'))
-    if (!hasAlerts) {
-      // 1) Recover durable gather session (wrong chat key / oc_→group miss).
-      const found = await findRecentGatherSession(args.openId)
-      if (found) {
-        chatId = found.chatId
-        sessionUser = found.sessionUser
-        session = found.state
-        hasAlerts = session.facts.some((f) => !f.startsWith('[chat-history]'))
-        if (!langFromValue) lang = session.preferredLang || lang
-      }
-    }
-    if (!hasAlerts && stashedAlerts.length) {
-      // 2) Rehydrate from button-stashed alerts (survives cross-instance session miss).
-      for (const a of stashedAlerts) {
-        if (!session.facts.some((f) => f === a || f.includes(a.slice(0, 80)))) {
-          session.facts.push(a)
-        }
-      }
-      session.mode = 'gather_alerts'
-      session.preferredLang = lang
-      hasAlerts = true
-      if (!chatId) chatId = String(args.value.chatId || args.chatId || '').trim()
-    }
-    if (!hasAlerts) {
+    const hydrated = await hydrateStartAnalysisSession({
+      openId: args.openId,
+      chatId,
+      messageId: args.messageId,
+      value: args.value,
+      chatType,
+      session,
+      sessionUser,
+      lang,
+      langFromValue: Boolean(langFromValue),
+    })
+    chatId = hydrated.chatId
+    sessionUser = hydrated.sessionUser
+    session = hydrated.session
+    lang = hydrated.lang
+    if (!hydrated.hasAlerts) {
       const title =
         lang === 'zh-Hans' ? '还没有告警' : lang === 'zh-Hant' ? '還沒有告警' : 'No alerts yet'
       const body =
@@ -2440,11 +2571,6 @@ async function handleCardActionCore(args: {
             : 'Paste an alert first, then tap **Start analysis**.'
       return { card: simpleCard(title, body, 'orange') }
     }
-    // If mode drifted (idle) but facts exist, still allow start.
-    if (session.mode !== 'gather_alerts' && session.mode !== 'investigate') {
-      session.mode = 'gather_alerts'
-    }
-    session.preferredLang = lang
     const fakeMsg: IncomingMessage = {
       messageId: args.messageId,
       chatId: chatId || args.chatId || `p2p_${args.openId}`,
@@ -2457,18 +2583,6 @@ async function handleCardActionCore(args: {
     }
     // Keep group shared session key when recovered as __group__.
     const saveUser = sessionUser
-    pushInteraction(session, {
-      role: 'user',
-      kind: 'command',
-      text:
-        lang === 'zh-Hans'
-          ? '开始分析'
-          : lang === 'zh-Hant'
-            ? '開始分析'
-            : 'Start analysis',
-      messageId: args.messageId,
-    })
-    await saveSessionDurable(fakeMsg.chatId, saveUser, session)
     return runInvestigation({
       msg: { ...fakeMsg, openId: saveUser },
       lang,

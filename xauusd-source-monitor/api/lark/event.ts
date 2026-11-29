@@ -17,7 +17,11 @@
  */
 import type { VercelRequest, VercelResponse } from '@vercel/node'
 import { waitUntil } from '@vercel/functions'
-import { handleCardAction, handleMessage } from './_lib/agent.js'
+import {
+  handleCardAction,
+  handleMessage,
+  persistStartAnalysisStash,
+} from './_lib/agent.js'
 import {
   fetchUserDisplayName,
   isEncryptedEnvelope,
@@ -113,7 +117,8 @@ async function handleCardActionRequest(
     value = {}
   }
   // Prefer context chat id; fall back to button-stashed chatId (gather → 开始分析).
-  const chatId =
+  // Mutable: start_analysis stash may recover the real chatId before waitUntil.
+  let chatId =
     context.open_chat_id ||
     String(
       args.event.open_chat_id ||
@@ -249,20 +254,13 @@ async function handleCardActionRequest(
   ).trim()
   const toastLang = String(value.lang || 'zh-Hans')
 
-  // 「开始分析」: sync-handle so button-stashed alerts are used before toast returns.
-  // waitUntil-only previously raced durable session across serverless instances.
+  // 「开始分析」: Feishu error 200341 if card callback >3s. runInvestigation +
+  // sending overview/step cards often exceeds that — toast-ack first (same as
+  // K-line TF), after a fast durable stash of button alerts so waitUntil does
+  // not race an empty session on another isolate.
   if (actionName === 'start_analysis') {
     try {
-      if (key && !claimOnce(key)) {
-        logInbound({
-          at: new Date().toISOString(),
-          kind: 'card_action',
-          eventType: args.eventType,
-          messageId,
-          result: 'start_analysis:retry_after_claim',
-        })
-      }
-      const reply = await handleCardAction({
+      const stashed = await persistStartAnalysisStash({
         openId,
         chatId,
         messageId,
@@ -272,41 +270,7 @@ async function handleCardActionRequest(
             ? String(value.chatType)
             : 'p2p',
       })
-      const { updateCardByCallbackToken, sendCardToChat, sendCardToOpenId } =
-        await import('./_lib/client.js')
-      const { simpleCard } = await import('./_lib/cards.js')
-      let via = 'none'
-      const cards = [
-        ...(reply?.card ? [reply.card] : []),
-        ...((reply?.followUpCards || []) as Record<string, unknown>[]),
-      ]
-      for (const c of cards) {
-        if (chatId) await sendCardToChat(chatId, c)
-        else if (openId.startsWith('ou_')) await sendCardToOpenId(openId, c)
-      }
-      if (cards.length) via = chatId ? 'new_messages' : 'open_id'
-      if (callbackToken) {
-        waitUntil(
-          (async () => {
-            try {
-              await new Promise((r) => setTimeout(r, 150))
-              await updateCardByCallbackToken(
-                callbackToken,
-                simpleCard(
-                  'VE Risk Copilot',
-                  toastLang.startsWith('zh')
-                    ? '✅ 已开始分析 — 下方为 **排查总览** → **第 1 步**'
-                    : '✅ Analysis started — overview then step 1 below',
-                  'green',
-                ),
-                { openIds: openId.startsWith('ou_') ? [openId] : [] },
-              )
-            } catch {
-              /* non-fatal */
-            }
-          })(),
-        )
-      }
+      if (stashed.chatId && !chatId) chatId = stashed.chatId
       logInbound({
         at: new Date().toISOString(),
         kind: 'card_action',
@@ -314,24 +278,22 @@ async function handleCardActionRequest(
         openId,
         chatId,
         messageId,
-        result: `ok:start_analysis:${via}:alerts=${Array.isArray(value.alerts) ? value.alerts.length : 0}`,
-      })
-      return res.status(200).json({
-        toast: investigationActionToast('start_analysis', toastLang),
-        ...(reply?.card ? { card: reply.card } : {}),
+        result: `start_analysis:stash:hasAlerts=${stashed.hasAlerts}:alerts=${Array.isArray(value.alerts) ? value.alerts.length : 0}`,
       })
     } catch (e) {
       logInbound({
         at: new Date().toISOString(),
         kind: 'card_action',
         eventType: args.eventType,
-        error: e instanceof Error ? e.message : 'start_analysis error',
-        result: 'error',
+        error: e instanceof Error ? e.message : 'start_analysis stash error',
+        result: 'error:start_analysis_stash',
       })
       return res.status(200).json({
         toast: {
           type: 'error',
-          content: toastLang.startsWith('zh') ? '开始分析失败，请再试一次' : 'Start analysis failed — tap again',
+          content: toastLang.startsWith('zh')
+            ? '开始分析失败，请再试一次'
+            : 'Start analysis failed — tap again',
           i18n: {
             zh_cn: '开始分析失败，请再试一次',
             zh_hk: '開始分析失敗，請再試一次',
@@ -341,6 +303,7 @@ async function handleCardActionRequest(
         },
       })
     }
+    // Fall through to toast + waitUntil multi-card dispatch below.
   }
 
   // 「结束排查」must show 生成报告 / 不生成报告 buttons — toast alone is not enough.
