@@ -153,6 +153,17 @@ const authKeys = Object.keys(AUTH.en).sort();
 assert.ok(authKeys.includes("profileNav"));
 assert.ok(authKeys.includes("profileReset"));
 assert.ok(authKeys.includes("profileSignOut"));
+assert.ok(authKeys.includes("profileSignOutConfirm"));
+assert.ok(authKeys.includes("profileSignOutConfirmYes"));
+assert.ok(authKeys.includes("profileSignOutConfirmNo"));
+assert.match(
+  readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../src/Profile.jsx"), "utf8"),
+  /confirmSignOut/,
+);
+assert.match(
+  readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../src/Profile.jsx"), "utf8"),
+  /requestSignOut/,
+);
 for (const locale of LANGUAGE_IDS) {
   assert.deepEqual(Object.keys(AUTH[locale]).sort(), authKeys, `${locale} auth copy keys`);
   assert.match(t(locale, "profileTitle"), /./);
