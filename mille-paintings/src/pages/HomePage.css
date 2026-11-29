@@ -92,6 +92,41 @@
   margin-top: 1.6rem;
 }
 
+.hero-today-cta {
+  min-width: 3.4rem;
+  padding-inline: 1.1rem;
+}
+
+.hero-today-arrow {
+  display: block;
+  width: 0.85rem;
+  height: 0.85rem;
+  border-right: 2.5px solid currentColor;
+  border-bottom: 2.5px solid currentColor;
+  transform: rotate(-45deg) translate(-0.12rem, 0);
+  animation: hero-arrow-nudge 1.4s ease-in-out infinite;
+}
+
+@keyframes hero-arrow-nudge {
+  0%,
+  100% {
+    transform: rotate(-45deg) translate(-0.22rem, 0);
+    opacity: 0.72;
+  }
+  50% {
+    transform: rotate(-45deg) translate(0.14rem, 0);
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-today-arrow {
+    animation: none;
+    opacity: 1;
+    transform: rotate(-45deg);
+  }
+}
+
 .hero-stats {
   margin: 1rem 0 0;
 }
