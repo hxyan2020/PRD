@@ -452,8 +452,8 @@ export function investigationPathOverviewCard(args: {
 
 /**
  * Shared step actions.
- * Row 1: 补充信息 / 跳过 / 升级 / 结束排查
- * Row 2: 已完成此步
+ * Primary: 补充信息 / 升级 · 已完成此步
+ * Divider, then exit-ish: 跳过 / 结束排查
  * 「结束排查」opens a follow-up asking whether to generate a report.
  */
 /** Stash chat routing on investigation buttons (survives empty open_chat_id / Yan-only). */
@@ -484,7 +484,7 @@ function stepGuideActionElements(args: {
   void args.escalateRoles
   const route = invButtonRoute(args)
   // Two buttons per action row — Lark mobile truncates 4+ in one row.
-  const row1: Record<string, unknown>[] = [
+  const primaryRow: Record<string, unknown>[] = [
     {
       tag: 'button',
       text: {
@@ -501,19 +501,6 @@ function stepGuideActionElements(args: {
     },
     {
       tag: 'button',
-      text: { tag: 'plain_text', content: hans ? '跳过' : zh ? '跳過' : 'Skip' },
-      type: 'default',
-      value: {
-        action: 'guide_step_skip',
-        stepId: args.step.id,
-        incidentId: args.incidentId || '',
-        ...route,
-      },
-    },
-  ]
-  const row2: Record<string, unknown>[] = [
-    {
-      tag: 'button',
       text: { tag: 'plain_text', content: hans ? '升级' : zh ? '升級' : 'Escalate' },
       type: 'default',
       value: {
@@ -521,6 +508,36 @@ function stepGuideActionElements(args: {
         stepId: args.step.id,
         incidentId: args.incidentId || '',
         roles: rolesLabel,
+        ...route,
+      },
+    },
+  ]
+  const doneRow: Record<string, unknown>[] = [
+    {
+      tag: 'button',
+      text: {
+        tag: 'plain_text',
+        content: hans ? '已完成此步' : zh ? '已完成此步' : 'Done this step',
+      },
+      type: 'danger',
+      value: {
+        action: 'guide_step_done',
+        stepId: args.step.id,
+        incidentId: args.incidentId || '',
+        ...route,
+      },
+    },
+  ]
+  // Skip + End case sit below a divider — opt-out / exit, not the main path.
+  const exitRow: Record<string, unknown>[] = [
+    {
+      tag: 'button',
+      text: { tag: 'plain_text', content: hans ? '跳过' : zh ? '跳過' : 'Skip' },
+      type: 'default',
+      value: {
+        action: 'guide_step_skip',
+        stepId: args.step.id,
+        incidentId: args.incidentId || '',
         ...route,
       },
     },
@@ -539,26 +556,11 @@ function stepGuideActionElements(args: {
       },
     },
   ]
-  const row3: Record<string, unknown>[] = [
-    {
-      tag: 'button',
-      text: {
-        tag: 'plain_text',
-        content: hans ? '已完成此步' : zh ? '已完成此步' : 'Done this step',
-      },
-      type: 'danger',
-      value: {
-        action: 'guide_step_done',
-        stepId: args.step.id,
-        incidentId: args.incidentId || '',
-        ...route,
-      },
-    },
-  ]
   return [
-    { tag: 'action', actions: row1 },
-    { tag: 'action', actions: row2 },
-    { tag: 'action', actions: row3 },
+    { tag: 'action', actions: primaryRow },
+    { tag: 'action', actions: doneRow },
+    { tag: 'hr' },
+    { tag: 'action', actions: exitRow },
   ]
 }
 
@@ -813,7 +815,7 @@ export function investigationSupplementAckCard(args: {
         '',
         `📍 **当前仍在第 ${args.stepIndex + 1}/${args.totalSteps} 步** — ${args.step.label}`,
         '',
-        '⌨️ **继续操作：** 补充信息／跳过／升级／结束排查 · 已完成此步',
+        '⌨️ **继续操作：** 补充信息／升级 · 已完成此步 ｜ 跳过／结束排查',
       ].join('\n')
     : zh
       ? [
@@ -825,7 +827,7 @@ export function investigationSupplementAckCard(args: {
           '',
           `📍 **當前仍在第 ${args.stepIndex + 1}/${args.totalSteps} 步** — ${args.step.label}`,
           '',
-          '⌨️ **繼續操作：** 補充資訊／跳過／升級／結束排查 · 已完成此步',
+          '⌨️ **繼續操作：** 補充資訊／升級 · 已完成此步 ｜ 跳過／結束排查',
         ].join('\n')
       : [
           `📥 **You submitted:**`,
@@ -836,7 +838,7 @@ export function investigationSupplementAckCard(args: {
           '',
           `📍 **Still on step ${args.stepIndex + 1}/${args.totalSteps}** — ${args.step.label}`,
           '',
-          '⌨️ **Continue:** Add info / Skip / Escalate / End case · Done this step',
+          '⌨️ **Continue:** Add info / Escalate · Done this step | Skip / End case',
         ].join('\n')
   void args.decisionBranches
   return {
