@@ -251,7 +251,7 @@ export default function Profile({ onSignedIn, onSignedOut }) {
                       aria-label={t("profileEditName")}
                       title={t("profileEditName")}
                     >
-                      <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true">
                         <path
                           fill="currentColor"
                           d="M3.5 17.3 4.2 14.4 14.9 3.7a2.1 2.1 0 0 1 3 0l2.4 2.4a2.1 2.1 0 0 1 0 3L9.6 19.8l-2.9.7a1.4 1.4 0 0 1-1.7-1.7l.5-2.5zm12.1-11.4L6.9 14.6l-.3 1.5 1.5-.3 8.7-8.7-1.2-1.2z"
