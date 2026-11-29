@@ -6,7 +6,7 @@ import {
   useState,
   type ReactNode,
 } from 'react'
-import { LANG_LABEL, messages, type AppLang } from './messages'
+import { DEFAULT_APP_LANG, LANG_LABEL, messages, type AppLang } from './messages'
 
 const STORAGE_KEY = 'xauusd-monitor-lang'
 
@@ -22,11 +22,11 @@ const Ctx = createContext<LocaleCtx | null>(null)
 function readLang(): AppLang {
   try {
     const v = localStorage.getItem(STORAGE_KEY)
-    if (v === 'en' || v === 'zh-Hant') return v
+    if (v === 'en' || v === 'zh-Hant' || v === 'zh-Hans') return v
   } catch {
     /* ignore */
   }
-  return 'en'
+  return DEFAULT_APP_LANG
 }
 
 export function LocaleProvider({ children }: { children: ReactNode }) {
@@ -42,14 +42,19 @@ export function LocaleProvider({ children }: { children: ReactNode }) {
   }
 
   useEffect(() => {
-    document.documentElement.lang = lang === 'zh-Hant' ? 'zh-Hant' : 'en'
+    document.documentElement.lang = lang
   }, [lang])
 
   const value = useMemo<LocaleCtx>(
     () => ({
       lang,
       setLang,
-      t: (key) => messages[lang][key] ?? messages.en[key] ?? key,
+      // Missing keys fall back to Simplified Chinese, then English.
+      t: (key) =>
+        messages[lang][key] ??
+        messages[DEFAULT_APP_LANG][key] ??
+        messages.en[key] ??
+        key,
       langLabel: LANG_LABEL,
     }),
     [lang],
