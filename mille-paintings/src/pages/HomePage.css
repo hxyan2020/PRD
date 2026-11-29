@@ -93,8 +93,15 @@
 }
 
 .hero-today-cta {
+  width: 3.4rem;
+  height: 3.4rem;
   min-width: 3.4rem;
-  padding-inline: 1.1rem;
+  min-height: 3.4rem;
+  padding: 0;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .hero-today-arrow {
@@ -398,6 +405,16 @@
     font-size: 0.95rem;
   }
 
+  .hero-actions .hero-today-cta {
+    width: 3.4rem;
+    height: 3.4rem;
+    min-width: 3.4rem;
+    min-height: 3.4rem;
+    padding: 0;
+    align-self: flex-start;
+    border-radius: 50%;
+  }
+
   /* Header already shows viewed/collected on mobile. */
   .hero-stats {
     display: none;
@@ -429,5 +446,13 @@
   .hero-actions .btn {
     min-height: 40px;
     padding: 0.55rem 0.9rem;
+  }
+
+  .hero-actions .hero-today-cta {
+    width: 3.2rem;
+    height: 3.2rem;
+    min-width: 3.2rem;
+    min-height: 3.2rem;
+    padding: 0;
   }
 }
