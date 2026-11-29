@@ -7,7 +7,7 @@ import { PORTRAITS } from "./portrait-messages.js";
 const en = {
   language: "UI language",
   languageNote: "This changes menus and buttons only — song titles stay as they are.",
-  docTitle: "Canon — 1000 Music that shaped how humans listen",
+  docTitle: "Canon — 1000 songs that shaped how humans listen",
   archiveEyebrow: "A listening archive",
   opening: "Opening the archive…",
   loadError: "Canon could not open the archive. {error}",
