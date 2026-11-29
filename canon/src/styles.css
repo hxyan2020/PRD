@@ -2440,6 +2440,39 @@ body.portrait-lightbox-open {
   }
 }
 
+.selection-ai-icon {
+  position: fixed;
+  z-index: 45;
+  width: 40px;
+  height: 40px;
+  border: 1px solid rgba(201, 164, 90, 0.55);
+  border-radius: 50%;
+  background: var(--brass);
+  color: var(--ink);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.32);
+  animation: selection-ai-pop 180ms ease-out;
+}
+
+.selection-ai-icon:hover,
+.selection-ai-icon:focus-visible {
+  filter: brightness(1.06);
+}
+
+@keyframes selection-ai-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.86);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
 .music-chat {
   position: fixed;
   z-index: 40;
@@ -2460,8 +2493,22 @@ body.portrait-lightbox-open {
 .music-chat-panel,
 .music-chat-form,
 .music-chat-suggestions button,
-.music-chat-close {
+.music-chat-close,
+.selection-ai-icon {
   pointer-events: auto;
+}
+
+.music-chat-followups {
+  display: grid;
+  gap: 8px;
+}
+
+.music-chat-followups-label {
+  margin: 0;
+  color: rgba(201, 164, 90, 0.9);
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
 }
 
 .music-chat-fab {

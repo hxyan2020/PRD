@@ -13,6 +13,8 @@ export const CHAT = {
     chatSuggestArtist: "Who is Coldplay?",
     chatSuggestGenre: "What is synth-pop?",
     chatSuggestTrack: "Tell me about this track",
+    chatExplainSelection: "Explain selection with AI",
+    chatFollowUps: "Follow up",
   },
   zh: {
     chatOpen: "打开音乐聊天",
@@ -28,6 +30,8 @@ export const CHAT = {
     chatSuggestArtist: "Coldplay 是谁？",
     chatSuggestGenre: "什么是 synth-pop？",
     chatSuggestTrack: "介绍一下这首歌",
+    chatExplainSelection: "用 AI 解释选中文字",
+    chatFollowUps: "继续问",
   },
   hi: {
     chatOpen: "संगीत चैट खोलें",
@@ -43,6 +47,8 @@ export const CHAT = {
     chatSuggestArtist: "Coldplay कौन है?",
     chatSuggestGenre: "synth-pop क्या है?",
     chatSuggestTrack: "इस गाने के बारे में बताएँ",
+    chatExplainSelection: "चयन को AI से समझाएँ",
+    chatFollowUps: "आगे पूछें",
   },
   es: {
     chatOpen: "Abrir chat de música",
@@ -58,6 +64,8 @@ export const CHAT = {
     chatSuggestArtist: "¿Quién es Coldplay?",
     chatSuggestGenre: "¿Qué es el synth-pop?",
     chatSuggestTrack: "Cuéntame sobre esta pista",
+    chatExplainSelection: "Explicar selección con IA",
+    chatFollowUps: "Seguir preguntando",
   },
   fr: {
     chatOpen: "Ouvrir le chat musical",
@@ -73,6 +81,8 @@ export const CHAT = {
     chatSuggestArtist: "Qui est Coldplay ?",
     chatSuggestGenre: "Qu’est-ce que le synth-pop ?",
     chatSuggestTrack: "Parle-moi de ce titre",
+    chatExplainSelection: "Expliquer la sélection avec l’IA",
+    chatFollowUps: "Poursuivre",
   },
   ar: {
     chatOpen: "فتح دردشة الموسيقى",
@@ -88,6 +98,8 @@ export const CHAT = {
     chatSuggestArtist: "من هم Coldplay؟",
     chatSuggestGenre: "ما هو synth-pop؟",
     chatSuggestTrack: "أخبرني عن هذا المقطع",
+    chatExplainSelection: "اشرح التحديد بالذكاء الاصطناعي",
+    chatFollowUps: "أسئلة لاحقة",
   },
   bn: {
     chatOpen: "সঙ্গীত চ্যাট খুলুন",
@@ -103,6 +115,8 @@ export const CHAT = {
     chatSuggestArtist: "Coldplay কারা?",
     chatSuggestGenre: "synth-pop কী?",
     chatSuggestTrack: "এই গানটি সম্পর্কে বলুন",
+    chatExplainSelection: "নির্বাচন AI দিয়ে ব্যাখ্যা করুন",
+    chatFollowUps: "আরও জিজ্ঞাসা",
   },
   pt: {
     chatOpen: "Abrir chat de música",
@@ -118,5 +132,7 @@ export const CHAT = {
     chatSuggestArtist: "Quem é o Coldplay?",
     chatSuggestGenre: "O que é synth-pop?",
     chatSuggestTrack: "Fale sobre esta faixa",
+    chatExplainSelection: "Explicar seleção com IA",
+    chatFollowUps: "Perguntas seguintes",
   },
 };

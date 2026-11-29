@@ -84,4 +84,50 @@ const client = await sendMusicChat({
 assert.equal(client.ok, true);
 assert.match(client.reply, /Hello/);
 
+const explainHandler = createMusicChatHandler({
+  chat: async ({ mode, selectedText }) => {
+    assert.equal(mode, "explain");
+    assert.match(selectedText, /Yellow/);
+    return {
+      reply: "Yellow is a landmark Coldplay single from Parachutes.",
+      followUps: ["What album is Yellow on?", "Who else sounds like Coldplay?"],
+    };
+  },
+});
+const explainRes = mockRes();
+await explainHandler(
+  {
+    method: "POST",
+    body: { mode: "explain", selectedText: "Yellow", message: "Yellow", locale: "en" },
+  },
+  explainRes
+);
+assert.equal(explainRes.statusCode, 200);
+const explainPayload = JSON.parse(explainRes.body);
+assert.equal(explainPayload.ok, true);
+assert.match(explainPayload.reply, /Coldplay/);
+assert.equal(explainPayload.followUps.length, 2);
+
+const explainClient = await sendMusicChat({
+  message: "Explain Yellow",
+  mode: "explain",
+  selectedText: "Yellow",
+  fetchFn: async (_url, options) => {
+    const body = JSON.parse(options.body);
+    assert.equal(body.mode, "explain");
+    assert.equal(body.selectedText, "Yellow");
+    return {
+      ok: true,
+      json: async () => ({
+        ok: true,
+        reply: "A bright, yearning rock anthem.",
+        followUps: ["What year was it released?"],
+        source: "openai",
+      }),
+    };
+  },
+});
+assert.equal(explainClient.ok, true);
+assert.deepEqual(explainClient.followUps, ["What year was it released?"]);
+
 console.log("music chat tests ok");

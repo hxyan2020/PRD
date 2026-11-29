@@ -24,9 +24,17 @@ export function chatContextFromTrack(track) {
   };
 }
 
-export async function sendMusicChat({ message, history = [], context = null, locale = "en", fetchFn = fetch } = {}) {
+export async function sendMusicChat({
+  message,
+  history = [],
+  context = null,
+  locale = "en",
+  mode = "chat",
+  selectedText = "",
+  fetchFn = fetch,
+} = {}) {
   const text = String(message || "").trim().slice(0, MUSIC_CHAT_MAX_MESSAGE);
-  if (!text) return { ok: false, error: "empty", reply: "" };
+  if (!text) return { ok: false, error: "empty", reply: "", followUps: [] };
   const response = await fetchFn(MUSIC_CHAT_PATH, {
     method: "POST",
     headers: { "Content-Type": "application/json", Accept: "application/json" },
@@ -35,11 +43,26 @@ export async function sendMusicChat({ message, history = [], context = null, loc
       history: trimChatHistory(history),
       context,
       locale,
+      mode: mode === "explain" ? "explain" : "chat",
+      selectedText: String(selectedText || "").trim().slice(0, MUSIC_CHAT_MAX_MESSAGE),
     }),
   });
   const payload = await response.json().catch(() => ({}));
   if (!response.ok || !payload?.ok) {
-    return { ok: false, error: payload?.error || "unavailable", reply: String(payload?.reply || "") };
+    return {
+      ok: false,
+      error: payload?.error || "unavailable",
+      reply: String(payload?.reply || ""),
+      followUps: [],
+    };
   }
-  return { ok: true, error: "", reply: String(payload.reply || "").trim(), source: payload.source || "" };
+  return {
+    ok: true,
+    error: "",
+    reply: String(payload.reply || "").trim(),
+    followUps: Array.isArray(payload.followUps)
+      ? payload.followUps.map((item) => String(item || "").trim()).filter(Boolean).slice(0, 4)
+      : [],
+    source: payload.source || "",
+  };
 }

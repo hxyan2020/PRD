@@ -25,7 +25,7 @@ function openaiKey() {
   return String(process.env.OPENAI_API_KEY || process.env.OPENAI_AI_KEY || "").trim();
 }
 
-function systemPrompt(context, locale) {
+function systemPrompt(context, locale, mode = "chat") {
   const lang = String(locale || "en").slice(0, 8);
   const bits = [];
   if (context?.name) bits.push(`Current recording: ${context.name}`);
@@ -34,6 +34,16 @@ function systemPrompt(context, locale) {
   if (context?.composer && context.composer !== "—") bits.push(`Composer: ${context.composer}`);
   if (context?.genre) bits.push(`Genre: ${context.genre}`);
   if (context?.year) bits.push(`Year: ${context.year}`);
+  if (mode === "explain") {
+    return [
+      "You are Canon’s music companion inside a listening archive of one thousand recordings.",
+      "The user highlighted text on the page. Explain that selection in a music-listening context.",
+      "Return ONLY compact JSON with keys explanation (string) and followUps (array of 2 or 3 short question strings).",
+      "Do not invent private facts or fake chart numbers.",
+      `Write explanation and followUps in the user’s interface language when possible (locale code: ${lang}).`,
+      bits.length ? `Listening context: ${bits.join("; ")}.` : "No specific track is open right now.",
+    ].join(" ");
+  }
   return [
     "You are Canon’s music companion inside a listening archive of one thousand recordings.",
     "Answer only about music: songs, albums, artists, bands, composers, genres, eras, instruments, production, and listening culture.",
@@ -91,6 +101,15 @@ function searchSeeds(message, context) {
   return [...new Set(seeds.filter(Boolean))];
 }
 
+function defaultFollowUps(selected, context) {
+  const label = String(selected || context?.name || "this music").trim().slice(0, 48);
+  return [
+    `How does ${label} relate to its genre?`,
+    `Which artists are close to ${label}?`,
+    `What should I listen to next after ${label}?`,
+  ];
+}
+
 async function groundedReply(message, context) {
   const seeds = searchSeeds(message, context);
 
@@ -118,13 +137,45 @@ async function groundedReply(message, context) {
   return "I can talk about songs, bands, genres, eras, and the recordings in Canon. Try asking about an artist, a style like synth-pop, or the track you’re hearing.";
 }
 
-async function openaiReply({ message, history, context, locale }) {
+async function groundedExplain(selectedText, context) {
+  const note = await groundedReply(selectedText, context);
+  return {
+    reply: note,
+    followUps: defaultFollowUps(selectedText, context),
+  };
+}
+
+function parseModelExplain(raw) {
+  const text = String(raw || "").trim();
+  if (!text) return null;
+  try {
+    const start = text.indexOf("{");
+    const end = text.lastIndexOf("}");
+    if (start >= 0 && end > start) {
+      const parsed = JSON.parse(text.slice(start, end + 1));
+      const explanation = String(parsed.explanation || parsed.reply || "").trim();
+      const followUps = Array.isArray(parsed.followUps)
+        ? parsed.followUps.map((item) => String(item || "").trim()).filter(Boolean).slice(0, 4)
+        : [];
+      if (explanation) return { reply: explanation, followUps };
+    }
+  } catch {
+    // fall through to plain text
+  }
+  return { reply: text, followUps: [] };
+}
+
+async function openaiReply({ message, history, context, locale, mode = "chat", selectedText = "" }) {
   const key = openaiKey();
   if (!key) return null;
+  const userContent =
+    mode === "explain"
+      ? `Selected text:\n"""${selectedText || message}"""\n\nExplain it for a music listener and propose follow-up questions.`
+      : message;
   const messages = [
-    { role: "system", content: systemPrompt(context, locale) },
+    { role: "system", content: systemPrompt(context, locale, mode) },
     ...trimChatHistory(history).map((item) => ({ role: item.role, content: item.content })),
-    { role: "user", content: message },
+    { role: "user", content: userContent },
   ];
   const response = await fetch("https://api.openai.com/v1/chat/completions", {
     method: "POST",
@@ -135,14 +186,17 @@ async function openaiReply({ message, history, context, locale }) {
     body: JSON.stringify({
       model: process.env.OPENAI_MUSIC_MODEL || "gpt-4o-mini",
       temperature: 0.6,
-      max_tokens: 320,
+      max_tokens: mode === "explain" ? 420 : 320,
       messages,
+      ...(mode === "explain" ? { response_format: { type: "json_object" } } : {}),
     }),
   });
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) return null;
   const reply = String(payload?.choices?.[0]?.message?.content || "").trim();
-  return reply || null;
+  if (!reply) return null;
+  if (mode === "explain") return parseModelExplain(reply);
+  return { reply, followUps: [] };
 }
 
 export function createMusicChatHandler({ chat } = {}) {
@@ -150,17 +204,23 @@ export function createMusicChatHandler({ chat } = {}) {
 
   return async function handler(req, res) {
     if (req.method !== "POST") {
-      json(res, 405, { ok: false, error: "unavailable", reply: "" });
+      json(res, 405, { ok: false, error: "unavailable", reply: "", followUps: [] });
       return;
     }
     const body = parseBody(req);
     if (!body) {
-      json(res, 400, { ok: false, error: "unavailable", reply: "" });
+      json(res, 400, { ok: false, error: "unavailable", reply: "", followUps: [] });
       return;
     }
-    const message = String(body.message || "").trim().slice(0, MUSIC_CHAT_MAX_MESSAGE);
+    const mode = body.mode === "explain" ? "explain" : "chat";
+    const selectedText = String(body.selectedText || body.message || "")
+      .trim()
+      .slice(0, MUSIC_CHAT_MAX_MESSAGE);
+    const message = String(body.message || selectedText || "")
+      .trim()
+      .slice(0, MUSIC_CHAT_MAX_MESSAGE);
     if (!message) {
-      json(res, 400, { ok: false, error: "empty", reply: "" });
+      json(res, 400, { ok: false, error: "empty", reply: "", followUps: [] });
       return;
     }
     const history = trimChatHistory(body.history).slice(0, MUSIC_CHAT_MAX_HISTORY);
@@ -168,19 +228,44 @@ export function createMusicChatHandler({ chat } = {}) {
     const locale = String(body.locale || "en");
 
     try {
-      const fromModel = await replyWithModel({ message, history, context, locale });
-      if (fromModel) {
-        json(res, 200, { ok: true, source: openaiKey() ? "openai" : "model", reply: fromModel });
+      let fromModel = await replyWithModel({
+        message,
+        history,
+        context,
+        locale,
+        mode,
+        selectedText: selectedText || message,
+      });
+      if (typeof fromModel === "string") {
+        fromModel = { reply: fromModel.trim(), followUps: [] };
+      }
+      if (fromModel?.reply) {
+        json(res, 200, {
+          ok: true,
+          source: openaiKey() ? "openai" : "model",
+          reply: fromModel.reply,
+          followUps: Array.isArray(fromModel.followUps) ? fromModel.followUps.slice(0, 4) : [],
+        });
+        return;
+      }
+      if (mode === "explain") {
+        const grounded = await groundedExplain(selectedText || message, context);
+        json(res, 200, { ok: true, source: "encyclopedia", ...grounded });
         return;
       }
       const grounded = await groundedReply(message, context);
-      json(res, 200, { ok: true, source: "encyclopedia", reply: grounded });
+      json(res, 200, { ok: true, source: "encyclopedia", reply: grounded, followUps: [] });
     } catch {
       try {
+        if (mode === "explain") {
+          const grounded = await groundedExplain(selectedText || message, context);
+          json(res, 200, { ok: true, source: "encyclopedia", ...grounded });
+          return;
+        }
         const grounded = await groundedReply(message, context);
-        json(res, 200, { ok: true, source: "encyclopedia", reply: grounded });
+        json(res, 200, { ok: true, source: "encyclopedia", reply: grounded, followUps: [] });
       } catch {
-        json(res, 503, { ok: false, error: "unavailable", reply: "" });
+        json(res, 503, { ok: false, error: "unavailable", reply: "", followUps: [] });
       }
     }
   };
