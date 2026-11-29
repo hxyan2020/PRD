@@ -48,3 +48,70 @@ export function flagUrl(flag: string, width = 40): string {
 export function flagSvgUrl(flag: string): string {
   return `https://flagcdn.com/${flag}.svg`;
 }
+
+/**
+ * Map ISO 639 language codes (and common variants) to a national flag
+ * used as a visual cue next to language labels.
+ */
+const LANGUAGE_FLAG: Record<string, string> = {
+  en: "gb",
+  zh: "cn",
+  "zh-cn": "cn",
+  "zh-tw": "tw",
+  "zh-hk": "hk",
+  hi: "in",
+  es: "es",
+  fr: "fr",
+  ar: "sa",
+  bn: "bd",
+  pt: "pt",
+  "pt-br": "br",
+  ru: "ru",
+  id: "id",
+  de: "de",
+  ja: "jp",
+  tr: "tr",
+  vi: "vn",
+  ko: "kr",
+  it: "it",
+  th: "th",
+  pl: "pl",
+  nl: "nl",
+  uk: "ua",
+  cs: "cz",
+  sv: "se",
+  da: "dk",
+  fi: "fi",
+  no: "no",
+  nb: "no",
+  nn: "no",
+  el: "gr",
+  he: "il",
+  fa: "ir",
+  ro: "ro",
+  hu: "hu",
+  ms: "my",
+  tl: "ph",
+  fil: "ph",
+  sw: "ke",
+  und: "",
+};
+
+export function flagForLanguageCode(code: string): string {
+  const key = (code || "").trim().toLowerCase();
+  if (!key) return "";
+  if (LANGUAGE_FLAG[key] !== undefined) return LANGUAGE_FLAG[key];
+  const base = key.split(/[-_]/)[0] || "";
+  if (LANGUAGE_FLAG[base] !== undefined) return LANGUAGE_FLAG[base];
+  // Fall back to LOCALES table, then treat the code itself as a country code
+  // when it looks like ISO 3166-1 alpha-2 (e.g. rare edge cases).
+  const fromLocales = LOCALES.find((l) => l.code === base);
+  if (fromLocales) return fromLocales.flag;
+  if (/^[a-z]{2}$/.test(base)) return base;
+  return "";
+}
+
+export function localeMetaForLanguage(code: string): LocaleMeta | undefined {
+  const key = (code || "").trim().toLowerCase().split(/[-_]/)[0] || "";
+  return LOCALES.find((l) => l.code === key);
+}

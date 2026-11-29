@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { CategoryIcon } from "@/components/CategoryIcon";
+import { LanguageCodeList } from "@/components/LanguageFlag";
 import { categoryName } from "@/lib/i18n/category-labels";
 import { useI18n } from "@/lib/i18n/context";
 import { presentEvidence } from "@/lib/i18n/present";
@@ -43,8 +44,11 @@ export function EvidenceList({
               <h3 className="max-w-3xl font-display text-[1.05rem] font-medium leading-snug text-ink transition group-hover:text-signal sm:text-2xl">
                 {presented.caption}
               </h3>
-              <span className="shrink-0 font-mono text-[11px] uppercase tracking-wider text-mist">
-                {item.sourceCount} · {item.languages.join(", ")} ·{" "}
+              <span className="inline-flex shrink-0 flex-wrap items-center gap-x-1.5 gap-y-1 font-mono text-[11px] uppercase tracking-wider text-mist">
+                <span>{item.sourceCount}</span>
+                <span aria-hidden>·</span>
+                <LanguageCodeList codes={item.languages} size="xs" />
+                <span aria-hidden>·</span>
                 <span className="text-ember">{item.ratings.overall}/5</span>
               </span>
             </div>

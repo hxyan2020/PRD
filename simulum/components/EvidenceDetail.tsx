@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { CategoryIcon } from "@/components/CategoryIcon";
+import { LanguageCode, LanguageCodeList } from "@/components/LanguageFlag";
 import { RatingsPanel } from "@/components/RatingsPanel";
 import { categoryName } from "@/lib/i18n/category-labels";
 import { useI18n } from "@/lib/i18n/context";
@@ -53,23 +54,32 @@ export function EvidenceDetail({
       </p>
 
       <dl className="mt-5 grid grid-cols-2 gap-3 sm:mt-6 sm:grid-cols-3">
-        {[
-          { label: t("detail.sources"), value: String(item.sourceCount) },
-          { label: t("detail.languages"), value: item.languages.join(", ") },
-          {
-            label: t("detail.firstSeen"),
-            value: new Date(item.firstSeenAt).toLocaleDateString(locale, {
+        <div className="mech-frame px-3 py-2.5">
+          <dt className="font-mono text-[10px] uppercase tracking-[0.16em] text-mist">
+            {t("detail.sources")}
+          </dt>
+          <dd className="mt-1 break-words font-mono text-sm text-signal">
+            {item.sourceCount}
+          </dd>
+        </div>
+        <div className="mech-frame px-3 py-2.5">
+          <dt className="font-mono text-[10px] uppercase tracking-[0.16em] text-mist">
+            {t("detail.languages")}
+          </dt>
+          <dd className="mt-1.5 text-sm text-signal">
+            <LanguageCodeList codes={item.languages} size="sm" />
+          </dd>
+        </div>
+        <div className="mech-frame px-3 py-2.5">
+          <dt className="font-mono text-[10px] uppercase tracking-[0.16em] text-mist">
+            {t("detail.firstSeen")}
+          </dt>
+          <dd className="mt-1 break-words font-mono text-sm text-signal">
+            {new Date(item.firstSeenAt).toLocaleDateString(locale, {
               timeZone: "Asia/Singapore",
-            }),
-          },
-        ].map((cell) => (
-          <div key={cell.label} className="mech-frame px-3 py-2.5">
-            <dt className="font-mono text-[10px] uppercase tracking-[0.16em] text-mist">
-              {cell.label}
-            </dt>
-            <dd className="mt-1 break-words font-mono text-sm text-signal">{cell.value}</dd>
-          </div>
-        ))}
+            })}
+          </dd>
+        </div>
       </dl>
 
       {item.images.length > 0 ? (
@@ -140,11 +150,16 @@ export function EvidenceDetail({
               >
                 {source.url}
               </a>
-              <p className="mt-1 font-mono text-[11px] uppercase tracking-wider text-mist">
-                {source.publisher || "web"} · {source.language}
-                {source.language === locale && source.title
-                  ? ` · ${source.title}`
-                  : ""}
+              <p className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1 font-mono text-[11px] uppercase tracking-wider text-mist">
+                <span>{source.publisher || "web"}</span>
+                <span aria-hidden>·</span>
+                <LanguageCode code={source.language} size="xs" />
+                {source.language === locale && source.title ? (
+                  <>
+                    <span aria-hidden>·</span>
+                    <span className="normal-case tracking-normal">{source.title}</span>
+                  </>
+                ) : null}
               </p>
             </li>
           ))}
