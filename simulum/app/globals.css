@@ -212,3 +212,46 @@ body {
   display: inline-block;
   animation: ticker 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
+
+/* Home hero logo — turns right / front / left (header mark stays static). */
+.hero-logo-stage {
+  perspective: 720px;
+  perspective-origin: 50% 40%;
+}
+
+.hero-logo-turn {
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  transform-origin: 50% 45%;
+  transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+.hero-logo-turn--front {
+  transform: rotateY(0deg) translateZ(0);
+}
+
+.hero-logo-turn--right {
+  transform: rotateY(-52deg) translateZ(6px);
+}
+
+.hero-logo-turn--left {
+  transform: rotateY(52deg) translateZ(6px);
+}
+
+.hero-logo-frame {
+  display: block;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  filter: drop-shadow(0 0 12px rgba(92, 225, 195, 0.12));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-logo-turn {
+    transition: none;
+    transform: none !important;
+  }
+}

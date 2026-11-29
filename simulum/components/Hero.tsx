@@ -1,8 +1,8 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import { EvidenceCounter } from "@/components/EvidenceCounter";
+import { HeroLogo } from "@/components/HeroLogo";
 import { useI18n } from "@/lib/i18n/context";
 
 function formatScanTime(iso: string, locale: string): string {
@@ -52,14 +52,7 @@ export function Hero({
       </p>
 
       <div className="animate-rise relative mt-5 flex items-start gap-3 sm:mt-6 sm:gap-5 [animation-delay:70ms]">
-        <Image
-          src="/logo-mark.png"
-          alt=""
-          width={96}
-          height={96}
-          className="mt-1 h-14 w-14 shrink-0 object-contain sm:mt-2 sm:h-20 sm:w-20 md:h-24 md:w-24"
-          priority
-        />
+        <HeroLogo className="mt-1 h-14 w-14 sm:mt-2 sm:h-20 sm:w-20 md:h-24 md:w-24" />
         <h1 className="max-w-[14ch] font-display text-[clamp(2.2rem,9.5vw,5rem)] font-semibold leading-[0.95] tracking-[0.01em] text-ink sm:max-w-none">
           {t("brand.name")}
         </h1>
