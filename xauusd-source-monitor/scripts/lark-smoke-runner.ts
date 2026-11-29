@@ -2399,11 +2399,10 @@ async function main() {
   })
   const tldrEn = tldrProbe[0]?.en || ''
   const tldrZh = tldrProbe[0]?.zh || ''
-  const tldrLineCount = tldrEn.split('\n').filter(Boolean).length
+  const tldrIsOneParagraph = !/\n/.test(tldrEn) && !/\n/.test(tldrZh)
   record(
-    'market.tldr_max_four_lines',
-    tldrLineCount >= 2 &&
-      tldrLineCount <= 4 &&
+    'market.tldr_one_paragraph',
+    tldrIsOneParagraph &&
       tldrEn.includes('Live:') &&
       tldrEn.includes('Trend:') &&
       tldrEn.includes('Event:') &&
@@ -2411,28 +2410,14 @@ async function main() {
       !tldrEn.includes('Watch: no ranked') &&
       !/on the\.\.\./i.test(tldrEn) &&
       !tldrEn.includes('Opportunity:'),
-    `lines=${tldrLineCount} ${tldrEn.slice(0, 260)}`,
-  )
-  const tldrBeatsOk = tldrZh
-    .split('\n')
-    .filter(Boolean)
-    .every((line) => {
-      const body = line.replace(/^(即时：|走势：|事件：|关注：)\s*/, '')
-      // Live price strip can be dense; other beats ≤3 mobile lines
-      if (line.startsWith('即时：')) return body.length <= 3 * 22 + 24
-      return body.length <= 3 * 22 + 8
-    })
-  record(
-    'market.tldr_each_beat_max_three_lines',
-    tldrBeatsOk && tldrZh.split('\n').filter(Boolean).length <= 4,
-    tldrZh.slice(0, 280),
+    tldrEn.slice(0, 260),
   )
   record(
     'market.tldr_zh_trend_event',
-    tldrZh.includes('即时：') &&
+    tldrIsOneParagraph &&
+      tldrZh.includes('即时：') &&
       tldrZh.includes('走势：') &&
-      tldrZh.includes('事件：') &&
-      tldrZh.split('\n').filter(Boolean).length <= 4,
+      tldrZh.includes('事件：'),
     tldrZh.slice(0, 220),
   )
   record(
@@ -3503,20 +3488,21 @@ async function main() {
   )
   record(
     'cron.daily_fixed_skeleton_sections',
-    DAILY_REPORT_SECTIONS.length === 7 &&
+    DAILY_REPORT_SECTIONS.length === 6 &&
+      !DAILY_REPORT_SECTIONS.includes('sources') &&
       dailyMd.includes('过去 24 小时行情报告') &&
       dailyMd.includes('24h 价格区间') &&
       dailyMd.includes('**📋 TL;DR**') &&
       dailyMd.includes('**✨ Opportunity**') &&
       dailyMd.includes('**⚠️ Risk**') &&
-      dailyMd.includes('**📚 数据来源**') &&
+      !dailyMd.includes('**📚 数据来源**') &&
       dailyMd.includes('打开网页 Market') &&
       dailyMd.includes('Binance K线') &&
       dailyMd.includes('Kitco') &&
-      // Use section headers — bare "Risk" also matches "V Exchange Risk"
+      // Sources attach under Opportunity (markdown chips), not a bottom dump.
       dailyMd.indexOf('**📋 TL;DR**') < dailyMd.indexOf('**✨ Opportunity**') &&
       dailyMd.indexOf('**✨ Opportunity**') < dailyMd.indexOf('**⚠️ Risk**') &&
-      dailyMd.indexOf('**⚠️ Risk**') < dailyMd.indexOf('**📚 数据来源**'),
+      dailyMd.indexOf('Binance K线') > dailyMd.indexOf('**✨ Opportunity**'),
     dailyMd.slice(0, 280),
   )
   {
@@ -3533,9 +3519,16 @@ async function main() {
       'CoinDesk',
     ]
     const hitN = linkHits.filter((x) => dailyMd.includes(x)).length
+    const oppIdx = dailyMd.indexOf('**✨ Opportunity**')
+    const riskIdx = dailyMd.indexOf('**⚠️ Risk**')
+    const linksUnderOppOrRisk =
+      oppIdx >= 0 &&
+      riskIdx > oppIdx &&
+      dailyMd.indexOf('Binance K线') > oppIdx &&
+      dailyMd.indexOf('Binance K线') < riskIdx
     record(
       'cron.daily_more_data_sources',
-      dailyMd.includes('**📚 数据来源**') && hitN >= 6,
+      !dailyMd.includes('**📚 数据来源**') && hitN >= 6 && linksUnderOppOrRisk,
       `hits=${hitN}/${linkHits.length} ` + linkHits.filter((x) => dailyMd.includes(x)).join(','),
     )
   }
@@ -3548,6 +3541,33 @@ async function main() {
       dailyBeats[3]!.startsWith('关注：'),
     dailyBeats.join(' | '),
   )
+  {
+    const { normalizeDailyTldrParagraph } = await import('../api/lark/_lib/market')
+    const para = normalizeDailyTldrParagraph(
+      {
+        notes: [],
+        sources: [],
+        fetchedAt: Date.now(),
+        hourly: {
+          ...(liveSnap.hourly as object),
+          tldr: [],
+          opportunity: [],
+          risk: [],
+        } as NonNullable<typeof liveSnap.hourly>,
+      },
+      'zh-Hans',
+    )
+    record(
+      'cron.daily_tldr_one_paragraph',
+      !/\n/.test(para) &&
+        !para.includes('•') &&
+        para.includes('即时：') &&
+        para.includes('走势：') &&
+        para.includes('事件：') &&
+        para.includes('关注：'),
+      para.slice(0, 220),
+    )
+  }
   const dailyCardFixed = await buildMarketCard({
     title: '每日 24h 行情早报',
     snap: liveSnap,

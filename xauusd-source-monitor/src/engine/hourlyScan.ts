@@ -1886,9 +1886,11 @@ export function buildOneLineTldr(args: {
     if (gZh) linesZh.push(`关注：${gZh}。`)
   }
 
-  // Hard cap — never more than 4 TL;DR lines; each beat ≤3 mobile lines
+  // Cap beats then join into one paragraph (no bullets / line breaks in the card).
   const clampBeat = (line: string) => {
-    const m = line.match(/^(Live:|Trend:|Event:|Watch:|即时：|走势：|事件：|关注：)\s*(.*)$/)
+    const m = line.match(
+      /^(Live:|Trend:|Event:|Watch:|即时：|即時：|走势：|走勢：|事件：|关注：|關注：)\s*(.*)$/,
+    )
     if (!m) return clampSummary(line, { maxLines: 3, maxSentences: 2 })
     const body = clampSummary(m[2] || '', { maxLines: 3, maxSentences: 2 }).replace(/^[•\s]+/, '')
     return `${m[1]} ${body}`.replace(/\s+/g, ' ').trim()
@@ -1903,8 +1905,8 @@ export function buildOneLineTldr(args: {
   return [
     {
       rank: 1,
-      en: en.join('\n'),
-      zh: zh.join('\n'),
+      en: en.join(' ').replace(/\s+/g, ' ').trim(),
+      zh: zh.join(' ').replace(/\s+/g, ' ').trim(),
       sourceIds: [...new Set(sourceIds)],
     },
   ]

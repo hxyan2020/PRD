@@ -398,8 +398,10 @@ export function compute24hStats(snap: MarketSnapshot): Day24hStats | null {
 
 /**
  * Fixed 早报 skeleton (content changes daily; section order never does):
- * 1) Header + 24h range  2) K线 + prints  3) TL;DR (4 beats)
- * 4) Opportunity (≤3)  5) Risk (≤3)  6) Data sources  7) Footer
+ * 1) Header + 24h range  2) K线 + prints  3) TL;DR (one paragraph)
+ * 4) Opportunity (≤3 + venue/price source logos)
+ * 5) Risk (≤3 + news/macro source logos)  6) Footer
+ * Bottom “数据来源” hyperlink block removed — sources live under Opp / Risk only.
  */
 export const DAILY_REPORT_SECTIONS = [
   'header_24h',
@@ -407,12 +409,11 @@ export const DAILY_REPORT_SECTIONS = [
   'tldr',
   'opportunity',
   'risk',
-  'sources',
   'footer',
 ] as const
 
 /**
- * Desk-curated human links shown on 每日早报 (TL;DR logos + 数据来源).
+ * Desk-curated human links shown on 每日早报 under Opportunity / Risk.
  * Prefer authoritative venue / macro / news hubs already in SOURCE_CATALOG —
  * never invent URLs. Proven 404/410 are dropped by resolveCiteUrlOrNull.
  */
@@ -573,7 +574,10 @@ export async function dailySourceHyperlinksLive(): Promise<string> {
   return settled.filter(Boolean).join(' · ')
 }
 
-/** Always 4 TL;DR beats: 即时 / 走势 / 事件 / 关注 — pad missing with stable placeholders. */
+/**
+ * TL;DR beats: 即时 / 走势 / 事件 / 关注 — pad missing with stable placeholders.
+ * Prefer `normalizeDailyTldrParagraph` for rendering (one flowing paragraph).
+ */
 export function normalizeDailyTldrBeats(snap: MarketSnapshot, lang: Lang): string[] {
   const hans = lang === 'zh-Hans'
   const hant = lang === 'zh-Hant'
@@ -621,6 +625,41 @@ export function normalizeDailyTldrBeats(snap: MarketSnapshot, lang: Lang): strin
     (hans ? '关注：继续盯 DXY／10Y 与金价联动。' : hant ? '關注：繼續盯 DXY／10Y 與金價聯動。' : 'Watch: keep an eye on DXY / 10Y vs gold.')
 
   return [live, trend, event, watch]
+}
+
+/** Join TL;DR beats into one paragraph (no bullets / line breaks). */
+export function normalizeDailyTldrParagraph(snap: MarketSnapshot, lang: Lang): string {
+  return normalizeDailyTldrBeats(snap, lang)
+    .map((b) => b.replace(/\s+/g, ' ').trim())
+    .filter(Boolean)
+    .join(' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+/**
+ * Split desk / expanded sources for Opp vs Risk rows.
+ * Venue / prints → Opportunity; news / macro / social → Risk.
+ */
+export function partitionDailySources(sources: ReportSource[]): {
+  opportunity: ReportSource[]
+  risk: ReportSource[]
+} {
+  const opportunity: ReportSource[] = []
+  const risk: ReportSource[] = []
+  for (const s of sources) {
+    const blob = `${s.id} ${s.kind || ''} ${s.captionEn || ''} ${s.url || ''}`.toLowerCase()
+    const toRisk =
+      /^(news|macro|announcement|social)$/i.test(s.kind || '') ||
+      /news|reuters|bloomberg|cnbc|wsj|ft\.com|fed|federalreserve|kitco\.com\/news|x\.com|twitter|war|sanction|tariff/.test(
+        blob,
+      )
+    if (toRisk) risk.push(s)
+    else opportunity.push(s)
+  }
+  // Never leave Risk empty when we only classified venues — keep Risk for leftover news ids.
+  if (!opportunity.length && risk.length) return { opportunity: risk, risk: [] }
+  return { opportunity, risk }
 }
 
 /** Cap Opp/Risk to 3 ranked lines. Optional byId adds markdown chips (dry / text fallback). */
@@ -715,27 +754,25 @@ function formatDaily24hMarketAnswerWithLinks(
         ? '過去 24 小時暫無要點。'
         : 'No points in the last 24h.'
   const byId = sourcesById(snap.hourly?.sources)
-  const tldr = normalizeDailyTldrBeats(snap, lang)
-  const linkLine = sourceLinks.trim() ? `🔗 ${sourceLinks}` : null
+  const tldr = normalizeDailyTldrParagraph(snap, lang)
+  // Desk fixed links (markdown) sit under Opportunity / Risk — never a bottom dump.
+  const linkLine = sourceLinks.trim() ? `🔗 ${sourceLinks}` : ''
+  const oppLines = normalizeDailyRanked(snap.hourly?.opportunity, lang, empty, 3, byId)
+  const riskLines = normalizeDailyRanked(snap.hourly?.risk, lang, empty, 3, byId)
+  // Prefer attaching the combined desk link row under Opportunity; Risk keeps point chips only.
+  // (Interactive cards split logos by kind; markdown keeps one chip row to avoid duplication.)
+  if (linkLine) oppLines.push(linkLine)
   return [
     pricesAndKlineBlock(snap, lang, 'daily'),
     '',
     '**📋 TL;DR**',
-    ...tldr.map((l) => (l.startsWith('•') ? l : `• ${l}`)),
+    tldr,
     '',
     '**✨ Opportunity**',
-    ...normalizeDailyRanked(snap.hourly?.opportunity, lang, empty, 3, byId),
+    ...oppLines,
     '',
     '**⚠️ Risk**',
-    ...normalizeDailyRanked(snap.hourly?.risk, lang, empty, 3, byId),
-    '',
-    dailySourcesSectionTitle(lang),
-    linkLine ||
-      (lang === 'en'
-        ? '• Source links unavailable this run.'
-        : lang === 'zh-Hant'
-          ? '• 本輪來源連結暫不可用。'
-          : '• 本轮来源链接暂不可用。'),
+    ...riskLines,
     '',
     marketFooterBlock(snap, lang, '', 'daily'),
   ].join('\n')
@@ -879,15 +916,16 @@ function renderSection(
     return out
   }
   if (oneLine) {
-    // Coherent multi-beat TL;DR (Live / Tape / Context / Watch) — one bullet per line
+    // One flowing paragraph — sources belong under Opportunity / Risk, not TL;DR.
     const raw = pointText(points[0]!, lang)
-    for (const line of raw.split(/\n+/).map((x) => x.trim()).filter(Boolean)) {
-      out.push(line.startsWith('•') ? line : `• ${line}`)
-    }
-    if (byId) {
-      const chips = sourceChipLine(pointSources(points[0]!, byId))
-      if (chips) out.push(`  🔗 ${chips}`)
-    }
+    const paragraph = raw
+      .split(/\n+/)
+      .map((x) => x.trim().replace(/^•\s*/, ''))
+      .filter(Boolean)
+      .join(' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+    out.push(paragraph || `• ${empty}`)
     return out
   }
   for (const p of points.slice(0, 4)) {
@@ -983,12 +1021,6 @@ export function dailyExpandedSources(
   })
   for (const s of live) push(s)
   return out
-}
-
-function dailySourcesSectionTitle(lang: Lang): string {
-  if (lang === 'zh-Hant') return '**📚 數據來源**'
-  if (lang === 'en') return '**📚 Data sources**'
-  return '**📚 数据来源**'
 }
 
 function marketEmptyHint(mode: 'hourly' | 'daily', lang: Lang): string {
@@ -1198,8 +1230,9 @@ function marketFooterBlock(
 
 /**
  * Interactive market card (daily + half-hourly).
- * Sources are favicon logo buttons (`multi_url`) after each point / TL;DR.
- * Text/dry fallback still uses markdown chips when Lark is not configured.
+ * Sources are favicon logo buttons (`multi_url`) under Opportunity / Risk points
+ * (and desk fixed rows under those sections on daily). TL;DR is one paragraph —
+ * no source logos / bottom “数据来源” dump.
  */
 export async function buildMarketCard(opts: {
   title: string
@@ -1264,27 +1297,20 @@ export async function buildMarketCard(opts: {
   if (klineChart) elements.push(klineChart)
   elements.push(klineIntervalActions(selectedBar, { mode, lang }))
 
-  // TL;DR text (beats only — logos on the next action row(s))
-  let dailyExpanded: ReportSource[] = []
+  // TL;DR — one paragraph; no source logos here.
+  let dailyOppSources: ReportSource[] = []
+  let dailyRiskSources: ReportSource[] = []
   if (mode === 'daily') {
-    const tldr = normalizeDailyTldrBeats(snap, lang)
-    elements.push(
-      mdDiv(['**📋 TL;DR**', ...tldr.map((l) => (l.startsWith('•') ? l : `• ${l}`))].join('\n')),
-    )
+    elements.push(mdDiv(['**📋 TL;DR**', normalizeDailyTldrParagraph(snap, lang)].join('\n')))
     const fixed = await dailyFixedSourcesLive()
-    dailyExpanded = dailyExpandedSources(fixed, hourly?.sources, 24)
-    const rows = await logoLinkActionRows(
-      dailyExpanded.slice(0, LOGO_ROW_MAX * LOGO_ROW_SIZE),
-      LOGO_ROW_MAX,
+    const partitioned = partitionDailySources(
+      dailyExpandedSources(fixed, hourly?.sources, 24),
     )
-    for (const row of rows) elements.push(row)
+    dailyOppSources = partitioned.opportunity
+    dailyRiskSources = partitioned.risk
   } else {
     const tldrLines = renderSection('📋 TL;DR', hourly?.tldr || [], empty, lang, true)
     elements.push(mdDiv(tldrLines.join('\n')))
-    if (hourly?.tldr?.[0]) {
-      const row = await logoLinkActions(pointSources(hourly.tldr[0], byId))
-      if (row) elements.push(row)
-    }
   }
 
   elements.push(mdDiv('**✨ Opportunity**'))
@@ -1300,6 +1326,13 @@ export async function buildMarketCard(opts: {
       if (row) elements.push(row)
     }
   }
+  if (mode === 'daily' && dailyOppSources.length) {
+    const rows = await logoLinkActionRows(
+      dailyOppSources.slice(0, LOGO_ROW_MAX * LOGO_ROW_SIZE),
+      LOGO_ROW_MAX,
+    )
+    for (const row of rows) elements.push(row)
+  }
 
   elements.push(mdDiv('**⚠️ Risk**'))
   const risks =
@@ -1312,23 +1345,12 @@ export async function buildMarketCard(opts: {
       if (row) elements.push(row)
     }
   }
-
-  if (mode === 'daily') {
-    const chips = sourceChipLine(dailyExpanded.slice(0, 20))
-    elements.push(
-      mdDiv(
-        [
-          dailySourcesSectionTitle(lang),
-          chips
-            ? `🔗 ${chips}`
-            : lang === 'en'
-              ? '• Source links unavailable this run.'
-              : lang === 'zh-Hant'
-                ? '• 本輪來源連結暫不可用。'
-                : '• 本轮来源链接暂不可用。',
-        ].join('\n'),
-      ),
+  if (mode === 'daily' && dailyRiskSources.length) {
+    const rows = await logoLinkActionRows(
+      dailyRiskSources.slice(0, LOGO_ROW_MAX * LOGO_ROW_SIZE),
+      LOGO_ROW_MAX,
     )
+    for (const row of rows) elements.push(row)
   }
 
   elements.push(mdDiv(marketFooterBlock(snap, lang, question, mode)))

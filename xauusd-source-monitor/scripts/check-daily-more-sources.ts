@@ -2,6 +2,7 @@ import {
   dailySourceHyperlinks,
   formatDaily24hMarketAnswer,
   dailyExpandedSources,
+  partitionDailySources,
   DAILY_REPORT_SECTIONS,
   type MarketSnapshot,
 } from '../api/lark/_lib/market.ts'
@@ -48,6 +49,7 @@ console.log('has_bloomberg', md.includes('Bloomberg'))
 console.log('has_fed', md.includes('Fed'))
 console.log('has_comex', md.includes('COMEX'))
 console.log('has_coindesk', md.includes('CoinDesk'))
+console.log('tldr_one_para', !md.split('**📋 TL;DR**')[1]?.split('**✨ Opportunity**')[0]?.includes('•'))
 
 const fixed: ReportSource[] = [
   {
@@ -64,13 +66,25 @@ const fixed: ReportSource[] = [
   },
 ]
 const expanded = dailyExpandedSources(fixed, snap.hourly!.sources, 24)
+const parts = partitionDailySources(expanded)
 console.log('expanded_ids', expanded.map((s) => s.id).join(','))
+console.log(
+  'partition',
+  parts.opportunity.map((s) => s.id).join(','),
+  '|',
+  parts.risk.map((s) => s.id).join(','),
+)
 const ok =
   hit.length >= 18 &&
-  md.includes('**📚 数据来源**') &&
+  !md.includes('**📚 数据来源**') &&
+  md.includes('**✨ Opportunity**') &&
+  md.indexOf('Binance K线') > md.indexOf('**✨ Opportunity**') &&
   expanded.some((s) => s.id === 'binance-kline') &&
   expanded.some((s) => s.id === 'extra-news') &&
-  DAILY_REPORT_SECTIONS.length === 7
+  parts.opportunity.some((s) => s.id === 'binance-kline') &&
+  parts.risk.some((s) => s.id === 'extra-news') &&
+  DAILY_REPORT_SECTIONS.length === 6 &&
+  !DAILY_REPORT_SECTIONS.includes('sources')
 if (!ok) {
   console.error('FAIL')
   process.exit(1)
