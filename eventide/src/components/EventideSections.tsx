@@ -72,13 +72,6 @@ export function HomeSection() {
         ) : null}
       </div>
 
-      <HomeWeeklyReport
-        finished={finished}
-        today={today}
-        scoreHistory={data?.scoreHistory ?? []}
-        categoryLabels={categoryLabels}
-      />
-
       <CollapsibleGratitudePreview
         className="home-gratitude-preview"
         entries={coolingGratitudes}
@@ -97,6 +90,13 @@ export function HomeSection() {
         scoreHistory={data?.scoreHistory ?? []}
         openTasks={openIncludingBacklog}
         finishedTasks={finished}
+      />
+
+      <HomeWeeklyReport
+        finished={finished}
+        today={today}
+        scoreHistory={data?.scoreHistory ?? []}
+        categoryLabels={categoryLabels}
       />
     </section>
   );
@@ -724,10 +724,9 @@ export function SettingsSection() {
               you complete or reopen tasks.
             </li>
             <li>
-              Home opens with live <strong>Day / Week</strong> finished progress (no wait for Friday
-              to end) and a <strong>View all history</strong> button, then the most recent gratitude
-              still cooling, then the day journal calendar with shortened task lists for the selected
-              day.
+              Home opens with the most recent gratitude still cooling, then the day journal calendar
+              with shortened task lists for the selected day, then live <strong>Day / Week</strong>{" "}
+              finished progress at the bottom (with <strong>View all history</strong>).
             </li>
           </ul>
         </article>
