@@ -130,19 +130,14 @@ export function TaskList({
                           ? severityClass(task.severity)
                           : task.must_do
                             ? severityClass(task.severity, true)
-                            : task.before_work
-                              ? "sev before"
-                              : severityClass(task.severity)
+                            : severityClass(task.severity)
                       }
                     >
-                      {finished
-                        ? "DONE"
-                        : task.must_do
-                          ? "MUST"
-                          : task.before_work
-                            ? "BEFORE"
-                            : task.severity}
+                      {finished ? "DONE" : task.must_do ? "MUST" : task.severity}
                     </span>
+                    {!finished && !task.must_do && task.before_work ? (
+                      <span className="sev before">BEFORE</span>
+                    ) : null}
                     {canManage || (!finished && !task.must_do) ? (
                       <NoteActions
                         busy={busy}

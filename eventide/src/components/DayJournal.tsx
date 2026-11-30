@@ -128,16 +128,19 @@ function TaskMiniList({
         return (
           <li key={task.id} className={task.must_do ? "must-do" : undefined}>
             <Link href={href} scroll={false} className="day-detail-task-link">
-              <span
-                className={
-                  task.must_do
-                    ? severityClass(task.severity, true)
-                    : task.before_work
-                      ? "sev before"
+              <span className="day-detail-task-badges">
+                <span
+                  className={
+                    task.must_do
+                      ? severityClass(task.severity, true)
                       : severityClass(task.severity)
-                }
-              >
-                {task.must_do ? "Must" : task.before_work ? "Before" : task.severity}
+                  }
+                >
+                  {task.must_do ? "Must" : task.severity}
+                </span>
+                {task.before_work && !task.must_do ? (
+                  <span className="sev before">Before</span>
+                ) : null}
               </span>
               <span className="day-detail-task-body">
                 <RichText html={task.title} className="day-detail-task-title" as="div" imageRow />

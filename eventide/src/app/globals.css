@@ -1335,6 +1335,14 @@ a.day-detail-card-link:active {
   transition: background 0.15s ease, box-shadow 0.15s ease;
 }
 
+.day-detail-task-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  align-items: center;
+  padding-top: 0.12rem;
+}
+
 .day-detail-task-link:hover,
 .day-detail-task-link:focus-visible {
   background: color-mix(in srgb, var(--sea) 12%, #fff);
