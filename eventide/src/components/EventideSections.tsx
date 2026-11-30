@@ -26,17 +26,20 @@ import { GRATITUDE_MORNING_DAYS, GRATITUDE_SEVERITIES } from "@/lib/gratitude";
 import { dayMarkForDate } from "@/lib/sg-calendar";
 import type { GratitudeSeverity, Severity } from "@/lib/types";
 
-function NeedSignIn() {
+function NeedSignIn({ area }: { area: string }) {
   return (
     <section className="section">
-      <h3>Sign in to continue</h3>
-      <p className="section-lede">
-        Create an account with email and password, or open Eventide through Cursor when publishing as
-        a private app.
-      </p>
+      <h3>{area}</h3>
+      <p className="quiet-status">Sign in to use {area}.</p>
       <div className="cta-row">
         <Link className="btn-primary" href="/signin">
           Sign in
+        </Link>
+        <Link className="btn-ghost" href="/guide">
+          Guide
+        </Link>
+        <Link className="btn-ghost" href="/">
+          Home
         </Link>
       </div>
     </section>
@@ -45,15 +48,18 @@ function NeedSignIn() {
 
 export function HomeSection() {
   const { me, signedOut } = useEventide();
-  if (signedOut) return <NeedSignIn />;
   return (
     <section className="hero">
       <h2 className="hero-title">Close the day bright. Aim tomorrow lighter. Keep what made you smile.</h2>
-      {me?.restDay ? (
+      {!signedOut && me?.restDay ? (
         <p className="hero-lede quiet-status">{me.restMessage || "Quiet day · Singapore"}</p>
       ) : null}
       <div className="cta-row">
-        {me?.restDay ? (
+        {signedOut ? (
+          <Link className="btn-primary" href="/signin">
+            Sign in
+          </Link>
+        ) : me?.restDay ? (
           <Link className="btn-ghost" href="/start">
             Write anyway
           </Link>
@@ -65,9 +71,11 @@ export function HomeSection() {
         <Link className="btn-ghost" href="/guide">
           Guide
         </Link>
-        <Link className="btn-ghost" href="/manage">
-          Manage
-        </Link>
+        {!signedOut ? (
+          <Link className="btn-ghost" href="/manage">
+            Manage
+          </Link>
+        ) : null}
       </div>
     </section>
   );
@@ -208,7 +216,7 @@ export function GratitudeSection() {
     saveGratitudeItem,
     activeGratitudes,
   } = useEventide();
-  if (signedOut) return <NeedSignIn />;
+  if (signedOut) return <NeedSignIn area="Gratitude" />;
   return (
     <section className="section gratitude-page">
       <h3>Gratitude</h3>
@@ -303,25 +311,25 @@ export function GratitudeSection() {
 
 export function CheerUpsSection() {
   const { signedOut, busy, setBusy, setError, setToast } = useEventide();
-  if (signedOut) return <NeedSignIn />;
+  if (signedOut) return <NeedSignIn area="Cheer ups" />;
   return <CheerUps busy={busy} onBusy={setBusy} onError={setError} onToast={setToast} />;
 }
 
 export function WorriesSection() {
   const { signedOut, busy, setBusy, setError, setToast } = useEventide();
-  if (signedOut) return <NeedSignIn />;
+  if (signedOut) return <NeedSignIn area="Worries" />;
   return <WorryCorner busy={busy} onBusy={setBusy} onError={setError} onToast={setToast} />;
 }
 
 export function WorkTimeSection() {
   const { signedOut, busy, setBusy, setError, setToast } = useEventide();
-  if (signedOut) return <NeedSignIn />;
+  if (signedOut) return <NeedSignIn area="Work time" />;
   return <WorkTimer busy={busy} onBusy={setBusy} onError={setError} onToast={setToast} />;
 }
 
 export function ScoresSection() {
   const { signedOut, data } = useEventide();
-  if (signedOut) return <NeedSignIn />;
+  if (signedOut) return <NeedSignIn area="Scores" />;
   return (
     <section className="section">
       <h3>Score journal</h3>
@@ -354,7 +362,7 @@ export function ScoresSection() {
 
 export function FinishedSection() {
   const { signedOut, busy, finished, taskAction, categoryLabels, categoryIcons } = useEventide();
-  if (signedOut) return <NeedSignIn />;
+  if (signedOut) return <NeedSignIn area="Finished" />;
   return (
     <section className="section">
       <h3>Finished</h3>
@@ -406,7 +414,7 @@ export function ManageSection() {
     setToast,
     refresh,
   } = useEventide();
-  if (signedOut) return <NeedSignIn />;
+  if (signedOut) return <NeedSignIn area="Manage" />;
   return (
     <ManagePanel
       categories={categories}
@@ -443,7 +451,7 @@ export function StartSection() {
     categoryLabels,
     categorySlugs,
   } = useEventide();
-  if (signedOut) return <NeedSignIn />;
+  if (signedOut) return <NeedSignIn area="Start" />;
   return (
     <section className="section evening start-page">
       <h3>Start</h3>

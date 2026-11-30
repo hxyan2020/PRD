@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useId, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { NotificationScheduler } from "./NotificationScheduler";
 import { useEventide } from "./EventideProvider";
 import { dateLabel, DayMarkBadge, SeverityPicker } from "./eventide-ui";
@@ -22,6 +22,7 @@ export function AppChrome({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const menuId = useId();
   const [menuOpen, setMenuOpen] = useState(false);
+  const menubarRef = useRef<HTMLElement>(null);
   const {
     me,
     signedOut,
@@ -39,19 +40,27 @@ export function AppChrome({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     setMenuOpen(false);
+    document.body.style.overflow = "";
   }, [pathname]);
 
   useEffect(() => {
-    if (!menuOpen) return;
+    const active = menubarRef.current?.querySelector<HTMLElement>(".menubar-link.active");
+    active?.scrollIntoView({ inline: "nearest", block: "nearest", behavior: "smooth" });
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!menuOpen) {
+      document.body.style.overflow = "";
+      return;
+    }
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") setMenuOpen(false);
     };
     window.addEventListener("keydown", onKey);
-    const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => {
       window.removeEventListener("keydown", onKey);
-      document.body.style.overflow = prev;
+      document.body.style.overflow = "";
     };
   }, [menuOpen]);
 
@@ -138,7 +147,7 @@ export function AppChrome({ children }: { children: ReactNode }) {
         </div>
       </header>
 
-      <nav className="menubar menubar-desktop" aria-label="Primary">
+      <nav ref={menubarRef} className="menubar menubar-desktop" aria-label="Primary">
         {NAV_ITEMS.map((item) => {
           const active = navActive(pathname, item.href);
           return (
@@ -147,6 +156,7 @@ export function AppChrome({ children }: { children: ReactNode }) {
               href={item.href}
               className={active ? "menubar-link active" : "menubar-link"}
               aria-current={active ? "page" : undefined}
+              prefetch
             >
               <NavIcon icon={item.icon} />
               <span>{item.label}</span>
@@ -165,6 +175,7 @@ export function AppChrome({ children }: { children: ReactNode }) {
         className={`menu-drawer${menuOpen ? " open" : ""}`}
         aria-label="Primary mobile"
         aria-hidden={!menuOpen}
+        inert={!menuOpen ? true : undefined}
       >
         <p className="menu-drawer-title">Navigate</p>
         <ul className="menu-drawer-list">

@@ -603,31 +603,41 @@ a {
 
 .menubar {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: 0.35rem;
   padding: 0.65rem clamp(1.25rem, 4vw, 3.5rem) 0.85rem;
   border-bottom: 1px solid rgba(61, 125, 110, 0.18);
-  background: linear-gradient(180deg, rgba(255, 248, 238, 0.72), rgba(255, 248, 238, 0.2));
+  background: linear-gradient(180deg, rgba(255, 248, 238, 0.92), rgba(255, 248, 238, 0.88));
   position: sticky;
   top: 0;
-  z-index: 20;
+  z-index: 30;
   backdrop-filter: blur(8px);
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+  overscroll-behavior-x: contain;
 }
 
 .menubar-link {
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
+  flex: 0 0 auto;
   text-decoration: none;
   color: var(--ink);
   font-size: 0.82rem;
   font-weight: 700;
   letter-spacing: 0.02em;
-  padding: 0.4rem 0.7rem;
+  padding: 0.45rem 0.75rem;
+  min-height: 2.25rem;
   border-radius: 999px;
   border: 1px solid transparent;
   opacity: 0.78;
   transition: background 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
+  cursor: pointer;
+  position: relative;
+  z-index: 1;
 }
 
 .menubar-link .nav-icon {
@@ -651,10 +661,12 @@ a {
 
 .menu-drawer-backdrop {
   display: none;
+  pointer-events: none;
 }
 
 .menu-drawer {
   display: none;
+  pointer-events: none;
 }
 
 .signin-section {
@@ -2092,10 +2104,14 @@ a {
     transform: translateX(-105%);
     transition: transform 0.22s ease;
     overflow-y: auto;
+    pointer-events: none;
+    visibility: hidden;
   }
 
   .menu-drawer.open {
     transform: translateX(0);
+    pointer-events: auto;
+    visibility: visible;
   }
 
   .menu-drawer-title {
