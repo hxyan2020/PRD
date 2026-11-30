@@ -72,17 +72,6 @@ export function HomeSection() {
         {me?.restDay ? (
           <p className="quiet-status">{me.restMessage || "Quiet day · Singapore"}</p>
         ) : null}
-        <div className="cta-row">
-          {me?.restDay ? (
-            <Link className="btn-ghost" href="/start">
-              Write anyway
-            </Link>
-          ) : (
-            <Link className="btn-primary" href="/start">
-              Start
-            </Link>
-          )}
-        </div>
       </div>
 
       <HomeWeeklyReport
