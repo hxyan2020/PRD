@@ -227,7 +227,7 @@ export async function POST(request: Request) {
   }
 
   if (intentions.length === 0) {
-    return privateJson({ error: "Add at least one intention in a life category." }, 400);
+    return privateJson({ error: "Add at least one journal in a life category." }, 400);
   }
 
   const today = sgtDateString();

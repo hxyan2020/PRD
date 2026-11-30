@@ -53,10 +53,10 @@ export function HomeSection() {
       <p className="hero-lede">
         {me?.restDay
           ? "Today is a quiet day in Singapore — no check-in prompts. Open Start only if you want to write."
-          : "Start gathers open intentions and tonight’s check-in — Freedom, Work & learn, Relationship, Health, Experience, plus ranked gratitude."}
+          : "Start gathers open journals and tonight’s check-in — Freedom, Work & learn, Relationship, Health, Experience, plus ranked gratitude."}
       </p>
       <p className="section-lede">
-        Today’s score starts at <strong>0</strong> and rises as you complete weighted intentions
+        Today’s score starts at <strong>0</strong> and rises as you complete weighted journals
         (currently {liveScore.score}).
       </p>
       <div className="cta-row">
@@ -92,7 +92,7 @@ function OpenIntentionsBlock() {
   } = useEventide();
   return (
     <div className="start-open-intentions">
-      <h4>Open intentions</h4>
+      <h4>Open journals</h4>
       <p className="section-lede">
         Postpone slides one day and opens backlog capture for that category. After three slips,
         severity climbs — then must do.
@@ -150,7 +150,7 @@ function OpenIntentionsBlock() {
         </div>
       )}
       {openTasks.length === 0 && (
-        <p className="empty">No scheduled intentions yet — add them in the check-in below.</p>
+        <p className="empty">No scheduled journals yet — add them in the check-in below.</p>
       )}
     </div>
   );
@@ -400,8 +400,8 @@ export function StartSection() {
         {me?.restDay
           ? me.restMessage || "Quiet day — no prompts. You can still write if you want."
           : me?.eveningDue
-            ? "It is after 10:00 pm SGT — review open intentions, then save each new intention or gratitude on its own."
-            : "Review open intentions and backlog, then add new ones or gratitude below. Attach files inside each editor — they save with that item."}
+            ? "It is after 10:00 pm SGT — review open journals, then save each new journal or gratitude on its own."
+            : "Review open journals and backlog, then add new ones or gratitude below. Attach files inside each editor — they save with that item."}
       </p>
 
       <OpenIntentionsBlock />
@@ -410,7 +410,7 @@ export function StartSection() {
       <div className="start-check-in">
         <h4>Check-in</h4>
         <p className="section-lede">
-          Write tonight&apos;s intentions and one ranked gratitude. Each card saves on its own.
+          Write tonight&apos;s journals and one ranked gratitude. Each card saves on its own.
         </p>
 
         {me?.restDay && !writeOnRestDay ? (
@@ -424,7 +424,7 @@ export function StartSection() {
             {intentions.map((item, index) => (
               <div className="field intention-row editor-card" key={item.key}>
                 <div className="intention-head">
-                  <span>Intention {index + 1}</span>
+                  <span>Journal {index + 1}</span>
                   {intentions.length > 1 && (
                     <button
                       type="button"
@@ -499,7 +499,7 @@ export function StartSection() {
                   disabled={busy || !item.title.trim()}
                   onClick={() => void saveIntention(item.key)}
                 >
-                  {savingKey === item.key ? "Saving…" : "Save this intention"}
+                  {savingKey === item.key ? "Saving…" : "Save this journal"}
                 </button>
               </div>
             ))}
@@ -511,7 +511,7 @@ export function StartSection() {
                 setIntentions([...intentions, newIntention(categorySlugs[0] ?? "work_learn")])
               }
             >
-              Add another intention
+              Add another journal
             </button>
 
             <div className="field editor-card gratitude-editor">
@@ -578,8 +578,8 @@ export function GuideSection() {
           <h4>Daily rhythm</h4>
           <ul>
             <li>
-              <strong>22:00 SGT weekdays</strong> — Start check-in: intentions + one ranked
-              gratitude (open intentions live on the same page).
+              <strong>22:00 SGT weekdays</strong> — Start check-in: journals + one ranked
+              gratitude (open journals live on the same page).
             </li>
             <li>
               <strong>07:15 SGT weekdays</strong> — morning light shows active gratitudes still in
@@ -619,14 +619,14 @@ export function GuideSection() {
         </article>
 
         <article className="guide-block">
-          <h4>Intentions on Start</h4>
+          <h4>Journals on Start</h4>
           <ul>
             <li>
-              Open intentions, backlog, and tonight&apos;s check-in share the <strong>Start</strong>{" "}
+              Open journals, backlog, and tonight&apos;s check-in share the <strong>Start</strong>{" "}
               page (old Evening / Intentions / Backlog links redirect here).
             </li>
             <li>
-              Open intentions group as <strong>Must do</strong>, <strong>Before work</strong>,{" "}
+              Open journals group as <strong>Must do</strong>, <strong>Before work</strong>,{" "}
               <strong>Due today</strong>, then <strong>Upcoming</strong>.
             </li>
             <li>
@@ -666,7 +666,7 @@ export function GuideSection() {
           <h4>Daily score</h4>
           <ul>
             <li>
-              The day <strong>starts at 0</strong>. Score rises as you complete weighted intentions.
+              The day <strong>starts at 0</strong>. Score rises as you complete weighted journals.
             </li>
             <li>
               Weights: must-do <strong>10</strong> · P0 <strong>8</strong> · P1 <strong>5</strong> ·
@@ -713,10 +713,10 @@ export function GuideSection() {
           <ul>
             <li>
               Drop, paste, or pick images (JPEG, PNG, WebP, GIF) or files (PDF, plain text) inside
-              each intention or gratitude editor — they save with that item.
+              each journal or gratitude editor — they save with that item.
             </li>
             <li>
-              Limits: <strong>1.5 MB</strong> each · up to <strong>5</strong> per intention or
+              Limits: <strong>1.5 MB</strong> each · up to <strong>5</strong> per journal or
               gratitude.
             </li>
           </ul>

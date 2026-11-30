@@ -15,7 +15,7 @@ const nunito = Nunito({
 export const metadata: Metadata = {
   title: "Eventide — work, wealth, gratitude",
   description:
-    "Start your Eventide ritual — open intentions, check-in, and ranked gratitude timed to Singapore.",
+    "Start your Eventide ritual — open journals, check-in, and ranked gratitude timed to Singapore.",
   manifest: "/manifest.webmanifest",
   appleWebApp: {
     capable: true,

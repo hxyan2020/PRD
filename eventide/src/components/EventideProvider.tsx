@@ -284,7 +284,7 @@ export function EventideProvider({ children }: { children: ReactNode }) {
     if (!item) return;
     const title = item.title.trim();
     if (!title) {
-      setError("Write an intention before saving.");
+      setError("Write a journal before saving.");
       return;
     }
     setSavingKey(key);
@@ -305,7 +305,7 @@ export function EventideProvider({ children }: { children: ReactNode }) {
       });
       const json = await res.json();
       if (!res.ok) {
-        setError(json.error || "Could not save intention.");
+        setError(json.error || "Could not save journal.");
         return;
       }
       const taskId = json.task?.id as string | undefined;
@@ -323,8 +323,8 @@ export function EventideProvider({ children }: { children: ReactNode }) {
       const n = item.pendingAttachments.length;
       setToast(
         n > 0
-          ? `Intention saved with ${n} attachment${n === 1 ? "" : "s"}.`
-          : "Intention saved.",
+          ? `Journal saved with ${n} attachment${n === 1 ? "" : "s"}.`
+          : "Journal saved.",
       );
       await refresh();
     } finally {
