@@ -160,7 +160,7 @@ export function TaskList({
                     ) : null}
                   </div>
                   <div className="note-card-copy">
-                    <RichText html={task.title} className="task-title" as="div" />
+                    <RichText html={task.title} className="task-title" as="div" imageRow />
                     <ul className="task-meta">
                       <li>
                         <span className="category-inline">

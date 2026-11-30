@@ -120,6 +120,37 @@ export function isBlankHtml(html: string): boolean {
   return plainTextFromHtml(html) === "";
 }
 
+export type ExtractedRichImage = { src: string; alt: string };
+
+/**
+ * Pull `<img>` tags out of HTML so card snippets can show them in one
+ * horizontal row of equal thumbs while leaving the text body intact.
+ */
+export function extractImagesFromHtml(html: string): {
+  html: string;
+  images: ExtractedRichImage[];
+} {
+  if (!html) return { html: "", images: [] };
+  const images: ExtractedRichImage[] = [];
+  const without = html.replace(/<img\b[^>]*>/gi, (tag) => {
+    const srcMatch = tag.match(/\bsrc\s*=\s*("([^"]*)"|'([^']*)'|([^\s>]+))/i);
+    const altMatch = tag.match(/\balt\s*=\s*("([^"]*)"|'([^']*)'|([^\s>]+))/i);
+    const rawSrc = srcMatch?.[2] ?? srcMatch?.[3] ?? srcMatch?.[4] ?? "";
+    const src = sanitizeSrc(rawSrc);
+    if (src) {
+      const rawAlt = altMatch?.[2] ?? altMatch?.[3] ?? altMatch?.[4] ?? "";
+      images.push({ src, alt: decodeHtmlEntities(rawAlt) });
+    }
+    return "";
+  });
+  // Drop empty paragraphs / wrappers left behind by removed images.
+  const cleaned = without
+    .replace(/<(p|div|span)(\s[^>]*)?>\s*(<br\s*\/?>)?\s*<\/\1>/gi, "")
+    .replace(/(<br\s*\/?>\s*){2,}/gi, "<br>")
+    .trim();
+  return { html: cleaned, images };
+}
+
 function escapePlainTextAsHtml(text: string): string {
   return decodeHtmlEntities(text)
     .replace(/&/g, "&amp;")

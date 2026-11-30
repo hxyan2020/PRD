@@ -471,9 +471,43 @@ a.home-gratitude-link {
   transition: transform 0.15s ease, box-shadow 0.15s ease;
 }
 
+a.home-gratitude-link .start-morning-panel.notes-box,
+.home-gratitude-preview .start-morning-panel.notes-box {
+  border: 1px solid color-mix(in srgb, #e07a3a 55%, #f0c08a);
+  background:
+    radial-gradient(120% 90% at 12% 0%, color-mix(in srgb, #ffd28a 78%, #fff) 0%, transparent 55%),
+    linear-gradient(
+      155deg,
+      color-mix(in srgb, #ffb45c 72%, #fff4e4) 0%,
+      color-mix(in srgb, #f07848 55%, #ffe0b8) 48%,
+      color-mix(in srgb, #e85d4a 42%, #ffd2a8) 100%
+    );
+  box-shadow:
+    0 14px 32px rgba(176, 72, 28, 0.22),
+    inset 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+
+.home-gratitude-preview .start-morning-panel-head h4 {
+  color: #5a220e;
+  letter-spacing: 0.04em;
+}
+
+.home-gratitude-preview .gratitude-list .rich-text,
+.home-gratitude-preview .gratitude-list .rich-text p {
+  color: #2a170f;
+}
+
+.home-gratitude-preview .gratitude-window,
+.home-gratitude-preview .task-meta,
+.home-gratitude-preview .gratitude-list time {
+  color: color-mix(in srgb, #5a220e 62%, #8a5a2b);
+}
+
 a.home-gratitude-link:hover .start-morning-panel,
 a.home-gratitude-link:focus-visible .start-morning-panel {
-  box-shadow: 0 12px 28px rgba(29, 58, 74, 0.1);
+  box-shadow:
+    0 16px 34px rgba(176, 72, 28, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.5);
 }
 
 a.home-gratitude-link:active {
@@ -481,7 +515,7 @@ a.home-gratitude-link:active {
 }
 
 a.home-gratitude-link:focus-visible {
-  outline: 2px solid color-mix(in srgb, var(--sea) 55%, transparent);
+  outline: 2px solid color-mix(in srgb, #e07a3a 70%, transparent);
   outline-offset: 3px;
 }
 
@@ -490,7 +524,7 @@ a.home-gratitude-link:focus-visible {
   font-weight: 650;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: color-mix(in srgb, var(--sea) 70%, var(--slate));
+  color: color-mix(in srgb, #7a2e12 75%, #c45a28);
 }
 
 .home-weekly-report {
@@ -1241,23 +1275,32 @@ a.day-detail-card-link:active {
 
 .day-detail-card.band-red,
 .day-detail-card.score.band-red {
-  --band: #d45248;
-  border-color: color-mix(in srgb, var(--band) 35%, var(--line));
-  background: color-mix(in srgb, var(--band) 8%, #fff);
+  --band: #e2453a;
+  border-color: color-mix(in srgb, var(--band) 58%, #fff);
+  background:
+    radial-gradient(120% 100% at 0% 0%, color-mix(in srgb, var(--band) 34%, #fff) 0%, transparent 55%),
+    linear-gradient(160deg, color-mix(in srgb, var(--band) 28%, #fff) 0%, color-mix(in srgb, #ffd2cc 70%, #fff) 100%);
+  box-shadow: 0 10px 24px color-mix(in srgb, var(--band) 22%, transparent);
 }
 
 .day-detail-card.band-yellow,
 .day-detail-card.score.band-yellow {
-  --band: #e0b13a;
-  border-color: color-mix(in srgb, var(--band) 35%, var(--line));
-  background: color-mix(in srgb, var(--band) 10%, #fff);
+  --band: #e6a820;
+  border-color: color-mix(in srgb, var(--band) 58%, #fff);
+  background:
+    radial-gradient(120% 100% at 0% 0%, color-mix(in srgb, var(--band) 38%, #fff) 0%, transparent 55%),
+    linear-gradient(160deg, color-mix(in srgb, var(--band) 32%, #fff) 0%, color-mix(in srgb, #ffe9b8 72%, #fff) 100%);
+  box-shadow: 0 10px 24px color-mix(in srgb, var(--band) 22%, transparent);
 }
 
 .day-detail-card.band-green,
 .day-detail-card.score.band-green {
-  --band: #2fad6e;
-  border-color: color-mix(in srgb, var(--band) 35%, var(--line));
-  background: color-mix(in srgb, var(--band) 8%, #fff);
+  --band: #1fbc6d;
+  border-color: color-mix(in srgb, var(--band) 58%, #fff);
+  background:
+    radial-gradient(120% 100% at 0% 0%, color-mix(in srgb, var(--band) 34%, #fff) 0%, transparent 55%),
+    linear-gradient(160deg, color-mix(in srgb, var(--band) 28%, #fff) 0%, color-mix(in srgb, #c8f3dc 70%, #fff) 100%);
+  box-shadow: 0 10px 24px color-mix(in srgb, var(--band) 22%, transparent);
 }
 
 .day-detail-card.tasks {
@@ -1348,21 +1391,30 @@ a.day-detail-card-link:active {
 }
 
 .day-detail-card.work.work-band-green {
-  --work-band: #22c58b;
-  border-color: color-mix(in srgb, var(--work-band) 35%, var(--line));
-  background: color-mix(in srgb, var(--work-band) 9%, #fff);
+  --work-band: #1fbc6d;
+  border-color: color-mix(in srgb, var(--work-band) 58%, #fff);
+  background:
+    radial-gradient(120% 100% at 100% 0%, color-mix(in srgb, var(--work-band) 34%, #fff) 0%, transparent 55%),
+    linear-gradient(200deg, color-mix(in srgb, var(--work-band) 28%, #fff) 0%, color-mix(in srgb, #c8f3dc 70%, #fff) 100%);
+  box-shadow: 0 10px 24px color-mix(in srgb, var(--work-band) 22%, transparent);
 }
 
 .day-detail-card.work.work-band-yellow {
-  --work-band: #f0b429;
-  border-color: color-mix(in srgb, var(--work-band) 35%, var(--line));
-  background: color-mix(in srgb, var(--work-band) 10%, #fff);
+  --work-band: #e6a820;
+  border-color: color-mix(in srgb, var(--work-band) 58%, #fff);
+  background:
+    radial-gradient(120% 100% at 100% 0%, color-mix(in srgb, var(--work-band) 38%, #fff) 0%, transparent 55%),
+    linear-gradient(200deg, color-mix(in srgb, var(--work-band) 32%, #fff) 0%, color-mix(in srgb, #ffe9b8 72%, #fff) 100%);
+  box-shadow: 0 10px 24px color-mix(in srgb, var(--work-band) 22%, transparent);
 }
 
 .day-detail-card.work.work-band-red {
-  --work-band: #ff6b57;
-  border-color: color-mix(in srgb, var(--work-band) 35%, var(--line));
-  background: color-mix(in srgb, var(--work-band) 9%, #fff);
+  --work-band: #e2453a;
+  border-color: color-mix(in srgb, var(--work-band) 58%, #fff);
+  background:
+    radial-gradient(120% 100% at 100% 0%, color-mix(in srgb, var(--work-band) 34%, #fff) 0%, transparent 55%),
+    linear-gradient(200deg, color-mix(in srgb, var(--work-band) 28%, #fff) 0%, color-mix(in srgb, #ffd2cc 70%, #fff) 100%);
+  box-shadow: 0 10px 24px color-mix(in srgb, var(--work-band) 22%, transparent);
 }
 
 .day-detail-label {
@@ -4348,13 +4400,27 @@ p.task-meta {
   border-radius: 8px;
 }
 
-.attachment-thumbs {
+.attachment-thumbs,
+.rich-text-image-row {
   list-style: none;
   margin: 0.55rem 0 0;
   padding: 0;
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  align-items: center;
   gap: 0.45rem;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+}
+
+.rich-text-image-row {
+  margin-top: 0.45rem;
+}
+
+.attachment-thumbs > li,
+.rich-text-image-row > li {
+  flex: 0 0 auto;
 }
 
 .attachment-thumb-btn,
@@ -4365,17 +4431,20 @@ p.task-meta {
   border: 0;
   background: transparent;
   cursor: zoom-in;
-  width: 100%;
+  width: auto;
+  line-height: 0;
 }
 
 .attachment-thumbs img,
-.attachment-thumb-btn img {
+.attachment-thumb-btn img,
+.rich-text-image-row img {
   width: 3.4rem;
   height: 3.4rem;
   object-fit: cover;
   border-radius: 10px;
   border: 1px solid var(--line);
   display: block;
+  vertical-align: middle;
 }
 
 .attachment-expand-btn img {

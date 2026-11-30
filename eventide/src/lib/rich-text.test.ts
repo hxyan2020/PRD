@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   decodeHtmlEntities,
+  extractImagesFromHtml,
   isBlankHtml,
   plainTextFromHtml,
   sanitizeHtml,
@@ -22,6 +23,17 @@ describe("rich-text helpers", () => {
 
   it("escapes plain text without tags", () => {
     expect(sanitizeHtml("a < b")).toContain("&lt;");
+  });
+
+  it("extracts images into a horizontal-row payload", () => {
+    const split = extractImagesFromHtml(
+      `<p>First shrimp fishing</p><img src="data:image/png;base64,aaa" alt="a" /><img src="/api/attachments/1" alt="b" /><p><br></p>`,
+    );
+    expect(split.images).toHaveLength(2);
+    expect(split.images[0]?.src).toContain("data:image/png");
+    expect(split.images[1]?.src).toBe("/api/attachments/1");
+    expect(split.html).toContain("First shrimp fishing");
+    expect(split.html).not.toMatch(/<img/i);
   });
 
   it("does not compound contentEditable nbsp entities", () => {

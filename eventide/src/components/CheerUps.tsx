@@ -19,6 +19,7 @@ type Props = {
 export function CheerUps({ busy, onBusy, onError, onToast }: Props) {
   const [items, setItems] = useState<CheerUp[]>([]);
   const [title, setTitle] = useState("");
+  const [newToTry, setNewToTry] = useState(false);
   const [editing, setEditing] = useState<CheerUp | null>(null);
 
   const refresh = useCallback(async () => {
@@ -48,7 +49,7 @@ export function CheerUps({ busy, onBusy, onError, onToast }: Props) {
       const res = await fetch("/api/cheer-ups", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ title: nextTitle }),
+        body: JSON.stringify({ title: nextTitle, newToTry }),
       });
       const json = await res.json();
       if (!res.ok) {
@@ -56,6 +57,7 @@ export function CheerUps({ busy, onBusy, onError, onToast }: Props) {
         return false;
       }
       setTitle("");
+      setNewToTry(false);
       onToast(json.message || "Saved.");
       await refresh();
       return true;
@@ -77,6 +79,7 @@ export function CheerUps({ busy, onBusy, onError, onToast }: Props) {
         body: JSON.stringify({
           id: editing.id,
           title: nextTitle,
+          newToTry: editing.new_to_try,
         }),
       });
       const json = await res.json();
@@ -140,6 +143,15 @@ export function CheerUps({ busy, onBusy, onError, onToast }: Props) {
                 onChange={setTitle}
               />
             </div>
+            <label className="check-row">
+              <input
+                type="checkbox"
+                checked={newToTry}
+                disabled={busy}
+                onChange={(e) => setNewToTry(e.target.checked)}
+              />
+              New thing to try
+            </label>
             <div className="cta-row">
               <button type="submit" className="btn-primary" disabled={busy || isBlankHtml(title)}>
                 {busy ? "Saving…" : "Add to my list"}
@@ -169,6 +181,17 @@ export function CheerUps({ busy, onBusy, onError, onToast }: Props) {
                       minHeight="4.5rem"
                       onChange={(html) => setEditing({ ...editing, title: html })}
                     />
+                    <label className="check-row">
+                      <input
+                        type="checkbox"
+                        checked={editing.new_to_try}
+                        disabled={busy}
+                        onChange={(e) =>
+                          setEditing({ ...editing, new_to_try: e.target.checked })
+                        }
+                      />
+                      New thing to try
+                    </label>
                     <div className="cta-row">
                       <button
                         type="button"
@@ -187,10 +210,11 @@ export function CheerUps({ busy, onBusy, onError, onToast }: Props) {
                   <>
                     <div className="note-card-head">
                       <div className="note-card-copy">
-                        <RichText html={item.title} className="cheer-title" as="div" />
-                        <p className="task-meta">
-                          Created {formatSgtTimestamp(item.created_at)} SGT
-                        </p>
+                        <RichText html={item.title} className="cheer-title" as="div" imageRow />
+                        <ul className="task-meta">
+                          {item.new_to_try ? <li>New thing to try</li> : null}
+                          <li>Created {formatSgtTimestamp(item.created_at)} SGT</li>
+                        </ul>
                       </div>
                       <NoteActions
                         busy={busy}

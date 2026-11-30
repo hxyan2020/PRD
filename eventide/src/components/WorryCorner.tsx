@@ -39,7 +39,7 @@ function NoteList({ notes, empty }: { notes: WorryNote[]; empty: string }) {
     <ul className="worry-notes">
       {notes.map((n) => (
         <li key={n.id}>
-          <RichText html={n.body} as="div" />
+          <RichText html={n.body} as="div" imageRow />
           {n.created_at ? (
             <p className="task-meta">Created {formatSgtTimestamp(n.created_at)} SGT</p>
           ) : null}
@@ -304,7 +304,7 @@ export function WorryCorner({ busy, onBusy, onError, onToast }: Props) {
                     <>
                       <div className="note-card-head">
                         <div className="note-card-copy">
-                          <RichText html={worry.title} className="worry-title" as="div" />
+                          <RichText html={worry.title} className="worry-title" as="div" imageRow />
                           <p className="task-meta">
                             Created {formatSgtTimestamp(worry.created_at)} SGT
                           </p>

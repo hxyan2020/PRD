@@ -172,7 +172,7 @@ export function GratitudeNoteList({
                             : `${entry.mornings_remaining} morning${entry.mornings_remaining === 1 ? "" : "s"} left · through ${dateLabel(entry.expires_on)}`}
                       </span>
                     </div>
-                    <RichText html={entry.gratitude_text} />
+                    <RichText html={entry.gratitude_text} imageRow />
                     {entry.created_at ? (
                       <p className="task-meta">
                         Created {formatSgtTimestamp(entry.created_at)} SGT

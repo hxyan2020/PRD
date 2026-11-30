@@ -140,7 +140,7 @@ function TaskMiniList({
                 {task.must_do ? "Must" : task.before_work ? "Before" : task.severity}
               </span>
               <span className="day-detail-task-body">
-                <RichText html={task.title} className="day-detail-task-title" as="div" />
+                <RichText html={task.title} className="day-detail-task-title" as="div" imageRow />
                 {mode === "done" && task.finished_at ? (
                   <span className="task-meta">
                     Finished {formatSgtTimestamp(task.finished_at)} SGT
