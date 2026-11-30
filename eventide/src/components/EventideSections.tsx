@@ -56,9 +56,6 @@ export function HomeSection() {
           <Link className="btn-primary" href="/signin">
             Sign in
           </Link>
-          <Link className="btn-secondary" href="/settings">
-            Settings
-          </Link>
         </div>
       </section>
     );
@@ -85,9 +82,6 @@ export function HomeSection() {
               Start
             </Link>
           )}
-          <Link className="btn-secondary" href="/settings">
-            Settings
-          </Link>
         </div>
       </div>
 
