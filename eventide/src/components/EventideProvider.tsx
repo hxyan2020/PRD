@@ -183,7 +183,6 @@ export function EventideProvider({ children }: { children: ReactNode }) {
   const [panel, setPanel] = useState<PostponePanel | null>(null);
   const [intentions, setIntentions] = useState<IntentionDraft[]>([
     newIntention("work_learn"),
-    newIntention("freedom"),
   ]);
   const [gratitudeText, setGratitudeText] = useState("");
   const [gratitudeSeverity, setGratitudeSeverity] = useState<GratitudeSeverity>("P2");

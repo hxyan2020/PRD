@@ -11,11 +11,7 @@ import { RichText } from "./RichText";
 import { RichTextEditor } from "./RichTextEditor";
 import { WorkTimer } from "./WorkTimer";
 import { WorryCorner } from "./WorryCorner";
-import {
-  newIntention,
-  TASK_SEVERITIES,
-  useEventide,
-} from "./EventideProvider";
+import { TASK_SEVERITIES, useEventide } from "./EventideProvider";
 import {
   AttachmentThumbnails,
   dateLabel,
@@ -493,7 +489,7 @@ export function StartSection() {
       <div className="start-check-in">
         <h4>Check-in</h4>
         <p className="section-lede">
-          Write tonight&apos;s journals. Each card saves on its own. For gratitude, open{" "}
+          Write tonight&apos;s journal, then save. For gratitude, open{" "}
           <Link href="/gratitude">Gratitude</Link>.
         </p>
 
@@ -505,24 +501,10 @@ export function StartSection() {
           </div>
         ) : (
           <div className="evening-form">
-            {intentions.map((item, index) => (
+            {intentions.slice(0, 1).map((item) => (
               <div className="field intention-row editor-card" key={item.key}>
                 <div className="intention-head">
-                  <span>Journal {index + 1}</span>
-                  {intentions.length > 1 && (
-                    <button
-                      type="button"
-                      className="linkish"
-                      onClick={() => {
-                        for (const p of item.pendingAttachments) {
-                          if (p.previewUrl) URL.revokeObjectURL(p.previewUrl);
-                        }
-                        setIntentions(intentions.filter((i) => i.key !== item.key));
-                      }}
-                    >
-                      Remove
-                    </button>
-                  )}
+                  <span>Journal</span>
                 </div>
                 <CategoryPicker
                   categories={categories}
@@ -542,7 +524,7 @@ export function StartSection() {
                   value={item.title}
                   disabled={busy}
                   placeholder={`One thing for ${(categoryLabels[item.category] ?? item.category).toLowerCase()}…`}
-                  ariaLabel={`Journal ${index + 1}`}
+                  ariaLabel="Journal"
                   onChange={(html) =>
                     setIntentions(
                       intentions.map((i) =>
@@ -588,16 +570,6 @@ export function StartSection() {
                 </button>
               </div>
             ))}
-
-            <button
-              type="button"
-              className="btn-secondary"
-              onClick={() =>
-                setIntentions([...intentions, newIntention(categorySlugs[0] ?? "work_learn")])
-              }
-            >
-              Add another journal
-            </button>
           </div>
         )}
       </div>
