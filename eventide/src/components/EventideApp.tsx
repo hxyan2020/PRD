@@ -1,12 +1,19 @@
 "use client";
 
 import { useCallback, useEffect, useState, startTransition } from "react";
+import { ManagePanel } from "./ManagePanel";
 import { NotificationScheduler } from "./NotificationScheduler";
-import { CATEGORIES, CATEGORY_LABELS } from "@/lib/categories";
 import { formatSgtTimestamp } from "@/lib/format";
 import { GRATITUDE_MORNING_DAYS, GRATITUDE_SEVERITIES } from "@/lib/gratitude";
 import type { ActiveGratitude } from "@/lib/gratitude";
-import type { Category, GratitudeSeverity, JournalEntry, Severity, Task } from "@/lib/types";
+import type {
+  Category,
+  CategoryRow,
+  GratitudeSeverity,
+  JournalEntry,
+  Severity,
+  Task,
+} from "@/lib/types";
 
 type Dashboard = {
   today: string;
@@ -16,6 +23,7 @@ type Dashboard = {
   backlog: Task[];
   finished: Task[];
   activeGratitudes: ActiveGratitude[];
+  categories: CategoryRow[];
 };
 
 type Me = {
@@ -245,6 +253,10 @@ export function EventideApp() {
   const backlog = data?.backlog ?? [];
   const finished = data?.finished ?? [];
   const activeGratitudes = data?.activeGratitudes ?? [];
+  const categories = data?.categories ?? [];
+  const categoryLabels = Object.fromEntries(categories.map((c) => [c.slug, c.label]));
+  const categorySlugs = categories.map((c) => c.slug);
+  const gratitudes = (data?.entries ?? []).filter((e) => e.gratitude_text.trim() !== "");
 
   return (
     <div className="shell">
@@ -345,6 +357,9 @@ export function EventideApp() {
             <a className="btn-ghost" href="#backlog">
               Backlog
             </a>
+            <a className="btn-ghost" href="#manage">
+              Manage
+            </a>
           </div>
         </section>
 
@@ -387,19 +402,19 @@ export function EventideApp() {
           {mustDos.length > 0 && (
             <div className="task-group">
               <h4>Must do</h4>
-              <TaskList tasks={mustDos} busy={busy} onAction={taskAction} />
+              <TaskList tasks={mustDos} busy={busy} onAction={taskAction} labels={categoryLabels} />
             </div>
           )}
           {dueToday.length > 0 && (
             <div className="task-group">
               <h4>Due today</h4>
-              <TaskList tasks={dueToday} busy={busy} onAction={taskAction} />
+              <TaskList tasks={dueToday} busy={busy} onAction={taskAction} labels={categoryLabels} />
             </div>
           )}
           {upcoming.length > 0 && (
             <div className="task-group">
               <h4>Upcoming</h4>
-              <TaskList tasks={upcoming} busy={busy} onAction={taskAction} />
+              <TaskList tasks={upcoming} busy={busy} onAction={taskAction} labels={categoryLabels} />
             </div>
           )}
           {openTasks.length === 0 && (
@@ -424,7 +439,7 @@ export function EventideApp() {
                     <div>
                       <p className="task-title">{task.title}</p>
                       <p className="task-meta">
-                        {CATEGORY_LABELS[task.kind]} · backlog · created{" "}
+                        {categoryLabels[task.kind] ?? task.kind} · backlog · created{" "}
                         {formatSgtTimestamp(task.created_at)} SGT
                       </p>
                     </div>
@@ -489,8 +504,9 @@ export function EventideApp() {
                     <div>
                       <p className="task-title">{task.title}</p>
                       <p className="task-meta">
-                        {CATEGORY_LABELS[task.kind]} · created {formatSgtTimestamp(task.created_at)}{" "}
-                        SGT · finished {formatSgtTimestamp(task.finished_at)} SGT
+                        {categoryLabels[task.kind] ?? task.kind} · created{" "}
+                        {formatSgtTimestamp(task.created_at)} SGT · finished{" "}
+                        {formatSgtTimestamp(task.finished_at)} SGT
                       </p>
                     </div>
                   </div>
@@ -499,6 +515,19 @@ export function EventideApp() {
             </ul>
           )}
         </section>
+
+        <ManagePanel
+          categories={categories}
+          tasks={data?.tasks ?? []}
+          finished={finished}
+          gratitudes={gratitudes}
+          today={data?.today ?? me?.todaySgt ?? ""}
+          busy={busy}
+          onBusy={setBusy}
+          onError={setError}
+          onToast={setToast}
+          onRefresh={refresh}
+        />
 
         <section className="section evening" id="evening">
           <h3>Evening check-in</h3>
@@ -524,18 +553,18 @@ export function EventideApp() {
                   )}
                 </div>
                 <select
-                  value={item.category}
+                  value={categorySlugs.includes(item.category) ? item.category : categorySlugs[0] ?? ""}
                   onChange={(e) =>
                     setIntentions(
                       intentions.map((i) =>
-                        i.key === item.key ? { ...i, category: e.target.value as Category } : i,
+                        i.key === item.key ? { ...i, category: e.target.value } : i,
                       ),
                     )
                   }
                 >
-                  {CATEGORIES.map((c) => (
-                    <option key={c} value={c}>
-                      {CATEGORY_LABELS[c]}
+                  {categories.map((c) => (
+                    <option key={c.id} value={c.slug}>
+                      {c.label}
                     </option>
                   ))}
                 </select>
@@ -547,7 +576,7 @@ export function EventideApp() {
                     )
                   }
                   rows={2}
-                  placeholder={`One thing for ${CATEGORY_LABELS[item.category].toLowerCase()}…`}
+                  placeholder={`One thing for ${(categoryLabels[item.category] ?? item.category).toLowerCase()}…`}
                 />
                 <SeverityPicker
                   value={item.severity}
@@ -566,7 +595,12 @@ export function EventideApp() {
             <button
               type="button"
               className="btn-secondary"
-              onClick={() => setIntentions([...intentions, newIntention("relationship")])}
+              onClick={() =>
+                setIntentions([
+                  ...intentions,
+                  newIntention(categorySlugs[0] ?? "work_learn"),
+                ])
+              }
             >
               Add another category
             </button>
@@ -599,7 +633,7 @@ export function EventideApp() {
         <section className="section rules">
           <h3>How ranking &amp; backlog work</h3>
           <ol>
-            <li>Categories: Freedom, Work &amp; learn, Relationship, Health, Experience.</li>
+            <li>Categories are yours to add, edit, or delete in Manage (defaults seed on first open).</li>
             <li>
               Gratitude P0–P4 resurfaces for 28 / 21 / 14 / 7 / 1 mornings after you write it.
             </li>
@@ -646,10 +680,12 @@ function TaskList({
   tasks,
   busy,
   onAction,
+  labels,
 }: {
   tasks: Task[];
   busy: boolean;
   onAction: (id: string, action: "postpone" | "complete") => void;
+  labels: Record<string, string>;
 }) {
   return (
     <ul className="task-list">
@@ -662,7 +698,7 @@ function TaskList({
             <div>
               <p className="task-title">{task.title}</p>
               <p className="task-meta">
-                {CATEGORY_LABELS[task.kind]} · due {dateLabel(task.due_date)} · slips{" "}
+                {labels[task.kind] ?? task.kind} · due {dateLabel(task.due_date)} · slips{" "}
                 {task.postpone_count}/3 · created {formatSgtTimestamp(task.created_at)} SGT
               </p>
             </div>

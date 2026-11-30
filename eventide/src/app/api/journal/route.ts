@@ -1,5 +1,5 @@
 import { requireOwner, privateJson } from "@/lib/auth";
-import { isCategory, migrateLegacyKind } from "@/lib/categories";
+import { ensureCategories, migrateLegacyKind, ownerHasCategory } from "@/lib/categories";
 import { sql } from "@/lib/db";
 import { asDateString, asTimestamp } from "@/lib/format";
 import {
@@ -95,6 +95,7 @@ export async function GET(request: Request) {
   if (!auth.ok) return auth.response;
 
   const today = sgtDateString();
+  const categories = await ensureCategories(auth.owner);
   await escalateDueTasks(auth.owner, today);
 
   const url = new URL(request.url);
@@ -143,6 +144,7 @@ export async function GET(request: Request) {
     backlog,
     finished,
     activeGratitudes,
+    categories,
   });
 }
 
@@ -150,6 +152,7 @@ export async function POST(request: Request) {
   const auth = await requireOwner(request);
   if (!auth.ok) return auth.response;
   const owner = auth.owner;
+  await ensureCategories(owner);
 
   let body: {
     gratitudeText?: string;
@@ -177,7 +180,7 @@ export async function POST(request: Request) {
   for (const item of body.intentions ?? []) {
     const title = (item.title ?? "").trim();
     if (!title) continue;
-    if (!isCategory(item.category)) {
+    if (!(await ownerHasCategory(owner, item.category))) {
       return privateJson({ error: `Invalid category: ${item.category}` }, 400);
     }
     intentions.push({

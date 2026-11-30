@@ -1,0 +1,675 @@
+"use client";
+
+import { useState } from "react";
+import { formatSgtTimestamp } from "@/lib/format";
+import { GRATITUDE_MORNING_DAYS, GRATITUDE_SEVERITIES } from "@/lib/gratitude";
+import type { CategoryRow, GratitudeSeverity, JournalEntry, Severity, Task } from "@/lib/types";
+
+const TASK_SEVERITIES: Severity[] = ["P0", "P1", "P2", "P3"];
+
+type Props = {
+  categories: CategoryRow[];
+  tasks: Task[];
+  finished: Task[];
+  gratitudes: JournalEntry[];
+  today: string;
+  busy: boolean;
+  onBusy: (v: boolean) => void;
+  onError: (msg: string | null) => void;
+  onToast: (msg: string) => void;
+  onRefresh: () => Promise<void>;
+};
+
+export function ManagePanel({
+  categories,
+  tasks,
+  finished,
+  gratitudes,
+  today,
+  busy,
+  onBusy,
+  onError,
+  onToast,
+  onRefresh,
+}: Props) {
+  const labels = Object.fromEntries(categories.map((c) => [c.slug, c.label]));
+  const allTasks = [...tasks, ...finished];
+
+  const [catLabel, setCatLabel] = useState("");
+  const [editingCat, setEditingCat] = useState<CategoryRow | null>(null);
+
+  const [taskDraft, setTaskDraft] = useState({
+    title: "",
+    category: categories[0]?.slug ?? "freedom",
+    severity: "P1" as Severity,
+    dueDate: today,
+    isBacklog: false,
+  });
+  const [editingTask, setEditingTask] = useState<Task | null>(null);
+
+  const [gratDraft, setGratDraft] = useState({
+    text: "",
+    severity: "P2" as GratitudeSeverity,
+    entryDate: today,
+  });
+  const [editingGrat, setEditingGrat] = useState<JournalEntry | null>(null);
+
+  async function saveCategory() {
+    onBusy(true);
+    onError(null);
+    try {
+      const res = await fetch("/api/categories", {
+        method: editingCat ? "PATCH" : "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(
+          editingCat
+            ? { id: editingCat.id, label: editingCat.label, slug: editingCat.slug }
+            : { label: catLabel },
+        ),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        onError(json.error || "Category save failed.");
+        return;
+      }
+      onToast(editingCat ? "Category updated." : "Category added.");
+      setCatLabel("");
+      setEditingCat(null);
+      await onRefresh();
+    } finally {
+      onBusy(false);
+    }
+  }
+
+  async function deleteCategory(id: string) {
+    if (!window.confirm("Delete this category? Open tasks will move to another category.")) return;
+    onBusy(true);
+    onError(null);
+    try {
+      const res = await fetch("/api/categories", {
+        method: "DELETE",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ id }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        onError(json.error || "Could not delete category.");
+        return;
+      }
+      onToast(json.message || "Category deleted.");
+      await onRefresh();
+    } finally {
+      onBusy(false);
+    }
+  }
+
+  async function saveTask() {
+    onBusy(true);
+    onError(null);
+    try {
+      if (editingTask) {
+        const res = await fetch("/api/tasks", {
+          method: "PATCH",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            action: "update",
+            id: editingTask.id,
+            title: editingTask.title,
+            category: editingTask.kind,
+            severity: editingTask.severity,
+            dueDate: editingTask.due_date,
+            isBacklog: editingTask.is_backlog,
+            mustDo: editingTask.must_do,
+            status: editingTask.status,
+          }),
+        });
+        const json = await res.json();
+        if (!res.ok) {
+          onError(json.error || "Task update failed.");
+          return;
+        }
+        onToast("Task updated.");
+        setEditingTask(null);
+      } else {
+        const res = await fetch("/api/tasks", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            action: "create",
+            title: taskDraft.title,
+            category: taskDraft.category,
+            severity: taskDraft.severity,
+            dueDate: taskDraft.dueDate,
+            isBacklog: taskDraft.isBacklog,
+          }),
+        });
+        const json = await res.json();
+        if (!res.ok) {
+          onError(json.error || "Task create failed.");
+          return;
+        }
+        onToast(json.message || "Task added.");
+        setTaskDraft({
+          title: "",
+          category: categories[0]?.slug ?? "freedom",
+          severity: "P1",
+          dueDate: today,
+          isBacklog: false,
+        });
+      }
+      await onRefresh();
+    } finally {
+      onBusy(false);
+    }
+  }
+
+  async function deleteTask(id: string) {
+    if (!window.confirm("Delete this task permanently?")) return;
+    onBusy(true);
+    onError(null);
+    try {
+      const res = await fetch("/api/tasks", {
+        method: "DELETE",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ id }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        onError(json.error || "Could not delete task.");
+        return;
+      }
+      onToast("Task deleted.");
+      if (editingTask?.id === id) setEditingTask(null);
+      await onRefresh();
+    } finally {
+      onBusy(false);
+    }
+  }
+
+  async function saveGratitude() {
+    onBusy(true);
+    onError(null);
+    try {
+      if (editingGrat) {
+        const res = await fetch("/api/gratitude", {
+          method: "PATCH",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            id: editingGrat.id,
+            gratitudeText: editingGrat.gratitude_text,
+            gratitudeSeverity: editingGrat.gratitude_severity,
+            entryDate: editingGrat.entry_date,
+          }),
+        });
+        const json = await res.json();
+        if (!res.ok) {
+          onError(json.error || "Gratitude update failed.");
+          return;
+        }
+        onToast("Gratitude updated.");
+        setEditingGrat(null);
+      } else {
+        const res = await fetch("/api/gratitude", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            gratitudeText: gratDraft.text,
+            gratitudeSeverity: gratDraft.severity,
+            entryDate: gratDraft.entryDate,
+          }),
+        });
+        const json = await res.json();
+        if (!res.ok) {
+          onError(json.error || "Gratitude create failed.");
+          return;
+        }
+        onToast(json.message || "Gratitude added.");
+        setGratDraft({ text: "", severity: "P2", entryDate: today });
+      }
+      await onRefresh();
+    } finally {
+      onBusy(false);
+    }
+  }
+
+  async function deleteGratitude(id: string) {
+    if (!window.confirm("Delete this gratitude item?")) return;
+    onBusy(true);
+    onError(null);
+    try {
+      const res = await fetch("/api/gratitude", {
+        method: "DELETE",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ id }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        onError(json.error || "Could not delete gratitude.");
+        return;
+      }
+      onToast("Gratitude deleted.");
+      if (editingGrat?.id === id) setEditingGrat(null);
+      await onRefresh();
+    } finally {
+      onBusy(false);
+    }
+  }
+
+  return (
+    <section className="section manage" id="manage">
+      <h3>Manage</h3>
+      <p className="section-lede">
+        Add, edit, or delete categories, tasks, and gratitude items anytime.
+      </p>
+
+      <div className="manage-grid">
+        <div className="manage-card">
+          <h4>Categories</h4>
+          <ul className="manage-list">
+            {categories.map((c) => (
+              <li key={c.id}>
+                {editingCat?.id === c.id ? (
+                  <div className="manage-edit">
+                    <input
+                      value={editingCat.label}
+                      onChange={(e) => setEditingCat({ ...editingCat, label: e.target.value })}
+                    />
+                    <input
+                      value={editingCat.slug}
+                      onChange={(e) => setEditingCat({ ...editingCat, slug: e.target.value })}
+                    />
+                    <div className="cta-row">
+                      <button type="button" className="btn-primary quiet" disabled={busy} onClick={() => void saveCategory()}>
+                        Save
+                      </button>
+                      <button type="button" className="btn-ghost" onClick={() => setEditingCat(null)}>
+                        Cancel
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="manage-row">
+                    <div>
+                      <p className="task-title">{c.label}</p>
+                      <p className="task-meta">{c.slug}</p>
+                    </div>
+                    <div className="task-actions">
+                      <button type="button" className="btn-secondary" disabled={busy} onClick={() => setEditingCat(c)}>
+                        Edit
+                      </button>
+                      <button type="button" className="btn-ghost" disabled={busy} onClick={() => void deleteCategory(c.id)}>
+                        Delete
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </li>
+            ))}
+          </ul>
+          <div className="manage-edit">
+            <input
+              value={catLabel}
+              onChange={(e) => setCatLabel(e.target.value)}
+              placeholder="New category label"
+            />
+            <button
+              type="button"
+              className="btn-primary"
+              disabled={busy || !catLabel.trim()}
+              onClick={() => {
+                setEditingCat(null);
+                void (async () => {
+                  onBusy(true);
+                  onError(null);
+                  try {
+                    const res = await fetch("/api/categories", {
+                      method: "POST",
+                      headers: { "content-type": "application/json" },
+                      body: JSON.stringify({ label: catLabel }),
+                    });
+                    const json = await res.json();
+                    if (!res.ok) {
+                      onError(json.error || "Category save failed.");
+                      return;
+                    }
+                    onToast("Category added.");
+                    setCatLabel("");
+                    await onRefresh();
+                  } finally {
+                    onBusy(false);
+                  }
+                })();
+              }}
+            >
+              Add category
+            </button>
+          </div>
+        </div>
+
+        <div className="manage-card">
+          <h4>Tasks</h4>
+          <ul className="manage-list">
+            {allTasks.slice(0, 40).map((t) => (
+              <li key={t.id}>
+                {editingTask?.id === t.id ? (
+                  <div className="manage-edit">
+                    <textarea
+                      rows={2}
+                      value={editingTask.title}
+                      onChange={(e) => setEditingTask({ ...editingTask, title: e.target.value })}
+                    />
+                    <select
+                      value={editingTask.kind}
+                      onChange={(e) => setEditingTask({ ...editingTask, kind: e.target.value })}
+                    >
+                      {categories.map((c) => (
+                        <option key={c.id} value={c.slug}>
+                          {c.label}
+                        </option>
+                      ))}
+                    </select>
+                    <input
+                      type="date"
+                      value={editingTask.due_date}
+                      onChange={(e) => setEditingTask({ ...editingTask, due_date: e.target.value })}
+                    />
+                    <div className="sev-picker" role="group">
+                      {TASK_SEVERITIES.map((s) => (
+                        <button
+                          key={s}
+                          type="button"
+                          className={
+                            editingTask.severity === s
+                              ? `sev-chip active ${s.toLowerCase()}`
+                              : `sev-chip ${s.toLowerCase()}`
+                          }
+                          onClick={() => setEditingTask({ ...editingTask, severity: s })}
+                        >
+                          {s}
+                        </button>
+                      ))}
+                    </div>
+                    <label className="check-row">
+                      <input
+                        type="checkbox"
+                        checked={editingTask.is_backlog}
+                        onChange={(e) =>
+                          setEditingTask({ ...editingTask, is_backlog: e.target.checked })
+                        }
+                      />
+                      Backlog
+                    </label>
+                    <label className="check-row">
+                      <input
+                        type="checkbox"
+                        checked={editingTask.must_do}
+                        onChange={(e) =>
+                          setEditingTask({ ...editingTask, must_do: e.target.checked })
+                        }
+                      />
+                      Must do
+                    </label>
+                    <select
+                      value={editingTask.status}
+                      onChange={(e) =>
+                        setEditingTask({
+                          ...editingTask,
+                          status: e.target.value as Task["status"],
+                        })
+                      }
+                    >
+                      <option value="open">Open</option>
+                      <option value="done">Done</option>
+                    </select>
+                    <div className="cta-row">
+                      <button type="button" className="btn-primary quiet" disabled={busy} onClick={() => void saveTask()}>
+                        Save
+                      </button>
+                      <button type="button" className="btn-ghost" onClick={() => setEditingTask(null)}>
+                        Cancel
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="manage-row">
+                    <div>
+                      <p className="task-title">{t.title}</p>
+                      <p className="task-meta">
+                        {labels[t.kind] ?? t.kind} · {t.status}
+                        {t.is_backlog ? " · backlog" : ""}
+                        {t.must_do ? " · must" : ""} · created {formatSgtTimestamp(t.created_at)}
+                        {t.finished_at ? ` · finished ${formatSgtTimestamp(t.finished_at)}` : ""}
+                      </p>
+                    </div>
+                    <div className="task-actions">
+                      <button type="button" className="btn-secondary" disabled={busy} onClick={() => setEditingTask(t)}>
+                        Edit
+                      </button>
+                      <button type="button" className="btn-ghost" disabled={busy} onClick={() => void deleteTask(t.id)}>
+                        Delete
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </li>
+            ))}
+          </ul>
+          <div className="manage-edit">
+            <textarea
+              rows={2}
+              value={taskDraft.title}
+              onChange={(e) => setTaskDraft({ ...taskDraft, title: e.target.value })}
+              placeholder="New task title"
+            />
+            <select
+              value={taskDraft.category}
+              onChange={(e) => setTaskDraft({ ...taskDraft, category: e.target.value })}
+            >
+              {categories.map((c) => (
+                <option key={c.id} value={c.slug}>
+                  {c.label}
+                </option>
+              ))}
+            </select>
+            <input
+              type="date"
+              value={taskDraft.dueDate}
+              onChange={(e) => setTaskDraft({ ...taskDraft, dueDate: e.target.value })}
+            />
+            <label className="check-row">
+              <input
+                type="checkbox"
+                checked={taskDraft.isBacklog}
+                onChange={(e) => setTaskDraft({ ...taskDraft, isBacklog: e.target.checked })}
+              />
+              Save as backlog
+            </label>
+            <button
+              type="button"
+              className="btn-primary"
+              disabled={busy || !taskDraft.title.trim()}
+              onClick={() => {
+                void (async () => {
+                  onBusy(true);
+                  onError(null);
+                  try {
+                    const res = await fetch("/api/tasks", {
+                      method: "POST",
+                      headers: { "content-type": "application/json" },
+                      body: JSON.stringify({
+                        action: "create",
+                        title: taskDraft.title,
+                        category: taskDraft.category,
+                        severity: taskDraft.severity,
+                        dueDate: taskDraft.dueDate,
+                        isBacklog: taskDraft.isBacklog,
+                      }),
+                    });
+                    const json = await res.json();
+                    if (!res.ok) {
+                      onError(json.error || "Task create failed.");
+                      return;
+                    }
+                    onToast(json.message || "Task added.");
+                    setTaskDraft({
+                      title: "",
+                      category: categories[0]?.slug ?? "freedom",
+                      severity: "P1",
+                      dueDate: today,
+                      isBacklog: false,
+                    });
+                    await onRefresh();
+                  } finally {
+                    onBusy(false);
+                  }
+                })();
+              }}
+            >
+              Add task
+            </button>
+          </div>
+        </div>
+
+        <div className="manage-card">
+          <h4>Gratitude</h4>
+          <ul className="manage-list">
+            {gratitudes.map((g) => (
+              <li key={g.id}>
+                {editingGrat?.id === g.id ? (
+                  <div className="manage-edit">
+                    <textarea
+                      rows={2}
+                      value={editingGrat.gratitude_text}
+                      onChange={(e) =>
+                        setEditingGrat({ ...editingGrat, gratitude_text: e.target.value })
+                      }
+                    />
+                    <input
+                      type="date"
+                      value={editingGrat.entry_date}
+                      onChange={(e) =>
+                        setEditingGrat({ ...editingGrat, entry_date: e.target.value })
+                      }
+                    />
+                    <div className="sev-picker" role="group">
+                      {GRATITUDE_SEVERITIES.map((s) => (
+                        <button
+                          key={s}
+                          type="button"
+                          className={
+                            editingGrat.gratitude_severity === s
+                              ? `sev-chip active ${s.toLowerCase()}`
+                              : `sev-chip ${s.toLowerCase()}`
+                          }
+                          onClick={() =>
+                            setEditingGrat({ ...editingGrat, gratitude_severity: s })
+                          }
+                        >
+                          {s}
+                        </button>
+                      ))}
+                    </div>
+                    <div className="cta-row">
+                      <button type="button" className="btn-primary quiet" disabled={busy} onClick={() => void saveGratitude()}>
+                        Save
+                      </button>
+                      <button type="button" className="btn-ghost" onClick={() => setEditingGrat(null)}>
+                        Cancel
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="manage-row">
+                    <div>
+                      <p className="task-title">{g.gratitude_text}</p>
+                      <p className="task-meta">
+                        {g.gratitude_severity} · {g.entry_date} · {GRATITUDE_MORNING_DAYS[g.gratitude_severity]}{" "}
+                        mornings
+                      </p>
+                    </div>
+                    <div className="task-actions">
+                      <button type="button" className="btn-secondary" disabled={busy} onClick={() => setEditingGrat(g)}>
+                        Edit
+                      </button>
+                      <button
+                        type="button"
+                        className="btn-ghost"
+                        disabled={busy}
+                        onClick={() => void deleteGratitude(g.id)}
+                      >
+                        Delete
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </li>
+            ))}
+          </ul>
+          <div className="manage-edit">
+            <textarea
+              rows={2}
+              value={gratDraft.text}
+              onChange={(e) => setGratDraft({ ...gratDraft, text: e.target.value })}
+              placeholder="New gratitude"
+            />
+            <input
+              type="date"
+              value={gratDraft.entryDate}
+              onChange={(e) => setGratDraft({ ...gratDraft, entryDate: e.target.value })}
+            />
+            <div className="sev-picker" role="group">
+              {GRATITUDE_SEVERITIES.map((s) => (
+                <button
+                  key={s}
+                  type="button"
+                  className={
+                    gratDraft.severity === s
+                      ? `sev-chip active ${s.toLowerCase()}`
+                      : `sev-chip ${s.toLowerCase()}`
+                  }
+                  onClick={() => setGratDraft({ ...gratDraft, severity: s })}
+                >
+                  {s}
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              className="btn-primary"
+              disabled={busy || !gratDraft.text.trim()}
+              onClick={() => {
+                void (async () => {
+                  onBusy(true);
+                  onError(null);
+                  try {
+                    const res = await fetch("/api/gratitude", {
+                      method: "POST",
+                      headers: { "content-type": "application/json" },
+                      body: JSON.stringify({
+                        gratitudeText: gratDraft.text,
+                        gratitudeSeverity: gratDraft.severity,
+                        entryDate: gratDraft.entryDate,
+                      }),
+                    });
+                    const json = await res.json();
+                    if (!res.ok) {
+                      onError(json.error || "Gratitude create failed.");
+                      return;
+                    }
+                    onToast(json.message || "Gratitude added.");
+                    setGratDraft({ text: "", severity: "P2", entryDate: today });
+                    await onRefresh();
+                  } finally {
+                    onBusy(false);
+                  }
+                })();
+              }}
+            >
+              Add gratitude
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}

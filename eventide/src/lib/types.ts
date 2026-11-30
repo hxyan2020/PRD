@@ -1,8 +1,18 @@
 export type Severity = "P0" | "P1" | "P2" | "P3";
 export type GratitudeSeverity = "P0" | "P1" | "P2" | "P3" | "P4";
-/** Life categories for intentions and backlog. */
-export type Category = "freedom" | "work_learn" | "relationship" | "health" | "experience";
+/** Category slug — user-managed, no longer a fixed enum. */
+export type Category = string;
 export type TaskStatus = "open" | "done";
+
+export type CategoryRow = {
+  id: string;
+  owner_key: string;
+  slug: string;
+  label: string;
+  sort_order: number;
+  created_at: string;
+  updated_at: string;
+};
 
 export type JournalEntry = {
   id: string;

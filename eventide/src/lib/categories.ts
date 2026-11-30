@@ -1,30 +1,81 @@
-import type { Category, Severity, Task } from "./types";
+import { sql } from "./db";
+import type { Category, CategoryRow, Severity, Task } from "./types";
+import { asTimestamp } from "./format";
 
-export const CATEGORIES: Category[] = [
-  "freedom",
-  "work_learn",
-  "relationship",
-  "health",
-  "experience",
+export const DEFAULT_CATEGORIES: { slug: string; label: string }[] = [
+  { slug: "freedom", label: "Freedom" },
+  { slug: "work_learn", label: "Work & learn" },
+  { slug: "relationship", label: "Relationship" },
+  { slug: "health", label: "Health" },
+  { slug: "experience", label: "Experience" },
 ];
 
-export const CATEGORY_LABELS: Record<Category, string> = {
-  freedom: "Freedom",
-  work_learn: "Work & learn",
-  relationship: "Relationship",
-  health: "Health",
-  experience: "Experience",
-};
-
-export function isCategory(value: string): value is Category {
-  return (CATEGORIES as string[]).includes(value);
+export function slugifyCategory(label: string): string {
+  const slug = label
+    .trim()
+    .toLowerCase()
+    .replace(/&/g, " and ")
+    .replace(/[^a-z0-9]+/g, "_")
+    .replace(/^_+|_+$/g, "")
+    .slice(0, 48);
+  return slug || `category_${Date.now().toString(36)}`;
 }
 
 export function migrateLegacyKind(kind: string): Category {
   if (kind === "work") return "work_learn";
   if (kind === "finance") return "freedom";
-  if (isCategory(kind)) return kind;
-  return "work_learn";
+  return kind;
+}
+
+export function normalizeCategory(row: CategoryRow): CategoryRow {
+  return {
+    ...row,
+    created_at: asTimestamp(row.created_at) ?? String(row.created_at),
+    updated_at: asTimestamp(row.updated_at) ?? String(row.updated_at),
+  };
+}
+
+export function labelMap(categories: CategoryRow[]): Record<string, string> {
+  const map: Record<string, string> = {};
+  for (const c of categories) map[c.slug] = c.label;
+  return map;
+}
+
+/** Seed defaults once per owner; returns all categories. */
+export async function ensureCategories(owner: string): Promise<CategoryRow[]> {
+  const existing = (
+    await sql<CategoryRow>(
+      `select * from categories where owner_key = $1 order by sort_order asc, label asc`,
+      [owner],
+    )
+  ).map(normalizeCategory);
+
+  if (existing.length > 0) return existing;
+
+  let order = 0;
+  for (const def of DEFAULT_CATEGORIES) {
+    await sql(
+      `insert into categories (id, owner_key, slug, label, sort_order)
+       values ($1, $2, $3, $4, $5)
+       on conflict (owner_key, slug) do nothing`,
+      [crypto.randomUUID(), owner, def.slug, def.label, order++],
+    );
+  }
+
+  return (
+    await sql<CategoryRow>(
+      `select * from categories where owner_key = $1 order by sort_order asc, label asc`,
+      [owner],
+    )
+  ).map(normalizeCategory);
+}
+
+export async function ownerHasCategory(owner: string, slug: string): Promise<boolean> {
+  const rows = await sql<{ id: string }>(
+    `select id from categories where owner_key = $1 and slug = $2`,
+    [owner, slug],
+  );
+  return rows.length > 0;
 }
 
 const SEV_RANK: Record<Severity, number> = { P0: 0, P1: 1, P2: 2, P3: 3 };
@@ -41,9 +92,14 @@ export type MustRecommendation = {
 export function recommendBacklogMustDos(
   tasks: Task[],
   category: Category,
-  opts: { excludeId?: string; limit?: number } = {},
+  opts: {
+    excludeId?: string;
+    limit?: number;
+    categoryLabel?: string;
+  } = {},
 ): MustRecommendation[] {
   const limit = opts.limit ?? 3;
+  const label = opts.categoryLabel ?? category;
   return tasks
     .filter(
       (t) =>
@@ -63,7 +119,7 @@ export function recommendBacklogMustDos(
       task,
       reason:
         index === 0
-          ? `You postponed a ${CATEGORY_LABELS[category]} task — promote this backlog item to today’s must.`
-          : `Also waiting in ${CATEGORY_LABELS[category]} backlog.`,
+          ? `You postponed a ${label} task — promote this backlog item to today’s must.`
+          : `Also waiting in ${label} backlog.`,
     }));
 }

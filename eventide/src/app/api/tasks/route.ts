@@ -1,10 +1,16 @@
 import { requireOwner, privateJson } from "@/lib/auth";
-import { CATEGORY_LABELS, isCategory, migrateLegacyKind, recommendBacklogMustDos } from "@/lib/categories";
+import {
+  ensureCategories,
+  labelMap,
+  ownerHasCategory,
+  recommendBacklogMustDos,
+  migrateLegacyKind,
+} from "@/lib/categories";
 import { sql } from "@/lib/db";
 import { applyPostpone } from "@/lib/escalation";
 import { asDateString, asTimestamp } from "@/lib/format";
-import { sgtDateString } from "@/lib/time";
-import type { Category, Severity, Task } from "@/lib/types";
+import { addDays, sgtDateString } from "@/lib/time";
+import type { Severity, Task } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
@@ -31,12 +37,16 @@ export async function POST(request: Request) {
   const auth = await requireOwner(request);
   if (!auth.ok) return auth.response;
   const owner = auth.owner;
+  await ensureCategories(owner);
 
   let body: {
-    action?: "create_backlog";
+    action?: "create" | "create_backlog";
     category?: string;
     title?: string;
     severity?: Severity;
+    dueDate?: string;
+    isBacklog?: boolean;
+    mustDo?: boolean;
   };
   try {
     body = await request.json();
@@ -44,38 +54,63 @@ export async function POST(request: Request) {
     return privateJson({ error: "Invalid JSON" }, 400);
   }
 
-  if (body.action !== "create_backlog") {
+  const action = body.action ?? "create";
+  if (action !== "create" && action !== "create_backlog") {
     return privateJson({ error: "Unknown action." }, 400);
   }
-  if (!body.category || !isCategory(body.category)) {
+  if (!body.category || !(await ownerHasCategory(owner, body.category))) {
     return privateJson({ error: "Valid category is required." }, 400);
   }
   const title = (body.title ?? "").trim();
-  if (!title) return privateJson({ error: "Backlog title is required." }, 400);
+  if (!title) return privateJson({ error: "Title is required." }, 400);
 
   const today = sgtDateString();
+  const isBacklog = action === "create_backlog" || Boolean(body.isBacklog);
+  const dueDate =
+    body.dueDate && /^\d{4}-\d{2}-\d{2}$/.test(body.dueDate)
+      ? body.dueDate
+      : isBacklog
+        ? today
+        : addDays(today, 1);
+  const severity: Severity = body.severity ?? (isBacklog ? "P2" : "P1");
+  const mustDo = !isBacklog && Boolean(body.mustDo);
   const id = crypto.randomUUID();
-  const severity: Severity = body.severity ?? "P2";
+
   await sql(
-    `insert into tasks (id, owner_key, kind, title, severity, due_date, is_backlog)
-     values ($1, $2, $3, $4, $5, $6, true)`,
-    [id, owner, body.category, title, severity, today],
+    `insert into tasks (id, owner_key, kind, title, severity, due_date, is_backlog, must_do)
+     values ($1, $2, $3, $4, $5, $6, $7, $8)`,
+    [id, owner, body.category, title, severity, dueDate, isBacklog, mustDo],
   );
   const rows = await sql<Task>(`select * from tasks where id = $1`, [id]);
-  return privateJson({ task: normalizeTask(rows[0]), message: "Backlog item saved." }, 201);
+  return privateJson(
+    {
+      task: normalizeTask(rows[0]),
+      message: isBacklog ? "Backlog item saved." : "Task created.",
+    },
+    201,
+  );
 }
 
 export async function PATCH(request: Request) {
   const auth = await requireOwner(request);
   if (!auth.ok) return auth.response;
   const owner = auth.owner;
+  const categories = await ensureCategories(owner);
+  const labels = labelMap(categories);
 
   let body: {
     id?: string;
     ids?: string[];
-    action?: "postpone" | "complete" | "promote_must";
+    action?: "postpone" | "complete" | "promote_must" | "update";
     backlogTitles?: string[];
     backlogSeverity?: Severity;
+    title?: string;
+    category?: string;
+    severity?: Severity;
+    dueDate?: string;
+    isBacklog?: boolean;
+    mustDo?: boolean;
+    status?: "open" | "done";
   };
   try {
     body = await request.json();
@@ -127,6 +162,53 @@ export async function PATCH(request: Request) {
   const task = rows[0] ? normalizeTask(rows[0]) : undefined;
   if (!task) return privateJson({ error: "Task not found." }, 404);
 
+  if (body.action === "update") {
+    const title = body.title !== undefined ? body.title.trim() : task.title;
+    if (!title) return privateJson({ error: "Title is required." }, 400);
+    const kind =
+      body.category !== undefined
+        ? body.category
+        : task.kind;
+    if (!(await ownerHasCategory(owner, kind))) {
+      return privateJson({ error: "Valid category is required." }, 400);
+    }
+    const severity = body.severity ?? task.severity;
+    const dueDate =
+      body.dueDate && /^\d{4}-\d{2}-\d{2}$/.test(body.dueDate) ? body.dueDate : task.due_date;
+    const isBacklog = body.isBacklog ?? task.is_backlog;
+    const mustDo = body.mustDo ?? task.must_do;
+    let status = body.status ?? task.status;
+    let finishedAt = task.finished_at;
+
+    if (status === "done" && task.status !== "done") {
+      finishedAt = new Date().toISOString();
+    }
+    if (status === "open" && task.status === "done") {
+      finishedAt = null;
+    }
+
+    await sql(
+      `update tasks
+       set title = $1, kind = $2, severity = $3, due_date = $4,
+           is_backlog = $5, must_do = $6, status = $7, finished_at = $8, updated_at = now()
+       where id = $9 and owner_key = $10`,
+      [
+        title,
+        kind,
+        severity,
+        dueDate,
+        isBacklog,
+        mustDo && !isBacklog,
+        status,
+        finishedAt,
+        task.id,
+        owner,
+      ],
+    );
+    const updated = await sql<Task>(`select * from tasks where id = $1`, [task.id]);
+    return privateJson({ task: normalizeTask(updated[0]), message: "Task updated." });
+  }
+
   if (body.action === "complete") {
     await sql(
       `update tasks
@@ -175,13 +257,14 @@ export async function PATCH(request: Request) {
     }
 
     const open = await loadOpenTasks(owner);
-    const recommendations = recommendBacklogMustDos(open, task.kind as Category, {
+    const categoryLabel = labels[task.kind] ?? task.kind;
+    const recommendations = recommendBacklogMustDos(open, task.kind, {
       excludeId: task.id,
       limit: 3,
+      categoryLabel,
     });
 
     const updated = await sql<Task>(`select * from tasks where id = $1`, [task.id]);
-    const categoryLabel = CATEGORY_LABELS[task.kind as Category] ?? task.kind;
     return privateJson({
       task: normalizeTask(updated[0]),
       escalated: result.escalated,
@@ -201,4 +284,26 @@ export async function PATCH(request: Request) {
   }
 
   return privateJson({ error: "Unknown action." }, 400);
+}
+
+export async function DELETE(request: Request) {
+  const auth = await requireOwner(request);
+  if (!auth.ok) return auth.response;
+
+  let body: { id?: string };
+  try {
+    body = await request.json();
+  } catch {
+    return privateJson({ error: "Invalid JSON" }, 400);
+  }
+  if (!body.id) return privateJson({ error: "id is required." }, 400);
+
+  const rows = await sql<Task>(
+    `select * from tasks where id = $1 and owner_key = $2`,
+    [body.id, auth.owner],
+  );
+  if (!rows[0]) return privateJson({ error: "Task not found." }, 404);
+
+  await sql(`delete from tasks where id = $1 and owner_key = $2`, [body.id, auth.owner]);
+  return privateJson({ deleted: body.id, message: "Task deleted." });
 }
