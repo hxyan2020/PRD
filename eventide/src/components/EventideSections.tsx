@@ -76,7 +76,7 @@ export function HomeSection() {
       <GratitudeNotesPreview
         className="home-gratitude-preview"
         entries={coolingGratitudes}
-        title="Gratitude · cooling"
+        title="Gratitude"
         today={today}
         attachmentsByJournalId={data?.attachmentsByJournalId}
         limit={1}
@@ -804,7 +804,7 @@ export function SettingsSection() {
               you complete or reopen tasks.
             </li>
             <li>
-              Home shows only the most recent cooling gratitude (tap opens Gratitude), then the day journal calendar
+              Home shows only the most recent gratitude (tap opens Gratitude), then the day journal calendar
               with shortened task lists for the selected day, then live <strong>Day / Week</strong>{" "}
               finished progress at the bottom (with <strong>View all history</strong>).
             </li>
