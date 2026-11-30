@@ -1,6 +1,7 @@
 import { logActivity } from "@/lib/activity";
 import { requireOwner, privateJson } from "@/lib/auth";
 import { sql } from "@/lib/db";
+import { isBlankHtml, plainTextFromHtml, sanitizeHtml } from "@/lib/rich-text";
 import {
   normalizeWorry,
   normalizeWorryNote,
@@ -74,8 +75,13 @@ export async function POST(request: Request) {
     if (!worryId) return privateJson({ error: "worryId is required." }, 400);
     const kind: WorryNoteKind =
       (body.kind ?? body.noteKind) === "out_of_control" ? "out_of_control" : "can_do";
-    const noteBody = (body.body ?? body.noteBody ?? "").trim();
-    if (!noteBody) return privateJson({ error: "Write what you can do, or what is out of your control." }, 400);
+    const noteBody = sanitizeHtml(body.body ?? body.noteBody ?? "");
+    if (isBlankHtml(noteBody)) {
+      return privateJson(
+        { error: "Write what you can do, or what is out of your control." },
+        400,
+      );
+    }
 
     const parent = await sql<{ id: string }>(
       `select id from worries where id = $1 and owner_key = $2`,
@@ -105,8 +111,8 @@ export async function POST(request: Request) {
     );
   }
 
-  const title = (body.title ?? "").trim();
-  if (!title) return privateJson({ error: "Write down the worry." }, 400);
+  const title = sanitizeHtml(body.title ?? "");
+  if (isBlankHtml(title)) return privateJson({ error: "Write down the worry." }, 400);
   const id = crypto.randomUUID();
   await sql(`insert into worries (id, owner_key, title) values ($1, $2, $3)`, [
     id,
@@ -114,17 +120,22 @@ export async function POST(request: Request) {
     title,
   ]);
 
-  const noteBody = (body.noteBody ?? body.body ?? "").trim();
+  const noteBody = sanitizeHtml(body.noteBody ?? body.body ?? "");
   const noteKind: WorryNoteKind =
     (body.noteKind ?? body.kind) === "out_of_control" ? "out_of_control" : "can_do";
-  if (noteBody) {
+  if (!isBlankHtml(noteBody)) {
     await sql(
       `insert into worry_notes (id, owner_key, worry_id, kind, body) values ($1, $2, $3, $4, $5)`,
       [crypto.randomUUID(), auth.owner, id, noteKind, noteBody],
     );
   }
 
-  await logActivity(auth.owner, "worry.create", `Worry saved: ${title.slice(0, 80)}`, { id });
+  await logActivity(
+    auth.owner,
+    "worry.create",
+    `Worry saved: ${plainTextFromHtml(title).slice(0, 80)}`,
+    { id },
+  );
   return privateJson(
     { worries: await loadWorries(auth.owner), message: "Saved to Worry corner." },
     201,
@@ -155,8 +166,9 @@ export async function PATCH(request: Request) {
     );
     if (!existing[0]) return privateJson({ error: "Note not found." }, 404);
     const current = normalizeWorryNote(existing[0]);
-    const noteBody = body.body !== undefined ? body.body.trim() : current.body;
-    if (!noteBody) return privateJson({ error: "Note text is required." }, 400);
+    const noteBody =
+      body.body !== undefined ? sanitizeHtml(body.body) : sanitizeHtml(current.body);
+    if (isBlankHtml(noteBody)) return privateJson({ error: "Note text is required." }, 400);
     const kind: WorryNoteKind =
       body.kind === "out_of_control" || body.kind === "can_do" ? body.kind : current.kind;
     await sql(
@@ -180,15 +192,21 @@ export async function PATCH(request: Request) {
     [body.id, auth.owner],
   );
   if (!existing[0]) return privateJson({ error: "Worry not found." }, 404);
-  const title = body.title !== undefined ? body.title.trim() : normalizeWorry(existing[0]).title;
-  if (!title) return privateJson({ error: "Write down the worry." }, 400);
+  const title =
+    body.title !== undefined
+      ? sanitizeHtml(body.title)
+      : sanitizeHtml(normalizeWorry(existing[0]).title);
+  if (isBlankHtml(title)) return privateJson({ error: "Write down the worry." }, 400);
   await sql(
     `update worries set title = $1, updated_at = now() where id = $2 and owner_key = $3`,
     [title, body.id, auth.owner],
   );
-  await logActivity(auth.owner, "worry.update", `Worry updated: ${title.slice(0, 80)}`, {
-    id: body.id,
-  });
+  await logActivity(
+    auth.owner,
+    "worry.update",
+    `Worry updated: ${plainTextFromHtml(title).slice(0, 80)}`,
+    { id: body.id },
+  );
   return privateJson({ worries: await loadWorries(auth.owner), message: "Updated." });
 }
 

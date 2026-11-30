@@ -2844,6 +2844,16 @@ a {
   line-height: 1.35;
 }
 
+.cheer-title.rich-text p,
+.worry-title.rich-text p {
+  margin: 0;
+}
+
+.worry-notes .rich-text {
+  flex: 1;
+  min-width: 0;
+}
+
 .cheer-why {
   margin: 0 0 0.45rem;
   color: var(--ink-soft);

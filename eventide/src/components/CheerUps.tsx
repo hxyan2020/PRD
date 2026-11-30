@@ -2,8 +2,11 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { formatSgtTimestamp } from "@/lib/format";
+import { isBlankHtml, sanitizeHtml } from "@/lib/rich-text";
 import type { CheerUp } from "@/lib/cheer-ups";
 import { NoteActions } from "./NoteActions";
+import { RichText } from "./RichText";
+import { RichTextEditor } from "./RichTextEditor";
 
 type Props = {
   busy: boolean;
@@ -37,13 +40,15 @@ export function CheerUps({ busy, onBusy, onError, onToast }: Props) {
 
   async function saveNew(e: React.FormEvent) {
     e.preventDefault();
+    const nextTitle = sanitizeHtml(title);
+    if (isBlankHtml(nextTitle)) return;
     onBusy(true);
     onError(null);
     try {
       const res = await fetch("/api/cheer-ups", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ title }),
+        body: JSON.stringify({ title: nextTitle }),
       });
       const json = await res.json();
       if (!res.ok) {
@@ -60,6 +65,8 @@ export function CheerUps({ busy, onBusy, onError, onToast }: Props) {
 
   async function saveEdit() {
     if (!editing) return;
+    const nextTitle = sanitizeHtml(editing.title);
+    if (isBlankHtml(nextTitle)) return;
     onBusy(true);
     onError(null);
     try {
@@ -68,7 +75,7 @@ export function CheerUps({ busy, onBusy, onError, onToast }: Props) {
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
           id: editing.id,
-          title: editing.title,
+          title: nextTitle,
         }),
       });
       const json = await res.json();
@@ -111,17 +118,18 @@ export function CheerUps({ busy, onBusy, onError, onToast }: Props) {
       <h3>Things that cheer me up</h3>
 
       <form className="cheer-form" onSubmit={(e) => void saveNew(e)}>
-        <label className="field">
+        <div className="field">
           <span>What cheers you up?</span>
-          <textarea
+          <RichTextEditor
             value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            rows={2}
+            disabled={busy}
             placeholder="A long walk after rain, cooking for someone, a song on repeat…"
-            required
+            ariaLabel="What cheers you up"
+            minHeight="4.5rem"
+            onChange={setTitle}
           />
-        </label>
-        <button type="submit" className="btn-primary" disabled={busy || !title.trim()}>
+        </div>
+        <button type="submit" className="btn-primary" disabled={busy || isBlankHtml(title)}>
           {busy ? "Saving…" : "Add to my list"}
         </button>
       </form>
@@ -134,13 +142,20 @@ export function CheerUps({ busy, onBusy, onError, onToast }: Props) {
             <li key={item.id} className="cheer-card">
               {editing?.id === item.id ? (
                 <div className="cheer-edit">
-                  <textarea
-                    rows={2}
+                  <RichTextEditor
                     value={editing.title}
-                    onChange={(e) => setEditing({ ...editing, title: e.target.value })}
+                    disabled={busy}
+                    ariaLabel="Edit cheer-up"
+                    minHeight="4.5rem"
+                    onChange={(html) => setEditing({ ...editing, title: html })}
                   />
                   <div className="cta-row">
-                    <button type="button" className="btn-primary quiet" disabled={busy} onClick={() => void saveEdit()}>
+                    <button
+                      type="button"
+                      className="btn-primary quiet"
+                      disabled={busy || isBlankHtml(editing.title)}
+                      onClick={() => void saveEdit()}
+                    >
                       Save
                     </button>
                     <button type="button" className="btn-ghost" onClick={() => setEditing(null)}>
@@ -152,7 +167,7 @@ export function CheerUps({ busy, onBusy, onError, onToast }: Props) {
                 <>
                   <div className="note-card-head">
                     <div className="note-card-copy">
-                      <p className="cheer-title">{item.title}</p>
+                      <RichText html={item.title} className="cheer-title" as="div" />
                       <p className="task-meta">Updated {formatSgtTimestamp(item.updated_at)} SGT</p>
                     </div>
                     <NoteActions

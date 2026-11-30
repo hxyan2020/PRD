@@ -2,8 +2,11 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { formatSgtTimestamp } from "@/lib/format";
+import { isBlankHtml, sanitizeHtml } from "@/lib/rich-text";
 import type { Worry, WorryNoteKind } from "@/lib/worries";
 import { NoteActions } from "./NoteActions";
+import { RichText } from "./RichText";
+import { RichTextEditor } from "./RichTextEditor";
 
 type Props = {
   busy: boolean;
@@ -43,13 +46,15 @@ export function WorryCorner({ busy, onBusy, onError, onToast }: Props) {
 
   async function createWorry(e: React.FormEvent) {
     e.preventDefault();
+    const nextTitle = sanitizeHtml(title);
+    if (isBlankHtml(nextTitle)) return;
     onBusy(true);
     onError(null);
     try {
       const res = await fetch("/api/worries", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ title, action: "create_worry" }),
+        body: JSON.stringify({ title: nextTitle, action: "create_worry" }),
       });
       const json = await res.json();
       if (!res.ok) {
@@ -66,15 +71,16 @@ export function WorryCorner({ busy, onBusy, onError, onToast }: Props) {
 
   async function addNote(worryId: string, kind: WorryNoteKind) {
     const draft = draftFor(worryId);
-    const body = kind === "can_do" ? draft.canDo.trim() : draft.out.trim();
-    if (!body) return;
+    const raw = kind === "can_do" ? draft.canDo : draft.out;
+    const noteBody = sanitizeHtml(raw);
+    if (isBlankHtml(noteBody)) return;
     onBusy(true);
     onError(null);
     try {
       const res = await fetch("/api/worries", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ action: "add_note", worryId, kind, body }),
+        body: JSON.stringify({ action: "add_note", worryId, kind, body: noteBody }),
       });
       const json = await res.json();
       if (!res.ok) {
@@ -96,13 +102,15 @@ export function WorryCorner({ busy, onBusy, onError, onToast }: Props) {
   }
 
   async function saveWorryTitle(id: string) {
+    const nextTitle = sanitizeHtml(editTitle);
+    if (isBlankHtml(nextTitle)) return;
     onBusy(true);
     onError(null);
     try {
       const res = await fetch("/api/worries", {
         method: "PATCH",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ id, title: editTitle }),
+        body: JSON.stringify({ id, title: nextTitle }),
       });
       const json = await res.json();
       if (!res.ok) {
@@ -165,17 +173,18 @@ export function WorryCorner({ busy, onBusy, onError, onToast }: Props) {
       <h3>Worry corner</h3>
 
       <form className="worry-form" onSubmit={(e) => void createWorry(e)}>
-        <label className="field">
+        <div className="field">
           <span>What are you worrying about?</span>
-          <textarea
+          <RichTextEditor
             value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            rows={2}
+            disabled={busy}
             placeholder="A conversation I’m dreading, money this month, waiting on an answer…"
-            required
+            ariaLabel="What are you worrying about"
+            minHeight="4.5rem"
+            onChange={setTitle}
           />
-        </label>
-        <button type="submit" className="btn-primary" disabled={busy || !title.trim()}>
+        </div>
+        <button type="submit" className="btn-primary" disabled={busy || isBlankHtml(title)}>
           {busy ? "Saving…" : "Add to Worry corner"}
         </button>
       </form>
@@ -192,16 +201,18 @@ export function WorryCorner({ busy, onBusy, onError, onToast }: Props) {
               <li key={worry.id} className="worry-card">
                 {editingId === worry.id ? (
                   <div className="worry-edit">
-                    <textarea
-                      rows={2}
+                    <RichTextEditor
                       value={editTitle}
-                      onChange={(e) => setEditTitle(e.target.value)}
+                      disabled={busy}
+                      ariaLabel="Edit worry"
+                      minHeight="4.5rem"
+                      onChange={setEditTitle}
                     />
                     <div className="cta-row">
                       <button
                         type="button"
                         className="btn-primary quiet"
-                        disabled={busy}
+                        disabled={busy || isBlankHtml(editTitle)}
                         onClick={() => void saveWorryTitle(worry.id)}
                       >
                         Save
@@ -215,7 +226,7 @@ export function WorryCorner({ busy, onBusy, onError, onToast }: Props) {
                   <>
                     <div className="note-card-head">
                       <div className="note-card-copy">
-                        <p className="worry-title">{worry.title}</p>
+                        <RichText html={worry.title} className="worry-title" as="div" />
                         <p className="task-meta">Updated {formatSgtTimestamp(worry.updated_at)} SGT</p>
                       </div>
                       <NoteActions
@@ -239,7 +250,7 @@ export function WorryCorner({ busy, onBusy, onError, onToast }: Props) {
                       <ul className="worry-notes">
                         {canDos.map((n) => (
                           <li key={n.id}>
-                            <span>{n.body}</span>
+                            <RichText html={n.body} as="div" />
                             <NoteActions
                               busy={busy}
                               removeLabel="Remove note"
@@ -249,24 +260,25 @@ export function WorryCorner({ busy, onBusy, onError, onToast }: Props) {
                         ))}
                       </ul>
                     )}
-                    <label className="field compact">
-                      <span className="sr-only">Add something you can do</span>
-                      <textarea
-                        rows={2}
+                    <div className="field compact">
+                      <RichTextEditor
                         value={draft.canDo}
-                        onChange={(e) =>
+                        disabled={busy}
+                        placeholder="One concrete step…"
+                        ariaLabel="Add something you can do"
+                        minHeight="3.75rem"
+                        onChange={(html) =>
                           setDrafts((prev) => ({
                             ...prev,
-                            [worry.id]: { ...draftFor(worry.id), canDo: e.target.value },
+                            [worry.id]: { ...draftFor(worry.id), canDo: html },
                           }))
                         }
-                        placeholder="One concrete step…"
                       />
-                    </label>
+                    </div>
                     <button
                       type="button"
                       className="btn-secondary"
-                      disabled={busy || !draft.canDo.trim()}
+                      disabled={busy || isBlankHtml(draft.canDo)}
                       onClick={() => void addNote(worry.id, "can_do")}
                     >
                       Add action
@@ -281,7 +293,7 @@ export function WorryCorner({ busy, onBusy, onError, onToast }: Props) {
                       <ul className="worry-notes">
                         {outs.map((n) => (
                           <li key={n.id}>
-                            <span>{n.body}</span>
+                            <RichText html={n.body} as="div" />
                             <NoteActions
                               busy={busy}
                               removeLabel="Remove note"
@@ -291,24 +303,25 @@ export function WorryCorner({ busy, onBusy, onError, onToast }: Props) {
                         ))}
                       </ul>
                     )}
-                    <label className="field compact">
-                      <span className="sr-only">Add something out of your control</span>
-                      <textarea
-                        rows={2}
+                    <div className="field compact">
+                      <RichTextEditor
                         value={draft.out}
-                        onChange={(e) =>
+                        disabled={busy}
+                        placeholder="Name it so you can set it down…"
+                        ariaLabel="Add something out of your control"
+                        minHeight="3.75rem"
+                        onChange={(html) =>
                           setDrafts((prev) => ({
                             ...prev,
-                            [worry.id]: { ...draftFor(worry.id), out: e.target.value },
+                            [worry.id]: { ...draftFor(worry.id), out: html },
                           }))
                         }
-                        placeholder="Name it so you can set it down…"
                       />
-                    </label>
+                    </div>
                     <button
                       type="button"
                       className="btn-secondary"
-                      disabled={busy || !draft.out.trim()}
+                      disabled={busy || isBlankHtml(draft.out)}
                       onClick={() => void addNote(worry.id, "out_of_control")}
                     >
                       Add out-of-control

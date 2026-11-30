@@ -619,9 +619,9 @@ export function GuideSection() {
           <h4>Attachments &amp; editor</h4>
           <ul>
             <li>
-              Journal and gratitude editors use the same formatting toolbar as OwnLab notes:
-              bold, italic, underline, lists, nest/un-nest, font size, text color, highlight,
-              clear formatting, picture, table, and code block.
+              Start journals, Gratitude, Cheer ups, and Worries (including worry notes) share one
+              formatting toolbar: bold, italic, underline, lists, nest/un-nest, font size, text
+              color, highlight, clear formatting, picture, table, and code block.
             </li>
             <li>
               Drop, paste, or pick images (JPEG, PNG, WebP, GIF) or files (PDF, plain text) inside

@@ -2,6 +2,7 @@ import { logActivity } from "@/lib/activity";
 import { requireOwner, privateJson } from "@/lib/auth";
 import { normalizeCheerUp, type CheerUp } from "@/lib/cheer-ups";
 import { sql } from "@/lib/db";
+import { isBlankHtml, plainTextFromHtml, sanitizeHtml } from "@/lib/rich-text";
 
 export const dynamic = "force-dynamic";
 
@@ -30,9 +31,11 @@ export async function POST(request: Request) {
     return privateJson({ error: "Invalid JSON" }, 400);
   }
 
-  const title = (body.title ?? "").trim();
-  if (!title) return privateJson({ error: "Write something that cheers you up." }, 400);
-  const whyText = (body.whyText ?? "").trim();
+  const title = sanitizeHtml(body.title ?? "");
+  if (isBlankHtml(title)) {
+    return privateJson({ error: "Write something that cheers you up." }, 400);
+  }
+  const whyText = sanitizeHtml(body.whyText ?? "");
 
   const id = crypto.randomUUID();
   await sql(
@@ -40,9 +43,12 @@ export async function POST(request: Request) {
     [id, auth.owner, title, whyText],
   );
   const rows = await sql<CheerUp>(`select * from cheer_ups where id = $1`, [id]);
-  await logActivity(auth.owner, "cheer_up.create", `Cheer-up saved: ${title.slice(0, 80)}`, {
-    id,
-  });
+  await logActivity(
+    auth.owner,
+    "cheer_up.create",
+    `Cheer-up saved: ${plainTextFromHtml(title).slice(0, 80)}`,
+    { id },
+  );
   return privateJson({ cheerUp: normalizeCheerUp(rows[0]), message: "Saved to Things that cheer me up." }, 201);
 }
 
@@ -65,18 +71,25 @@ export async function PATCH(request: Request) {
   if (!existing[0]) return privateJson({ error: "Not found." }, 404);
   const current = normalizeCheerUp(existing[0]);
 
-  const title = body.title !== undefined ? body.title.trim() : current.title;
-  if (!title) return privateJson({ error: "Write something that cheers you up." }, 400);
-  const whyText = body.whyText !== undefined ? body.whyText.trim() : current.why_text;
+  const title =
+    body.title !== undefined ? sanitizeHtml(body.title) : sanitizeHtml(current.title);
+  if (isBlankHtml(title)) {
+    return privateJson({ error: "Write something that cheers you up." }, 400);
+  }
+  const whyText =
+    body.whyText !== undefined ? sanitizeHtml(body.whyText) : sanitizeHtml(current.why_text);
 
   await sql(
     `update cheer_ups set title = $1, why_text = $2, updated_at = now() where id = $3 and owner_key = $4`,
     [title, whyText, current.id, auth.owner],
   );
   const rows = await sql<CheerUp>(`select * from cheer_ups where id = $1`, [current.id]);
-  await logActivity(auth.owner, "cheer_up.update", `Cheer-up updated: ${title.slice(0, 80)}`, {
-    id: current.id,
-  });
+  await logActivity(
+    auth.owner,
+    "cheer_up.update",
+    `Cheer-up updated: ${plainTextFromHtml(title).slice(0, 80)}`,
+    { id: current.id },
+  );
   return privateJson({ cheerUp: normalizeCheerUp(rows[0]), message: "Updated." });
 }
 
