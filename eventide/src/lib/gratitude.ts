@@ -16,7 +16,8 @@ export const DEFAULT_GRATITUDE_MORNING_DAYS: GratitudeMorningDays = {
 /** @deprecated Prefer DEFAULT_GRATITUDE_MORNING_DAYS */
 export const GRATITUDE_MORNING_DAYS = DEFAULT_GRATITUDE_MORNING_DAYS;
 
-export const GRATITUDE_SEVERITIES: GratitudeSeverity[] = ["P0", "P1", "P2", "P3", "P4"];
+/** Ranks you can pick when writing gratitude (P4 kept in the type for older entries). */
+export const GRATITUDE_SEVERITIES: GratitudeSeverity[] = ["P0", "P1", "P2", "P3"];
 
 export function gratitudeMorningDays(
   severity: GratitudeSeverity,

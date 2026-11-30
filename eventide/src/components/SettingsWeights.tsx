@@ -5,6 +5,8 @@ import type { GratitudeMorningDays } from "@/lib/gratitude";
 import type { ScoreWeights } from "@/lib/score";
 import {
   DEFAULT_OWNER_SETTINGS,
+  normalizeGratitudeMorningDays,
+  normalizeScoreWeights,
   type OwnerSettings,
 } from "@/lib/settings";
 import type { GratitudeSeverity } from "@/lib/types";
@@ -18,15 +20,43 @@ type Props = {
   onSaved: (settings: OwnerSettings) => void | Promise<void>;
 };
 
-const SCORE_KEYS: { key: keyof ScoreWeights; label: string }[] = [
-  { key: "must_do", label: "Must do" },
+/** Settings UI only edits P0–P3; must-do / P4 stay as stored defaults under the hood. */
+const SCORE_KEYS: { key: Exclude<keyof ScoreWeights, "must_do">; label: string }[] = [
   { key: "P0", label: "P0" },
   { key: "P1", label: "P1" },
   { key: "P2", label: "P2" },
   { key: "P3", label: "P3" },
 ];
 
-const GRATITUDE_KEYS: GratitudeSeverity[] = ["P0", "P1", "P2", "P3", "P4"];
+const GRATITUDE_KEYS: Exclude<GratitudeSeverity, "P4">[] = ["P0", "P1", "P2", "P3"];
+
+type ScoreDraft = Record<(typeof SCORE_KEYS)[number]["key"], string>;
+type GratitudeDraft = Record<(typeof GRATITUDE_KEYS)[number], string>;
+
+function scoreDraftFrom(weights: ScoreWeights): ScoreDraft {
+  return {
+    P0: String(weights.P0),
+    P1: String(weights.P1),
+    P2: String(weights.P2),
+    P3: String(weights.P3),
+  };
+}
+
+function gratitudeDraftFrom(days: GratitudeMorningDays): GratitudeDraft {
+  return {
+    P0: String(days.P0),
+    P1: String(days.P1),
+    P2: String(days.P2),
+    P3: String(days.P3),
+  };
+}
+
+function parseOptionalInt(raw: string): number | undefined {
+  const trimmed = raw.trim();
+  if (trimmed === "") return undefined;
+  const n = Number(trimmed);
+  return Number.isFinite(n) ? n : undefined;
+}
 
 export function SettingsWeights({
   settings,
@@ -36,29 +66,55 @@ export function SettingsWeights({
   onToast,
   onSaved,
 }: Props) {
-  const [scoreWeights, setScoreWeights] = useState<ScoreWeights>(
-    settings?.scoreWeights ?? DEFAULT_OWNER_SETTINGS.scoreWeights,
+  const baseScores = settings?.scoreWeights ?? DEFAULT_OWNER_SETTINGS.scoreWeights;
+  const baseDays = settings?.gratitudeMorningDays ?? DEFAULT_OWNER_SETTINGS.gratitudeMorningDays;
+  const [scoreDraft, setScoreDraft] = useState<ScoreDraft>(() => scoreDraftFrom(baseScores));
+  const [gratitudeDraft, setGratitudeDraft] = useState<GratitudeDraft>(() =>
+    gratitudeDraftFrom(baseDays),
   );
-  const [gratitudeDays, setGratitudeDays] = useState<GratitudeMorningDays>(
-    settings?.gratitudeMorningDays ?? DEFAULT_OWNER_SETTINGS.gratitudeMorningDays,
-  );
+  const [mustDoWeight, setMustDoWeight] = useState(baseScores.must_do);
+  const [p4Days, setP4Days] = useState(baseDays.P4);
 
   useEffect(() => {
     if (!settings) return;
-    setScoreWeights(settings.scoreWeights);
-    setGratitudeDays(settings.gratitudeMorningDays);
+    setScoreDraft(scoreDraftFrom(settings.scoreWeights));
+    setGratitudeDraft(gratitudeDraftFrom(settings.gratitudeMorningDays));
+    setMustDoWeight(settings.scoreWeights.must_do);
+    setP4Days(settings.gratitudeMorningDays.P4);
   }, [settings]);
+
+  function buildScoreWeights(): ScoreWeights {
+    return normalizeScoreWeights({
+      must_do: mustDoWeight,
+      P0: parseOptionalInt(scoreDraft.P0),
+      P1: parseOptionalInt(scoreDraft.P1),
+      P2: parseOptionalInt(scoreDraft.P2),
+      P3: parseOptionalInt(scoreDraft.P3),
+    });
+  }
+
+  function buildGratitudeDays(): GratitudeMorningDays {
+    return normalizeGratitudeMorningDays({
+      P0: parseOptionalInt(gratitudeDraft.P0),
+      P1: parseOptionalInt(gratitudeDraft.P1),
+      P2: parseOptionalInt(gratitudeDraft.P2),
+      P3: parseOptionalInt(gratitudeDraft.P3),
+      P4: p4Days,
+    });
+  }
 
   async function save() {
     onBusy(true);
     onError(null);
     try {
+      const scoreWeights = buildScoreWeights();
+      const gratitudeMorningDays = buildGratitudeDays();
       const res = await fetch("/api/settings", {
         method: "PATCH",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
           scoreWeights,
-          gratitudeMorningDays: gratitudeDays,
+          gratitudeMorningDays,
         }),
       });
       const json = await res.json();
@@ -74,8 +130,11 @@ export function SettingsWeights({
   }
 
   function resetDefaults() {
-    setScoreWeights({ ...DEFAULT_OWNER_SETTINGS.scoreWeights });
-    setGratitudeDays({ ...DEFAULT_OWNER_SETTINGS.gratitudeMorningDays });
+    const defaults = DEFAULT_OWNER_SETTINGS;
+    setScoreDraft(scoreDraftFrom(defaults.scoreWeights));
+    setGratitudeDraft(gratitudeDraftFrom(defaults.gratitudeMorningDays));
+    setMustDoWeight(defaults.scoreWeights.must_do);
+    setP4Days(defaults.gratitudeMorningDays.P4);
   }
 
   return (
@@ -90,18 +149,15 @@ export function SettingsWeights({
             <label key={key} className="settings-weight-field">
               <span>{label}</span>
               <input
-                type="number"
-                min={1}
-                max={100}
+                type="text"
                 inputMode="numeric"
+                pattern="[0-9]*"
                 disabled={busy}
-                value={scoreWeights[key]}
-                onChange={(e) =>
-                  setScoreWeights((prev) => ({
-                    ...prev,
-                    [key]: e.target.value === "" ? prev[key] : Number(e.target.value),
-                  }))
-                }
+                value={scoreDraft[key]}
+                onChange={(e) => {
+                  const next = e.target.value.replace(/[^\d]/g, "");
+                  setScoreDraft((prev) => ({ ...prev, [key]: next }));
+                }}
                 aria-label={`${label} score`}
               />
             </label>
@@ -121,18 +177,15 @@ export function SettingsWeights({
             <label key={key} className="settings-weight-field">
               <span>{key}</span>
               <input
-                type="number"
-                min={1}
-                max={365}
+                type="text"
                 inputMode="numeric"
+                pattern="[0-9]*"
                 disabled={busy}
-                value={gratitudeDays[key]}
-                onChange={(e) =>
-                  setGratitudeDays((prev) => ({
-                    ...prev,
-                    [key]: e.target.value === "" ? prev[key] : Number(e.target.value),
-                  }))
-                }
+                value={gratitudeDraft[key]}
+                onChange={(e) => {
+                  const next = e.target.value.replace(/[^\d]/g, "");
+                  setGratitudeDraft((prev) => ({ ...prev, [key]: next }));
+                }}
                 aria-label={`${key} gratitude mornings`}
               />
               <span className="settings-weight-unit">mornings</span>

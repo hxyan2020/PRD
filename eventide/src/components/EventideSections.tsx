@@ -626,10 +626,10 @@ export function SettingsSection() {
           <h4>Scores &amp; gratitude duration</h4>
           <ul>
             <li>
-              Edit how many points each P level (and must-do) adds when you complete a journal.
+              Edit how many points each P level (P0–P3) adds when you complete a journal.
             </li>
             <li>
-              Edit how many mornings each gratitude rank stays in morning light.
+              Edit how many mornings each gratitude rank (P0–P3) stays in morning light.
             </li>
           </ul>
           {signedOut ? (
@@ -723,8 +723,8 @@ export function SettingsSection() {
             <li>
               Current resurfacing mornings:{" "}
               <strong>P0 = {g.P0}</strong> · <strong>P1 = {g.P1}</strong> ·{" "}
-              <strong>P2 = {g.P2}</strong> · <strong>P3 = {g.P3}</strong> ·{" "}
-              <strong>P4 = {g.P4}</strong>. Edit them under Scores &amp; gratitude duration.
+              <strong>P2 = {g.P2}</strong> · <strong>P3 = {g.P3}</strong>. Edit them under Scores
+              &amp; gratitude duration.
             </li>
             <li>
               All saved gratitudes still in the <strong>cooling window</strong> appear on this page
@@ -742,13 +742,13 @@ export function SettingsSection() {
           <ul>
             <li>
               The day <strong>starts at 0</strong>. Each completed journal <strong>adds</strong> its
-              must-do / P-level points — completing one task never jumps the score to 100 unless those
-              points alone reach 100.
+              P-level points — completing one task never jumps the score to 100 unless those points
+              alone reach 100.
             </li>
             <li>
-              Current points: must-do <strong>{w.must_do}</strong> · P0 <strong>{w.P0}</strong> · P1{" "}
-              <strong>{w.P1}</strong> · P2 <strong>{w.P2}</strong> · P3 <strong>{w.P3}</strong>. Edit
-              them under Scores. Score is capped at 100.
+              Current points: P0 <strong>{w.P0}</strong> · P1 <strong>{w.P1}</strong> · P2{" "}
+              <strong>{w.P2}</strong> · P3 <strong>{w.P3}</strong>. Edit them under Scores. Score is
+              capped at 100.
             </li>
             <li>
               Theme bands: <strong>≤60 red</strong> · <strong>61–85 yellow</strong> ·{" "}
