@@ -29,9 +29,9 @@ async function spawnNextOccurrence(task: Task): Promise<Task | null> {
   const seriesId = task.series_id || task.id;
   await sql(
     `insert into tasks (
-       id, owner_key, kind, title, severity, due_date, is_backlog, must_do,
+       id, owner_key, kind, title, severity, due_date, is_backlog, must_do, before_work,
        recurrence, repeat_date, series_id, postpone_count, status
-     ) values ($1, $2, $3, $4, $5, $6, false, false, $7, $8, $9, 0, 'open')`,
+     ) values ($1, $2, $3, $4, $5, $6, false, false, $7, $8, $9, $10, 0, 'open')`,
     [
       id,
       task.owner_key,
@@ -39,6 +39,7 @@ async function spawnNextOccurrence(task: Task): Promise<Task | null> {
       task.title,
       task.severity,
       nextDue,
+      Boolean(task.before_work),
       recurrence,
       task.repeat_date,
       seriesId,
@@ -68,6 +69,7 @@ export async function POST(request: Request) {
     dueDate?: string;
     isBacklog?: boolean;
     mustDo?: boolean;
+    beforeWork?: boolean;
     recurrence?: Recurrence | string;
     repeatDate?: string;
   };
@@ -110,14 +112,15 @@ export async function POST(request: Request) {
 
   const severity: Severity = body.severity ?? (isBacklog ? "P2" : "P1");
   const mustDo = !isBacklog && Boolean(body.mustDo);
+  const beforeWork = !isBacklog && Boolean(body.beforeWork);
   const id = crypto.randomUUID();
   const seriesId = recurrence !== "none" ? id : null;
 
   await sql(
     `insert into tasks (
-       id, owner_key, kind, title, severity, due_date, is_backlog, must_do,
+       id, owner_key, kind, title, severity, due_date, is_backlog, must_do, before_work,
        recurrence, repeat_date, series_id
-     ) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+     ) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
     [
       id,
       owner,
@@ -127,6 +130,7 @@ export async function POST(request: Request) {
       dueDate,
       isBacklog,
       mustDo,
+      beforeWork,
       recurrence,
       repeatDate,
       seriesId,
@@ -138,7 +142,7 @@ export async function POST(request: Request) {
     owner,
     isBacklog ? "task.backlog_create" : "task.create",
     isBacklog ? `Backlog saved: ${title}` : `Task created: ${title}`,
-    { id, category: body.category, severity, dueDate, mustDo, recurrence, repeatDate },
+    { id, category: body.category, severity, dueDate, mustDo, beforeWork, recurrence, repeatDate },
   );
   return privateJson(
     {
@@ -159,7 +163,7 @@ export async function PATCH(request: Request) {
   let body: {
     id?: string;
     ids?: string[];
-    action?: "postpone" | "complete" | "reopen" | "promote_must" | "update";
+    action?: "postpone" | "complete" | "reopen" | "promote_must" | "update" | "toggle_before_work";
     backlogTitles?: string[];
     backlogSeverity?: Severity;
     title?: string;
@@ -168,6 +172,7 @@ export async function PATCH(request: Request) {
     dueDate?: string;
     isBacklog?: boolean;
     mustDo?: boolean;
+    beforeWork?: boolean;
     status?: "open" | "done";
     recurrence?: Recurrence | string;
     repeatDate?: string | null;
@@ -245,6 +250,7 @@ export async function PATCH(request: Request) {
       body.dueDate && /^\d{4}-\d{2}-\d{2}$/.test(body.dueDate) ? body.dueDate : task.due_date;
     const isBacklog = body.isBacklog ?? task.is_backlog;
     const mustDo = body.mustDo ?? task.must_do;
+    const beforeWork = body.beforeWork ?? task.before_work;
     const recurrence =
       body.recurrence !== undefined ? parseRecurrence(body.recurrence) : task.recurrence;
     let repeatDate =
@@ -274,9 +280,9 @@ export async function PATCH(request: Request) {
     await sql(
       `update tasks
        set title = $1, kind = $2, severity = $3, due_date = $4,
-           is_backlog = $5, must_do = $6, status = $7, finished_at = $8,
-           recurrence = $9, repeat_date = $10, series_id = $11, updated_at = now()
-       where id = $12 and owner_key = $13`,
+           is_backlog = $5, must_do = $6, before_work = $7, status = $8, finished_at = $9,
+           recurrence = $10, repeat_date = $11, series_id = $12, updated_at = now()
+       where id = $13 and owner_key = $14`,
       [
         title,
         kind,
@@ -284,6 +290,7 @@ export async function PATCH(request: Request) {
         dueDate,
         isBacklog,
         mustDo && !isBacklog,
+        beforeWork && !isBacklog,
         status,
         finishedAt,
         recurrence,
@@ -311,6 +318,31 @@ export async function PATCH(request: Request) {
       message: nextSpawn
         ? `Task updated. Next ${recurrence} due ${nextSpawn.due_date}.`
         : "Task updated.",
+    });
+  }
+
+  if (body.action === "toggle_before_work") {
+    if (task.is_backlog) {
+      return privateJson({ error: "Move the item out of backlog before marking before work." }, 400);
+    }
+    const nextFlag = !task.before_work;
+    await sql(
+      `update tasks
+       set before_work = $1, updated_at = now()
+       where id = $2 and owner_key = $3`,
+      [nextFlag, task.id, owner],
+    );
+    const updated = await sql<Task>(`select * from tasks where id = $1`, [task.id]);
+    const next = normalizeTask(updated[0]);
+    await logActivity(
+      owner,
+      nextFlag ? "task.before_work" : "task.before_work_clear",
+      nextFlag ? `Before work: ${task.title}` : `Cleared before work: ${task.title}`,
+      { id: task.id },
+    );
+    return privateJson({
+      task: next,
+      message: nextFlag ? "Marked as before work." : "Cleared before work.",
     });
   }
 

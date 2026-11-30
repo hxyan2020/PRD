@@ -9,6 +9,7 @@ function task(partial: Partial<Task> & Pick<Task, "id" | "title" | "severity">):
     due_date: "2026-11-30",
     postpone_count: 0,
     must_do: false,
+    before_work: false,
     is_backlog: false,
     status: "open",
     journal_entry_id: null,

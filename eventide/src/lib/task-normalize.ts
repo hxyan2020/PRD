@@ -10,6 +10,7 @@ export function normalizeTask(row: Task): Task {
     due_date: asDateString(row.due_date),
     is_backlog: Boolean(row.is_backlog),
     must_do: Boolean(row.must_do),
+    before_work: Boolean(row.before_work),
     recurrence: parseRecurrence(row.recurrence),
     repeat_date: row.repeat_date ? asDateString(row.repeat_date) : null,
     series_id: row.series_id ? String(row.series_id) : null,

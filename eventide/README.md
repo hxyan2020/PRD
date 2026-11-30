@@ -42,6 +42,10 @@ A living list of what you love to do — or find worth loving — with an option
 
 Write down worries. For each one, add **things you can do** and/or **things that are out of your control**.
 
+## Before work
+
+Mark any open intention as **before work** so it lands in its own list ahead of due-today / upcoming — for the things you want done before the workday starts. Toggle from the task row or Manage.
+
 ## Deploy (Vercel)
 
 **Production:** https://eventide.vercel.app

@@ -57,6 +57,7 @@ export function ManagePanel({
     severity: "P1" as Severity,
     dueDate: today,
     isBacklog: false,
+    beforeWork: false,
     recurrence: "none" as Recurrence,
     repeatDate: today,
   });
@@ -135,6 +136,7 @@ export function ManagePanel({
             dueDate: editingTask.due_date,
             isBacklog: editingTask.is_backlog,
             mustDo: editingTask.must_do,
+            beforeWork: editingTask.before_work,
             status: editingTask.status,
             recurrence: editingTask.recurrence ?? "none",
             repeatDate:
@@ -161,6 +163,7 @@ export function ManagePanel({
             severity: taskDraft.severity,
             dueDate: taskDraft.dueDate,
             isBacklog: taskDraft.isBacklog,
+            beforeWork: taskDraft.beforeWork,
             recurrence: taskDraft.recurrence,
             repeatDate: taskDraft.recurrence === "none" ? undefined : taskDraft.repeatDate,
           }),
@@ -177,6 +180,7 @@ export function ManagePanel({
           severity: "P1",
           dueDate: today,
           isBacklog: false,
+          beforeWork: false,
           recurrence: "none",
           repeatDate: today,
         });
@@ -477,6 +481,16 @@ export function ManagePanel({
                       />
                       Must do
                     </label>
+                    <label className="check-row">
+                      <input
+                        type="checkbox"
+                        checked={editingTask.before_work}
+                        onChange={(e) =>
+                          setEditingTask({ ...editingTask, before_work: e.target.checked })
+                        }
+                      />
+                      Before work
+                    </label>
                     <select
                       value={editingTask.status}
                       onChange={(e) =>
@@ -517,6 +531,7 @@ export function ManagePanel({
                         {labels[t.kind] ?? t.kind} · {t.status}
                         {t.is_backlog ? " · backlog" : ""}
                         {t.must_do ? " · must" : ""}
+                        {t.before_work ? " · before work" : ""}
                         {t.recurrence && t.recurrence !== "none"
                           ? ` · ${recurrenceLabel(t.recurrence, t.repeat_date)}`
                           : ""}{" "}
@@ -609,6 +624,15 @@ export function ManagePanel({
               />
               Save as backlog
             </label>
+            <label className="check-row">
+              <input
+                type="checkbox"
+                checked={taskDraft.beforeWork}
+                disabled={taskDraft.isBacklog}
+                onChange={(e) => setTaskDraft({ ...taskDraft, beforeWork: e.target.checked })}
+              />
+              Before work
+            </label>
             <button
               type="button"
               className="btn-primary"
@@ -628,6 +652,7 @@ export function ManagePanel({
                         severity: taskDraft.severity,
                         dueDate: taskDraft.dueDate,
                         isBacklog: taskDraft.isBacklog,
+                        beforeWork: taskDraft.beforeWork,
                         recurrence: taskDraft.recurrence,
                         repeatDate:
                           taskDraft.recurrence === "none" ? undefined : taskDraft.repeatDate,
@@ -645,6 +670,7 @@ export function ManagePanel({
                       severity: "P1",
                       dueDate: today,
                       isBacklog: false,
+                      beforeWork: false,
                       recurrence: "none",
                       repeatDate: today,
                     });

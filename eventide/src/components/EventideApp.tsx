@@ -240,7 +240,10 @@ export function EventideApp() {
     }
   }
 
-  async function taskAction(id: string, action: "postpone" | "complete" | "reopen") {
+  async function taskAction(
+    id: string,
+    action: "postpone" | "complete" | "reopen" | "toggle_before_work",
+  ) {
     setBusy(true);
     try {
       const res = await fetch("/api/tasks", {
@@ -329,11 +332,18 @@ export function EventideApp() {
 
   const openTasks = (data?.tasks ?? []).filter((t) => !t.is_backlog || t.must_do);
   const mustDos = openTasks.filter((t) => t.must_do);
+  const beforeWork = openTasks.filter((t) => !t.must_do && t.before_work);
   const dueToday = openTasks.filter(
-    (t) => !t.must_do && String(t.due_date).slice(0, 10) <= (data?.today ?? ""),
+    (t) =>
+      !t.must_do &&
+      !t.before_work &&
+      String(t.due_date).slice(0, 10) <= (data?.today ?? ""),
   );
   const upcoming = openTasks.filter(
-    (t) => !t.must_do && String(t.due_date).slice(0, 10) > (data?.today ?? ""),
+    (t) =>
+      !t.must_do &&
+      !t.before_work &&
+      String(t.due_date).slice(0, 10) > (data?.today ?? ""),
   );
   const backlog = data?.backlog ?? [];
   const finished = data?.finished ?? [];
@@ -531,6 +541,18 @@ export function EventideApp() {
               <h4>Must do</h4>
               <TaskList
                 tasks={mustDos}
+                busy={busy}
+                onAction={taskAction}
+                labels={categoryLabels}
+                attachmentsByTaskId={data?.attachmentsByTaskId}
+              />
+            </div>
+          )}
+          {beforeWork.length > 0 && (
+            <div className="task-group">
+              <h4>Before work</h4>
+              <TaskList
+                tasks={beforeWork}
                 busy={busy}
                 onAction={taskAction}
                 labels={categoryLabels}
@@ -1067,14 +1089,22 @@ function TaskList({
 }: {
   tasks: Task[];
   busy: boolean;
-  onAction: (id: string, action: "postpone" | "complete" | "reopen") => void;
+  onAction: (
+    id: string,
+    action: "postpone" | "complete" | "reopen" | "toggle_before_work",
+  ) => void;
   labels: Record<string, string>;
   attachmentsByTaskId?: Record<string, AttachmentMeta[]>;
 }) {
   return (
     <ul className="task-list">
       {tasks.map((task) => (
-        <li key={task.id} className={task.must_do ? "task must-do" : "task"}>
+        <li
+          key={task.id}
+          className={
+            task.must_do ? "task must-do" : task.before_work ? "task before-work" : "task"
+          }
+        >
           <div className="task-main">
             <TaskCompleteToggle
               checked={false}
@@ -1082,13 +1112,22 @@ function TaskList({
               label={`Mark ${task.title} complete`}
               onToggle={() => onAction(task.id, "complete")}
             />
-            <span className={severityClass(task.severity, task.must_do)}>
-              {task.must_do ? "MUST" : task.severity}
+            <span
+              className={
+                task.must_do
+                  ? severityClass(task.severity, true)
+                  : task.before_work
+                    ? "sev before"
+                    : severityClass(task.severity)
+              }
+            >
+              {task.must_do ? "MUST" : task.before_work ? "BEFORE" : task.severity}
             </span>
             <div>
               <p className="task-title">{task.title}</p>
               <p className="task-meta">
                 {labels[task.kind] ?? task.kind} · due {dateLabel(task.due_date)}
+                {task.before_work ? " · before work" : ""}
                 {task.recurrence && task.recurrence !== "none"
                   ? ` · ${recurrenceLabel(task.recurrence, task.repeat_date)}`
                   : ""}{" "}
@@ -1098,6 +1137,14 @@ function TaskList({
             </div>
           </div>
           <div className="task-actions">
+            <button
+              type="button"
+              className={task.before_work ? "btn-secondary" : "btn-ghost"}
+              disabled={busy}
+              onClick={() => onAction(task.id, "toggle_before_work")}
+            >
+              {task.before_work ? "Clear before work" : "Before work"}
+            </button>
             {!task.must_do && (
               <button
                 type="button"

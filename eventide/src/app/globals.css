@@ -874,6 +874,13 @@ a {
   font-weight: 700;
 }
 
+.sev.before {
+  background: rgba(61, 125, 110, 0.22);
+  border-color: rgba(61, 125, 110, 0.55);
+  color: #1f5a4c;
+  font-weight: 700;
+}
+
 .task-list {
   list-style: none;
   margin: 0;
@@ -1003,6 +1010,13 @@ a {
 
 .task.must-do {
   background: linear-gradient(90deg, rgba(196, 92, 72, 0.12), transparent 60%);
+  margin-inline: -0.5rem;
+  padding-inline: 0.5rem;
+  border-radius: 12px;
+}
+
+.task.before-work {
+  background: linear-gradient(90deg, rgba(61, 125, 110, 0.12), transparent 60%);
   margin-inline: -0.5rem;
   padding-inline: 0.5rem;
   border-radius: 12px;
@@ -1319,7 +1333,8 @@ a {
     flex: 1 1 auto;
   }
 
-  .task.must-do {
+  .task.must-do,
+  .task.before-work {
     margin-inline: 0;
     padding-inline: 0.65rem;
   }

@@ -37,6 +37,8 @@ export type Task = {
   postpone_count: number;
   must_do: boolean;
   is_backlog: boolean;
+  /** Do this before starting work for the day. */
+  before_work: boolean;
   status: TaskStatus;
   journal_entry_id: string | null;
   recurrence: Recurrence;
