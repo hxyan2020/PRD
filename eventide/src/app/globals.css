@@ -1576,12 +1576,14 @@ a {
   z-index: 40;
   background: linear-gradient(
     180deg,
-    color-mix(in srgb, #fff8ee 94%, #f7e4c8) 0%,
-    color-mix(in srgb, #fff8ee 90%, transparent) 100%
+    #fff8ee 0%,
+    color-mix(in srgb, #fff8ee 96%, #f7e4c8) 100%
   );
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  box-shadow: 0 1px 0 color-mix(in srgb, var(--sea) 14%, transparent);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow:
+    0 1px 0 color-mix(in srgb, var(--sea) 14%, transparent),
+    0 10px 24px rgba(29, 58, 74, 0.06);
 }
 
 .topbar,
