@@ -136,6 +136,68 @@ a {
   color: var(--band);
 }
 
+.score-history {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.75rem;
+}
+
+.score-history-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.2rem 1rem;
+  padding: 0.85rem 0;
+  border-top: 1px solid var(--line);
+  align-items: baseline;
+}
+
+.score-history-row:last-child {
+  border-bottom: 1px solid var(--line);
+}
+
+.score-history-main {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+  align-items: center;
+}
+
+.score-history-band {
+  font-size: 0.72rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 0.15rem 0.45rem;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--band) 50%, transparent);
+  color: var(--band);
+}
+
+.score-history-row.band-red {
+  --band: #d45248;
+}
+
+.score-history-row.band-yellow {
+  --band: #e0b13a;
+}
+
+.score-history-row.band-green {
+  --band: #2fad6e;
+}
+
+.score-history-value {
+  font-family: var(--font-display);
+  font-size: 1.6rem;
+  font-weight: 500;
+  color: var(--band);
+  grid-row: span 2;
+}
+
+.score-history-row .task-meta {
+  grid-column: 1;
+}
+
 .atmosphere::after {
   content: "";
   position: absolute;

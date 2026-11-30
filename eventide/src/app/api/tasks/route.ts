@@ -9,6 +9,7 @@ import {
 import { sql } from "@/lib/db";
 import { applyPostpone } from "@/lib/escalation";
 import { asDateString, asTimestamp } from "@/lib/format";
+import { recordTodayScore } from "@/lib/score-history";
 import { addDays, sgtDateString } from "@/lib/time";
 import type { Severity, Task } from "@/lib/types";
 
@@ -220,7 +221,13 @@ export async function PATCH(request: Request) {
       [task.id, owner],
     );
     const updated = await sql<Task>(`select * from tasks where id = $1`, [task.id]);
-    return privateJson({ task: normalizeTask(updated[0]), message: "Marked complete." });
+    const scored = await recordTodayScore(owner);
+    return privateJson({
+      task: normalizeTask(updated[0]),
+      message: "Marked complete.",
+      dailyScore: scored.dailyScore,
+      scoreHistory: scored.scoreHistory,
+    });
   }
 
   if (body.action === "reopen") {
@@ -234,7 +241,13 @@ export async function PATCH(request: Request) {
       [task.id, owner],
     );
     const updated = await sql<Task>(`select * from tasks where id = $1`, [task.id]);
-    return privateJson({ task: normalizeTask(updated[0]), message: "Reopened." });
+    const scored = await recordTodayScore(owner);
+    return privateJson({
+      task: normalizeTask(updated[0]),
+      message: "Reopened.",
+      dailyScore: scored.dailyScore,
+      scoreHistory: scored.scoreHistory,
+    });
   }
 
   if (body.action === "postpone") {

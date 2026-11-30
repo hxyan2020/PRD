@@ -6,7 +6,8 @@ import { NotificationScheduler } from "./NotificationScheduler";
 import { formatSgtTimestamp } from "@/lib/format";
 import { GRATITUDE_MORNING_DAYS, GRATITUDE_SEVERITIES } from "@/lib/gratitude";
 import type { ActiveGratitude } from "@/lib/gratitude";
-import { computeDailyScore } from "@/lib/score";
+import type { ScoreJournalEntry } from "@/lib/score-history";
+import { computeDailyScore, type DailyScore } from "@/lib/score";
 import { sgtDateString } from "@/lib/time";
 import type {
   Category,
@@ -26,6 +27,8 @@ type Dashboard = {
   finished: Task[];
   activeGratitudes: ActiveGratitude[];
   categories: CategoryRow[];
+  dailyScore?: DailyScore;
+  scoreHistory?: ScoreJournalEntry[];
 };
 
 type Me = {
@@ -547,6 +550,33 @@ export function EventideApp() {
           )}
         </section>
 
+        <section className="section" id="score-journal">
+          <h3>Score journal</h3>
+          <p className="section-lede">
+            Every SGT day keeps a lasting score row. Completing or reopening tasks updates today; past
+            days stay in history.
+          </p>
+          {(data?.scoreHistory ?? []).length === 0 ? (
+            <p className="empty">No scores recorded yet — check a task or open Eventide to stamp today.</p>
+          ) : (
+            <ul className="score-history">
+              {(data?.scoreHistory ?? []).map((row) => (
+                <li key={row.id} className={`score-history-row band-${row.band}`}>
+                  <div className="score-history-main">
+                    <time dateTime={row.score_date}>{dateLabel(row.score_date)}</time>
+                    <span className={`score-history-band band-${row.band}`}>{row.band}</span>
+                  </div>
+                  <strong className="score-history-value">{row.score}</strong>
+                  <p className="task-meta">
+                    {row.completed_count} done · {row.open_count} open · {row.earned}/{row.possible}{" "}
+                    pts · updated {formatSgtTimestamp(row.updated_at)} SGT
+                  </p>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
         <ManagePanel
           categories={categories}
           tasks={data?.tasks ?? []}
@@ -679,7 +709,7 @@ export function EventideApp() {
             </li>
             <li>
               Daily score weights must-do / P0–P3 as you check tasks off. Theme shifts red (≤60),
-              yellow (61–85), or green (86–100).
+              yellow (61–85), or green (86–100). Each day is journaled and kept in Score history.
             </li>
           </ol>
         </section>

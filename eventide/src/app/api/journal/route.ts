@@ -8,6 +8,7 @@ import {
   gratitudeMorningDays,
   type ActiveGratitude,
 } from "@/lib/gratitude";
+import { recordTodayScore } from "@/lib/score-history";
 import { addDays, sgtDateString } from "@/lib/time";
 import type {
   Category,
@@ -135,6 +136,7 @@ export async function GET(request: Request) {
     today,
   );
   const backlog = tasks.filter((t) => t.is_backlog && !t.must_do);
+  const scored = await recordTodayScore(auth.owner, today);
 
   return privateJson({
     today,
@@ -145,6 +147,8 @@ export async function GET(request: Request) {
     finished,
     activeGratitudes,
     categories,
+    dailyScore: scored.dailyScore,
+    scoreHistory: scored.scoreHistory,
   });
 }
 
