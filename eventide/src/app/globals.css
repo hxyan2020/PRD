@@ -1455,10 +1455,127 @@ a {
   }
 }
 
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.worry-form,
 .cheer-form {
   display: grid;
   gap: 0.85rem;
   margin: 0 0 1.35rem;
+}
+
+.worry-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 1rem;
+}
+
+.worry-card {
+  padding: 1.05rem 1.1rem 1.15rem;
+  border-radius: 16px;
+  border: 1px solid color-mix(in srgb, #7aa0b8 30%, var(--line));
+  background: linear-gradient(
+    165deg,
+    color-mix(in srgb, #e8f3f8 60%, #fff) 0%,
+    color-mix(in srgb, #fff8f1 75%, #fff) 100%
+  );
+  box-shadow: 0 10px 24px rgba(29, 58, 74, 0.05);
+}
+
+.worry-title {
+  margin: 0 0 0.35rem;
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  font-weight: 550;
+  color: var(--ink);
+  line-height: 1.35;
+}
+
+.worry-edit {
+  display: grid;
+  gap: 0.65rem;
+  margin-bottom: 0.75rem;
+}
+
+.worry-columns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.85rem;
+  margin-top: 0.95rem;
+}
+
+.worry-col {
+  display: grid;
+  gap: 0.55rem;
+  align-content: start;
+  padding: 0.75rem 0.8rem 0.85rem;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.72);
+}
+
+.worry-col h4 {
+  margin: 0;
+  font-size: 0.78rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--slate);
+}
+
+.worry-col.can-do {
+  border-color: color-mix(in srgb, #22c58b 35%, var(--line));
+}
+
+.worry-col.out-of-control {
+  border-color: color-mix(in srgb, #7aa0b8 40%, var(--line));
+}
+
+.worry-notes {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.45rem;
+}
+
+.worry-notes li {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.55rem;
+  align-items: flex-start;
+  padding: 0.45rem 0.5rem;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--sea) 6%, #fff);
+  color: var(--ink-soft);
+  font-size: 0.92rem;
+  line-height: 1.4;
+}
+
+.field.compact {
+  margin: 0;
+}
+
+.empty.quiet {
+  margin: 0;
+  font-size: 0.88rem;
+}
+
+@media (max-width: 720px) {
+  .worry-columns {
+    grid-template-columns: 1fr;
+  }
 }
 
 .cheer-list {

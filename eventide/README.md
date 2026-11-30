@@ -38,6 +38,10 @@ Evening ritual timed to Asia/Singapore — intentions across five life categorie
 
 A living list of what you love to do — or find worth loving — with an optional “why”. Add, edit, or remove anytime (separate from ranked gratitude).
 
+## Worry corner
+
+Write down worries. For each one, add **things you can do** and/or **things that are out of your control**.
+
 ## Deploy (Vercel)
 
 **Production:** https://eventide.vercel.app

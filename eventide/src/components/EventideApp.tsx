@@ -10,6 +10,7 @@ import { CheerUps } from "./CheerUps";
 import { ManagePanel } from "./ManagePanel";
 import { NotificationScheduler } from "./NotificationScheduler";
 import { WorkTimer } from "./WorkTimer";
+import { WorryCorner } from "./WorryCorner";
 import type { AttachmentMeta } from "@/lib/attachments";
 import { formatSgtTimestamp } from "@/lib/format";
 import { GRATITUDE_MORNING_DAYS, GRATITUDE_SEVERITIES } from "@/lib/gratitude";
@@ -477,6 +478,7 @@ export function EventideApp() {
             <a href="#score-journal">Scores</a>
             <a href="#work-timer">Work time</a>
             <a href="#cheer-ups">Cheer me up</a>
+            <a href="#worry-corner">Worry corner</a>
             <a href="#morning-gratitude">Gratitude</a>
             <a href="#finished">Finished</a>
             <a href="#activity">Log</a>
@@ -484,6 +486,8 @@ export function EventideApp() {
         </section>
 
         <CheerUps busy={busy} onBusy={setBusy} onError={setError} onToast={setToast} />
+
+        <WorryCorner busy={busy} onBusy={setBusy} onError={setError} onToast={setToast} />
 
         <section id="morning-gratitude" className="section">
           <h3>Morning light · active gratitude</h3>
@@ -933,6 +937,10 @@ export function EventideApp() {
             <li>
               Things that cheer me up: keep a living list of what you love to do — and why it’s worth
               loving.
+            </li>
+            <li>
+              Worry corner: write each worry, then list what you can do and what is out of your
+              control.
             </li>
           </ol>
         </section>
