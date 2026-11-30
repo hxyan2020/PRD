@@ -162,10 +162,6 @@ export function WorryCorner({ busy, onBusy, onError, onToast }: Props) {
   return (
     <section className="section worry-corner" id="worry-corner">
       <h3>Worry corner</h3>
-      <p className="section-lede">
-        Write down what is weighing on you. For each worry, add what you can do — or name what is out
-        of your control so you can set it down.
-      </p>
 
       <form className="worry-form" onSubmit={(e) => void createWorry(e)}>
         <label className="field">

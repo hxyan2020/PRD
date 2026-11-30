@@ -229,9 +229,6 @@ export function AppChrome({ children }: { children: ReactNode }) {
           {panel.recommendations.length > 0 ? (
             <div className="recommend-block">
               <h4>Recommend as today’s must</h4>
-              <p className="section-lede">
-                Other backlog in {panel.categoryLabel}. Keep checked ones to lock as must-do for today.
-              </p>
               <ul className="recommend-list">
                 {panel.recommendations.map((r) => (
                   <li key={r.id}>

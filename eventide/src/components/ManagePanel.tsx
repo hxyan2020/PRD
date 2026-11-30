@@ -299,10 +299,6 @@ export function ManagePanel({
   return (
     <section className="section manage" id="manage">
       <h3>Manage</h3>
-      <p className="section-lede">
-        Add, edit, or delete categories, tasks, and gratitude items anytime. Tasks can repeat daily,
-        weekly, or monthly from a date you choose.
-      </p>
 
       <div className="manage-grid">
         <div className="manage-card">

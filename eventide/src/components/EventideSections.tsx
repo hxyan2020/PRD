@@ -44,20 +44,14 @@ function NeedSignIn() {
 }
 
 export function HomeSection() {
-  const { me, signedOut, liveScore } = useEventide();
+  const { me, signedOut } = useEventide();
   if (signedOut) return <NeedSignIn />;
   return (
     <section className="hero">
       <h2 className="hero-title">Close the day bright. Aim tomorrow lighter. Keep what made you smile.</h2>
-      <p className="hero-lede">
-        {me?.restDay
-          ? "Today is a quiet day in Singapore — no check-in prompts. Open Start only if you want to write."
-          : "Start gathers open journals and tonight’s check-in — Freedom, Work & learn, Relationship, Health, Experience. Ranked gratitude lives on Gratitude."}
-      </p>
-      <p className="section-lede">
-        Today’s score starts at <strong>0</strong> and rises as you complete weighted journals
-        (currently {liveScore.score}).
-      </p>
+      {me?.restDay ? (
+        <p className="hero-lede quiet-status">{me.restMessage || "Quiet day · Singapore"}</p>
+      ) : null}
       <div className="cta-row">
         {me?.restDay ? (
           <Link className="btn-ghost" href="/start">
@@ -68,6 +62,9 @@ export function HomeSection() {
             Start
           </Link>
         )}
+        <Link className="btn-ghost" href="/guide">
+          Guide
+        </Link>
         <Link className="btn-ghost" href="/manage">
           Manage
         </Link>
@@ -92,10 +89,6 @@ function OpenIntentionsBlock() {
   return (
     <div className="start-open-intentions">
       <h4>Open journals</h4>
-      <p className="section-lede">
-        Postpone slides one day and opens backlog capture for that category. After three slips,
-        severity climbs — then must do.
-      </p>
       {mustDos.length > 0 && (
         <div className="task-group">
           <h4>Must do</h4>
@@ -149,7 +142,7 @@ function OpenIntentionsBlock() {
         </div>
       )}
       {openTasks.length === 0 && (
-        <p className="empty">No scheduled journals yet — add them in the check-in below.</p>
+        <p className="empty">No scheduled journals yet.</p>
       )}
     </div>
   );
@@ -160,12 +153,8 @@ function BacklogBlock() {
   return (
     <div className="start-backlog">
       <h4>Backlog</h4>
-      <p className="section-lede">
-        Filled when you postpone. Promote items to today’s must from the postpone panel, or keep
-        them waiting here.
-      </p>
       {backlog.length === 0 ? (
-        <p className="empty">Backlog is empty. Postpone a task to start capturing category ideas.</p>
+        <p className="empty">Backlog is empty.</p>
       ) : (
         <ul className="task-list">
           {backlog.map((task) => (
@@ -223,16 +212,9 @@ export function GratitudeSection() {
   return (
     <section className="section gratitude-page">
       <h3>Gratitude</h3>
-      <p className="section-lede">
-        Write one ranked gratitude here. Active items resurface in the morning light window below
-        (P0 · 28 · P1 · 21 · P2 · 14 · P3 · 7 · P4 · 1).
-      </p>
 
       <div className="gratitude-compose">
         <h4>Write tonight</h4>
-        <p className="section-lede">
-          Pick a rank — higher ranks stay in morning light longer. Attachments save with this item.
-        </p>
         {me?.restDay && !writeOnRestDay ? (
           <div className="cta-row">
             <button type="button" className="btn-secondary" onClick={() => setWriteOnRestDay(true)}>
@@ -289,9 +271,6 @@ export function GratitudeSection() {
 
       <div className="gratitude-morning">
         <h4>Morning light · active</h4>
-        <p className="section-lede">
-          Starting the morning after you write — until each rank window ends.
-        </p>
         {activeGratitudes.length === 0 ? (
           <p className="empty">No gratitudes in an active morning window yet.</p>
         ) : (
@@ -346,10 +325,6 @@ export function ScoresSection() {
   return (
     <section className="section">
       <h3>Score journal</h3>
-      <p className="section-lede">
-        Every SGT day keeps a lasting score row. The day starts at 0 and updates as you complete or
-        reopen tasks; past days stay in history.
-      </p>
       {(data?.scoreHistory ?? []).length === 0 ? (
         <p className="empty">No scores recorded yet — check a task or open Eventide to stamp today.</p>
       ) : (
@@ -383,9 +358,6 @@ export function FinishedSection() {
   return (
     <section className="section">
       <h3>Finished</h3>
-      <p className="section-lede">
-        Each task keeps the SGT timestamp when you created it and when you marked it done.
-      </p>
       {finished.length === 0 ? (
         <p className="empty">Nothing finished yet — check a task to stamp the finish time.</p>
       ) : (
@@ -475,23 +447,17 @@ export function StartSection() {
   return (
     <section className="section evening start-page">
       <h3>Start</h3>
-      <p className="section-lede">
-        {me?.restDay
-          ? me.restMessage || "Quiet day — no prompts. You can still write if you want."
-          : me?.eveningDue
-            ? "It is after 10:00 pm SGT — review open journals, then save each new journal on its own. Ranked gratitude is on Gratitude."
-            : "Review open journals and backlog, then add new ones below. Ranked gratitude lives on the Gratitude page."}
-      </p>
+      {me?.restDay ? (
+        <p className="quiet-status">{me.restMessage || "Quiet day · Singapore"}</p>
+      ) : me?.eveningDue ? (
+        <p className="quiet-status">After 10:00 pm SGT</p>
+      ) : null}
 
       <OpenIntentionsBlock />
       <BacklogBlock />
 
       <div className="start-check-in">
         <h4>Check-in</h4>
-        <p className="section-lede">
-          Write tonight&apos;s journal, then save. For gratitude, open{" "}
-          <Link href="/gratitude">Gratitude</Link>.
-        </p>
 
         {me?.restDay && !writeOnRestDay ? (
           <div className="cta-row">
@@ -582,8 +548,8 @@ export function GuideSection() {
     <section className="section rules guide-page">
       <h3>Guide</h3>
       <p className="section-lede">
-        Everything runs on Asia/Singapore time. Use the menu to open each area; this page explains
-        what each one does.
+        How Eventide works. Other pages are for doing — this page holds the explanations. Times are
+        Asia/Singapore.
       </p>
 
       <div className="guide-grid">
@@ -591,8 +557,8 @@ export function GuideSection() {
           <h4>Daily rhythm</h4>
           <ul>
             <li>
-              <strong>22:00 SGT weekdays</strong> — Start check-in for journals; write ranked
-              gratitude on the <strong>Gratitude</strong> page.
+              <strong>22:00 SGT weekdays</strong> — Start check-in for one journal; write ranked
+              gratitude on <strong>Gratitude</strong>.
             </li>
             <li>
               <strong>07:15 SGT weekdays</strong> — morning light shows active gratitudes still in
@@ -612,7 +578,7 @@ export function GuideSection() {
               <strong>Weekends</strong> and <strong>Singapore public holidays</strong> pause evening
               and morning prompts.
             </li>
-            <li>You can still write — open Start and tap Write anyway.</li>
+            <li>You can still write — open Start or Gratitude and tap Write anyway.</li>
             <li>The top bar marks Weekend or Singapore public holiday; Score journal shows chips.</li>
           </ul>
         </article>
@@ -621,11 +587,12 @@ export function GuideSection() {
           <h4>Categories &amp; Manage</h4>
           <ul>
             <li>
-              Defaults: Freedom · Work &amp; learn · Relationship · Health · Experience.
+              Defaults: Freedom · Work &amp; learn · Relationship · Health · Experience — each with
+              its own icon.
             </li>
             <li>
               In <strong>Manage</strong>, add / edit / delete categories, tasks, and gratitude
-              anytime.
+              anytime. Tasks can repeat daily, weekly, or monthly from a date you choose.
             </li>
             <li>Deleting a category moves its tasks to another category you pick.</li>
           </ul>
@@ -635,8 +602,8 @@ export function GuideSection() {
           <h4>Journals on Start</h4>
           <ul>
             <li>
-              Open journals, backlog, and tonight&apos;s check-in share the <strong>Start</strong>{" "}
-              page (old Evening / Intentions / Backlog links redirect here).
+              <strong>Start</strong> holds open journals, backlog, and a single check-in journal
+              card (old Evening / Intentions / Backlog links redirect here).
             </li>
             <li>
               Open journals group as <strong>Must do</strong>, <strong>Before work</strong>,{" "}
@@ -647,7 +614,8 @@ export function GuideSection() {
             </li>
             <li>
               <strong>Postpone</strong> slides due date +1 day and opens backlog capture for that
-              category. Eventide recommends other backlog items there as today’s must.
+              category. Eventide recommends other backlog items there as today’s must. Backlog fills
+              from postpone; promote items to today’s must from that panel.
             </li>
             <li>
               After three postpones, severity climbs: P3 → P2 → P1 → P0 → must do.
@@ -666,7 +634,8 @@ export function GuideSection() {
           <h4>Gratitude ranking</h4>
           <ul>
             <li>
-              Write one gratitude on the <strong>Gratitude</strong> page and pick a rank.
+              Write one gratitude on the <strong>Gratitude</strong> page and pick a rank. Higher
+              ranks stay in morning light longer.
             </li>
             <li>
               Resurfacing mornings after you write:{" "}
@@ -695,7 +664,8 @@ export function GuideSection() {
               <strong>86–100 green</strong>.
             </li>
             <li>
-              Every SGT day is saved in <strong>Scores</strong> and kept in history.
+              Every SGT day is saved in <strong>Scores</strong> and kept in history as you complete
+              or reopen tasks.
             </li>
           </ul>
         </article>
@@ -713,21 +683,32 @@ export function GuideSection() {
         </article>
 
         <article className="guide-block">
+          <h4>Finished</h4>
+          <ul>
+            <li>
+              <strong>Finished</strong> lists completed journals with created and finished SGT
+              timestamps.
+            </li>
+            <li>Uncheck a finished row to reopen it.</li>
+          </ul>
+        </article>
+
+        <article className="guide-block">
           <h4>Cheer ups &amp; Worry corner</h4>
           <ul>
             <li>
               <strong>Cheer ups</strong> — a living list of what you love to do, with an optional
-              why (separate from ranked gratitude).
+              why (separate from ranked gratitude). Return to it when the day feels heavy.
             </li>
             <li>
               <strong>Worries</strong> — write each worry, then add things you can do and things out
-              of your control.
+              of your control so you can set them down.
             </li>
           </ul>
         </article>
 
         <article className="guide-block">
-          <h4>Attachments</h4>
+          <h4>Attachments &amp; editor</h4>
           <ul>
             <li>
               Journal and gratitude editors use the same formatting toolbar as OwnLab notes:

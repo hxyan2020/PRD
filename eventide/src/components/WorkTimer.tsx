@@ -98,10 +98,6 @@ export function WorkTimer({ busy, onBusy, onError, onToast }: Props) {
   return (
     <section className="section" id="work-timer">
       <h3>Work timer</h3>
-      <p className="section-lede">
-        Track time at work with pause and resume. Daily totals stay in the journal — green within 4
-        hours, yellow past 4, red past 6.
-      </p>
 
       <div className={`work-timer-panel work-band-${band}`}>
         <div className="work-timer-main">
@@ -142,7 +138,6 @@ export function WorkTimer({ busy, onBusy, onError, onToast }: Props) {
       </div>
 
       <h4 className="work-journal-heading">Work time journal</h4>
-      <p className="section-lede">Every SGT day keeps the total time you spent at work.</p>
       {history.length === 0 ? (
         <p className="empty">No work time recorded yet — start the timer to stamp today.</p>
       ) : (

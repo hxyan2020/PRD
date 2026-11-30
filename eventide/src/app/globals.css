@@ -806,6 +806,12 @@ a {
   max-width: 40rem;
 }
 
+.quiet-status {
+  margin: 0 0 1rem;
+  color: var(--mist);
+  font-size: 0.92rem;
+}
+
 .section h4 {
   margin: 1.25rem 0 0.65rem;
   font-size: 0.8rem;
