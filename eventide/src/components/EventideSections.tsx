@@ -216,7 +216,7 @@ export function GratitudeSection() {
     <section className="section gratitude-page">
       <h3>Gratitude</h3>
 
-      <div className="gratitude-compose">
+      <div className="compose-box gratitude-compose">
         <h4>Write tonight</h4>
         {me?.restDay && !writeOnRestDay ? (
           <div className="cta-row">
@@ -272,7 +272,7 @@ export function GratitudeSection() {
         )}
       </div>
 
-      <div className="gratitude-morning">
+      <div className="notes-box gratitude-morning">
         <h4>Morning light · active</h4>
         {activeGratitudes.length === 0 ? (
           <p className="empty">No gratitudes in an active morning window yet.</p>
@@ -398,13 +398,10 @@ export function StartSection() {
         <p className="quiet-status">After 10:00 pm SGT</p>
       ) : null}
 
-      <OpenIntentionsBlock />
-      <BacklogBlock />
-
-      <div className="start-check-in start-task-composer">
+      <div className="compose-box start-check-in start-task-composer">
         {me?.restDay && !writeOnRestDay ? (
           <>
-            <h4>Tasks</h4>
+            <h4>New task</h4>
             <div className="cta-row">
               <button type="button" className="btn-secondary" onClick={() => setWriteOnRestDay(true)}>
                 Write anyway
@@ -413,6 +410,7 @@ export function StartSection() {
           </>
         ) : (
           <TaskComposer
+            heading="New task"
             categories={categories}
             today={today}
             busy={busy}
@@ -422,6 +420,11 @@ export function StartSection() {
             onCreated={refresh}
           />
         )}
+      </div>
+
+      <div className="notes-box">
+        <OpenIntentionsBlock />
+        <BacklogBlock />
       </div>
     </section>
   );

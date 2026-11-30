@@ -117,7 +117,8 @@ export function CheerUps({ busy, onBusy, onError, onToast }: Props) {
     <section className="section cheer-ups" id="cheer-ups">
       <h3>Things that cheer me up</h3>
 
-      <form className="cheer-form" onSubmit={(e) => void saveNew(e)}>
+      <form className="compose-box cheer-form" onSubmit={(e) => void saveNew(e)}>
+        <h4>Write</h4>
         <div className="field">
           <span>What cheers you up?</span>
           <RichTextEditor
@@ -134,54 +135,57 @@ export function CheerUps({ busy, onBusy, onError, onToast }: Props) {
         </button>
       </form>
 
-      {items.length === 0 ? (
-        <p className="empty">Nothing here yet — add one thing you love.</p>
-      ) : (
-        <ul className="cheer-list">
-          {items.map((item) => (
-            <li key={item.id} className="cheer-card">
-              {editing?.id === item.id ? (
-                <div className="cheer-edit">
-                  <RichTextEditor
-                    value={editing.title}
-                    disabled={busy}
-                    ariaLabel="Edit cheer-up"
-                    minHeight="4.5rem"
-                    onChange={(html) => setEditing({ ...editing, title: html })}
-                  />
-                  <div className="cta-row">
-                    <button
-                      type="button"
-                      className="btn-primary quiet"
-                      disabled={busy || isBlankHtml(editing.title)}
-                      onClick={() => void saveEdit()}
-                    >
-                      Save
-                    </button>
-                    <button type="button" className="btn-ghost" onClick={() => setEditing(null)}>
-                      Cancel
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                <>
-                  <div className="note-card-head">
-                    <div className="note-card-copy">
-                      <RichText html={item.title} className="cheer-title" as="div" />
-                      <p className="task-meta">Updated {formatSgtTimestamp(item.updated_at)} SGT</p>
-                    </div>
-                    <NoteActions
-                      busy={busy}
-                      onEdit={() => setEditing(item)}
-                      onRemove={() => void remove(item.id)}
+      <div className="notes-box">
+        <h4>My list</h4>
+        {items.length === 0 ? (
+          <p className="empty">Nothing here yet — add one thing you love.</p>
+        ) : (
+          <ul className="cheer-list">
+            {items.map((item) => (
+              <li key={item.id} className="cheer-card">
+                {editing?.id === item.id ? (
+                  <div className="cheer-edit">
+                    <RichTextEditor
+                      value={editing.title}
+                      disabled={busy}
+                      ariaLabel="Edit cheer-up"
+                      minHeight="4.5rem"
+                      onChange={(html) => setEditing({ ...editing, title: html })}
                     />
+                    <div className="cta-row">
+                      <button
+                        type="button"
+                        className="btn-primary quiet"
+                        disabled={busy || isBlankHtml(editing.title)}
+                        onClick={() => void saveEdit()}
+                      >
+                        Save
+                      </button>
+                      <button type="button" className="btn-ghost" onClick={() => setEditing(null)}>
+                        Cancel
+                      </button>
+                    </div>
                   </div>
-                </>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
+                ) : (
+                  <>
+                    <div className="note-card-head">
+                      <div className="note-card-copy">
+                        <RichText html={item.title} className="cheer-title" as="div" />
+                        <p className="task-meta">Updated {formatSgtTimestamp(item.updated_at)} SGT</p>
+                      </div>
+                      <NoteActions
+                        busy={busy}
+                        onEdit={() => setEditing(item)}
+                        onRemove={() => void remove(item.id)}
+                      />
+                    </div>
+                  </>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
     </section>
   );
 }

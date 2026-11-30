@@ -172,7 +172,8 @@ export function WorryCorner({ busy, onBusy, onError, onToast }: Props) {
     <section className="section worry-corner" id="worry-corner">
       <h3>Worry corner</h3>
 
-      <form className="worry-form" onSubmit={(e) => void createWorry(e)}>
+      <form className="compose-box worry-form" onSubmit={(e) => void createWorry(e)}>
+        <h4>Write</h4>
         <div className="field">
           <span>What are you worrying about?</span>
           <RichTextEditor
@@ -189,11 +190,13 @@ export function WorryCorner({ busy, onBusy, onError, onToast }: Props) {
         </button>
       </form>
 
-      {worries.length === 0 ? (
-        <p className="empty">No worries logged — add one when something is looping in your head.</p>
-      ) : (
-        <ul className="worry-list">
-          {worries.map((worry) => {
+      <div className="notes-box">
+        <h4>Your worries</h4>
+        {worries.length === 0 ? (
+          <p className="empty">No worries logged — add one when something is looping in your head.</p>
+        ) : (
+          <ul className="worry-list">
+            {worries.map((worry) => {
             const canDos = (worry.notes ?? []).filter((n) => n.kind === "can_do");
             const outs = (worry.notes ?? []).filter((n) => n.kind === "out_of_control");
             const draft = draftFor(worry.id);
@@ -330,9 +333,10 @@ export function WorryCorner({ busy, onBusy, onError, onToast }: Props) {
                 </div>
               </li>
             );
-          })}
-        </ul>
-      )}
+            })}
+          </ul>
+        )}
+      </div>
     </section>
   );
 }
