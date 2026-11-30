@@ -9,6 +9,7 @@ import {
   isImageMime,
   type AttachmentMeta,
 } from "@/lib/attachments";
+import { ImageLightbox } from "./eventide-ui";
 
 type Props = {
   journalEntryId?: string | null;
@@ -108,6 +109,7 @@ export function AttachmentsPanel({
 }: Props) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [localList, setLocalList] = useState<AttachmentMeta[]>(attachments);
+  const [lightbox, setLightbox] = useState<{ src: string; alt: string } | null>(null);
   const [dragging, setDragging] = useState(false);
 
   useEffect(() => {
@@ -252,8 +254,20 @@ export function AttachmentsPanel({
           {localList.map((item) => (
             <li key={item.id} className="attachment-card">
               {isImageMime(item.mime_type) ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={`/api/attachments/${item.id}`} alt={item.filename} />
+                <button
+                  type="button"
+                  className="attachment-expand-btn"
+                  aria-label={`Expand ${item.filename}`}
+                  onClick={() =>
+                    setLightbox({
+                      src: `/api/attachments/${item.id}`,
+                      alt: item.filename,
+                    })
+                  }
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={`/api/attachments/${item.id}`} alt="" />
+                </button>
               ) : (
                 <a
                   className="attachment-file"
@@ -280,8 +294,20 @@ export function AttachmentsPanel({
           {pending.map((item) => (
             <li key={item.key} className="attachment-card pending">
               {item.previewUrl ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={item.previewUrl} alt={item.file.name} />
+                <button
+                  type="button"
+                  className="attachment-expand-btn"
+                  aria-label={`Expand ${item.file.name}`}
+                  onClick={() =>
+                    setLightbox({
+                      src: item.previewUrl!,
+                      alt: item.file.name,
+                    })
+                  }
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={item.previewUrl} alt="" />
+                </button>
               ) : (
                 <span className="attachment-file">{item.file.name}</span>
               )}
@@ -295,6 +321,13 @@ export function AttachmentsPanel({
           ))}
         </ul>
       )}
+      {lightbox ? (
+        <ImageLightbox
+          src={lightbox.src}
+          alt={lightbox.alt}
+          onClose={() => setLightbox(null)}
+        />
+      ) : null}
 
       {canAttach && slotsLeft > 0 && (
         <div className="attachment-actions">

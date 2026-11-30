@@ -4357,13 +4357,77 @@ p.task-meta {
   gap: 0.45rem;
 }
 
-.attachment-thumbs img {
+.attachment-thumb-btn,
+.attachment-expand-btn {
+  display: block;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: transparent;
+  cursor: zoom-in;
+  width: 100%;
+}
+
+.attachment-thumbs img,
+.attachment-thumb-btn img {
   width: 3.4rem;
   height: 3.4rem;
   object-fit: cover;
   border-radius: 10px;
   border: 1px solid var(--line);
   display: block;
+}
+
+.attachment-expand-btn img {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: 10px;
+  display: block;
+  background: #f3ebe1;
+}
+
+.image-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: max(0.75rem, env(safe-area-inset-top)) max(0.75rem, env(safe-area-inset-right))
+    max(0.75rem, env(safe-area-inset-bottom)) max(0.75rem, env(safe-area-inset-left));
+  background: rgba(12, 18, 28, 0.88);
+  box-sizing: border-box;
+}
+
+.image-lightbox-img {
+  display: block;
+  max-width: min(100%, 96vw);
+  max-height: min(100%, 92dvh);
+  width: auto;
+  height: auto;
+  margin: auto;
+  object-fit: contain;
+  border-radius: 8px;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.35);
+  background: transparent;
+}
+
+.image-lightbox-close {
+  position: absolute;
+  top: max(0.7rem, env(safe-area-inset-top));
+  right: max(0.7rem, env(safe-area-inset-right));
+  z-index: 1;
+  border: 0;
+  border-radius: 999px;
+  padding: 0.45rem 0.85rem;
+  background: rgba(255, 255, 255, 0.92);
+  color: #1d3a4a;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  cursor: pointer;
 }
 
 .attachment-thumbs .attachment-file-chip {
