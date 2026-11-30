@@ -181,7 +181,7 @@ export function WorryCorner({ busy, onBusy, onError, onToast }: Props) {
             disabled={busy}
             placeholder="A conversation I’m dreading, money this month, waiting on an answer…"
             ariaLabel="What are you worrying about"
-            minHeight="4.5rem"
+            minHeight="5.25rem"
             onChange={setTitle}
           />
         </div>

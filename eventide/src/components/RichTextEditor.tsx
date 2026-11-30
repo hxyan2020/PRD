@@ -403,7 +403,7 @@ export function RichTextEditor({
           id={reactId}
           ref={editorRef}
           className="rte-editor"
-          style={{ minHeight }}
+          style={{ ["--rte-min-height" as string]: minHeight }}
           contentEditable={!disabled}
           role="textbox"
           aria-multiline="true"

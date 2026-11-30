@@ -126,7 +126,7 @@ export function CheerUps({ busy, onBusy, onError, onToast }: Props) {
             disabled={busy}
             placeholder="A long walk after rain, cooking for someone, a song on repeat…"
             ariaLabel="What cheers you up"
-            minHeight="4.5rem"
+            minHeight="5.25rem"
             onChange={setTitle}
           />
         </div>
