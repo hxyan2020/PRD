@@ -14,7 +14,6 @@ type Props = {
 export function CheerUps({ busy, onBusy, onError, onToast }: Props) {
   const [items, setItems] = useState<CheerUp[]>([]);
   const [title, setTitle] = useState("");
-  const [whyText, setWhyText] = useState("");
   const [editing, setEditing] = useState<CheerUp | null>(null);
 
   const refresh = useCallback(async () => {
@@ -43,7 +42,7 @@ export function CheerUps({ busy, onBusy, onError, onToast }: Props) {
       const res = await fetch("/api/cheer-ups", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ title, whyText }),
+        body: JSON.stringify({ title }),
       });
       const json = await res.json();
       if (!res.ok) {
@@ -51,7 +50,6 @@ export function CheerUps({ busy, onBusy, onError, onToast }: Props) {
         return;
       }
       setTitle("");
-      setWhyText("");
       onToast(json.message || "Saved.");
       await refresh();
     } finally {
@@ -70,7 +68,6 @@ export function CheerUps({ busy, onBusy, onError, onToast }: Props) {
         body: JSON.stringify({
           id: editing.id,
           title: editing.title,
-          whyText: editing.why_text,
         }),
       });
       const json = await res.json();
@@ -123,15 +120,6 @@ export function CheerUps({ busy, onBusy, onError, onToast }: Props) {
             required
           />
         </label>
-        <label className="field">
-          <span>Why it is worth loving (optional)</span>
-          <textarea
-            value={whyText}
-            onChange={(e) => setWhyText(e.target.value)}
-            rows={2}
-            placeholder="How it feels, who it’s for, what it unlocks…"
-          />
-        </label>
         <button type="submit" className="btn-primary" disabled={busy || !title.trim()}>
           {busy ? "Saving…" : "Add to my list"}
         </button>
@@ -150,12 +138,6 @@ export function CheerUps({ busy, onBusy, onError, onToast }: Props) {
                     value={editing.title}
                     onChange={(e) => setEditing({ ...editing, title: e.target.value })}
                   />
-                  <textarea
-                    rows={2}
-                    value={editing.why_text}
-                    onChange={(e) => setEditing({ ...editing, why_text: e.target.value })}
-                    placeholder="Why it is worth loving"
-                  />
                   <div className="cta-row">
                     <button type="button" className="btn-primary quiet" disabled={busy} onClick={() => void saveEdit()}>
                       Save
@@ -168,7 +150,6 @@ export function CheerUps({ busy, onBusy, onError, onToast }: Props) {
               ) : (
                 <>
                   <p className="cheer-title">{item.title}</p>
-                  {item.why_text ? <p className="cheer-why">{item.why_text}</p> : null}
                   <p className="task-meta">Updated {formatSgtTimestamp(item.updated_at)} SGT</p>
                   <div className="cta-row">
                     <button

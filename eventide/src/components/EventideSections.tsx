@@ -705,8 +705,8 @@ export function GuideSection() {
           <h4>Cheer ups &amp; Worry corner</h4>
           <ul>
             <li>
-              <strong>Cheer ups</strong> — a living list of what you love to do, with an optional
-              why (separate from ranked gratitude). Return to it when the day feels heavy.
+              <strong>Cheer ups</strong> — a living list of what you love to do (separate from ranked
+              gratitude). Return to it when the day feels heavy.
             </li>
             <li>
               <strong>Worries</strong> — write each worry, then add things you can do and things out
