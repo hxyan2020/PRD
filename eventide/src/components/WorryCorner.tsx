@@ -255,7 +255,7 @@ export function WorryCorner({ busy, onBusy, onError, onToast }: Props) {
                 className="btn-primary"
                 disabled={busy || isBlankHtml(compose.title)}
               >
-                {busy ? "Saving…" : "Add to Worry corner"}
+                {busy ? "Saving…" : "Add"}
               </button>
               <button type="button" className="btn-ghost" disabled={busy} onClick={close}>
                 Close
