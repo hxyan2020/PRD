@@ -10,6 +10,7 @@ import { DayJournal } from "./DayJournal";
 import { FinishedHistory } from "./FinishedHistory";
 import { GratitudeNoteList } from "./GratitudeNoteList";
 import { RichTextEditor } from "./RichTextEditor";
+import { ComposeExpand } from "./ComposeExpand";
 import { TaskComposer } from "./TaskComposer";
 import { WorkTimer } from "./WorkTimer";
 import { WorryCorner } from "./WorryCorner";
@@ -211,58 +212,85 @@ export function GratitudeSection() {
     <section className="section gratitude-page">
       <h3 className="page-title">Gratitude</h3>
 
-      <div className="compose-box gratitude-compose">
-        <h4>Write tonight</h4>
-        {me?.restDay && !writeOnRestDay ? (
-          <div className="cta-row">
-            <button type="button" className="btn-secondary" onClick={() => setWriteOnRestDay(true)}>
-              Write anyway
-            </button>
-          </div>
-        ) : (
-          <div className="field editor-card gratitude-editor">
-            <span className="editor-label">
-              One thing I am grateful for · mornings{" "}
-              {settings.gratitudeMorningDays[gratitudeSeverity]}
-            </span>
-            <RichTextEditor
-              value={gratitudeText}
-              disabled={busy}
-              placeholder="A quiet dinner, a clear decision, someone’s patience…"
-              ariaLabel="Gratitude"
-              onChange={setGratitudeText}
-            />
-            <SeverityPicker
-              value={gratitudeSeverity}
-              options={GRATITUDE_SEVERITIES}
-              onChange={(s) => setGratitudeSeverity(s as GratitudeSeverity)}
-              ariaLabel="Gratitude severity"
-            />
-            <AttachmentsPanel
-              embedded
-              compact
-              journalEntryId={null}
-              attachments={EMPTY_ATTACHMENTS}
-              pending={gratitudePending}
-              onPendingChange={setGratitudePending}
-              immediate={false}
-              busy={busy}
-              onBusy={setBusy}
-              onError={setError}
-              onToast={setToast}
-              onChanged={() => void refresh()}
-            />
-            <button
-              type="button"
-              className="btn-primary"
-              disabled={busy || isBlankHtml(gratitudeText)}
-              onClick={() => void saveGratitudeItem()}
-            >
-              {savingKey === "gratitude" ? "Saving…" : "Save this gratitude"}
-            </button>
-          </div>
-        )}
-      </div>
+      <ComposeExpand
+        className="gratitude-compose"
+        heading="Write tonight"
+        buttonLabel="Write gratitude"
+      >
+        {({ close }) =>
+          me?.restDay && !writeOnRestDay ? (
+            <>
+              <h4>Write tonight</h4>
+              <div className="cta-row">
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  onClick={() => setWriteOnRestDay(true)}
+                >
+                  Write anyway
+                </button>
+                <button type="button" className="btn-ghost" onClick={close}>
+                  Close
+                </button>
+              </div>
+            </>
+          ) : (
+            <>
+              <h4>Write tonight</h4>
+              <div className="field editor-card gratitude-editor">
+                <span className="editor-label">
+                  One thing I am grateful for · mornings{" "}
+                  {settings.gratitudeMorningDays[gratitudeSeverity]}
+                </span>
+                <RichTextEditor
+                  value={gratitudeText}
+                  disabled={busy}
+                  placeholder="A quiet dinner, a clear decision, someone’s patience…"
+                  ariaLabel="Gratitude"
+                  onChange={setGratitudeText}
+                />
+                <SeverityPicker
+                  value={gratitudeSeverity}
+                  options={GRATITUDE_SEVERITIES}
+                  onChange={(s) => setGratitudeSeverity(s as GratitudeSeverity)}
+                  ariaLabel="Gratitude severity"
+                />
+                <AttachmentsPanel
+                  embedded
+                  compact
+                  journalEntryId={null}
+                  attachments={EMPTY_ATTACHMENTS}
+                  pending={gratitudePending}
+                  onPendingChange={setGratitudePending}
+                  immediate={false}
+                  busy={busy}
+                  onBusy={setBusy}
+                  onError={setError}
+                  onToast={setToast}
+                  onChanged={() => void refresh()}
+                />
+                <div className="cta-row">
+                  <button
+                    type="button"
+                    className="btn-primary"
+                    disabled={busy || isBlankHtml(gratitudeText)}
+                    onClick={() => {
+                      void saveGratitudeItem().then((ok) => {
+                        if (ok) close();
+                      });
+                    }}
+                  >
+                    {savingKey === "gratitude" ? "Saving…" : "Save this gratitude"}
+                  </button>
+                  <button type="button" className="btn-ghost" disabled={busy} onClick={close}>
+                    Close
+                  </button>
+                </div>
+              </div>
+            </>
+          )
+        }
+      </ComposeExpand>
 
       <div className="notes-box gratitude-morning">
         <h4>All notes</h4>
@@ -507,29 +535,44 @@ export function StartSection() {
 
       <StartMorningGratitude />
 
-      <div className="compose-box start-check-in start-task-composer">
-        {me?.restDay && !writeOnRestDay ? (
-          <>
-            <h4>New task</h4>
-            <div className="cta-row">
-              <button type="button" className="btn-secondary" onClick={() => setWriteOnRestDay(true)}>
-                Write anyway
-              </button>
-            </div>
-          </>
-        ) : (
-          <TaskComposer
-            heading="New task"
-            categories={categories}
-            today={today}
-            busy={busy}
-            onBusy={setBusy}
-            onError={setError}
-            onToast={setToast}
-            onCreated={refresh}
-          />
-        )}
-      </div>
+      <ComposeExpand
+        className="start-check-in start-task-composer"
+        heading="New task"
+        buttonLabel="New task"
+      >
+        {({ close }) =>
+          me?.restDay && !writeOnRestDay ? (
+            <>
+              <h4>New task</h4>
+              <div className="cta-row">
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  onClick={() => setWriteOnRestDay(true)}
+                >
+                  Write anyway
+                </button>
+                <button type="button" className="btn-ghost" onClick={close}>
+                  Close
+                </button>
+              </div>
+            </>
+          ) : (
+            <TaskComposer
+              heading="New task"
+              categories={categories}
+              today={today}
+              busy={busy}
+              onBusy={setBusy}
+              onError={setError}
+              onToast={setToast}
+              onCreated={refresh}
+              onSaved={close}
+              onCancel={close}
+            />
+          )
+        }
+      </ComposeExpand>
 
       <div className="notes-box">
         <OpenIntentionsBlock />

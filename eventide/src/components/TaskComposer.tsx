@@ -39,6 +39,8 @@ type Props = {
   onError: (msg: string | null) => void;
   onToast: (msg: string) => void;
   onCreated: () => Promise<void>;
+  /** Called after a successful create/update (not on attachment-only refresh). */
+  onSaved?: () => void;
   heading?: string;
   submitLabel?: string;
   /** When set, composer updates this task instead of creating. */
@@ -86,6 +88,7 @@ export function TaskComposer({
   onError,
   onToast,
   onCreated,
+  onSaved,
   heading = "Tasks",
   submitLabel = "Add task",
   task = null,
@@ -160,6 +163,7 @@ export function TaskComposer({
       onToast(json.message || (editing ? "Task updated." : "Task added."));
       if (!editing) setDraft(emptyDraft(categories, today));
       await onCreated();
+      onSaved?.();
     } finally {
       onBusy(false);
     }
@@ -287,9 +291,9 @@ export function TaskComposer({
         >
           {busy ? "Saving…" : editing ? "Save changes" : submitLabel}
         </button>
-        {editing && onCancel ? (
+        {onCancel ? (
           <button type="button" className="btn-ghost" disabled={busy} onClick={onCancel}>
-            Cancel
+            {editing ? "Cancel" : "Close"}
           </button>
         ) : null}
       </div>

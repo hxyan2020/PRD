@@ -136,7 +136,7 @@ type EventideContextValue = {
   refresh: () => Promise<void>;
   signOut: () => Promise<void>;
   saveIntention: (key: string) => Promise<void>;
-  saveGratitudeItem: () => Promise<void>;
+  saveGratitudeItem: () => Promise<boolean>;
   taskAction: (
     id: string,
     action: "postpone" | "complete" | "reopen" | "toggle_before_work",
@@ -330,7 +330,7 @@ export function EventideProvider({ children }: { children: ReactNode }) {
     const text = sanitizeHtml(gratitudeText);
     if (isBlankHtml(text)) {
       setError("Write a gratitude before saving.");
-      return;
+      return false;
     }
     setSavingKey("gratitude");
     setBusy(true);
@@ -348,13 +348,13 @@ export function EventideProvider({ children }: { children: ReactNode }) {
       const json = await res.json();
       if (!res.ok) {
         setError(json.error || "Could not save gratitude.");
-        return;
+        return false;
       }
       const entryId = json.entry?.id as string | undefined;
       const pendingCount = gratitudePending.length;
       if (entryId && pendingCount > 0) {
         const ok = await uploadPending(gratitudePending, { journalEntryId: entryId });
-        if (!ok) return;
+        if (!ok) return false;
         setGratitudePending([]);
       }
       const days =
@@ -368,6 +368,7 @@ export function EventideProvider({ children }: { children: ReactNode }) {
           : `Gratitude saved · surfaces for ${days} morning${days === 1 ? "" : "s"}.`,
       );
       await refresh();
+      return true;
     } finally {
       setBusy(false);
       setSavingKey(null);

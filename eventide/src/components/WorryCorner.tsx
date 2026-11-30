@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { formatSgtTimestamp } from "@/lib/format";
 import { isBlankHtml, sanitizeHtml } from "@/lib/rich-text";
 import type { Worry, WorryNote } from "@/lib/worries";
+import { ComposeExpand } from "./ComposeExpand";
 import { NoteActions } from "./NoteActions";
 import { RichText } from "./RichText";
 import { RichTextEditor } from "./RichTextEditor";
@@ -137,10 +138,9 @@ export function WorryCorner({ busy, onBusy, onError, onToast }: Props) {
     setEditFields(emptyFields);
   }
 
-  async function createWorry(e: React.FormEvent) {
-    e.preventDefault();
+  async function createWorry(): Promise<boolean> {
     const title = sanitizeHtml(compose.title);
-    if (isBlankHtml(title)) return;
+    if (isBlankHtml(title)) return false;
     const canDo = sanitizeHtml(compose.canDo);
     const out = sanitizeHtml(compose.out);
     onBusy(true);
@@ -159,11 +159,12 @@ export function WorryCorner({ busy, onBusy, onError, onToast }: Props) {
       const json = await res.json();
       if (!res.ok) {
         onError(json.error || "Could not save worry.");
-        return;
+        return false;
       }
       setCompose(emptyFields);
       setWorries(json.worries ?? []);
       onToast(json.message || "Saved.");
+      return true;
     } finally {
       onBusy(false);
     }
@@ -227,19 +228,39 @@ export function WorryCorner({ busy, onBusy, onError, onToast }: Props) {
     <section className="section worry-corner" id="worry-corner">
       <h3 className="page-title">Worry corner</h3>
 
-      <form className="compose-box worry-form" onSubmit={(e) => void createWorry(e)}>
-        <h4>Write</h4>
-        <WorryFieldsEditor
-          fields={compose}
-          busy={busy}
-          titlePlaceholder="A conversation I’m dreading, money this month, waiting on an answer…"
-          titleAria="What are you worrying about"
-          onChange={setCompose}
-        />
-        <button type="submit" className="btn-primary" disabled={busy || isBlankHtml(compose.title)}>
-          {busy ? "Saving…" : "Add to Worry corner"}
-        </button>
-      </form>
+      <ComposeExpand className="worry-form" heading="Write" buttonLabel="Write a worry">
+        {({ close }) => (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void createWorry().then((ok) => {
+                if (ok) close();
+              });
+            }}
+          >
+            <h4>Write</h4>
+            <WorryFieldsEditor
+              fields={compose}
+              busy={busy}
+              titlePlaceholder="A conversation I’m dreading, money this month, waiting on an answer…"
+              titleAria="What are you worrying about"
+              onChange={setCompose}
+            />
+            <div className="cta-row">
+              <button
+                type="submit"
+                className="btn-primary"
+                disabled={busy || isBlankHtml(compose.title)}
+              >
+                {busy ? "Saving…" : "Add to Worry corner"}
+              </button>
+              <button type="button" className="btn-ghost" disabled={busy} onClick={close}>
+                Close
+              </button>
+            </div>
+          </form>
+        )}
+      </ComposeExpand>
 
       <div className="notes-box">
         <h4>Your worries</h4>

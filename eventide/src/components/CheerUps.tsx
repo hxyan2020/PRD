@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { formatSgtTimestamp } from "@/lib/format";
 import { isBlankHtml, sanitizeHtml } from "@/lib/rich-text";
 import type { CheerUp } from "@/lib/cheer-ups";
+import { ComposeExpand } from "./ComposeExpand";
 import { NoteActions } from "./NoteActions";
 import { RichText } from "./RichText";
 import { RichTextEditor } from "./RichTextEditor";
@@ -38,10 +39,9 @@ export function CheerUps({ busy, onBusy, onError, onToast }: Props) {
     void refresh();
   }, [refresh]);
 
-  async function saveNew(e: React.FormEvent) {
-    e.preventDefault();
+  async function saveNew(): Promise<boolean> {
     const nextTitle = sanitizeHtml(title);
-    if (isBlankHtml(nextTitle)) return;
+    if (isBlankHtml(nextTitle)) return false;
     onBusy(true);
     onError(null);
     try {
@@ -53,11 +53,12 @@ export function CheerUps({ busy, onBusy, onError, onToast }: Props) {
       const json = await res.json();
       if (!res.ok) {
         onError(json.error || "Could not save.");
-        return;
+        return false;
       }
       setTitle("");
       onToast(json.message || "Saved.");
       await refresh();
+      return true;
     } finally {
       onBusy(false);
     }
@@ -117,23 +118,39 @@ export function CheerUps({ busy, onBusy, onError, onToast }: Props) {
     <section className="section cheer-ups" id="cheer-ups">
       <h3 className="page-title">Things that cheer me up</h3>
 
-      <form className="compose-box cheer-form" onSubmit={(e) => void saveNew(e)}>
-        <h4>Write</h4>
-        <div className="field">
-          <span>What cheers you up?</span>
-          <RichTextEditor
-            value={title}
-            disabled={busy}
-            placeholder="A long walk after rain, cooking for someone, a song on repeat…"
-            ariaLabel="What cheers you up"
-            minHeight="5.25rem"
-            onChange={setTitle}
-          />
-        </div>
-        <button type="submit" className="btn-primary" disabled={busy || isBlankHtml(title)}>
-          {busy ? "Saving…" : "Add to my list"}
-        </button>
-      </form>
+      <ComposeExpand className="cheer-form" heading="Write" buttonLabel="Write a cheer-up">
+        {({ close }) => (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void saveNew().then((ok) => {
+                if (ok) close();
+              });
+            }}
+          >
+            <h4>Write</h4>
+            <div className="field">
+              <span>What cheers you up?</span>
+              <RichTextEditor
+                value={title}
+                disabled={busy}
+                placeholder="A long walk after rain, cooking for someone, a song on repeat…"
+                ariaLabel="What cheers you up"
+                minHeight="5.25rem"
+                onChange={setTitle}
+              />
+            </div>
+            <div className="cta-row">
+              <button type="submit" className="btn-primary" disabled={busy || isBlankHtml(title)}>
+                {busy ? "Saving…" : "Add to my list"}
+              </button>
+              <button type="button" className="btn-ghost" disabled={busy} onClick={close}>
+                Close
+              </button>
+            </div>
+          </form>
+        )}
+      </ComposeExpand>
 
       <div className="notes-box">
         <h4>My list</h4>
