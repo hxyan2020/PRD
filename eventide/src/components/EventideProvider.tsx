@@ -15,9 +15,9 @@ import {
 } from "./AttachmentsPanel";
 import type { AttachmentMeta } from "@/lib/attachments";
 import type { ActiveGratitude } from "@/lib/gratitude";
-import { GRATITUDE_MORNING_DAYS } from "@/lib/gratitude";
 import type { ScoreJournalEntry } from "@/lib/score-history";
 import { computeDailyScore, type DailyScore } from "@/lib/score";
+import { DEFAULT_OWNER_SETTINGS, type OwnerSettings } from "@/lib/settings";
 import { isBlankHtml } from "@/lib/rich-text";
 import { addDays, sgtDateString } from "@/lib/time";
 import type {
@@ -38,6 +38,7 @@ export type Dashboard = {
   finished: Task[];
   activeGratitudes: ActiveGratitude[];
   categories: CategoryRow[];
+  settings?: OwnerSettings;
   dailyScore?: DailyScore;
   scoreHistory?: ScoreJournalEntry[];
   attachmentsByJournalId?: Record<string, AttachmentMeta[]>;
@@ -163,6 +164,7 @@ type EventideContextValue = {
   categoryIcons: Record<string, string>;
   categorySlugs: string[];
   gratitudes: JournalEntry[];
+  settings: OwnerSettings;
 };
 
 const EventideContext = createContext<EventideContextValue | null>(null);
@@ -231,11 +233,13 @@ export function EventideProvider({ children }: { children: ReactNode }) {
     return () => window.clearTimeout(t);
   }, [toast]);
 
+  const settings = data?.settings ?? DEFAULT_OWNER_SETTINGS;
   const todayForScore = data?.today ?? me?.todaySgt ?? "";
   const liveScore = computeDailyScore(
     [...(data?.tasks ?? []), ...(data?.finished ?? [])],
     todayForScore,
     (iso) => sgtDateString(new Date(iso)),
+    settings.scoreWeights,
   );
 
   useEffect(() => {
@@ -366,7 +370,9 @@ export function EventideProvider({ children }: { children: ReactNode }) {
         if (!ok) return;
         setGratitudePending([]);
       }
-      const days = GRATITUDE_MORNING_DAYS[gratitudeSeverity];
+      const days =
+        (json.gratitudeMornings as number | undefined) ??
+        settings.gratitudeMorningDays[gratitudeSeverity];
       setToast(
         pendingCount > 0
           ? `Gratitude saved with ${pendingCount} attachment${pendingCount === 1 ? "" : "s"} · ${days} morning${days === 1 ? "" : "s"}.`
@@ -538,6 +544,7 @@ export function EventideProvider({ children }: { children: ReactNode }) {
     categoryIcons,
     categorySlugs,
     gratitudes,
+    settings,
   };
 
   return <EventideContext.Provider value={value}>{children}</EventideContext.Provider>;

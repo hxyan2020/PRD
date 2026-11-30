@@ -1,5 +1,5 @@
-import { GuideSection } from "@/components/EventideSections";
+import { redirect } from "next/navigation";
 
-export default function GuidePage() {
-  return <GuideSection />;
+export default function GuideRedirectPage() {
+  redirect("/settings");
 }

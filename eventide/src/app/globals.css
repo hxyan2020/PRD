@@ -2056,8 +2056,70 @@ a {
   margin-bottom: 0.55rem;
 }
 
-.guide-page .section-lede {
+.guide-page .section-lede,
+.settings-page .section-lede {
   margin-bottom: 1.25rem;
+}
+
+.settings-weights {
+  display: grid;
+  gap: 1.1rem;
+  margin-top: 0.75rem;
+}
+
+.settings-weight-group {
+  display: grid;
+  gap: 0.55rem;
+}
+
+.settings-weight-group h5 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.02rem;
+  font-weight: 550;
+  color: #1f5a4c;
+}
+
+.settings-weight-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr));
+  gap: 0.65rem;
+}
+
+.settings-weight-field {
+  display: grid;
+  gap: 0.3rem;
+  padding: 0.55rem 0.65rem;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: color-mix(in srgb, #fff 86%, #e8f3f8);
+}
+
+.settings-weight-field span:first-child {
+  font-size: 0.82rem;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #3d6b62;
+}
+
+.settings-weight-field input {
+  width: 100%;
+  min-height: 2.4rem;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  padding: 0.35rem 0.55rem;
+  font-size: 1rem;
+  background: #fff;
+}
+
+.settings-weight-unit {
+  font-size: 0.78rem;
+  color: #5a726c;
+}
+
+.settings-weight-actions {
+  margin-top: 0.15rem;
 }
 
 .guide-grid {
@@ -2100,7 +2162,9 @@ a {
   font-weight: 700;
 }
 
-.guide-block#guide-categories {
+.guide-block#guide-categories,
+.guide-block#settings-categories,
+.guide-block#settings-weights {
   grid-column: 1 / -1;
 }
 

@@ -3,6 +3,7 @@ import { requireOwner, privateJson } from "@/lib/auth";
 import { sql } from "@/lib/db";
 import { asDateString, asTimestamp } from "@/lib/format";
 import { filterActiveGratitudes } from "@/lib/gratitude";
+import { loadOwnerSettings } from "@/lib/settings-store";
 import { sgtDateString } from "@/lib/time";
 import type { GratitudeSeverity, JournalEntry } from "@/lib/types";
 
@@ -35,12 +36,15 @@ export async function GET(request: Request) {
     )
   ).map(normalizeEntry);
 
+  const settings = await loadOwnerSettings(auth.owner);
   return privateJson({
     today,
     entries,
+    settings,
     active: filterActiveGratitudes(
       entries.filter((e) => e.entry_date < today),
       today,
+      settings.gratitudeMorningDays,
     ),
   });
 }

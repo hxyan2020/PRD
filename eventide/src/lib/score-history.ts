@@ -1,6 +1,7 @@
 import { sql } from "./db";
 import { asDateString, asTimestamp } from "./format";
 import { computeDailyScore, type DailyScore, type ScoreBand } from "./score";
+import { loadOwnerSettings } from "./settings-store";
 import { normalizeTask } from "./task-normalize";
 import { sgtDateString } from "./time";
 import type { Task } from "./types";
@@ -117,8 +118,12 @@ export async function recordTodayScore(owner: string, today = sgtDateString()): 
     )
   ).map(normalizeTask);
 
-  const dailyScore = computeDailyScore([...open, ...finished], today, (iso) =>
-    sgtDateString(new Date(iso)),
+  const settings = await loadOwnerSettings(owner);
+  const dailyScore = computeDailyScore(
+    [...open, ...finished],
+    today,
+    (iso) => sgtDateString(new Date(iso)),
+    settings.scoreWeights,
   );
   const todayEntry = await upsertDailyScore(owner, today, dailyScore);
   const scoreHistory = await loadScoreHistory(owner);

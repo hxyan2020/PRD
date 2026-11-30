@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
 
-export default function ManagePage() {
-  redirect("/guide#guide-categories");
+export default function ManageRedirectPage() {
+  redirect("/settings#settings-categories");
 }

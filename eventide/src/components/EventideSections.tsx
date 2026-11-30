@@ -22,9 +22,10 @@ import {
   TaskList,
 } from "./eventide-ui";
 import { formatSgtTimestamp } from "@/lib/format";
-import { GRATITUDE_MORNING_DAYS, GRATITUDE_SEVERITIES } from "@/lib/gratitude";
+import { GRATITUDE_SEVERITIES } from "@/lib/gratitude";
 import { sgtDateString } from "@/lib/time";
 import type { GratitudeSeverity } from "@/lib/types";
+import { SettingsWeights } from "./SettingsWeights";
 
 function NeedSignIn({ area }: { area: string }) {
   return (
@@ -35,8 +36,8 @@ function NeedSignIn({ area }: { area: string }) {
         <Link className="btn-primary" href="/signin">
           Sign in
         </Link>
-        <Link className="btn-ghost" href="/guide">
-          Guide
+        <Link className="btn-ghost" href="/settings">
+          Settings
         </Link>
         <Link className="btn-ghost" href="/">
           Home
@@ -68,8 +69,8 @@ export function HomeSection() {
             Start
           </Link>
         )}
-        <Link className="btn-ghost" href="/guide">
-          Guide
+        <Link className="btn-ghost" href="/settings">
+          Settings
         </Link>
       </div>
     </section>
@@ -210,6 +211,7 @@ export function GratitudeSection() {
     refresh,
     saveGratitudeItem,
     activeGratitudes,
+    settings,
   } = useEventide();
   if (signedOut) return <NeedSignIn area="Gratitude" />;
   return (
@@ -227,7 +229,8 @@ export function GratitudeSection() {
         ) : (
           <div className="field editor-card gratitude-editor">
             <span className="editor-label">
-              One thing I am grateful for · mornings {GRATITUDE_MORNING_DAYS[gratitudeSeverity]}
+              One thing I am grateful for · mornings{" "}
+              {settings.gratitudeMorningDays[gratitudeSeverity]}
             </span>
             <RichTextEditor
               value={gratitudeText}
@@ -430,7 +433,7 @@ export function StartSection() {
   );
 }
 
-export function GuideSection() {
+export function SettingsSection() {
   const {
     signedOut,
     categories,
@@ -439,18 +442,23 @@ export function GuideSection() {
     setError,
     setToast,
     refresh,
+    settings,
+    data,
   } = useEventide();
 
+  const w = settings.scoreWeights;
+  const g = settings.gratitudeMorningDays;
+
   return (
-    <section className="section rules guide-page">
-      <h3>Guide</h3>
+    <section className="section rules guide-page settings-page">
+      <h3>Settings</h3>
       <p className="section-lede">
-        How Eventide works. Other pages are for doing — this page holds the explanations. Times are
-        Asia/Singapore.
+        Tune categories, score weights, and gratitude lasting durations. Other pages are for doing —
+        this page holds the knobs and explanations. Times are Asia/Singapore.
       </p>
 
       <div className="guide-grid">
-        <article className="guide-block" id="guide-categories">
+        <article className="guide-block" id="settings-categories">
           <h4>Categories</h4>
           <ul>
             <li>
@@ -469,6 +477,32 @@ export function GuideSection() {
               onError={setError}
               onToast={setToast}
               onRefresh={refresh}
+            />
+          )}
+        </article>
+
+        <article className="guide-block" id="settings-weights">
+          <h4>Score &amp; gratitude weights</h4>
+          <ul>
+            <li>
+              Edit how many points each P level (and must-do) contributes to today’s score.
+            </li>
+            <li>
+              Edit how many mornings each gratitude rank stays in morning light.
+            </li>
+          </ul>
+          {signedOut ? (
+            <p className="empty quiet">Sign in to edit weights.</p>
+          ) : (
+            <SettingsWeights
+              settings={data?.settings ?? settings}
+              busy={busy}
+              onBusy={setBusy}
+              onError={setError}
+              onToast={setToast}
+              onSaved={async () => {
+                await refresh();
+              }}
             />
           )}
         </article>
@@ -544,9 +578,10 @@ export function GuideSection() {
               ranks stay in morning light longer.
             </li>
             <li>
-              Resurfacing mornings after you write:{" "}
-              <strong>P0 = 28</strong> · <strong>P1 = 21</strong> · <strong>P2 = 14</strong> ·{" "}
-              <strong>P3 = 7</strong> · <strong>P4 = 1</strong>.
+              Current resurfacing mornings:{" "}
+              <strong>P0 = {g.P0}</strong> · <strong>P1 = {g.P1}</strong> ·{" "}
+              <strong>P2 = {g.P2}</strong> · <strong>P3 = {g.P3}</strong> ·{" "}
+              <strong>P4 = {g.P4}</strong>. Edit them under Score &amp; gratitude weights.
             </li>
             <li>
               Active items appear on the same page under <strong>Morning light</strong> until the
@@ -562,8 +597,9 @@ export function GuideSection() {
               The day <strong>starts at 0</strong>. Score rises as you complete weighted journals.
             </li>
             <li>
-              Weights: must-do <strong>10</strong> · P0 <strong>8</strong> · P1 <strong>5</strong> ·
-              P2 <strong>3</strong> · P3 <strong>1</strong>.
+              Current weights: must-do <strong>{w.must_do}</strong> · P0 <strong>{w.P0}</strong> ·
+              P1 <strong>{w.P1}</strong> · P2 <strong>{w.P2}</strong> · P3 <strong>{w.P3}</strong>.
+              Edit them under Score &amp; gratitude weights.
             </li>
             <li>
               Theme bands: <strong>≤60 red</strong> · <strong>61–85 yellow</strong> ·{" "}
@@ -646,7 +682,7 @@ export function GuideSection() {
             </li>
             <li>
               Menu pages: Home · Start · Gratitude · Cheer ups · Worries · Work time · Day journal ·
-              Finished · Guide.
+              Finished · Settings.
             </li>
             <li>On phones, open the hamburger to jump between pages.</li>
           </ul>
@@ -655,3 +691,6 @@ export function GuideSection() {
     </section>
   );
 }
+
+/** @deprecated Prefer SettingsSection */
+export const GuideSection = SettingsSection;

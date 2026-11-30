@@ -15,6 +15,7 @@ import {
   type ActiveGratitude,
 } from "@/lib/gratitude";
 import { recordTodayScore } from "@/lib/score-history";
+import { loadOwnerSettings } from "@/lib/settings-store";
 import { normalizeTask } from "@/lib/task-normalize";
 import { addDays, sgtDateString } from "@/lib/time";
 import type {
@@ -85,7 +86,9 @@ async function escalateDueTasks(owner: string, today: string) {
 }
 
 async function loadActiveGratitudes(owner: string, today: string): Promise<ActiveGratitude[]> {
-  const start = gratitudeLookbackStart(today);
+  const settings = await loadOwnerSettings(owner);
+  const days = settings.gratitudeMorningDays;
+  const start = gratitudeLookbackStart(today, days);
   const rows = (
     await sql<JournalEntry>(
       `select * from journal_entries
@@ -95,7 +98,7 @@ async function loadActiveGratitudes(owner: string, today: string): Promise<Activ
       [owner, start, today],
     )
   ).map(normalizeEntry);
-  return filterActiveGratitudes(rows, today);
+  return filterActiveGratitudes(rows, today, days);
 }
 
 export async function GET(request: Request) {
@@ -137,10 +140,12 @@ export async function GET(request: Request) {
       [auth.owner],
     )
   ).map(normalizeTask);
+  const settings = await loadOwnerSettings(auth.owner);
   const todayEntry = entries.find((e) => e.entry_date === today) ?? null;
   const activeGratitudes = filterActiveGratitudes(
     entries.filter((e) => e.entry_date < today),
     today,
+    settings.gratitudeMorningDays,
   );
   const backlog = tasks.filter((t) => t.is_backlog && !t.must_do);
   const scored = await recordTodayScore(auth.owner, today);
@@ -167,6 +172,7 @@ export async function GET(request: Request) {
     finished,
     activeGratitudes,
     categories,
+    settings,
     dailyScore: scored.dailyScore,
     scoreHistory: scored.scoreHistory,
     attachmentsByJournalId: groupAttachments(journalAttachments, "journal_entry_id"),
@@ -317,11 +323,16 @@ export async function POST(request: Request) {
       taskCount: createdTasks.length,
     },
   );
+  const settings = await loadOwnerSettings(owner);
   return privateJson(
     {
       entry,
       tasks: createdTasks,
-      gratitudeMornings: gratitudeMorningDays(entry.gratitude_severity),
+      settings,
+      gratitudeMornings: gratitudeMorningDays(
+        entry.gratitude_severity,
+        settings.gratitudeMorningDays,
+      ),
     },
     201,
   );

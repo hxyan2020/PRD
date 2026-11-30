@@ -7,6 +7,7 @@ export type NavIconKey =
   | "work"
   | "scores"
   | "finished"
+  | "settings"
   | "guide";
 
 type Props = {
@@ -70,6 +71,13 @@ function paths(icon: NavIconKey) {
         <>
           <circle cx="12" cy="12" r="8" />
           <path d="M8.2 12.2 10.8 14.8 15.8 9.4" />
+        </>
+      );
+    case "settings":
+      return (
+        <>
+          <circle cx="12" cy="12" r="3.2" />
+          <path d="M12 3.4v2.1M12 18.5v2.1M4.9 6.4l1.5 1.5M17.6 16.1l1.5 1.5M3.4 12h2.1M18.5 12h2.1M4.9 17.6l1.5-1.5M17.6 7.9l1.5-1.5" />
         </>
       );
     case "guide":
