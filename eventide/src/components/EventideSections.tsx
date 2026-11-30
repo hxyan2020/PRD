@@ -255,7 +255,7 @@ function BacklogBlock() {
                   checked={false}
                   disabled={busy}
                   label={`Mark ${plainTextFromHtml(task.title)} complete`}
-                  onToggle={() => void taskAction(task.id, "complete")}
+                  onToggle={() => taskAction(task.id, "complete")}
                 />
                 <span className={severityClass(task.severity)}>{task.severity}</span>
                 <div>
@@ -442,7 +442,7 @@ export function FinishedSection() {
                     checked
                     disabled={busy}
                     label={`Reopen ${plainTextFromHtml(task.title)}`}
-                    onToggle={() => void taskAction(task.id, "reopen")}
+                    onToggle={() => taskAction(task.id, "reopen")}
                   />
                   <span className={severityClass(task.severity)}>DONE</span>
                   <div>

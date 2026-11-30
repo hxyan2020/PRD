@@ -2273,9 +2273,9 @@ a {
 }
 
 .task-check input:checked + .task-check-box {
-  border-color: var(--sea-bright);
-  background: linear-gradient(135deg, var(--sea-bright), var(--sea));
-  box-shadow: 0 4px 12px rgba(25, 195, 181, 0.28);
+  border-color: #111;
+  background: #111;
+  box-shadow: none;
 }
 
 .task-check input:checked + .task-check-box::after {
@@ -2285,7 +2285,7 @@ a {
   top: 0.16rem;
   width: 0.34rem;
   height: 0.62rem;
-  border: solid #fffaf4;
+  border: solid #fff;
   border-width: 0 2px 2px 0;
   transform: rotate(45deg);
 }

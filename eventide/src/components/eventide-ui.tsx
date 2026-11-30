@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import type { AttachmentMeta } from "@/lib/attachments";
 import { formatDueWhen, formatSgtTimestamp } from "@/lib/format";
 import { plainTextFromHtml } from "@/lib/rich-text";
@@ -7,6 +8,8 @@ import { recurrenceLabel } from "@/lib/recurrence";
 import type { Task } from "@/lib/types";
 import { CategoryIcon } from "./CategoryIcon";
 import { RichText } from "./RichText";
+
+const COMPLETE_FLASH_MS = 320;
 
 export function dateLabel(value: string | Date) {
   const iso = String(value).slice(0, 10);
@@ -90,16 +93,44 @@ export function TaskCompleteToggle({
   checked: boolean;
   disabled: boolean;
   label: string;
-  onToggle: () => void;
+  onToggle: () => void | boolean | Promise<void | boolean>;
 }) {
+  const [optimistic, setOptimistic] = useState<boolean | null>(null);
+  const [pending, setPending] = useState(false);
+  const shown = optimistic ?? checked;
+
+  useEffect(() => {
+    setOptimistic(null);
+    setPending(false);
+  }, [checked]);
+
   return (
     <label className="task-check">
       <input
         type="checkbox"
-        checked={checked}
-        disabled={disabled}
+        checked={shown}
+        disabled={disabled || pending}
         aria-label={label}
-        onChange={() => onToggle()}
+        onChange={() => {
+          void (async () => {
+            const next = !shown;
+            setOptimistic(next);
+            setPending(true);
+            try {
+              // Fill black first, then move the row to Finished.
+              if (next) {
+                await new Promise((resolve) => setTimeout(resolve, COMPLETE_FLASH_MS));
+              }
+              const ok = await Promise.resolve(onToggle());
+              if (ok === false || !next) setOptimistic(null);
+              // On successful complete, keep black fill until the row unmounts.
+            } catch {
+              setOptimistic(null);
+            } finally {
+              setPending(false);
+            }
+          })();
+        }}
       />
       <span className="task-check-box" aria-hidden="true" />
     </label>
@@ -146,7 +177,7 @@ export function TaskList({
   onAction: (
     id: string,
     action: "postpone" | "complete" | "reopen" | "toggle_before_work",
-  ) => void;
+  ) => void | boolean | Promise<void | boolean>;
   labels: Record<string, string>;
   icons?: Record<string, string>;
   attachmentsByTaskId?: Record<string, AttachmentMeta[]>;

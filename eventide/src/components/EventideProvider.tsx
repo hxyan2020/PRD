@@ -139,7 +139,7 @@ type EventideContextValue = {
   taskAction: (
     id: string,
     action: "postpone" | "complete" | "reopen" | "toggle_before_work",
-  ) => Promise<void>;
+  ) => Promise<boolean>;
   openTasks: Task[];
   mustDos: Task[];
   beforeWork: Task[];
@@ -379,7 +379,7 @@ export function EventideProvider({ children }: { children: ReactNode }) {
   async function taskAction(
     id: string,
     action: "postpone" | "complete" | "reopen" | "toggle_before_work",
-  ) {
+  ): Promise<boolean> {
     setBusy(true);
     try {
       const res = await fetch("/api/tasks", {
@@ -390,7 +390,7 @@ export function EventideProvider({ children }: { children: ReactNode }) {
       const json = await res.json();
       if (!res.ok) {
         setError(json.error || "Action failed.");
-        return;
+        return false;
       }
       setToast(
         json.message ||
@@ -401,6 +401,7 @@ export function EventideProvider({ children }: { children: ReactNode }) {
               : "Done."),
       );
       await refresh();
+      return true;
     } finally {
       setBusy(false);
     }
