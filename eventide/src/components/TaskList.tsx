@@ -169,7 +169,15 @@ export function TaskList({
                         </span>
                       </li>
                       {task.is_backlog && !finished ? <li>backlog</li> : null}
-                      <li>due {formatDueWhen(task.due_date, task.due_time)}</li>
+                      <li>
+                        {task.is_backlog &&
+                        !finished &&
+                        task.recurrence &&
+                        task.recurrence !== "none"
+                          ? "next due "
+                          : "due "}
+                        {formatDueWhen(task.due_date, task.due_time)}
+                      </li>
                       {task.before_work && !finished ? <li>before work</li> : null}
                       {task.recurrence && task.recurrence !== "none" ? (
                         <li>{recurrenceLabel(task.recurrence, task.repeat_date)}</li>

@@ -31,13 +31,17 @@ async function spawnNextOccurrence(task: Task): Promise<Task | null> {
   const recurrence = parseRecurrence(task.recurrence);
   if (recurrence === "none" || !task.repeat_date) return null;
   const nextDue = nextDueDate(task.due_date, recurrence, task.repeat_date);
+  const today = sgtDateString();
+  // Future occurrences wait in Backlog with their next due date visible.
+  // Same-day (or overdue) next dues stay in open journals.
+  const isBacklog = nextDue > today;
   const id = crypto.randomUUID();
   const seriesId = task.series_id || task.id;
   await sql(
     `insert into tasks (
        id, owner_key, kind, title, severity, due_date, due_time, is_backlog, must_do, before_work,
        recurrence, repeat_date, series_id, postpone_count, status
-     ) values ($1, $2, $3, $4, $5, $6, $7, false, false, $8, $9, $10, $11, 0, 'open')`,
+     ) values ($1, $2, $3, $4, $5, $6, $7, $8, false, $9, $10, $11, $12, 0, 'open')`,
     [
       id,
       task.owner_key,
@@ -46,7 +50,8 @@ async function spawnNextOccurrence(task: Task): Promise<Task | null> {
       task.severity,
       nextDue,
       task.due_time,
-      Boolean(task.before_work),
+      isBacklog,
+      Boolean(task.before_work) && !isBacklog,
       recurrence,
       task.repeat_date,
       seriesId,
@@ -342,7 +347,9 @@ export async function PATCH(request: Request) {
       task: next,
       nextOccurrence: nextSpawn,
       message: nextSpawn
-        ? `Task updated. Next ${recurrence} due ${nextSpawn.due_date}.`
+        ? nextSpawn.is_backlog
+          ? `Task updated. Next ${recurrence} in backlog · due ${nextSpawn.due_date}.`
+          : `Task updated. Next ${recurrence} due ${nextSpawn.due_date}.`
         : "Task updated.",
     });
   }
@@ -394,7 +401,9 @@ export async function PATCH(request: Request) {
       task: done,
       nextOccurrence,
       message: nextOccurrence
-        ? `Marked complete. Next ${done.recurrence} due ${nextOccurrence.due_date}.`
+        ? nextOccurrence.is_backlog
+          ? `Marked complete. Next ${done.recurrence} in backlog · due ${nextOccurrence.due_date}.`
+          : `Marked complete. Next ${done.recurrence} due ${nextOccurrence.due_date}.`
         : "Marked complete.",
       dailyScore: scored.dailyScore,
       scoreHistory: scored.scoreHistory,
