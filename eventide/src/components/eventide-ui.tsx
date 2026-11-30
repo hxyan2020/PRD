@@ -195,16 +195,8 @@ export function TaskList({
               <AttachmentThumbnails items={attachmentsByTaskId?.[task.id] ?? []} />
             </div>
           </div>
-          <div className="task-actions">
-            <button
-              type="button"
-              className={task.before_work ? "btn-secondary" : "btn-ghost"}
-              disabled={busy}
-              onClick={() => onAction(task.id, "toggle_before_work")}
-            >
-              {task.before_work ? "Clear before work" : "Before work"}
-            </button>
-            {!task.must_do && (
+          {!task.must_do ? (
+            <div className="task-actions">
               <button
                 type="button"
                 className="btn-secondary"
@@ -213,8 +205,8 @@ export function TaskList({
               >
                 Postpone +1 day
               </button>
-            )}
-          </div>
+            </div>
+          ) : null}
         </li>
       ))}
     </ul>

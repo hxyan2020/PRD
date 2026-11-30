@@ -816,7 +816,8 @@ export function SettingsSection() {
               <strong>Due today</strong>, then <strong>Upcoming</strong>.
             </li>
             <li>
-              <strong>Before work</strong> — mark tasks you want done before the workday starts.
+              <strong>Before work</strong> — set it in the task composer when creating; marked tasks
+              group ahead of due today.
             </li>
             <li>
               <strong>Postpone +1 day</strong> moves the task to backlog with due date set to

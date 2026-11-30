@@ -47,7 +47,7 @@ Write down worries. For each one, add **things you can do** and/or **things that
 
 ## Before work
 
-Mark any open journal as **before work** so it lands in its own list ahead of due-today / upcoming — for the things you want done before the workday starts. Toggle from the task row on Start.
+Mark **before work** in the Start task composer when creating, so the task lands in its own list ahead of due-today / upcoming.
 
 ## Deploy (Vercel)
 
