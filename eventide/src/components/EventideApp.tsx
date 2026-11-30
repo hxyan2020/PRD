@@ -8,6 +8,7 @@ import { GRATITUDE_MORNING_DAYS, GRATITUDE_SEVERITIES } from "@/lib/gratitude";
 import type { ActiveGratitude } from "@/lib/gratitude";
 import type { ScoreJournalEntry } from "@/lib/score-history";
 import { computeDailyScore, type DailyScore } from "@/lib/score";
+import { dayMarkForDate } from "@/lib/sg-calendar";
 import { sgtDateString } from "@/lib/time";
 import type {
   Category,
@@ -54,7 +55,14 @@ type Me = {
   restDay?: boolean;
   restReason?: "weekend" | "public_holiday" | null;
   restLabel?: string | null;
+  restWeekend?: boolean;
   restMessage?: string;
+  dayMark?: {
+    kind: "weekend" | "public_holiday";
+    mark: string;
+    detail: string;
+    weekend: boolean;
+  } | null;
   promptsActive?: boolean;
   eveningDue: boolean;
   morningWindow: boolean;
@@ -321,7 +329,10 @@ export function EventideApp() {
           <span className="session-pill" title="Your Cursor identity keeps this journal attached across visits">
             {me?.stayLoggedIn ? "Stayed signed in" : "…"}
           </span>
-          <span>{me ? dateLabel(me.todaySgt) : ""}</span>
+          <span className="today-date-block">
+            <span>{me ? dateLabel(me.todaySgt) : ""}</span>
+            {me?.dayMark ? <DayMarkBadge mark={me.dayMark} /> : null}
+          </span>
           <div
             className={`score-chip band-${dailyScore.band}`}
             title={`Weighted by severity / must-do. ${dailyScore.earned}/${dailyScore.possible} points today.`}
@@ -610,10 +621,13 @@ export function EventideApp() {
             <p className="empty">No scores recorded yet — check a task or open Eventide to stamp today.</p>
           ) : (
             <ul className="score-history">
-              {(data?.scoreHistory ?? []).map((row) => (
+              {(data?.scoreHistory ?? []).map((row) => {
+                const mark = dayMarkForDate(String(row.score_date).slice(0, 10));
+                return (
                 <li key={row.id} className={`score-history-row band-${row.band}`}>
                   <div className="score-history-main">
                     <time dateTime={row.score_date}>{dateLabel(row.score_date)}</time>
+                    {mark ? <DayMarkBadge mark={mark} compact /> : null}
                     <span className={`score-history-band band-${row.band}`}>{row.band}</span>
                   </div>
                   <strong className="score-history-value">{row.score}</strong>
@@ -622,7 +636,8 @@ export function EventideApp() {
                     pts · updated {formatSgtTimestamp(row.updated_at)} SGT
                   </p>
                 </li>
-              ))}
+                );
+              })}
             </ul>
           )}
         </section>
@@ -837,6 +852,36 @@ export function EventideApp() {
         </section>
       </main>
     </div>
+  );
+}
+
+function DayMarkBadge({
+  mark,
+  compact = false,
+}: {
+  mark: {
+    kind: "weekend" | "public_holiday";
+    mark: string;
+    detail: string;
+    weekend: boolean;
+  };
+  compact?: boolean;
+}) {
+  const title =
+    mark.kind === "public_holiday"
+      ? mark.weekend
+        ? `${mark.detail} · also weekend`
+        : mark.detail
+      : mark.detail;
+  return (
+    <span
+      className={`day-mark day-mark-${mark.kind}${compact ? " compact" : ""}`}
+      title={title}
+      aria-label={`${mark.mark}: ${title}`}
+    >
+      {compact ? (mark.kind === "weekend" ? "Weekend" : "SG holiday") : mark.mark}
+      {!compact ? <span className="day-mark-detail"> · {mark.detail}</span> : null}
+    </span>
   );
 }
 

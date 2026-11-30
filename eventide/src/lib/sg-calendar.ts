@@ -11,6 +11,18 @@ export type RestDayInfo = {
   /** Holiday name when reason is public_holiday; weekday label for weekends. */
   label: string | null;
   date: string;
+  /** True when the calendar date is Sat/Sun, even if it is also a public holiday. */
+  weekend: boolean;
+};
+
+/** Short UI mark for a rest day. */
+export type DayMark = {
+  kind: RestReason;
+  /** Always "Weekend" or "Singapore public holiday". */
+  mark: string;
+  /** Saturday/Sunday, or the holiday name. */
+  detail: string;
+  weekend: boolean;
 };
 
 /** Gazetted / observed public holidays (YYYY-MM-DD → name). */
@@ -83,6 +95,7 @@ export function isRestDay(dateStr: string): boolean {
 }
 
 export function restDayInfo(dateStr: string): RestDayInfo {
+  const weekend = isWeekend(dateStr);
   const holiday = singaporeHolidayName(dateStr);
   if (holiday) {
     return {
@@ -90,24 +103,47 @@ export function restDayInfo(dateStr: string): RestDayInfo {
       reason: "public_holiday",
       label: holiday,
       date: dateStr,
+      weekend,
     };
   }
-  if (isWeekend(dateStr)) {
+  if (weekend) {
     const day = weekdayFromDateString(dateStr);
     return {
       restDay: true,
       reason: "weekend",
       label: WEEKDAY_LABELS[day] ?? "Weekend",
       date: dateStr,
+      weekend: true,
     };
   }
-  return { restDay: false, reason: null, label: null, date: dateStr };
+  return { restDay: false, reason: null, label: null, date: dateStr, weekend: false };
+}
+
+/** Badge copy for UI: marks the day as Weekend or Singapore public holiday. */
+export function dayMarkForDate(dateStr: string): DayMark | null {
+  const info = restDayInfo(dateStr);
+  if (!info.restDay || !info.reason) return null;
+  if (info.reason === "public_holiday") {
+    return {
+      kind: "public_holiday",
+      mark: "Singapore public holiday",
+      detail: info.label ?? "Public holiday",
+      weekend: info.weekend,
+    };
+  }
+  return {
+    kind: "weekend",
+    mark: "Weekend",
+    detail: info.label ?? "Weekend",
+    weekend: true,
+  };
 }
 
 export function restDayMessage(info: RestDayInfo): string {
   if (!info.restDay) return "";
   if (info.reason === "public_holiday") {
-    return `Quiet day · ${info.label}. No evening or morning prompts unless you choose to write.`;
+    const weekendNote = info.weekend ? " (also weekend)" : "";
+    return `Quiet day · Singapore public holiday · ${info.label}${weekendNote}. No evening or morning prompts unless you choose to write.`;
   }
-  return `Quiet ${info.label}. No evening or morning prompts unless you choose to write.`;
+  return `Quiet day · Weekend · ${info.label}. No evening or morning prompts unless you choose to write.`;
 }

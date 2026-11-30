@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  dayMarkForDate,
   isRestDay,
   isWeekend,
   restDayInfo,
@@ -34,9 +35,31 @@ describe("sg-calendar", () => {
       restDay: true,
       reason: "public_holiday",
       label: "Christmas Day",
+      weekend: false,
     });
     const we = restDayInfo("2026-11-28");
-    expect(we).toMatchObject({ restDay: true, reason: "weekend", label: "Saturday" });
+    expect(we).toMatchObject({ restDay: true, reason: "weekend", label: "Saturday", weekend: true });
     expect(restDayInfo("2026-11-30").restDay).toBe(false);
+  });
+
+  it("marks days as Weekend or Singapore public holiday", () => {
+    expect(dayMarkForDate("2026-11-28")).toMatchObject({
+      kind: "weekend",
+      mark: "Weekend",
+      detail: "Saturday",
+    });
+    expect(dayMarkForDate("2025-12-25")).toMatchObject({
+      kind: "public_holiday",
+      mark: "Singapore public holiday",
+      detail: "Christmas Day",
+    });
+    // Holiday on Saturday
+    expect(dayMarkForDate("2025-08-09")).toMatchObject({
+      kind: "public_holiday",
+      mark: "Singapore public holiday",
+      detail: "National Day",
+      weekend: true,
+    });
+    expect(dayMarkForDate("2026-11-30")).toBeNull();
   });
 });

@@ -1,7 +1,7 @@
 import { loadActivity, logActivity, touchProfile } from "@/lib/activity";
 import { requireOwner, privateJson } from "@/lib/auth";
 import { persistenceMode } from "@/lib/db";
-import { restDayInfo, restDayMessage } from "@/lib/sg-calendar";
+import { dayMarkForDate, restDayInfo, restDayMessage } from "@/lib/sg-calendar";
 import {
   sgtDateString,
   sgtMinutesSinceMidnight,
@@ -48,6 +48,7 @@ export async function GET(request: Request) {
   const today =
     allowForce && /^\d{4}-\d{2}-\d{2}$/.test(forced) ? forced : sgtDateString(now);
   const rest = restDayInfo(today);
+  const dayMark = dayMarkForDate(today);
   const promptsActive = !rest.restDay;
 
   return privateJson({
@@ -67,7 +68,16 @@ export async function GET(request: Request) {
     restDay: rest.restDay,
     restReason: rest.reason,
     restLabel: rest.label,
+    restWeekend: rest.weekend,
     restMessage: restDayMessage(rest),
+    dayMark: dayMark
+      ? {
+          kind: dayMark.kind,
+          mark: dayMark.mark,
+          detail: dayMark.detail,
+          weekend: dayMark.weekend,
+        }
+      : null,
     promptsActive,
     // Never nudge for input on weekends / Singapore public holidays.
     eveningDue: promptsActive && mins >= EVENING_PROMPT_MINUTES,
