@@ -25,6 +25,7 @@ import {
 import type { AttachmentMeta } from "@/lib/attachments";
 import { formatSgtTimestamp } from "@/lib/format";
 import { GRATITUDE_SEVERITIES, type ActiveGratitude } from "@/lib/gratitude";
+import { partitionTodayTomorrow } from "@/lib/home-tasks";
 import { sgtDateString } from "@/lib/time";
 import type { GratitudeSeverity } from "@/lib/types";
 import { SettingsWeights } from "./SettingsWeights";
@@ -50,31 +51,98 @@ function NeedSignIn({ area }: { area: string }) {
 }
 
 export function HomeSection() {
-  const { me, signedOut } = useEventide();
-  return (
-    <section className="hero">
-      <h2 className="hero-title">Close the day bright. Aim tomorrow lighter. Keep what made you smile.</h2>
-      {!signedOut && me?.restDay ? (
-        <p className="hero-lede quiet-status">{me.restMessage || "Quiet day · Singapore"}</p>
-      ) : null}
-      <div className="cta-row">
-        {signedOut ? (
+  const {
+    me,
+    signedOut,
+    busy,
+    data,
+    taskAction,
+    categoryLabels,
+    categoryIcons,
+    finished,
+  } = useEventide();
+
+  if (signedOut) {
+    return (
+      <section className="hero">
+        <h2 className="hero-title">
+          Close the day bright. Aim tomorrow lighter. Keep what made you smile.
+        </h2>
+        <div className="cta-row">
           <Link className="btn-primary" href="/signin">
             Sign in
           </Link>
-        ) : me?.restDay ? (
-          <Link className="btn-ghost" href="/start">
-            Write anyway
+          <Link className="btn-secondary" href="/settings">
+            Settings
           </Link>
-        ) : (
-          <Link className="btn-primary" href="/start">
-            Start
+        </div>
+      </section>
+    );
+  }
+
+  const today = data?.today ?? sgtDateString();
+  const openIncludingBacklog = data?.tasks ?? [];
+  const { todayTasks, tomorrowTasks } = partitionTodayTomorrow(openIncludingBacklog, today);
+
+  return (
+    <section className="section home-board" id="home">
+      <div className="home-board-head">
+        <h3>Home</h3>
+        {me?.restDay ? (
+          <p className="quiet-status">{me.restMessage || "Quiet day · Singapore"}</p>
+        ) : null}
+        <div className="cta-row">
+          {me?.restDay ? (
+            <Link className="btn-ghost" href="/start">
+              Write anyway
+            </Link>
+          ) : (
+            <Link className="btn-primary" href="/start">
+              Start
+            </Link>
+          )}
+          <Link className="btn-secondary" href="/settings">
+            Settings
           </Link>
-        )}
-        <Link className="btn-secondary" href="/settings">
-          Settings
-        </Link>
+        </div>
       </div>
+
+      <div className="home-agenda notes-box">
+        <h4>Today</h4>
+        {todayTasks.length === 0 ? (
+          <p className="empty">Nothing due today.</p>
+        ) : (
+          <TaskList
+            tasks={todayTasks}
+            busy={busy}
+            onAction={taskAction}
+            labels={categoryLabels}
+            icons={categoryIcons}
+            attachmentsByTaskId={data?.attachmentsByTaskId}
+          />
+        )}
+
+        <h4>Tomorrow</h4>
+        {tomorrowTasks.length === 0 ? (
+          <p className="empty">Nothing due tomorrow.</p>
+        ) : (
+          <TaskList
+            tasks={tomorrowTasks}
+            busy={busy}
+            onAction={taskAction}
+            labels={categoryLabels}
+            icons={categoryIcons}
+            attachmentsByTaskId={data?.attachmentsByTaskId}
+          />
+        )}
+      </div>
+
+      <DayJournal
+        embedded
+        scoreHistory={data?.scoreHistory ?? []}
+        openTasks={openIncludingBacklog}
+        finishedTasks={finished}
+      />
     </section>
   );
 }
@@ -313,15 +381,14 @@ export function WorkTimeSection() {
   return <WorkTimer busy={busy} onBusy={setBusy} onError={setError} onToast={setToast} />;
 }
 
+/** @deprecated Day journal lives on Home — kept for any lingering imports. */
 export function DayJournalSection() {
-  const { signedOut, data } = useEventide();
-  if (signedOut) return <NeedSignIn area="Day journal" />;
-  return <DayJournal scoreHistory={data?.scoreHistory ?? []} />;
+  return <HomeSection />;
 }
 
-/** @deprecated Prefer DayJournalSection — /scores redirects to /day-journal. */
+/** @deprecated Prefer Home — /scores redirects to /. */
 export function ScoresSection() {
-  return <DayJournalSection />;
+  return <HomeSection />;
 }
 
 export function FinishedSection() {
@@ -676,7 +743,7 @@ export function SettingsSection() {
               and morning prompts.
             </li>
             <li>You can still write — open Start or Gratitude and tap Write anyway.</li>
-            <li>The top bar marks Weekend or Singapore public holiday; Day journal shows chips.</li>
+            <li>The top bar marks Weekend or Singapore public holiday; Home day journal shows chips.</li>
           </ul>
         </article>
 
@@ -748,11 +815,12 @@ export function SettingsSection() {
               <strong>86–100 green</strong>.
             </li>
             <li>
-              Every SGT day is saved in <strong>Day journal</strong> (with work time) as you complete
-              or reopen tasks.
+              Every SGT day is saved on <strong>Home</strong> in the day journal (with work time) as
+              you complete or reopen tasks.
             </li>
             <li>
-              Open the calendar on Day journal and tap a date to see that day’s score and work time.
+              Home shows today’s and tomorrow’s tasks first, then the calendar — tap a date for that
+              day’s score, work time, and tasks.
             </li>
           </ul>
         </article>
@@ -769,7 +837,8 @@ export function SettingsSection() {
               <strong>&gt;6h red</strong>.
             </li>
             <li>
-              Daily totals live in <strong>Day journal</strong> beside the score for that date.
+              Daily totals live on <strong>Home</strong> in the day journal beside the score for that
+              date.
             </li>
           </ul>
         </article>
@@ -828,8 +897,8 @@ export function SettingsSection() {
               published as a private app.
             </li>
             <li>
-              Menu pages: Home · Start · Gratitude · Cheer ups · Worries · Work time · Day journal ·
-              Finished · Settings.
+              Menu pages: Home · Start · Gratitude · Cheer ups · Worries · Work time · Finished ·
+              Settings.
             </li>
             <li>On phones, open the hamburger to jump between pages.</li>
           </ul>

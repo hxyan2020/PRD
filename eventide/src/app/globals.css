@@ -401,9 +401,40 @@ a {
   font-weight: 650;
 }
 
+.home-board {
+  display: grid;
+  gap: 1.25rem;
+}
+
+.home-board-head {
+  display: grid;
+  gap: 0.65rem;
+}
+
+.home-board-head h3 {
+  margin: 0;
+}
+
+.home-agenda {
+  display: grid;
+  gap: 0.85rem;
+}
+
+.home-agenda h4 {
+  margin: 0.35rem 0 0;
+}
+
+.home-agenda h4:first-child {
+  margin-top: 0;
+}
+
 .day-journal {
   display: grid;
   gap: 1.25rem;
+}
+
+.day-journal.embedded {
+  margin-top: 0.25rem;
 }
 
 .day-journal-board {
@@ -549,6 +580,24 @@ a {
 .day-cal-dot.work.work-band-red {
   background: #ff6b57;
 }
+.day-cal-dot.tasks {
+  background: color-mix(in srgb, var(--sea) 75%, #1d3a4a);
+}
+
+.day-cal-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
+  margin: 0.75rem 0 0;
+  font-size: 0.78rem;
+  color: var(--slate);
+}
+
+.day-cal-legend > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
 
 .day-detail {
   display: grid;
@@ -613,6 +662,53 @@ a {
   --band: #2fad6e;
   border-color: color-mix(in srgb, var(--band) 35%, var(--line));
   background: color-mix(in srgb, var(--band) 8%, #fff);
+}
+
+.day-detail-card.tasks {
+  border-color: color-mix(in srgb, var(--sea) 28%, var(--line));
+}
+
+.day-detail-label.sub {
+  margin-top: 0.75rem;
+}
+
+.day-detail-tasks {
+  list-style: none;
+  margin: 0.35rem 0 0;
+  padding: 0;
+  display: grid;
+  gap: 0.45rem;
+}
+
+.day-detail-tasks li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.35rem 0.55rem;
+  align-items: start;
+  padding: 0.4rem 0.5rem;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--sea) 6%, #fff);
+}
+
+.day-detail-task-title {
+  margin: 0;
+  font-size: 0.95rem;
+  line-height: 1.35;
+  color: var(--ink);
+}
+
+.day-detail-task-title p {
+  margin: 0;
+}
+
+.day-detail-tasks .task-meta {
+  grid-column: 2;
+  margin: 0;
+}
+
+.day-stat.tasks {
+  color: var(--sea);
+  font-weight: 650;
 }
 
 .day-detail-card.work.work-band-green {

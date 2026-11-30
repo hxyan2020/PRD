@@ -1,5 +1,5 @@
-import { DayJournalSection } from "@/components/EventideSections";
+import { redirect } from "next/navigation";
 
 export default function DayJournalPage() {
-  return <DayJournalSection />;
+  redirect("/");
 }

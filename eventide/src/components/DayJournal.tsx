@@ -2,24 +2,36 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { formatSgtTimestamp } from "@/lib/format";
+import {
+  groupFinishedByDate,
+  groupOpenTasksByDueDate,
+} from "@/lib/home-tasks";
 import { dayMarkForDate } from "@/lib/sg-calendar";
 import type { ScoreJournalEntry } from "@/lib/score-history";
 import { sgtDateString } from "@/lib/time";
+import type { Task } from "@/lib/types";
 import {
   formatDuration,
   formatHoursCompact,
   type WorkTimeJournalEntry,
 } from "@/lib/work-time";
-import { dateLabel, DayMarkBadge } from "./eventide-ui";
+import { dateLabel, DayMarkBadge, severityClass } from "./eventide-ui";
+import { RichText } from "./RichText";
 
 type Props = {
   scoreHistory: ScoreJournalEntry[];
+  openTasks?: Task[];
+  finishedTasks?: Task[];
+  /** Hide the outer section heading when embedded on Home. */
+  embedded?: boolean;
 };
 
 type DayBundle = {
   date: string;
   score: ScoreJournalEntry | null;
   work: WorkTimeJournalEntry | null;
+  openTasks: Task[];
+  finishedTasks: Task[];
 };
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -49,7 +61,6 @@ function daysInMonth(y: number, m: number) {
 /** Monday-first calendar cells for a month (null = empty pad). */
 function monthCells(y: number, m: number): (string | null)[] {
   const first = new Date(Date.UTC(y, m - 1, 1));
-  // JS: 0=Sun … 6=Sat → Mon-first index 0..6
   const pad = (first.getUTCDay() + 6) % 7;
   const count = daysInMonth(y, m);
   const cells: (string | null)[] = Array.from({ length: pad }, () => null);
@@ -63,21 +74,81 @@ function monthCells(y: number, m: number): (string | null)[] {
 function mergeDays(
   scores: ScoreJournalEntry[],
   works: WorkTimeJournalEntry[],
+  openByDue: Map<string, Task[]>,
+  finishedByDate: Map<string, Task[]>,
 ): Map<string, DayBundle> {
+  const dates = new Set<string>([
+    ...scores.map((s) => String(s.score_date).slice(0, 10)),
+    ...works.map((w) => String(w.work_date).slice(0, 10)),
+    ...openByDue.keys(),
+    ...finishedByDate.keys(),
+  ]);
   const map = new Map<string, DayBundle>();
+  for (const date of dates) {
+    map.set(date, {
+      date,
+      score: null,
+      work: null,
+      openTasks: openByDue.get(date) ?? [],
+      finishedTasks: finishedByDate.get(date) ?? [],
+    });
+  }
   for (const score of scores) {
     const date = String(score.score_date).slice(0, 10);
-    map.set(date, { date, score, work: map.get(date)?.work ?? null });
+    const prev = map.get(date)!;
+    map.set(date, { ...prev, score });
   }
   for (const work of works) {
     const date = String(work.work_date).slice(0, 10);
-    const prev = map.get(date);
-    map.set(date, { date, score: prev?.score ?? null, work });
+    const prev = map.get(date)!;
+    map.set(date, { ...prev, work });
   }
   return map;
 }
 
-export function DayJournal({ scoreHistory }: Props) {
+function TaskMiniList({
+  tasks,
+  empty,
+  mode,
+}: {
+  tasks: Task[];
+  empty: string;
+  mode: "open" | "done";
+}) {
+  if (tasks.length === 0) {
+    return <p className="empty quiet">{empty}</p>;
+  }
+  return (
+    <ul className="day-detail-tasks">
+      {tasks.map((task) => (
+        <li key={task.id} className={task.must_do ? "must-do" : undefined}>
+          <span
+            className={
+              task.must_do
+                ? severityClass(task.severity, true)
+                : task.before_work
+                  ? "sev before"
+                  : severityClass(task.severity)
+            }
+          >
+            {task.must_do ? "Must" : task.before_work ? "Before" : task.severity}
+          </span>
+          <RichText html={task.title} className="day-detail-task-title" as="div" />
+          {mode === "done" && task.finished_at ? (
+            <span className="task-meta">{formatSgtTimestamp(task.finished_at)} SGT</span>
+          ) : null}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export function DayJournal({
+  scoreHistory,
+  openTasks = [],
+  finishedTasks = [],
+  embedded = false,
+}: Props) {
   const today = sgtDateString();
   const initial = parseYm(today);
   const [month, setMonth] = useState(initial);
@@ -104,13 +175,25 @@ export function DayJournal({ scoreHistory }: Props) {
     void refreshWork();
   }, [refreshWork]);
 
+  const openByDue = useMemo(() => groupOpenTasksByDueDate(openTasks), [openTasks]);
+  const finishedByDate = useMemo(
+    () => groupFinishedByDate(finishedTasks),
+    [finishedTasks],
+  );
+
   const byDate = useMemo(
-    () => mergeDays(scoreHistory, workHistory),
-    [scoreHistory, workHistory],
+    () => mergeDays(scoreHistory, workHistory, openByDue, finishedByDate),
+    [scoreHistory, workHistory, openByDue, finishedByDate],
   );
 
   const cells = useMemo(() => monthCells(month.y, month.m), [month]);
-  const selectedBundle = byDate.get(selected) ?? { date: selected, score: null, work: null };
+  const selectedBundle = byDate.get(selected) ?? {
+    date: selected,
+    score: null,
+    work: null,
+    openTasks: openByDue.get(selected) ?? [],
+    finishedTasks: finishedByDate.get(selected) ?? [],
+  };
   const selectedMark = dayMarkForDate(selected);
 
   const recent = useMemo(() => {
@@ -118,8 +201,8 @@ export function DayJournal({ scoreHistory }: Props) {
   }, [byDate]);
 
   return (
-    <section className="section day-journal" id="day-journal">
-      <h3>Day journal</h3>
+    <section className={`section day-journal${embedded ? " embedded" : ""}`} id="day-journal">
+      {embedded ? <h4>Day journal</h4> : <h3>Day journal</h3>}
       {loadError ? <p className="empty">{loadError}</p> : null}
 
       <div className="day-journal-board">
@@ -160,6 +243,9 @@ export function DayJournal({ scoreHistory }: Props) {
               const isToday = date === today;
               const scoreBand = bundle?.score?.band;
               const workBand = bundle?.work?.band;
+              const taskCount =
+                (bundle?.openTasks.length ?? 0) + (bundle?.finishedTasks.length ?? 0);
+              const hasData = Boolean(bundle?.score || bundle?.work || taskCount > 0);
               return (
                 <button
                   key={date}
@@ -169,11 +255,11 @@ export function DayJournal({ scoreHistory }: Props) {
                     "day-cal-cell",
                     isSelected ? "selected" : "",
                     isToday ? "today" : "",
-                    bundle ? "has-data" : "",
+                    hasData ? "has-data" : "",
                   ]
                     .filter(Boolean)
                     .join(" ")}
-                  aria-label={`${dateLabel(date)}${bundle?.score ? `, score ${bundle.score.score}` : ""}${bundle?.work ? `, work ${formatHoursCompact(bundle.work.total_ms)}` : ""}`}
+                  aria-label={`${dateLabel(date)}${bundle?.score ? `, score ${bundle.score.score}` : ""}${bundle?.work ? `, work ${formatHoursCompact(bundle.work.total_ms)}` : ""}${taskCount ? `, ${taskCount} task${taskCount === 1 ? "" : "s"}` : ""}`}
                   aria-pressed={isSelected}
                   onClick={() => setSelected(date)}
                 >
@@ -181,11 +267,23 @@ export function DayJournal({ scoreHistory }: Props) {
                   <span className="day-cal-dots" aria-hidden="true">
                     {scoreBand ? <span className={`day-cal-dot score band-${scoreBand}`} /> : null}
                     {workBand ? <span className={`day-cal-dot work work-band-${workBand}`} /> : null}
+                    {taskCount > 0 ? <span className="day-cal-dot tasks" /> : null}
                   </span>
                 </button>
               );
             })}
           </div>
+          <p className="day-cal-legend" aria-hidden="true">
+            <span>
+              <span className="day-cal-dot score band-green" /> Score
+            </span>
+            <span>
+              <span className="day-cal-dot work work-band-green" /> Work
+            </span>
+            <span>
+              <span className="day-cal-dot tasks" /> Tasks
+            </span>
+          </p>
         </div>
 
         <div className="day-detail" aria-live="polite">
@@ -243,6 +341,25 @@ export function DayJournal({ scoreHistory }: Props) {
               )}
             </article>
           </div>
+
+          <article className="day-detail-card tasks">
+            <p className="day-detail-label">Tasks due</p>
+            <TaskMiniList
+              tasks={selectedBundle.openTasks}
+              empty="No open tasks due this day."
+              mode="open"
+            />
+            {selectedBundle.finishedTasks.length > 0 ? (
+              <>
+                <p className="day-detail-label sub">Finished this day</p>
+                <TaskMiniList
+                  tasks={selectedBundle.finishedTasks}
+                  empty=""
+                  mode="done"
+                />
+              </>
+            ) : null}
+          </article>
         </div>
       </div>
 
@@ -255,6 +372,7 @@ export function DayJournal({ scoreHistory }: Props) {
         <ul className="day-journal-list">
           {recent.map((row) => {
             const mark = dayMarkForDate(row.date);
+            const taskCount = row.openTasks.length + row.finishedTasks.length;
             return (
               <li key={row.date}>
                 <button
@@ -284,6 +402,13 @@ export function DayJournal({ scoreHistory }: Props) {
                       </span>
                     ) : (
                       <span className="day-stat muted">No work</span>
+                    )}
+                    {taskCount > 0 ? (
+                      <span className="day-stat tasks">
+                        {taskCount} task{taskCount === 1 ? "" : "s"}
+                      </span>
+                    ) : (
+                      <span className="day-stat muted">No tasks</span>
                     )}
                   </div>
                 </button>

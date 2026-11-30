@@ -407,8 +407,8 @@ export function WorkTimer({ busy, onBusy, onError, onToast }: Props) {
       </div>
 
       <p className="work-journal-link">
-        <Link className="btn-ghost" href="/day-journal">
-          Day journal — scores &amp; work time
+        <Link className="btn-ghost" href="/#day-journal">
+          Home — scores, work time &amp; tasks
         </Link>
       </p>
     </section>

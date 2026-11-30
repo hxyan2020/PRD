@@ -1,0 +1,64 @@
+import { describe, expect, it } from "vitest";
+import {
+  groupOpenTasksByDueDate,
+  partitionTodayTomorrow,
+  sortTasksChronological,
+} from "./home-tasks";
+import type { Task } from "./types";
+
+function task(partial: Partial<Task> & Pick<Task, "id" | "due_date">): Task {
+  return {
+    owner_key: "o",
+    kind: "work",
+    title: partial.title ?? partial.id,
+    severity: "P2",
+    postpone_count: 0,
+    must_do: false,
+    is_backlog: false,
+    before_work: false,
+    status: "open",
+    journal_entry_id: null,
+    recurrence: "none",
+    repeat_date: null,
+    series_id: null,
+    created_at: "2026-11-30T01:00:00.000Z",
+    finished_at: null,
+    updated_at: "2026-11-30T01:00:00.000Z",
+    ...partial,
+  };
+}
+
+describe("home-tasks", () => {
+  it("sorts chronologically by due date then created_at", () => {
+    const sorted = sortTasksChronological([
+      task({ id: "b", due_date: "2026-12-01", created_at: "2026-11-29T12:00:00.000Z" }),
+      task({ id: "a", due_date: "2026-11-30", created_at: "2026-11-30T08:00:00.000Z" }),
+      task({ id: "c", due_date: "2026-11-30", created_at: "2026-11-30T02:00:00.000Z" }),
+    ]);
+    expect(sorted.map((t) => t.id)).toEqual(["c", "a", "b"]);
+  });
+
+  it("puts overdue and today under Today, tomorrow under Tomorrow", () => {
+    const { todayTasks, tomorrowTasks } = partitionTodayTomorrow(
+      [
+        task({ id: "overdue", due_date: "2026-11-29" }),
+        task({ id: "today", due_date: "2026-11-30" }),
+        task({ id: "tmr", due_date: "2026-12-01", is_backlog: true }),
+        task({ id: "later", due_date: "2026-12-05" }),
+      ],
+      "2026-11-30",
+    );
+    expect(todayTasks.map((t) => t.id)).toEqual(["overdue", "today"]);
+    expect(tomorrowTasks.map((t) => t.id)).toEqual(["tmr"]);
+  });
+
+  it("groups open tasks by due date", () => {
+    const map = groupOpenTasksByDueDate([
+      task({ id: "1", due_date: "2026-11-30" }),
+      task({ id: "2", due_date: "2026-11-30", created_at: "2026-11-29T00:00:00.000Z" }),
+      task({ id: "3", due_date: "2026-12-01" }),
+    ]);
+    expect(map.get("2026-11-30")?.map((t) => t.id)).toEqual(["2", "1"]);
+    expect(map.get("2026-12-01")?.map((t) => t.id)).toEqual(["3"]);
+  });
+});
