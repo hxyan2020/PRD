@@ -31,7 +31,7 @@ type Me = {
   todaySgt: string;
   eveningDue: boolean;
   morningWindow: boolean;
-  schedules: { eveningPrompt: string; morningGratitude: string };
+  schedules: { eveningPrompt: string; morningGratitude: string; weeklyReview?: string };
 };
 
 type IntentionDraft = { key: string; category: Category; title: string; severity: Severity };
@@ -646,6 +646,10 @@ export function EventideApp() {
               backlog items there to today’s must.
             </li>
             <li>After three slips: P3→P2→P1→P0→must do for scheduled intentions.</li>
+            <li>
+              Friday 17:00 SGT push: completed task count and gratitude lodged Mon–Fri (keep Eventide
+              open or pinned with notifications enabled).
+            </li>
           </ol>
         </section>
       </main>

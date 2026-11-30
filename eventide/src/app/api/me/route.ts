@@ -1,5 +1,11 @@
 import { requireOwner, privateJson } from "@/lib/auth";
-import { sgtDateString, sgtMinutesSinceMidnight, EVENING_PROMPT_MINUTES, MORNING_GRATITUDE_MINUTES } from "@/lib/time";
+import {
+  sgtDateString,
+  sgtMinutesSinceMidnight,
+  EVENING_PROMPT_MINUTES,
+  MORNING_GRATITUDE_MINUTES,
+} from "@/lib/time";
+import { WEEKLY_SUMMARY_MINUTES } from "@/lib/weekly";
 
 export const dynamic = "force-dynamic";
 
@@ -19,6 +25,8 @@ export async function GET(request: Request) {
     schedules: {
       eveningPrompt: "22:00 SGT",
       morningGratitude: "07:15 SGT",
+      weeklyReview: "Friday 17:00 SGT",
+      weeklyReviewMinutes: WEEKLY_SUMMARY_MINUTES,
     },
   });
 }

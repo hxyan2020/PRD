@@ -1,9 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { isWeeklySummaryWindow } from "@/lib/weekly";
 
 const EVENING_KEY = "eventide:last-evening-notify";
 const MORNING_KEY = "eventide:last-morning-notify";
+const WEEKLY_KEY = "eventide:last-weekly-notify";
 
 function sgtParts(now = new Date()) {
   const parts = new Intl.DateTimeFormat("en-GB", {
@@ -11,15 +13,27 @@ function sgtParts(now = new Date()) {
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
+    weekday: "short",
     hour: "2-digit",
     minute: "2-digit",
     hour12: false,
   }).formatToParts(now);
   const get = (type: string) => parts.find((p) => p.type === type)?.value ?? "00";
+  const weekdayName = get("weekday");
+  const weekdayMap: Record<string, number> = {
+    Sun: 0,
+    Mon: 1,
+    Tue: 2,
+    Wed: 3,
+    Thu: 4,
+    Fri: 5,
+    Sat: 6,
+  };
   return {
     date: `${get("year")}-${get("month")}-${get("day")}`,
     hour: Number(get("hour")),
     minute: Number(get("minute")),
+    weekday: weekdayMap[weekdayName] ?? -1,
   };
 }
 
@@ -39,6 +53,20 @@ async function fetchMorningGratitudes(): Promise<{ text: string; severity: strin
   }
 }
 
+async function fetchWeeklySummaryBody(): Promise<string> {
+  try {
+    const res = await fetch("/api/weekly-summary", { cache: "no-store" });
+    if (!res.ok) return "Could not load this week’s Eventide summary.";
+    const data = await res.json();
+    return (
+      data.notificationBody ||
+      `${data.completedCount ?? 0} tasks completed. ${(data.gratitudes ?? []).length} gratitude entries.`
+    );
+  } catch {
+    return "Could not load this week’s Eventide summary.";
+  }
+}
+
 export function NotificationScheduler() {
   const [permission, setPermission] = useState<NotificationPermission | "unsupported">("default");
   const tickRef = useRef<number | null>(null);
@@ -52,14 +80,14 @@ export function NotificationScheduler() {
 
     const check = async () => {
       if (Notification.permission !== "granted") return;
-      const { date, hour, minute } = sgtParts();
+      const { date, hour, minute, weekday } = sgtParts();
       const mins = hour * 60 + minute;
 
       if (mins >= 22 * 60 && mins < 22 * 60 + 20) {
         if (localStorage.getItem(EVENING_KEY) !== date) {
           localStorage.setItem(EVENING_KEY, date);
           new Notification("Eventide · evening check-in", {
-            body: "Write one work finish, one finance step, and one ranked gratitude for tonight.",
+            body: "Write tonight’s intentions and one ranked gratitude.",
             tag: "eventide-evening",
           });
         }
@@ -79,6 +107,17 @@ export function NotificationScheduler() {
           new Notification("Eventide · morning gratitude", {
             body,
             tag: "eventide-morning",
+          });
+        }
+      }
+
+      if (isWeeklySummaryWindow(weekday, mins)) {
+        if (localStorage.getItem(WEEKLY_KEY) !== date) {
+          localStorage.setItem(WEEKLY_KEY, date);
+          const body = await fetchWeeklySummaryBody();
+          new Notification("Eventide · Friday week review", {
+            body,
+            tag: "eventide-weekly",
           });
         }
       }
@@ -104,8 +143,9 @@ export function NotificationScheduler() {
   return (
     <div className="notify-banner">
       <p>
-        Enable notifications for 10:00&nbsp;pm SGT evening prompts and 7:15&nbsp;am gratitude
-        (P0–P4 morning windows). Keep Eventide open or pinned for reminders to fire.
+        Enable notifications for 10:00&nbsp;pm SGT evening prompts, 7:15&nbsp;am gratitude, and
+        Friday 5:00&nbsp;pm SGT week review (completed tasks + gratitude lodged). Keep Eventide
+        open or pinned for reminders to fire.
       </p>
       <button type="button" className="btn-secondary" onClick={() => void enable()}>
         Enable reminders

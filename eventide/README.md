@@ -14,6 +14,7 @@ Evening ritual timed to Asia/Singapore — intentions across five life categorie
 
 - **22:00 SGT** — intentions (any categories) + ranked gratitude
 - **07:15 SGT** — active gratitude queue by rank window
+- **Friday 17:00 SGT** — week review push: completed task count + gratitude lodged Mon–Fri
 
 ## Gratitude ranking
 
