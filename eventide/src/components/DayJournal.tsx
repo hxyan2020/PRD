@@ -313,9 +313,13 @@ export function DayJournal({
           <div className="day-detail-grid">
             <Link
               href="/settings#settings-weights"
+              scroll={false}
               className={`day-detail-card day-detail-card-link score ${selectedBundle.score ? `band-${selectedBundle.score.band}` : "empty"}`}
+              aria-label="Open Settings scores and gratitude duration"
             >
-              <p className="day-detail-label">Score</p>
+              <p className="day-detail-label">
+                Score <span className="day-detail-open-hint" aria-hidden="true">Open</span>
+              </p>
               {selectedBundle.score ? (
                 <>
                   <p className="day-detail-value">{selectedBundle.score.score}</p>
@@ -338,8 +342,11 @@ export function DayJournal({
             <Link
               href="/work-time"
               className={`day-detail-card day-detail-card-link work ${selectedBundle.work ? `work-band-${selectedBundle.work.band}` : "empty"}`}
+              aria-label="Open Work time"
             >
-              <p className="day-detail-label">Work time</p>
+              <p className="day-detail-label">
+                Work time <span className="day-detail-open-hint" aria-hidden="true">Open</span>
+              </p>
               {selectedBundle.work ? (
                 <>
                   <p className="day-detail-value">

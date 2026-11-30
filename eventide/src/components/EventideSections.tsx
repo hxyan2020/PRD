@@ -563,6 +563,32 @@ export function StartSection() {
   );
 }
 
+function useScrollToSettingsHash() {
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const hash = window.location.hash;
+    if (!hash.startsWith("#settings-")) return;
+    const id = hash.slice(1);
+    const timers: number[] = [];
+    const go = () => {
+      const el = document.getElementById(id);
+      if (!el) return false;
+      el.scrollIntoView({ behavior: "smooth", block: "start" });
+      return true;
+    };
+    const frame = window.requestAnimationFrame(() => {
+      if (go()) return;
+      for (const ms of [80, 250, 600]) {
+        timers.push(window.setTimeout(() => void go(), ms));
+      }
+    });
+    return () => {
+      window.cancelAnimationFrame(frame);
+      for (const t of timers) window.clearTimeout(t);
+    };
+  }, []);
+}
+
 export function SettingsSection() {
   const {
     signedOut,
@@ -578,6 +604,7 @@ export function SettingsSection() {
 
   const w = settings.scoreWeights;
   const g = settings.gratitudeMorningDays;
+  useScrollToSettingsHash();
 
   return (
     <section className="section rules guide-page settings-page">
