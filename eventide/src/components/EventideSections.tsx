@@ -2,17 +2,17 @@
 
 import Link from "next/link";
 import { isBlankHtml, plainTextFromHtml } from "@/lib/rich-text";
-import { AttachmentsPanel } from "./AttachmentsPanel";
+import { AttachmentsPanel, EMPTY_ATTACHMENTS } from "./AttachmentsPanel";
 import { CategoryIcon } from "./CategoryIcon";
-import { CategoryPicker } from "./CategoryPicker";
 import { CheerUps } from "./CheerUps";
 import { DayJournal } from "./DayJournal";
 import { ManagePanel } from "./ManagePanel";
 import { RichText } from "./RichText";
 import { RichTextEditor } from "./RichTextEditor";
+import { TaskComposer } from "./TaskComposer";
 import { WorkTimer } from "./WorkTimer";
 import { WorryCorner } from "./WorryCorner";
-import { TASK_SEVERITIES, useEventide } from "./EventideProvider";
+import { useEventide } from "./EventideProvider";
 import {
   AttachmentThumbnails,
   dateLabel,
@@ -23,7 +23,8 @@ import {
 } from "./eventide-ui";
 import { formatSgtTimestamp } from "@/lib/format";
 import { GRATITUDE_MORNING_DAYS, GRATITUDE_SEVERITIES } from "@/lib/gratitude";
-import type { GratitudeSeverity, Severity } from "@/lib/types";
+import { sgtDateString } from "@/lib/time";
+import type { GratitudeSeverity } from "@/lib/types";
 
 function NeedSignIn({ area }: { area: string }) {
   return (
@@ -252,8 +253,8 @@ export function GratitudeSection() {
               journalEntryId={data?.todayEntry?.id ?? null}
               attachments={
                 data?.todayEntry?.id
-                  ? (data.attachmentsByJournalId?.[data.todayEntry.id] ?? [])
-                  : []
+                  ? (data.attachmentsByJournalId?.[data.todayEntry.id] ?? EMPTY_ATTACHMENTS)
+                  : EMPTY_ATTACHMENTS
               }
               pending={gratitudePending}
               onPendingChange={setGratitudePending}
@@ -414,21 +415,18 @@ export function StartSection() {
   const {
     signedOut,
     me,
+    data,
     busy,
-    intentions,
-    setIntentions,
     writeOnRestDay,
     setWriteOnRestDay,
-    savingKey,
     setBusy,
     setError,
     setToast,
-    saveIntention,
+    refresh,
     categories,
-    categoryLabels,
-    categorySlugs,
   } = useEventide();
   if (signedOut) return <NeedSignIn area="Start" />;
+  const today = data?.today ?? me?.todaySgt ?? sgtDateString();
   return (
     <section className="section evening start-page">
       <h3>Start</h3>
@@ -441,87 +439,26 @@ export function StartSection() {
       <OpenIntentionsBlock />
       <BacklogBlock />
 
-      <div className="start-check-in">
-        <h4>Check-in</h4>
-
+      <div className="start-check-in start-task-composer">
         {me?.restDay && !writeOnRestDay ? (
-          <div className="cta-row">
-            <button type="button" className="btn-secondary" onClick={() => setWriteOnRestDay(true)}>
-              Write anyway
-            </button>
-          </div>
+          <>
+            <h4>Tasks</h4>
+            <div className="cta-row">
+              <button type="button" className="btn-secondary" onClick={() => setWriteOnRestDay(true)}>
+                Write anyway
+              </button>
+            </div>
+          </>
         ) : (
-          <div className="evening-form">
-            {intentions.slice(0, 1).map((item) => (
-              <div className="field intention-row editor-card" key={item.key}>
-                <div className="intention-head">
-                  <span>Journal</span>
-                </div>
-                <CategoryPicker
-                  categories={categories}
-                  value={
-                    categorySlugs.includes(item.category) ? item.category : categorySlugs[0] ?? ""
-                  }
-                  disabled={busy}
-                  onChange={(slug) =>
-                    setIntentions(
-                      intentions.map((i) =>
-                        i.key === item.key ? { ...i, category: slug as typeof i.category } : i,
-                      ),
-                    )
-                  }
-                />
-                <RichTextEditor
-                  value={item.title}
-                  disabled={busy}
-                  placeholder={`One thing for ${(categoryLabels[item.category] ?? item.category).toLowerCase()}…`}
-                  ariaLabel="Journal"
-                  onChange={(html) =>
-                    setIntentions(
-                      intentions.map((i) =>
-                        i.key === item.key ? { ...i, title: html } : i,
-                      ),
-                    )
-                  }
-                />
-                <SeverityPicker
-                  value={item.severity}
-                  options={TASK_SEVERITIES}
-                  onChange={(s) =>
-                    setIntentions(
-                      intentions.map((i) =>
-                        i.key === item.key ? { ...i, severity: s as Severity } : i,
-                      ),
-                    )
-                  }
-                />
-                <AttachmentsPanel
-                  embedded
-                  compact
-                  pending={item.pendingAttachments}
-                  onPendingChange={(files) =>
-                    setIntentions(
-                      intentions.map((i) =>
-                        i.key === item.key ? { ...i, pendingAttachments: files } : i,
-                      ),
-                    )
-                  }
-                  busy={busy}
-                  onBusy={setBusy}
-                  onError={setError}
-                  onToast={setToast}
-                />
-                <button
-                  type="button"
-                  className="btn-primary"
-                  disabled={busy || isBlankHtml(item.title)}
-                  onClick={() => void saveIntention(item.key)}
-                >
-                  {savingKey === item.key ? "Saving…" : "Save this journal"}
-                </button>
-              </div>
-            ))}
-          </div>
+          <TaskComposer
+            categories={categories}
+            today={today}
+            busy={busy}
+            onBusy={setBusy}
+            onError={setError}
+            onToast={setToast}
+            onCreated={refresh}
+          />
         )}
       </div>
     </section>
@@ -542,7 +479,7 @@ export function GuideSection() {
           <h4>Daily rhythm</h4>
           <ul>
             <li>
-              <strong>22:00 SGT weekdays</strong> — Start check-in for one journal; write ranked
+              <strong>22:00 SGT weekdays</strong> — Start task composer for new journals; write ranked
               gratitude on <strong>Gratitude</strong>.
             </li>
             <li>
@@ -576,8 +513,8 @@ export function GuideSection() {
               its own icon.
             </li>
             <li>
-              In <strong>Manage</strong>, add / edit / delete categories, tasks, and gratitude
-              anytime. Tasks can repeat daily, weekly, or monthly from a date you choose.
+              In <strong>Manage</strong>, edit / delete categories, tasks, and gratitude anytime.
+              Add new tasks from <strong>Start</strong> (due date, repeats, backlog, before work).
             </li>
             <li>Deleting a category moves its tasks to another category you pick.</li>
           </ul>
@@ -587,8 +524,9 @@ export function GuideSection() {
           <h4>Journals on Start</h4>
           <ul>
             <li>
-              <strong>Start</strong> holds open journals, backlog, and a single check-in journal
-              card (old Evening / Intentions / Backlog links redirect here).
+              <strong>Start</strong> holds open journals, backlog, and the full task composer (title,
+              category, due date, repeats, backlog / before work, attachments). Old Evening /
+              Intentions / Backlog links redirect here.
             </li>
             <li>
               Open journals group as <strong>Must do</strong>, <strong>Before work</strong>,{" "}

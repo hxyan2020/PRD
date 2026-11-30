@@ -36,6 +36,11 @@ export type PendingFile = {
   previewUrl: string | null;
 };
 
+/** Stable empty lists — default `= []` would allocate a new array every render and
+ *  retrigger the attachments sync effect → setState → infinite DOM mutations. */
+export const EMPTY_ATTACHMENTS: AttachmentMeta[] = [];
+const EMPTY_PENDING: PendingFile[] = [];
+
 async function maybeCompressImage(file: File): Promise<File> {
   if (!file.type.startsWith("image/") || file.type === "image/gif") return file;
   if (file.size <= ATTACHMENT_MAX_BYTES) return file;
@@ -89,8 +94,8 @@ export async function uploadAttachmentFile(input: {
 export function AttachmentsPanel({
   journalEntryId,
   taskId,
-  attachments = [],
-  pending = [],
+  attachments = EMPTY_ATTACHMENTS,
+  pending = EMPTY_PENDING,
   onPendingChange,
   immediate = false,
   busy = false,

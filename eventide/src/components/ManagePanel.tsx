@@ -1,7 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { AttachmentsPanel, uploadAttachmentFile, type PendingFile } from "./AttachmentsPanel";
+import {
+  AttachmentsPanel,
+  EMPTY_ATTACHMENTS,
+  uploadAttachmentFile,
+  type PendingFile,
+} from "./AttachmentsPanel";
 import { CategoryIcon } from "./CategoryIcon";
 import { CategoryPicker } from "./CategoryPicker";
 import { IconKeyPicker } from "./IconKeyPicker";
@@ -58,17 +63,6 @@ export function ManagePanel({
   const [catLabel, setCatLabel] = useState("");
   const [editingCat, setEditingCat] = useState<CategoryRow | null>(null);
 
-  const [taskDraft, setTaskDraft] = useState({
-    title: "",
-    category: categories[0]?.slug ?? "freedom",
-    severity: "P1" as Severity,
-    dueDate: today,
-    isBacklog: false,
-    beforeWork: false,
-    recurrence: "none" as Recurrence,
-    repeatDate: today,
-  });
-  const [taskPending, setTaskPending] = useState<PendingFile[]>([]);
   const [editingTask, setEditingTask] = useState<Task | null>(null);
 
   const [gratDraft, setGratDraft] = useState({
@@ -134,71 +128,38 @@ export function ManagePanel({
   }
 
   async function saveTask() {
+    if (!editingTask) return;
     onBusy(true);
     onError(null);
     try {
-      if (editingTask) {
-        const res = await fetch("/api/tasks", {
-          method: "PATCH",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({
-            action: "update",
-            id: editingTask.id,
-            title: sanitizeHtml(editingTask.title),
-            category: editingTask.kind,
-            severity: editingTask.severity,
-            dueDate: editingTask.due_date,
-            isBacklog: editingTask.is_backlog,
-            mustDo: editingTask.must_do,
-            beforeWork: editingTask.before_work,
-            status: editingTask.status,
-            recurrence: editingTask.recurrence ?? "none",
-            repeatDate:
-              (editingTask.recurrence ?? "none") === "none"
-                ? null
-                : editingTask.repeat_date || today,
-          }),
-        });
-        const json = await res.json();
-        if (!res.ok) {
-          onError(json.error || "Task update failed.");
-          return;
-        }
-        onToast(json.message || "Task updated.");
-        setEditingTask(null);
-      } else {
-        const res = await fetch("/api/tasks", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({
-            action: "create",
-            title: sanitizeHtml(taskDraft.title),
-            category: taskDraft.category,
-            severity: taskDraft.severity,
-            dueDate: taskDraft.dueDate,
-            isBacklog: taskDraft.isBacklog,
-            beforeWork: taskDraft.beforeWork,
-            recurrence: taskDraft.recurrence,
-            repeatDate: taskDraft.recurrence === "none" ? undefined : taskDraft.repeatDate,
-          }),
-        });
-        const json = await res.json();
-        if (!res.ok) {
-          onError(json.error || "Task create failed.");
-          return;
-        }
-        onToast(json.message || "Task added.");
-        setTaskDraft({
-          title: "",
-          category: categories[0]?.slug ?? "freedom",
-          severity: "P1",
-          dueDate: today,
-          isBacklog: false,
-          beforeWork: false,
-          recurrence: "none",
-          repeatDate: today,
-        });
+      const res = await fetch("/api/tasks", {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          action: "update",
+          id: editingTask.id,
+          title: sanitizeHtml(editingTask.title),
+          category: editingTask.kind,
+          severity: editingTask.severity,
+          dueDate: editingTask.due_date,
+          isBacklog: editingTask.is_backlog,
+          mustDo: editingTask.must_do,
+          beforeWork: editingTask.before_work,
+          status: editingTask.status,
+          recurrence: editingTask.recurrence ?? "none",
+          repeatDate:
+            (editingTask.recurrence ?? "none") === "none"
+              ? null
+              : editingTask.repeat_date || today,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        onError(json.error || "Task update failed.");
+        return;
       }
+      onToast(json.message || "Task updated.");
+      setEditingTask(null);
       await onRefresh();
     } finally {
       onBusy(false);
@@ -519,7 +480,7 @@ export function ManagePanel({
                     </select>
                     <AttachmentsPanel
                       taskId={editingTask.id}
-                      attachments={attachmentsByTaskId?.[editingTask.id] ?? []}
+                      attachments={attachmentsByTaskId?.[editingTask.id] ?? EMPTY_ATTACHMENTS}
                       immediate
                       compact
                       embedded
@@ -573,154 +534,9 @@ export function ManagePanel({
               </li>
             ))}
           </ul>
-          <div className="manage-edit">
-            <RichTextEditor
-              value={taskDraft.title}
-              disabled={busy}
-              placeholder="New task title"
-              ariaLabel="New task"
-              onChange={(html) => setTaskDraft({ ...taskDraft, title: html })}
-            />
-            <CategoryPicker
-              categories={categories}
-              value={taskDraft.category}
-              disabled={busy}
-              onChange={(slug) => setTaskDraft({ ...taskDraft, category: slug })}
-            />
-            <label className="field">
-              <span>Due date</span>
-              <input
-                type="date"
-                value={taskDraft.dueDate}
-                onChange={(e) => setTaskDraft({ ...taskDraft, dueDate: e.target.value })}
-              />
-            </label>
-            <label className="field">
-              <span>Repeats</span>
-              <select
-                value={taskDraft.recurrence}
-                onChange={(e) =>
-                  setTaskDraft({
-                    ...taskDraft,
-                    recurrence: e.target.value as Recurrence,
-                    repeatDate:
-                      e.target.value === "none" ? taskDraft.repeatDate : taskDraft.repeatDate || today,
-                  })
-                }
-              >
-                {RECURRENCE_OPTIONS.map((o) => (
-                  <option key={o.value} value={o.value}>
-                    {o.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-            {taskDraft.recurrence !== "none" && (
-              <label className="field">
-                <span>
-                  {taskDraft.recurrence === "daily"
-                    ? "Start / repeating date"
-                    : taskDraft.recurrence === "weekly"
-                      ? "Repeating date (weekday)"
-                      : "Repeating date (day of month)"}
-                </span>
-                <input
-                  type="date"
-                  value={taskDraft.repeatDate}
-                  onChange={(e) => setTaskDraft({ ...taskDraft, repeatDate: e.target.value })}
-                />
-              </label>
-            )}
-            <label className="check-row">
-              <input
-                type="checkbox"
-                checked={taskDraft.isBacklog}
-                onChange={(e) => setTaskDraft({ ...taskDraft, isBacklog: e.target.checked })}
-              />
-              Save as backlog
-            </label>
-            <label className="check-row">
-              <input
-                type="checkbox"
-                checked={taskDraft.beforeWork}
-                disabled={taskDraft.isBacklog}
-                onChange={(e) => setTaskDraft({ ...taskDraft, beforeWork: e.target.checked })}
-              />
-              Before work
-            </label>
-            <AttachmentsPanel
-              embedded
-              compact
-              pending={taskPending}
-              onPendingChange={setTaskPending}
-              busy={busy}
-              onBusy={onBusy}
-              onError={onError}
-              onToast={onToast}
-            />
-            <button
-              type="button"
-              className="btn-primary"
-              disabled={busy || isBlankHtml(taskDraft.title)}
-              onClick={() => {
-                void (async () => {
-                  onBusy(true);
-                  onError(null);
-                  try {
-                    const res = await fetch("/api/tasks", {
-                      method: "POST",
-                      headers: { "content-type": "application/json" },
-                      body: JSON.stringify({
-                        action: "create",
-                        title: sanitizeHtml(taskDraft.title),
-                        category: taskDraft.category,
-                        severity: taskDraft.severity,
-                        dueDate: taskDraft.dueDate,
-                        isBacklog: taskDraft.isBacklog,
-                        beforeWork: taskDraft.beforeWork,
-                        recurrence: taskDraft.recurrence,
-                        repeatDate:
-                          taskDraft.recurrence === "none" ? undefined : taskDraft.repeatDate,
-                      }),
-                    });
-                    const json = await res.json();
-                    if (!res.ok) {
-                      onError(json.error || "Task create failed.");
-                      return;
-                    }
-                    const taskId = json.task?.id as string | undefined;
-                    if (taskId && taskPending.length > 0) {
-                      for (const item of taskPending) {
-                        const uploaded = await uploadAttachmentFile({ file: item.file, taskId });
-                        if (!uploaded.ok) {
-                          onError(uploaded.error);
-                          break;
-                        }
-                        if (item.previewUrl) URL.revokeObjectURL(item.previewUrl);
-                      }
-                      setTaskPending([]);
-                    }
-                    onToast(json.message || "Task added.");
-                    setTaskDraft({
-                      title: "",
-                      category: categories[0]?.slug ?? "freedom",
-                      severity: "P1",
-                      dueDate: today,
-                      isBacklog: false,
-                      beforeWork: false,
-                      recurrence: "none",
-                      repeatDate: today,
-                    });
-                    await onRefresh();
-                  } finally {
-                    onBusy(false);
-                  }
-                })();
-              }}
-            >
-              Add task
-            </button>
-          </div>
+          <p className="empty quiet manage-task-hint">
+            Add new tasks on <a href="/start">Start</a>. Edit or delete them here.
+          </p>
         </div>
 
         <div className="manage-card">
@@ -765,7 +581,7 @@ export function ManagePanel({
                     </div>
                     <AttachmentsPanel
                       journalEntryId={editingGrat.id}
-                      attachments={attachmentsByJournalId?.[editingGrat.id] ?? []}
+                      attachments={attachmentsByJournalId?.[editingGrat.id] ?? EMPTY_ATTACHMENTS}
                       immediate
                       compact
                       embedded
