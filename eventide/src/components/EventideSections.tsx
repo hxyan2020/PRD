@@ -279,9 +279,42 @@ export function GratitudeSection() {
       </div>
 
       <div className="notes-box gratitude-morning">
+        {data?.todayEntry && !isBlankHtml(data.todayEntry.gratitude_text) ? (
+          <>
+            <h4>Tonight</h4>
+            <ul className="gratitude-list">
+              <li>
+                <div className="gratitude-meta">
+                  <span className={severityClass(data.todayEntry.gratitude_severity)}>
+                    {data.todayEntry.gratitude_severity}
+                  </span>
+                  <time dateTime={String(data.todayEntry.entry_date).slice(0, 10)}>
+                    {dateLabel(data.todayEntry.entry_date)}
+                  </time>
+                  <span className="gratitude-window">
+                    Starts tomorrow ·{" "}
+                    {settings.gratitudeMorningDays[data.todayEntry.gratitude_severity]} morning
+                    {settings.gratitudeMorningDays[data.todayEntry.gratitude_severity] === 1
+                      ? ""
+                      : "s"}
+                  </span>
+                </div>
+                <RichText html={data.todayEntry.gratitude_text} />
+                <AttachmentThumbnails
+                  items={data.attachmentsByJournalId?.[data.todayEntry.id] ?? []}
+                />
+              </li>
+            </ul>
+          </>
+        ) : null}
+
         <h4>Morning light · active</h4>
         {activeGratitudes.length === 0 ? (
-          <p className="empty">No gratitudes in an active morning window yet.</p>
+          <p className="empty">
+            {data?.todayEntry && !isBlankHtml(data.todayEntry.gratitude_text)
+              ? "Tonight’s note will join morning light tomorrow."
+              : "No gratitudes in an active morning window yet."}
+          </p>
         ) : (
           <ActiveGratitudeItems
             entries={sortActiveByRecent(activeGratitudes)}
@@ -672,8 +705,8 @@ export function SettingsSection() {
               <strong>P4 = {g.P4}</strong>. Edit them under Score &amp; gratitude weights.
             </li>
             <li>
-              Active items appear on the same page under <strong>Morning light</strong> until the
-              window ends.
+              Tonight’s save appears under <strong>Tonight</strong> on the same page; it joins{" "}
+              <strong>Morning light</strong> from tomorrow until the window ends.
             </li>
           </ul>
         </article>

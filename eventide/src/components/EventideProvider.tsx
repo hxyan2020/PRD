@@ -18,7 +18,7 @@ import type { ActiveGratitude } from "@/lib/gratitude";
 import type { ScoreJournalEntry } from "@/lib/score-history";
 import { computeDailyScore, type DailyScore } from "@/lib/score";
 import { DEFAULT_OWNER_SETTINGS, type OwnerSettings } from "@/lib/settings";
-import { isBlankHtml } from "@/lib/rich-text";
+import { isBlankHtml, sanitizeHtml } from "@/lib/rich-text";
 import { addDays, sgtDateString } from "@/lib/time";
 import type {
   Category,
@@ -201,7 +201,8 @@ export function EventideProvider({ children }: { children: ReactNode }) {
       setMe(meJson);
       setData(dashJson);
       if (dashJson.todayEntry) {
-        setGratitudeText(dashJson.todayEntry.gratitude_text || "");
+        // Re-sanitize so previously over-escaped entities (&amp;amp;nbsp;) repair in the editor.
+        setGratitudeText(sanitizeHtml(dashJson.todayEntry.gratitude_text || ""));
         if (dashJson.todayEntry.gratitude_severity) {
           setGratitudeSeverity(dashJson.todayEntry.gratitude_severity);
         }
