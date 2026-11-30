@@ -2088,6 +2088,23 @@ a {
   font-weight: 700;
 }
 
+.guide-block#guide-categories {
+  grid-column: 1 / -1;
+}
+
+.category-manager {
+  margin-top: 0.9rem;
+}
+
+.category-manage-list .manage-row:first-of-type {
+  border-top: 0;
+  padding-top: 0.15rem;
+}
+
+.category-add {
+  margin-top: 0.35rem;
+}
+
 @media (min-width: 720px) {
   .guide-grid {
     grid-template-columns: 1fr 1fr;

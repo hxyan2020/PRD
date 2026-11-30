@@ -1,5 +1,5 @@
-import { ManageSection } from "@/components/EventideSections";
+import { redirect } from "next/navigation";
 
 export default function ManagePage() {
-  return <ManageSection />;
+  redirect("/guide#guide-categories");
 }

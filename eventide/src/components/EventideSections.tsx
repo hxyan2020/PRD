@@ -4,9 +4,9 @@ import Link from "next/link";
 import { isBlankHtml, plainTextFromHtml } from "@/lib/rich-text";
 import { AttachmentsPanel, EMPTY_ATTACHMENTS } from "./AttachmentsPanel";
 import { CategoryIcon } from "./CategoryIcon";
+import { CategoryManager } from "./CategoryManager";
 import { CheerUps } from "./CheerUps";
 import { DayJournal } from "./DayJournal";
-import { ManagePanel } from "./ManagePanel";
 import { RichText } from "./RichText";
 import { RichTextEditor } from "./RichTextEditor";
 import { TaskComposer } from "./TaskComposer";
@@ -71,11 +71,6 @@ export function HomeSection() {
         <Link className="btn-ghost" href="/guide">
           Guide
         </Link>
-        {!signedOut ? (
-          <Link className="btn-ghost" href="/manage">
-            Manage
-          </Link>
-        ) : null}
       </div>
     </section>
   );
@@ -378,39 +373,6 @@ export function FinishedSection() {
   );
 }
 
-export function ManageSection() {
-  const {
-    signedOut,
-    categories,
-    data,
-    finished,
-    gratitudes,
-    me,
-    busy,
-    setBusy,
-    setError,
-    setToast,
-    refresh,
-  } = useEventide();
-  if (signedOut) return <NeedSignIn area="Manage" />;
-  return (
-    <ManagePanel
-      categories={categories}
-      tasks={data?.tasks ?? []}
-      finished={finished}
-      gratitudes={gratitudes}
-      today={data?.today ?? me?.todaySgt ?? ""}
-      attachmentsByJournalId={data?.attachmentsByJournalId}
-      attachmentsByTaskId={data?.attachmentsByTaskId}
-      busy={busy}
-      onBusy={setBusy}
-      onError={setError}
-      onToast={setToast}
-      onRefresh={refresh}
-    />
-  );
-}
-
 export function StartSection() {
   const {
     signedOut,
@@ -466,6 +428,16 @@ export function StartSection() {
 }
 
 export function GuideSection() {
+  const {
+    signedOut,
+    categories,
+    busy,
+    setBusy,
+    setError,
+    setToast,
+    refresh,
+  } = useEventide();
+
   return (
     <section className="section rules guide-page">
       <h3>Guide</h3>
@@ -475,6 +447,29 @@ export function GuideSection() {
       </p>
 
       <div className="guide-grid">
+        <article className="guide-block" id="guide-categories">
+          <h4>Categories</h4>
+          <ul>
+            <li>
+              Defaults: Freedom · Work &amp; learn · Relationship · Health · Experience — each with
+              its own icon.
+            </li>
+            <li>Add, edit, or delete categories here. Deleting moves open tasks to another category.</li>
+          </ul>
+          {signedOut ? (
+            <p className="empty quiet">Sign in to manage categories.</p>
+          ) : (
+            <CategoryManager
+              categories={categories}
+              busy={busy}
+              onBusy={setBusy}
+              onError={setError}
+              onToast={setToast}
+              onRefresh={refresh}
+            />
+          )}
+        </article>
+
         <article className="guide-block">
           <h4>Daily rhythm</h4>
           <ul>
@@ -502,21 +497,6 @@ export function GuideSection() {
             </li>
             <li>You can still write — open Start or Gratitude and tap Write anyway.</li>
             <li>The top bar marks Weekend or Singapore public holiday; Day journal shows chips.</li>
-          </ul>
-        </article>
-
-        <article className="guide-block">
-          <h4>Categories &amp; Manage</h4>
-          <ul>
-            <li>
-              Defaults: Freedom · Work &amp; learn · Relationship · Health · Experience — each with
-              its own icon.
-            </li>
-            <li>
-              <strong>Manage</strong> lists categories, tasks, and gratitude for delete.
-              Add tasks on <strong>Start</strong>; add gratitude on <strong>Gratitude</strong>.
-            </li>
-            <li>Deleting a category moves its tasks to another category you pick.</li>
           </ul>
         </article>
 
@@ -663,7 +643,7 @@ export function GuideSection() {
             </li>
             <li>
               Menu pages: Home · Start · Gratitude · Cheer ups · Worries · Work time · Day journal ·
-              Finished · Manage · Guide.
+              Finished · Guide.
             </li>
             <li>On phones, open the hamburger to jump between pages.</li>
           </ul>

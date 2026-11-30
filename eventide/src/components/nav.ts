@@ -9,6 +9,5 @@ export const NAV_ITEMS: { href: string; label: string; icon: NavIconKey }[] = [
   { href: "/work-time", label: "Work time", icon: "work" },
   { href: "/day-journal", label: "Day journal", icon: "scores" },
   { href: "/finished", label: "Finished", icon: "finished" },
-  { href: "/manage", label: "Manage", icon: "manage" },
   { href: "/guide", label: "Guide", icon: "guide" },
 ];

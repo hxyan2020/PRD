@@ -17,8 +17,8 @@ Evening ritual timed to Asia/Singapore — journals across five life categories,
 - **Friday 17:00 SGT** — week review push: completed task count + gratitude lodged Mon–Fri
 - **Daily score** — starts at **0**; severity-weighted completion (must-do / P0–P3); theme red ≤60, yellow 61–85, green 86–100
 - **Score journal** — each SGT day is upserted into `daily_score_journal` and kept as full history
-- **Rich journal editor** — OwnLab-notes-style toolbar on Start/Manage (bold, italic, underline, lists, nest/un-nest, font size, text color, highlight, clear, picture, table, code).
-- **Pages + menu bar** — Home, Start (open journals + backlog + check-in), Gratitude (write + morning light), Cheer ups, Worries, Work time, Scores, Finished, Manage, Guide — each with a line icon in the desktop bar and mobile drawer. `/evening`, `/intentions`, `/backlog`, and `/activity` redirect to `/start`.
+- **Rich journal editor** — OwnLab-notes-style toolbar on Start (bold, italic, underline, lists, nest/un-nest, font size, text color, highlight, clear, picture, table, code).
+- **Pages + menu bar** — Home, Start (open journals + backlog + task composer), Gratitude (write + morning light), Cheer ups, Worries, Work time, Day journal, Finished, Guide — each with a line icon in the desktop bar and mobile drawer. Categories are managed on Guide. `/evening`, `/intentions`, `/backlog`, and `/activity` redirect to `/start`; `/manage` redirects to Guide.
 - **Sign in** — email + password (cookie session), or Cursor identity when opened as a private Cursor app
 
 ## Gratitude ranking
@@ -47,7 +47,7 @@ Write down worries. For each one, add **things you can do** and/or **things that
 
 ## Before work
 
-Mark any open journal as **before work** so it lands in its own list ahead of due-today / upcoming — for the things you want done before the workday starts. Toggle from the task row or Manage.
+Mark any open journal as **before work** so it lands in its own list ahead of due-today / upcoming — for the things you want done before the workday starts. Toggle from the task row on Start.
 
 ## Deploy (Vercel)
 
