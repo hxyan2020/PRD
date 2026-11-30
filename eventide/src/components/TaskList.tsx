@@ -166,30 +166,24 @@ export function TaskList({
                         </ul>
                         <AttachmentThumbnails items={attachmentsByTaskId?.[task.id] ?? []} />
                       </div>
-                      {canManage ? (
+                      {canManage || (!finished && !task.must_do) ? (
                         <NoteActions
                           busy={busy}
                           editLabel="Edit task"
                           removeLabel="Delete task"
-                          onEdit={() => setEditingId(task.id)}
-                          onRemove={() => void removeTask(task.id)}
+                          postponeLabel="Postpone to tomorrow"
+                          onEdit={canManage ? () => setEditingId(task.id) : undefined}
+                          onRemove={canManage ? () => void removeTask(task.id) : undefined}
+                          onPostpone={
+                            !finished && !task.must_do
+                              ? () => onAction(task.id, "postpone")
+                              : undefined
+                          }
                         />
                       ) : null}
                     </div>
                   </div>
                 </div>
-                {!finished && !task.must_do ? (
-                  <div className="task-actions">
-                    <button
-                      type="button"
-                      className="btn-secondary"
-                      disabled={busy}
-                      onClick={() => onAction(task.id, "postpone")}
-                    >
-                      Postpone
-                    </button>
-                  </div>
-                ) : null}
               </>
             )}
           </li>

@@ -4,8 +4,10 @@ type Props = {
   busy?: boolean;
   onEdit?: () => void;
   onRemove?: () => void;
+  onPostpone?: () => void;
   editLabel?: string;
   removeLabel?: string;
+  postponeLabel?: string;
   className?: string;
 };
 
@@ -31,18 +33,43 @@ function RemoveIcon() {
   );
 }
 
+function PostponeIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false">
+      <path
+        fill="currentColor"
+        d="M12 4a8 8 0 1 0 8 8h-2a6 6 0 1 1-6-6V4Zm1 3v4.6l3.2 1.9-.9 1.5L11 12.3V7h2Zm4.5-1.1 1.4-1.4 1.4 1.4-1.4 1.4-1.4-1.4Zm2.7 3.6h2v2h-2v-2Z"
+      />
+    </svg>
+  );
+}
+
 export function NoteActions({
   busy = false,
   onEdit,
   onRemove,
+  onPostpone,
   editLabel = "Edit",
   removeLabel = "Remove",
+  postponeLabel = "Postpone",
   className = "",
 }: Props) {
-  if (!onEdit && !onRemove) return null;
+  if (!onEdit && !onRemove && !onPostpone) return null;
 
   return (
     <div className={`note-actions ${className}`.trim()} role="group" aria-label="Note actions">
+      {onPostpone ? (
+        <button
+          type="button"
+          className="note-action-btn postpone"
+          disabled={busy}
+          aria-label={postponeLabel}
+          title={postponeLabel}
+          onClick={onPostpone}
+        >
+          <PostponeIcon />
+        </button>
+      ) : null}
       {onEdit ? (
         <button
           type="button"

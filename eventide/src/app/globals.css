@@ -3989,6 +3989,12 @@ p.task-meta {
   background: #fff;
 }
 
+.note-action-btn.postpone:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--sea) 45%, var(--line));
+  color: #1d3a4a;
+  background: color-mix(in srgb, var(--sea) 12%, #fff);
+}
+
 .note-action-btn.edit:hover:not(:disabled) {
   color: var(--sea);
   border-color: color-mix(in srgb, var(--sea) 45%, var(--line));
