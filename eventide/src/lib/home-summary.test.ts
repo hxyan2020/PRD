@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  aggregateCategories,
   buildDaySummaryPoint,
   buildSummaryDayPoint,
   buildWeekSummaryPoints,
@@ -151,6 +152,41 @@ describe("home-summary", () => {
     expect(bars[0].display).toBe("150");
     expect(bars[2].display).toBe("10.0h");
     expect(bars[2].ratio).toBe(1);
+  });
+
+  it("aggregates categories across day points", () => {
+    const points = buildWeekSummaryPoints(
+      [
+        task({
+          id: "w1",
+          due_date: "2026-11-30",
+          kind: "work",
+          status: "done",
+          finished_at: "2026-11-30T04:00:00.000Z",
+        }),
+        task({
+          id: "w2",
+          due_date: "2026-12-02",
+          kind: "work",
+          status: "done",
+          finished_at: "2026-12-02T04:00:00.000Z",
+        }),
+        task({
+          id: "h1",
+          due_date: "2026-12-02",
+          kind: "home",
+          status: "done",
+          finished_at: "2026-12-02T05:00:00.000Z",
+        }),
+      ],
+      [],
+      [],
+      "2026-12-02",
+    );
+    expect(aggregateCategories(points)).toEqual([
+      { slug: "work", count: 2 },
+      { slug: "home", count: 1 },
+    ]);
   });
 
   it("computes chart max helpers", () => {

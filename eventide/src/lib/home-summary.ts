@@ -155,6 +155,19 @@ export function maxScore(points: SummaryDayPoint[]): number {
   return Math.max(100, ...points.map((p) => p.score));
 }
 
+/** Roll up category counts across one or more day points (day or week summary). */
+export function aggregateCategories(points: SummaryDayPoint[]): CategoryCount[] {
+  const map = new Map<string, number>();
+  for (const point of points) {
+    for (const cat of point.categories) {
+      map.set(cat.slug, (map.get(cat.slug) ?? 0) + cat.count);
+    }
+  }
+  return [...map.entries()]
+    .map(([slug, count]) => ({ slug, count }))
+    .sort((a, b) => b.count - a.count || a.slug.localeCompare(b.slug));
+}
+
 /** Filter finished for the active range (used by lists beside charts). */
 export function summaryFinished(
   finished: Task[],

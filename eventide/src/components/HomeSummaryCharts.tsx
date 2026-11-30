@@ -4,8 +4,10 @@ import { useId, useState } from "react";
 import { plainTextFromHtml } from "@/lib/rich-text";
 import { formatHoursCompact } from "@/lib/work-time";
 import {
+  aggregateCategories,
   dayMetricBars,
   maxFinishedCount,
+  type CategoryCount,
   type DayMetricBar,
   type DayMetricKey,
   type SummaryDayPoint,
@@ -18,6 +20,54 @@ type Props = {
   weekPoints: SummaryDayPoint[];
   categoryLabels?: Record<string, string>;
 };
+
+function CategoryBreakdown({
+  categories,
+  categoryLabels = {},
+  total,
+}: {
+  categories: CategoryCount[];
+  categoryLabels?: Record<string, string>;
+  total: number;
+}) {
+  if (categories.length === 0 || total <= 0) {
+    return (
+      <div className="summary-category-panel" aria-label="Category breakdown">
+        <p className="summary-breakdown-kicker">By category</p>
+        <p className="summary-breakdown-empty">No finished tasks to group yet.</p>
+      </div>
+    );
+  }
+  const max = Math.max(...categories.map((c) => c.count));
+  return (
+    <div className="summary-category-panel" aria-label="Category breakdown">
+      <p className="summary-breakdown-kicker">By category</p>
+      <ul className="summary-category-bars">
+        {categories.map((c) => {
+          const label = categoryLabels[c.slug] ?? c.slug;
+          const pct = Math.round((c.count / total) * 100);
+          return (
+            <li key={c.slug}>
+              <div className="summary-category-row">
+                <span className="summary-category-name">{label}</span>
+                <strong>
+                  {c.count}
+                  <em> · {pct}%</em>
+                </strong>
+              </div>
+              <span className="summary-category-track" aria-hidden="true">
+                <span
+                  className="summary-category-fill"
+                  style={{ width: `${Math.max(6, (c.count / max) * 100)}%` }}
+                />
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
 
 function Breakdown({
   point,
@@ -220,8 +270,22 @@ export function HomeSummaryCharts({
   weekPoints,
   categoryLabels,
 }: Props) {
-  if (range === "day") {
-    return <DayChart point={dayPoint} categoryLabels={categoryLabels} />;
-  }
-  return <WeekChart points={weekPoints} categoryLabels={categoryLabels} />;
+  const points = range === "day" ? [dayPoint] : weekPoints;
+  const categories = aggregateCategories(points);
+  const total = points.reduce((sum, p) => sum + p.finishedCount, 0);
+
+  return (
+    <div className="summary-charts-stack">
+      {range === "day" ? (
+        <DayChart point={dayPoint} categoryLabels={categoryLabels} />
+      ) : (
+        <WeekChart points={weekPoints} categoryLabels={categoryLabels} />
+      )}
+      <CategoryBreakdown
+        categories={categories}
+        categoryLabels={categoryLabels}
+        total={total}
+      />
+    </div>
+  );
 }
