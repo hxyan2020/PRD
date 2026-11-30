@@ -160,6 +160,7 @@ at `*/30` and `5,35` so one missed fire cannot mute the slot.
 
 - **Schedule:** every day **including weekends** **09:00 Asia/Shanghai** (Vercel cron `0 1 * * *` UTC; catch-up `5 1 * * *` / `15 1 * * *`)
 - **Content:** past-24h Binance XAUUSDT 1H range (OKX backup) + TL;DR / Opportunity / Risk; language follows chat (简体 ≠ 繁體 ≠ en)
+- **AI:** after the rule engine scan, `enrichDailyMarketWithAi` calls OpenAI to rewrite TL;DR / Opp / Risk from live source captions (tokens metered into `agent-token-usage.json`). Falls back to the rule draft if the LLM is unavailable.
 - **Sources:** favicon **logo buttons** (`multi_url`) after TL;DR / Opp / Risk points — open exchange K-line / news / social UIs (Binance/OKX/Bitget, Kitco, Yahoo, Fed, X). JSON APIs are probe-only and never shown as report links.
 - **Catch-up:** cron-tick after 09:00 CST if the :00 UTC fire was missed (idempotent dayKey)
 - **Delivery:** Feishu group `LARK_DAILY_MARKET_CHAT_ID` (default `oc_eb8eba24ff99a2c3ea3c9439750d65cd`)

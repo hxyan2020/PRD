@@ -17,6 +17,7 @@ import {
   buildMarketCard,
   dailyMarketIntro,
   dailyMarketTitle,
+  enrichDailyMarketWithAi,
   fetchMarketSnapshot,
   formatDaily24hMarketAnswerAsync,
   resolveDailyMarketLang,
@@ -150,6 +151,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   let adminSource = 'missing'
   let marketLang: 'en' | 'zh-Hans' | 'zh-Hant' = 'zh-Hans'
   let langSource = 'default_zh_hans'
+  let aiUsed = false
+  let aiReason: string | undefined
   try {
     const admin = await resolveAdminOpenId({ preferChatId: chat.chatId })
     adminOpenId = admin.openId
@@ -162,7 +165,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     marketLang = resolvedLang.lang
     langSource = resolvedLang.source
     const at = atOpenIdMarkdown(adminOpenId)
-    const snap = await fetchMarketSnapshot()
+    const baseSnap = await fetchMarketSnapshot()
+    // LLM rewrite of TL;DR / Opp / Risk from live sources (meters tokens).
+    const enriched = await enrichDailyMarketWithAi(baseSnap, marketLang)
+    aiUsed = enriched.aiUsed
+    aiReason = enriched.reason
+    const snap = enriched.snap
     // Fresh snapshot; language follows user/chat (简体 ≠ 繁體 ≠ en).
     // Source links are 404-checked before cite (async).
     markdown = await formatDaily24hMarketAnswerAsync(snap, marketLang)
@@ -184,7 +192,15 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     })
   }
 
-  if (dry && !cron) {
+  // dry=1 never posts (even when invoked with cron headers) — safe AI/token probe.
+  if (dry) {
+    if (cron) {
+      await touchCronHeartbeat('/api/lark/daily-market-report', {
+        status: 200,
+        outcome: 'skipped',
+        reason: aiUsed ? 'dry_ai' : `dry_rule:${aiReason || 'no_ai'}`,
+      })
+    }
     return res.status(200).json({
       ok: true,
       dry: true,
@@ -194,6 +210,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       isDailySlot: isDailyMarketSlot(now),
       lang: marketLang,
       langSource,
+      aiUsed,
+      aiReason: aiReason || null,
       markdown,
       card,
       schedule:
@@ -203,6 +221,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       adminOpenId: adminOpenId ? adminOpenId.slice(0, 8) + '…' : null,
       adminSource,
       hasRealAt: Boolean(adminOpenId?.startsWith('ou_')),
+      via: cron ? 'cron_dry' : 'manual_dry',
     })
   }
 
@@ -263,7 +282,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     await touchCronHeartbeat('/api/lark/daily-market-report', {
       status: persisted ? 200 : 502,
       outcome: 'sent',
-      reason: persisted ? 'healthy' : 'sent_but_blob_failed',
+      reason: persisted
+        ? aiUsed
+          ? 'healthy_ai'
+          : `healthy_rule:${aiReason || 'no_ai'}`
+        : 'sent_but_blob_failed',
     })
     if (!persisted) {
       return res.status(502).json({
@@ -277,6 +300,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       ok: true,
       sent: true,
       dayKey,
+      aiUsed,
+      aiReason: aiReason || null,
       recipientChatId: chat.chatId.slice(0, 10) + '…',
       recipientSource: chat.source,
       via: 'chat_id',
