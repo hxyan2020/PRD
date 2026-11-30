@@ -2992,7 +2992,8 @@ p.task-meta {
   color: var(--slate);
 }
 
-.gratitude-list p {
+.gratitude-list .rich-text,
+.gratitude-list .rich-text p {
   margin: 0;
   font-family: var(--font-display);
   font-size: 1.35rem;
@@ -3007,6 +3008,12 @@ p.task-meta {
 .notes-box .task-meta,
 .task .task-meta {
   margin-top: 0.55rem;
+  font-family: var(--font-body, inherit);
+  font-size: 0.78rem;
+  font-weight: 500;
+  line-height: 1.35;
+  color: color-mix(in srgb, var(--slate) 82%, #fff);
+  letter-spacing: 0.01em;
 }
 
 .rules ol {
@@ -3091,6 +3098,7 @@ p.task-meta {
 }
 
 .guide-block {
+  scroll-margin-top: 7.5rem;
   padding: 1rem 1.1rem 1.05rem;
   border-radius: 16px;
   border: 1px solid rgba(61, 125, 110, 0.18);
@@ -3653,7 +3661,8 @@ p.task-meta {
     grid-column: 1 / -1;
   }
 
-  .gratitude-list p {
+  .gratitude-list .rich-text,
+  .gratitude-list .rich-text p {
     font-size: 1.1rem;
   }
 
