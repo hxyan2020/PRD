@@ -212,6 +212,7 @@ export function DayJournal({
 
   return (
     <section className={`section day-journal${embedded ? " embedded" : ""}`} id="day-journal">
+      {/* Home embeds the calendar without a page title — never show “Day journal” there. */}
       {embedded ? null : <h3 className="page-title">Day journal</h3>}
       {loadError ? <p className="empty">{loadError}</p> : null}
 
@@ -243,7 +244,7 @@ export function DayJournal({
             ))}
           </div>
 
-          <div className="day-cal-grid" role="grid" aria-label="Day journal calendar">
+          <div className="day-cal-grid" role="grid" aria-label="Calendar">
             {cells.map((date, idx) => {
               if (!date) {
                 return <div key={`pad-${idx}`} className="day-cal-cell empty" />;

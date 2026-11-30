@@ -967,6 +967,11 @@ a {
   margin-top: 0.25rem;
 }
 
+/* Belt-and-suspenders: Home must never show the Day journal page title. */
+.day-journal.embedded > .page-title {
+  display: none !important;
+}
+
 .day-journal-board {
   display: grid;
   grid-template-columns: minmax(0, 1.15fr) minmax(16rem, 0.85fr);
