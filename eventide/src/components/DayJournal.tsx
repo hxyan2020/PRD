@@ -304,8 +304,9 @@ export function DayJournal({
           </div>
 
           <div className="day-detail-grid">
-            <article
-              className={`day-detail-card score ${selectedBundle.score ? `band-${selectedBundle.score.band}` : "empty"}`}
+            <Link
+              href="/settings#settings-weights"
+              className={`day-detail-card day-detail-card-link score ${selectedBundle.score ? `band-${selectedBundle.score.band}` : "empty"}`}
             >
               <p className="day-detail-label">Score</p>
               {selectedBundle.score ? (
@@ -325,10 +326,11 @@ export function DayJournal({
               ) : (
                 <p className="empty quiet">No score stamped for this day.</p>
               )}
-            </article>
+            </Link>
 
-            <article
-              className={`day-detail-card work ${selectedBundle.work ? `work-band-${selectedBundle.work.band}` : "empty"}`}
+            <Link
+              href="/work-time"
+              className={`day-detail-card day-detail-card-link work ${selectedBundle.work ? `work-band-${selectedBundle.work.band}` : "empty"}`}
             >
               <p className="day-detail-label">Work time</p>
               {selectedBundle.work ? (
@@ -349,7 +351,7 @@ export function DayJournal({
               ) : (
                 <p className="empty quiet">No work time recorded for this day.</p>
               )}
-            </article>
+            </Link>
           </div>
 
           <article className="day-detail-card tasks">
