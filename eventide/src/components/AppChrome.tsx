@@ -1,0 +1,194 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import type { ReactNode } from "react";
+import { NotificationScheduler } from "./NotificationScheduler";
+import { useEventide } from "./EventideProvider";
+import { dateLabel, DayMarkBadge, SeverityPicker } from "./eventide-ui";
+import { NAV_ITEMS } from "./nav";
+import { TASK_SEVERITIES } from "./EventideProvider";
+import type { Severity } from "@/lib/types";
+import { severityClass } from "./eventide-ui";
+
+export function AppChrome({ children }: { children: ReactNode }) {
+  const pathname = usePathname();
+  const {
+    me,
+    signedOut,
+    error,
+    toast,
+    busy,
+    panel,
+    liveScore,
+    setPanel,
+    setError,
+    submitPostponePanel,
+    signOut,
+  } = useEventide();
+  const dailyScore = liveScore;
+
+  return (
+    <div className={`shell band-${dailyScore.band}`} data-score-band={dailyScore.band}>
+      <div className="atmosphere" aria-hidden />
+      <header className="topbar">
+        <div>
+          <p className="eyebrow">Asia/Singapore · daily ritual</p>
+          <Link href="/" className="brand-link">
+            <h1 className="brand">Eventide</h1>
+          </Link>
+        </div>
+        <div className="top-meta">
+          <span>{signedOut ? "Guest" : (me?.name ?? "…")}</span>
+          {!signedOut && (
+            <span
+              className="session-pill"
+              title={
+                me?.authMethod === "password"
+                  ? "Signed in with email and password"
+                  : "Your Cursor identity keeps this journal attached across visits"
+              }
+            >
+              {me?.authMethod === "password" ? "Email session" : me?.stayLoggedIn ? "Stayed signed in" : "…"}
+            </span>
+          )}
+          <span className="today-date-block">
+            <span>{me ? dateLabel(me.todaySgt) : ""}</span>
+            {me?.dayMark ? <DayMarkBadge mark={me.dayMark} /> : null}
+          </span>
+          <div
+            className={`score-chip band-${dailyScore.band}`}
+            title={`Weighted by severity / must-do. ${dailyScore.earned}/${dailyScore.possible} points today. Starts at 0.`}
+            aria-label={`Today’s score ${dailyScore.score} out of 100, ${dailyScore.band}`}
+          >
+            <span className="score-chip-label">Today</span>
+            <strong className="score-chip-value">{dailyScore.score}</strong>
+          </div>
+          {signedOut ? (
+            <Link className="btn-secondary top-auth-btn" href="/signin">
+              Sign in
+            </Link>
+          ) : (
+            <button
+              type="button"
+              className="btn-ghost top-auth-btn"
+              disabled={busy}
+              onClick={() => void signOut()}
+            >
+              Sign out
+            </button>
+          )}
+        </div>
+      </header>
+
+      <nav className="menubar" aria-label="Primary">
+        {NAV_ITEMS.map((item) => {
+          const active =
+            item.href === "/"
+              ? pathname === "/"
+              : pathname === item.href || pathname.startsWith(`${item.href}/`);
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              className={active ? "menubar-link active" : "menubar-link"}
+              aria-current={active ? "page" : undefined}
+            >
+              {item.label}
+            </Link>
+          );
+        })}
+      </nav>
+
+      {!signedOut && <NotificationScheduler />}
+
+      {toast && <div className="toast" role="status">{toast}</div>}
+      {error && (
+        <div className="error-banner" role="alert">
+          {error}{" "}
+          <button type="button" className="linkish" onClick={() => setError(null)}>
+            Dismiss
+          </button>
+        </div>
+      )}
+      {me?.restDay && me.restMessage && (
+        <div className="rest-banner" role="status">
+          <p>{me.restMessage}</p>
+        </div>
+      )}
+
+      {panel && (
+        <section className="postpone-panel" aria-label="Backlog after postpone">
+          <h3>After postpone · {panel.categoryLabel}</h3>
+          <p className="section-lede">{panel.prompt}</p>
+
+          <label className="field">
+            <span>Write backlog for {panel.categoryLabel} (one item per line)</span>
+            <textarea
+              value={panel.backlogDraft}
+              onChange={(e) => setPanel({ ...panel, backlogDraft: e.target.value })}
+              rows={3}
+              placeholder="Ideas you still want in this category…"
+            />
+            <SeverityPicker
+              value={panel.backlogSeverity}
+              options={TASK_SEVERITIES}
+              onChange={(s) => setPanel({ ...panel, backlogSeverity: s as Severity })}
+              ariaLabel="Backlog severity"
+            />
+          </label>
+
+          {panel.recommendations.length > 0 ? (
+            <div className="recommend-block">
+              <h4>Recommend as today’s must</h4>
+              <p className="section-lede">
+                Other backlog in {panel.categoryLabel}. Keep checked ones to lock as must-do for today.
+              </p>
+              <ul className="recommend-list">
+                {panel.recommendations.map((r) => (
+                  <li key={r.id}>
+                    <label className="recommend-row">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(panel.selected[r.id])}
+                        onChange={(e) =>
+                          setPanel({
+                            ...panel,
+                            selected: { ...panel.selected, [r.id]: e.target.checked },
+                          })
+                        }
+                      />
+                      <span className={severityClass(r.severity)}>{r.severity}</span>
+                      <div>
+                        <p className="task-title">{r.title}</p>
+                        <p className="task-meta">{r.reason}</p>
+                      </div>
+                    </label>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : (
+            <p className="empty">No other backlog in {panel.categoryLabel} yet — add lines above to seed it.</p>
+          )}
+
+          <div className="cta-row">
+            <button
+              type="button"
+              className="btn-primary"
+              disabled={busy}
+              onClick={() => void submitPostponePanel()}
+            >
+              Save backlog &amp; apply
+            </button>
+            <button type="button" className="btn-ghost" disabled={busy} onClick={() => setPanel(null)}>
+              Skip
+            </button>
+          </div>
+        </section>
+      )}
+
+      <main className="main">{children}</main>
+    </div>
+  );
+}
