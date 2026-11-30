@@ -573,50 +573,173 @@ export function EveningSection() {
 
 export function GuideSection() {
   return (
-    <section className="section rules">
-      <h3>How ranking &amp; backlog work</h3>
-      <ol>
-        <li>Categories are yours to add, edit, or delete in Manage (defaults seed on first open).</li>
-        <li>Gratitude P0–P4 resurfaces for 28 / 21 / 14 / 7 / 1 mornings after you write it.</li>
-        <li>
-          Postpone a task → write backlog in that category; Eventide recommends promoting other
-          backlog items there to today’s must.
-        </li>
-        <li>After three slips: P3→P2→P1→P0→must do for scheduled intentions.</li>
-        <li>
-          Friday 17:00 SGT push: completed task count and gratitude lodged Mon–Fri (keep Eventide
-          open or pinned with notifications enabled).
-        </li>
-        <li>
-          Daily score starts at 0 and weights must-do / P0–P3 as you check tasks off. Theme shifts
-          red (≤60), yellow (61–85), or green (86–100). Each day is journaled and kept in Score
-          history.
-        </li>
-        <li>
-          Weekends and Singapore public holidays: no evening or morning prompts — write only if you
-          want to.
-        </li>
-        <li>
-          Recurring tasks can repeat daily, weekly, or monthly from a date you pick. Completing one
-          schedules the next occurrence.
-        </li>
-        <li>
-          Work timer: start / pause / resume through the day. Totals journal by SGT day — green
-          within 4 hours, yellow past 4, red past 6.
-        </li>
-        <li>
-          Attach photos or files (images, PDF, text) to tonight’s check-in and to tasks in Manage.
-        </li>
-        <li>
-          Things that cheer me up: keep a living list of what you love to do — and why it’s worth
-          loving.
-        </li>
-        <li>
-          Worry corner: write each worry, then list what you can do and what is out of your control.
-        </li>
-        <li>Mark intentions as before work so they sit ahead of due-today and upcoming.</li>
-        <li>Sign in with email and password (or Cursor) — each section lives on its own page.</li>
-      </ol>
+    <section className="section rules guide-page">
+      <h3>Guide</h3>
+      <p className="section-lede">
+        Everything runs on Asia/Singapore time. Use the menu to open each area; this page explains
+        what each one does.
+      </p>
+
+      <div className="guide-grid">
+        <article className="guide-block">
+          <h4>Daily rhythm</h4>
+          <ul>
+            <li>
+              <strong>22:00 SGT weekdays</strong> — evening check-in: intentions + one ranked
+              gratitude.
+            </li>
+            <li>
+              <strong>07:15 SGT weekdays</strong> — morning light shows active gratitudes still in
+              their resurfacing window.
+            </li>
+            <li>
+              <strong>Friday 17:00 SGT</strong> — week review push: completed-task count and
+              gratitude lodged Mon–Fri (keep Eventide open or pinned with notifications on).
+            </li>
+          </ul>
+        </article>
+
+        <article className="guide-block">
+          <h4>Quiet days</h4>
+          <ul>
+            <li>
+              <strong>Weekends</strong> and <strong>Singapore public holidays</strong> pause evening
+              and morning prompts.
+            </li>
+            <li>You can still write — open Evening and tap Write anyway.</li>
+            <li>The top bar marks Weekend or Singapore public holiday; Score journal shows chips.</li>
+          </ul>
+        </article>
+
+        <article className="guide-block">
+          <h4>Categories &amp; Manage</h4>
+          <ul>
+            <li>
+              Defaults: Freedom · Work &amp; learn · Relationship · Health · Experience.
+            </li>
+            <li>
+              In <strong>Manage</strong>, add / edit / delete categories, tasks, and gratitude
+              anytime.
+            </li>
+            <li>Deleting a category moves its tasks to another category you pick.</li>
+          </ul>
+        </article>
+
+        <article className="guide-block">
+          <h4>Intentions (tasks)</h4>
+          <ul>
+            <li>
+              Open intentions group as <strong>Must do</strong>, <strong>Before work</strong>,{" "}
+              <strong>Due today</strong>, then <strong>Upcoming</strong>.
+            </li>
+            <li>
+              <strong>Before work</strong> — mark tasks you want done before the workday starts.
+            </li>
+            <li>
+              <strong>Postpone</strong> slides due date +1 day and opens backlog capture for that
+              category. Eventide recommends other backlog items there as today’s must.
+            </li>
+            <li>
+              After three postpones, severity climbs: P3 → P2 → P1 → P0 → must do.
+            </li>
+            <li>
+              Check the box to complete (finished timestamp); uncheck finished rows to reopen.
+            </li>
+            <li>
+              <strong>Recurring</strong>: daily / weekly / monthly from a date you pick. Completing
+              one schedules the next occurrence.
+            </li>
+          </ul>
+        </article>
+
+        <article className="guide-block">
+          <h4>Gratitude ranking</h4>
+          <ul>
+            <li>Write one gratitude in the evening check-in and pick a rank.</li>
+            <li>
+              Resurfacing mornings after you write:{" "}
+              <strong>P0 = 28</strong> · <strong>P1 = 21</strong> · <strong>P2 = 14</strong> ·{" "}
+              <strong>P3 = 7</strong> · <strong>P4 = 1</strong>.
+            </li>
+            <li>Active items appear under Gratitude (morning light) until the window ends.</li>
+          </ul>
+        </article>
+
+        <article className="guide-block">
+          <h4>Daily score</h4>
+          <ul>
+            <li>
+              The day <strong>starts at 0</strong>. Score rises as you complete weighted intentions.
+            </li>
+            <li>
+              Weights: must-do <strong>10</strong> · P0 <strong>8</strong> · P1 <strong>5</strong> ·
+              P2 <strong>3</strong> · P3 <strong>1</strong>.
+            </li>
+            <li>
+              Theme bands: <strong>≤60 red</strong> · <strong>61–85 yellow</strong> ·{" "}
+              <strong>86–100 green</strong>.
+            </li>
+            <li>
+              Every SGT day is saved in <strong>Scores</strong> and kept in history.
+            </li>
+          </ul>
+        </article>
+
+        <article className="guide-block">
+          <h4>Work timer</h4>
+          <ul>
+            <li>Start / pause / resume / stop through the day (SGT calendar day).</li>
+            <li>
+              Band by total hours: <strong>≤4h green</strong> · <strong>&gt;4h yellow</strong> ·{" "}
+              <strong>&gt;6h red</strong>.
+            </li>
+            <li>Each day is journaled under Work time.</li>
+          </ul>
+        </article>
+
+        <article className="guide-block">
+          <h4>Cheer ups &amp; Worry corner</h4>
+          <ul>
+            <li>
+              <strong>Cheer ups</strong> — a living list of what you love to do, with an optional
+              why (separate from ranked gratitude).
+            </li>
+            <li>
+              <strong>Worries</strong> — write each worry, then add things you can do and things out
+              of your control.
+            </li>
+          </ul>
+        </article>
+
+        <article className="guide-block">
+          <h4>Attachments</h4>
+          <ul>
+            <li>
+              Attach images (JPEG, PNG, WebP, GIF) or files (PDF, plain text) to tonight’s check-in
+              and to tasks / gratitude in Manage.
+            </li>
+            <li>
+              Limits: <strong>1.5 MB</strong> each · up to <strong>5</strong> per journal day or
+              task.
+            </li>
+          </ul>
+        </article>
+
+        <article className="guide-block">
+          <h4>Sign-in &amp; pages</h4>
+          <ul>
+            <li>
+              Sign in with <strong>email + password</strong> at Sign in, or open through Cursor when
+              published as a private app.
+            </li>
+            <li>
+              Menu pages: Home · Evening · Intentions · Backlog · Gratitude · Cheer ups · Worries ·
+              Work time · Scores · Finished · Activity · Manage · Guide.
+            </li>
+            <li>On phones, open the hamburger to jump between pages.</li>
+          </ul>
+        </article>
+      </div>
     </section>
   );
 }

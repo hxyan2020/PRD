@@ -1194,6 +1194,56 @@ a {
   margin-bottom: 0.55rem;
 }
 
+.guide-page .section-lede {
+  margin-bottom: 1.25rem;
+}
+
+.guide-grid {
+  display: grid;
+  gap: 0.9rem;
+}
+
+.guide-block {
+  padding: 1rem 1.1rem 1.05rem;
+  border-radius: 16px;
+  border: 1px solid rgba(61, 125, 110, 0.18);
+  background: linear-gradient(165deg, rgba(255, 255, 255, 0.72), rgba(255, 248, 238, 0.55));
+}
+
+.guide-block h4 {
+  margin: 0 0 0.55rem;
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  font-weight: 550;
+  color: #1f5a4c;
+}
+
+.guide-block ul {
+  margin: 0;
+  padding-left: 1.15rem;
+  color: var(--mist);
+}
+
+.guide-block li {
+  margin-bottom: 0.45rem;
+  line-height: 1.45;
+}
+
+.guide-block li:last-child {
+  margin-bottom: 0;
+}
+
+.guide-block strong {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+@media (min-width: 720px) {
+  .guide-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
 .notify-banner,
 .error-banner,
 .toast {
