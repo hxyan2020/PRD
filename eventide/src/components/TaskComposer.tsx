@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { AttachmentsPanel, uploadAttachmentFile, type PendingFile } from "./AttachmentsPanel";
 import { CategoryPicker } from "./CategoryPicker";
-import { SeverityPicker } from "./duskline-ui";
+import { SeverityPicker, TemporalInput } from "./duskline-ui";
 import { RichTextEditor } from "./RichTextEditor";
 import { isBlankHtml, sanitizeHtml } from "@/lib/rich-text";
 import { type Recurrence } from "@/lib/recurrence";
@@ -197,18 +197,18 @@ export function TaskComposer({
       <div className="field-row">
         <label className="field">
           <span>Due date</span>
-          <input
+          <TemporalInput
             type="date"
             value={draft.dueDate}
-            onChange={(e) => setDraft({ ...draft, dueDate: e.target.value })}
+            onValueChange={(dueDate) => setDraft({ ...draft, dueDate })}
           />
         </label>
         <label className="field">
           <span>Time</span>
-          <input
+          <TemporalInput
             type="time"
             value={draft.dueTime}
-            onChange={(e) => setDraft({ ...draft, dueTime: e.target.value })}
+            onValueChange={(dueTime) => setDraft({ ...draft, dueTime })}
             aria-label="Due time"
           />
         </label>
@@ -242,10 +242,10 @@ export function TaskComposer({
                 ? "Repeating date (weekday)"
                 : "Repeating date (day of month)"}
           </span>
-          <input
+          <TemporalInput
             type="date"
             value={draft.repeatDate}
-            onChange={(e) => setDraft({ ...draft, repeatDate: e.target.value })}
+            onValueChange={(repeatDate) => setDraft({ ...draft, repeatDate })}
           />
         </label>
       ) : null}

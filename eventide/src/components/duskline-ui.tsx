@@ -1,8 +1,70 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type InputHTMLAttributes,
+} from "react";
 import { createPortal } from "react-dom";
 import type { AttachmentMeta } from "@/lib/attachments";
+
+/**
+ * Date/time fields that honor iOS Safari's native Reset/Clear.
+ * Fully controlled inputs break Reset (React restores the prior value;
+ * Reset also targets defaultValue). Stay uncontrolled with an empty
+ * defaultValue, sync the DOM from props, and report changes upward.
+ * @see https://github.com/facebook/react/issues/8938
+ */
+export function TemporalInput({
+  type,
+  value,
+  onValueChange,
+  onBlur,
+  ...rest
+}: {
+  type: "date" | "time";
+  value: string;
+  onValueChange: (next: string) => void;
+} & Omit<
+  InputHTMLAttributes<HTMLInputElement>,
+  "type" | "value" | "defaultValue" | "onChange"
+>) {
+  const localRef = useRef<HTMLInputElement | null>(null);
+  const lastEmitted = useRef(value);
+
+  useLayoutEffect(() => {
+    const el = localRef.current;
+    if (!el) return;
+    el.defaultValue = "";
+    if (value !== lastEmitted.current || el.value !== value) {
+      el.value = value;
+      lastEmitted.current = value;
+    }
+  }, [value]);
+
+  function emit(next: string) {
+    if (next === lastEmitted.current) return;
+    lastEmitted.current = next;
+    onValueChange(next);
+  }
+
+  return (
+    <input
+      {...rest}
+      ref={localRef}
+      type={type}
+      defaultValue=""
+      onChange={(e) => emit(e.target.value)}
+      onInput={(e) => emit((e.target as HTMLInputElement).value)}
+      onBlur={(e) => {
+        emit(e.currentTarget.value);
+        onBlur?.(e);
+      }}
+    />
+  );
+}
 
 const COMPLETE_FLASH_MS = 320;
 
