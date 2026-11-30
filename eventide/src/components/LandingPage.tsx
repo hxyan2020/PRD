@@ -60,11 +60,6 @@ export function LandingPage() {
         <p className="landing-lede">
           An evening ritual timed to Singapore — journals, gratitude, and a lighter tomorrow.
         </p>
-        <div className="cta-row landing-hero-cta">
-          <a className="btn-secondary" href="#landing-features">
-            See what it does
-          </a>
-        </div>
       </section>
 
       <section

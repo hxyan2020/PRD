@@ -2090,10 +2090,6 @@ a.day-detail-card-link:active {
   animation: rise 0.9s ease 0.22s both;
 }
 
-.landing-hero-cta {
-  animation: rise 0.9s ease 0.32s both;
-}
-
 .landing-features {
   padding: 1.25rem 0 2rem;
   border-top: 1px solid var(--line);
@@ -2210,8 +2206,7 @@ a.day-detail-card-link:active {
 @media (prefers-reduced-motion: reduce) {
   .landing-brand,
   .landing-title,
-  .landing-lede,
-  .landing-hero-cta {
+  .landing-lede {
     animation: none;
   }
 
@@ -3890,7 +3885,6 @@ a.home-gratitude-link .notes-box .gratitude-list time {
   }
 
   .hero .cta-row,
-  .landing-hero-cta,
   .landing-join-cta {
     display: grid;
     grid-template-columns: 1fr;
@@ -3902,7 +3896,6 @@ a.home-gratitude-link .notes-box .gratitude-list time {
   .hero .cta-row > .btn-secondary,
   .hero .cta-row > .btn-ghost,
   .hero .cta-row > a,
-  .landing-hero-cta > a,
   .landing-join-cta > a {
     grid-column: 1;
     width: 100%;
