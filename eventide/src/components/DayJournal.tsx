@@ -122,30 +122,36 @@ function TaskMiniList({
   return (
     <ul className="day-detail-tasks">
       {tasks.map((task) => {
+        // Open tasks → Start at that row; finished → Finished history at that row.
         const href =
           mode === "open" ? `/start#task-${task.id}` : `/finished#task-${task.id}`;
         return (
           <li key={task.id} className={task.must_do ? "must-do" : undefined}>
-            <span
-              className={
-                task.must_do
-                  ? severityClass(task.severity, true)
-                  : task.before_work
-                    ? "sev before"
-                    : severityClass(task.severity)
-              }
-            >
-              {task.must_do ? "Must" : task.before_work ? "Before" : task.severity}
-            </span>
-            <Link href={href} className="day-detail-task-link">
-              <RichText html={task.title} className="day-detail-task-title" as="div" />
+            <Link href={href} scroll={false} className="day-detail-task-link">
+              <span
+                className={
+                  task.must_do
+                    ? severityClass(task.severity, true)
+                    : task.before_work
+                      ? "sev before"
+                      : severityClass(task.severity)
+                }
+              >
+                {task.must_do ? "Must" : task.before_work ? "Before" : task.severity}
+              </span>
+              <span className="day-detail-task-body">
+                <RichText html={task.title} className="day-detail-task-title" as="div" />
+                {mode === "done" && task.finished_at ? (
+                  <span className="task-meta">
+                    Finished {formatSgtTimestamp(task.finished_at)} SGT
+                  </span>
+                ) : task.created_at ? (
+                  <span className="task-meta">
+                    Created {formatSgtTimestamp(task.created_at)} SGT
+                  </span>
+                ) : null}
+              </span>
             </Link>
-            {task.created_at ? (
-              <span className="task-meta">Created {formatSgtTimestamp(task.created_at)} SGT</span>
-            ) : null}
-            {mode === "done" && task.finished_at ? (
-              <span className="task-meta">Finished {formatSgtTimestamp(task.finished_at)} SGT</span>
-            ) : null}
           </li>
         );
       })}

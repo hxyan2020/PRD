@@ -449,17 +449,42 @@ function StartMorningGratitude() {
 function useScrollToTaskHash(ready: boolean) {
   useEffect(() => {
     if (!ready || typeof window === "undefined") return;
-    const hash = window.location.hash;
-    if (!hash.startsWith("#task-")) return;
-    const id = hash.slice(1);
-    const frame = window.requestAnimationFrame(() => {
+
+    let cancelled = false;
+    let flashTimer = 0;
+    const retryTimers: number[] = [];
+
+    const scrollToHash = () => {
+      if (cancelled) return false;
+      const hash = window.location.hash;
+      if (!hash.startsWith("#task-")) return false;
+      const id = hash.slice(1);
       const el = document.getElementById(id);
-      if (!el) return;
+      if (!el) return false;
       el.scrollIntoView({ behavior: "smooth", block: "center" });
       el.classList.add("task-anchor-flash");
-      window.setTimeout(() => el.classList.remove("task-anchor-flash"), 1600);
-    });
-    return () => window.cancelAnimationFrame(frame);
+      window.clearTimeout(flashTimer);
+      flashTimer = window.setTimeout(() => el.classList.remove("task-anchor-flash"), 1600);
+      return true;
+    };
+
+    const attempt = () => {
+      if (scrollToHash()) return;
+      // Task rows may mount a tick after journal data arrives.
+      for (const ms of [50, 150, 400, 900, 1600]) {
+        retryTimers.push(window.setTimeout(() => void scrollToHash(), ms));
+      }
+    };
+
+    const frame = window.requestAnimationFrame(attempt);
+    window.addEventListener("hashchange", attempt);
+    return () => {
+      cancelled = true;
+      window.cancelAnimationFrame(frame);
+      window.clearTimeout(flashTimer);
+      for (const t of retryTimers) window.clearTimeout(t);
+      window.removeEventListener("hashchange", attempt);
+    };
   }, [ready]);
 }
 
