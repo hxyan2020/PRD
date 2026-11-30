@@ -631,7 +631,7 @@ export function SettingsSection() {
           <ul>
             <li>
               <strong>Start</strong> holds open journals, backlog, and the full task composer (title,
-              category, due date, repeats, backlog / before work, attachments). Old Evening /
+              category, P level, due date, repeats, backlog / before work, attachments). Old Evening /
               Intentions / Backlog links redirect here.
             </li>
             <li>

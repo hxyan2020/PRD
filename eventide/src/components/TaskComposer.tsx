@@ -3,10 +3,13 @@
 import { useEffect, useState } from "react";
 import { AttachmentsPanel, uploadAttachmentFile, type PendingFile } from "./AttachmentsPanel";
 import { CategoryPicker } from "./CategoryPicker";
+import { SeverityPicker } from "./eventide-ui";
 import { RichTextEditor } from "./RichTextEditor";
 import { isBlankHtml, sanitizeHtml } from "@/lib/rich-text";
 import { type Recurrence } from "@/lib/recurrence";
 import type { CategoryRow, Severity } from "@/lib/types";
+
+const TASK_SEVERITIES: Severity[] = ["P0", "P1", "P2", "P3"];
 
 const RECURRENCE_OPTIONS: { value: Recurrence; label: string }[] = [
   { value: "none", label: "Does not repeat" },
@@ -136,6 +139,15 @@ export function TaskComposer({
         disabled={busy}
         onChange={(slug) => setDraft({ ...draft, category: slug })}
       />
+      <label className="field">
+        <span>P level</span>
+        <SeverityPicker
+          value={draft.severity}
+          options={TASK_SEVERITIES}
+          onChange={(s) => setDraft({ ...draft, severity: s as Severity })}
+          ariaLabel="P level"
+        />
+      </label>
       <label className="field">
         <span>Due date</span>
         <input
