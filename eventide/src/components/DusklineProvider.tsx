@@ -60,6 +60,8 @@ export type Me = {
   email?: string | null;
   simulated?: boolean;
   authMethod?: "password" | "cursor";
+  /** True when this journal owner can sign in with email + password. */
+  hasPassword?: boolean;
   persistence?: "postgres" | "local-file";
   stayLoggedIn?: boolean;
   profile?: {

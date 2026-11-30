@@ -1,7 +1,7 @@
 import { requireIdentity, getIdentity } from "../../cursor/identity";
 import { ownerKey } from "./owner";
 import {
-  passwordOwnerKey,
+  ownerKeyForUser,
   readSessionCookie,
   userFromSessionToken,
 } from "./session-auth";
@@ -24,7 +24,7 @@ export async function requireOwner(
   if (sessionUser) {
     return {
       ok: true,
-      owner: passwordOwnerKey(sessionUser.id),
+      owner: ownerKeyForUser(sessionUser),
       name: sessionUser.display_name || sessionUser.email.split("@")[0] || "Traveler",
       email: sessionUser.email,
       sub: `email:${sessionUser.id}`,
@@ -74,7 +74,7 @@ export async function optionalOwner(request: Request): Promise<OwnerAuth | null>
   if (sessionUser) {
     return {
       ok: true,
-      owner: passwordOwnerKey(sessionUser.id),
+      owner: ownerKeyForUser(sessionUser),
       name: sessionUser.display_name || sessionUser.email.split("@")[0] || "Traveler",
       email: sessionUser.email,
       sub: `email:${sessionUser.id}`,

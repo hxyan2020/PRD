@@ -1,6 +1,7 @@
 import { loadActivity, logActivity, touchProfile } from "@/lib/activity";
 import { requireOwner, privateJson } from "@/lib/auth";
 import { persistenceMode } from "@/lib/db";
+import { findAuthUserByOwnerKey } from "@/lib/session-auth";
 import { dayMarkForDate, restDayInfo, restDayMessage } from "@/lib/sg-calendar";
 import {
   sgtDateString,
@@ -51,11 +52,15 @@ export async function GET(request: Request) {
   const dayMark = dayMarkForDate(today);
   const promptsActive = !rest.restDay;
 
+  const linkedPassword = await findAuthUserByOwnerKey(auth.owner);
+  const hasPassword = auth.authMethod === "password" || Boolean(linkedPassword);
+
   return privateJson({
     name: auth.name,
-    email: auth.email || profile.email || null,
+    email: auth.email || profile.email || linkedPassword?.email || null,
     simulated: auth.simulated,
     authMethod: auth.authMethod,
+    hasPassword,
     persistence: persistenceMode(),
     stayLoggedIn: true,
     profile: {

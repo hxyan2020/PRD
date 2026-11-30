@@ -3,7 +3,7 @@ import { privateJson } from "@/lib/auth";
 import {
   authenticateUser,
   createSession,
-  passwordOwnerKey,
+  ownerKeyForUser,
   sessionCookieHeader,
 } from "@/lib/session-auth";
 
@@ -22,7 +22,7 @@ export async function POST(request: Request) {
     if (!auth.ok) return privateJson({ error: auth.error }, 401);
 
     const { token, expiresAt } = await createSession(auth.user.id);
-    const owner = passwordOwnerKey(auth.user.id);
+    const owner = ownerKeyForUser(auth.user);
     await touchProfile({
       owner,
       name: auth.user.display_name,

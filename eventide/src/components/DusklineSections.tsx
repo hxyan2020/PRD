@@ -22,6 +22,7 @@ import { sgtDateString } from "@/lib/time";
 import type { GratitudeSeverity, Task } from "@/lib/types";
 import { HomeWeeklyReport } from "./HomeWeeklyReport";
 import { LandingPage } from "./LandingPage";
+import { AccountPassword } from "./AccountPassword";
 import { SettingsWeights } from "./SettingsWeights";
 
 function NeedSignIn({ area }: { area: string }) {
@@ -662,6 +663,20 @@ export function SettingsSection() {
       </p>
 
       <div className="guide-grid">
+        <article className="guide-block" id="settings-account">
+          <h4>Account &amp; password</h4>
+          {signedOut ? (
+            <p className="empty quiet">Sign in to manage your password.</p>
+          ) : (
+            <AccountPassword
+              busy={busy}
+              onBusy={setBusy}
+              onError={setError}
+              onToast={setToast}
+            />
+          )}
+        </article>
+
         <article className="guide-block" id="settings-categories">
           <h4>Categories</h4>
           <ul>
@@ -904,7 +919,8 @@ export function SettingsSection() {
           <ul>
             <li>
               Sign in with <strong>email + password</strong> at Sign in, or open through Cursor when
-              published as a private app.
+              published as a private app. In Settings you can update a password or create one after a
+              Cursor / passkey sign-in.
             </li>
             <li>
               Menu pages: Home · Start · Gratitude · Cheer ups · Worries · Work time · Finished ·
