@@ -1283,7 +1283,9 @@ a.day-detail-card-link:focus-visible {
 
 .day-detail-task-title {
   margin: 0;
-  font-size: 0.95rem;
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  font-weight: 600;
   line-height: 1.35;
   color: var(--ink);
 }
@@ -2541,8 +2543,9 @@ h3.page-title {
 .task-title.rich-text,
 .rich-text.task-title {
   margin: 0;
-  font-size: 1.12rem;
-  font-weight: 700;
+  font-family: var(--font-display);
+  font-size: 1.2rem;
+  font-weight: 650;
   line-height: 1.4;
   color: var(--ink);
 }
@@ -2826,20 +2829,25 @@ h3.page-title {
 
 .task-title {
   margin: 0 0 0.2rem;
-  font-size: 1.02rem;
+  font-family: var(--font-display);
+  font-size: 1.2rem;
+  font-weight: 650;
+  line-height: 1.4;
+  color: var(--ink);
 }
 
 .task-meta {
-  margin: 0.35rem 0 0;
+  margin: 0.55rem 0 0;
   padding: 0;
   list-style: none;
   display: grid;
-  gap: 0.12rem;
-  color: color-mix(in srgb, var(--slate) 82%, #fff);
-  font-size: 0.78rem;
-  font-weight: 500;
+  gap: 0.1rem;
+  font-family: var(--font-body, inherit);
+  color: color-mix(in srgb, var(--slate) 68%, #fff);
+  font-size: 0.72rem;
+  font-weight: 450;
   line-height: 1.35;
-  letter-spacing: 0.01em;
+  letter-spacing: 0.015em;
 }
 
 .task-meta li {
@@ -2940,33 +2948,39 @@ p.task-meta {
   color: var(--gold);
 }
 
-.gratitude-window {
-  font-size: 0.82rem;
-  color: var(--slate);
-}
-
+/* Note/task body is the hero; Created / window / meta stay clearly secondary. */
 .gratitude-list .rich-text,
-.gratitude-list .rich-text p {
+.gratitude-list .rich-text p,
+.note-card-copy > .rich-text,
+.note-card-copy > .rich-text p {
   margin: 0;
   font-family: var(--font-display);
-  font-size: 1.35rem;
-  font-weight: 550;
-  line-height: 1.4;
+  font-size: clamp(1.28rem, 3.6vw, 1.55rem);
+  font-weight: 600;
+  line-height: 1.38;
   color: var(--ink);
+}
+
+.gratitude-window {
+  font-size: 0.74rem;
+  font-weight: 450;
+  color: color-mix(in srgb, var(--slate) 72%, #fff);
 }
 
 .gratitude-list .task-meta,
 .cheer-card .task-meta,
 .worry-card .task-meta,
 .notes-box .task-meta,
-.task .task-meta {
-  margin-top: 0.55rem;
+.task .task-meta,
+.day-detail-tasks .task-meta,
+.worry-notes .task-meta {
+  margin-top: 0.65rem;
   font-family: var(--font-body, inherit);
-  font-size: 0.78rem;
-  font-weight: 500;
+  font-size: 0.7rem;
+  font-weight: 450;
   line-height: 1.35;
-  color: color-mix(in srgb, var(--slate) 82%, #fff);
-  letter-spacing: 0.01em;
+  color: color-mix(in srgb, var(--slate) 62%, #fff);
+  letter-spacing: 0.02em;
 }
 
 .rules ol {
@@ -3575,14 +3589,15 @@ p.task-meta {
   }
 
   .task-title {
-    font-size: 1rem;
+    font-size: 1.14rem;
     overflow-wrap: break-word;
   }
 
   .task-meta {
-    font-size: 0.8rem;
+    font-size: 0.68rem;
     line-height: 1.35;
     gap: 0.1rem;
+    color: color-mix(in srgb, var(--slate) 62%, #fff);
   }
 
   .task-actions {
@@ -3615,8 +3630,27 @@ p.task-meta {
   }
 
   .gratitude-list .rich-text,
-  .gratitude-list .rich-text p {
-    font-size: 1.1rem;
+  .gratitude-list .rich-text p,
+  .note-card-copy > .rich-text,
+  .note-card-copy > .rich-text p {
+    font-size: clamp(1.22rem, 4.8vw, 1.4rem);
+  }
+
+  .task-title,
+  .task-title.rich-text,
+  .rich-text.task-title,
+  .cheer-title,
+  .worry-title {
+    font-size: 1.14rem;
+  }
+
+  .gratitude-list .task-meta,
+  .cheer-card .task-meta,
+  .worry-card .task-meta,
+  .notes-box .task-meta,
+  .task .task-meta,
+  .day-detail-tasks .task-meta {
+    font-size: 0.68rem;
   }
 
   .intention-head {
@@ -3951,10 +3985,10 @@ p.task-meta {
 .worry-title {
   margin: 0 0 0.45rem;
   font-family: var(--font-display);
-  font-size: 1.28rem;
+  font-size: clamp(1.22rem, 3.2vw, 1.4rem);
   font-weight: 600;
   color: var(--ink);
-  line-height: 1.4;
+  line-height: 1.38;
 }
 
 .worry-edit {
@@ -4136,10 +4170,10 @@ p.task-meta {
 .cheer-title {
   margin: 0 0 0.45rem;
   font-family: var(--font-display);
-  font-size: 1.28rem;
+  font-size: clamp(1.22rem, 3.2vw, 1.4rem);
   font-weight: 600;
   color: var(--ink);
-  line-height: 1.4;
+  line-height: 1.38;
 }
 
 .cheer-title.rich-text p,
