@@ -1315,7 +1315,7 @@ a.day-detail-card-link:active {
   gap: 0.45rem;
 }
 
-.day-detail-tasks li {
+.day-detail-tasks > li {
   padding: 0;
   border-radius: 10px;
   background: color-mix(in srgb, var(--sea) 6%, #fff);
@@ -2603,6 +2603,8 @@ h3.page-title {
   list-style-position: outside;
 }
 
+/* Nested list items inside editors/displays must not inherit card chrome
+   from parent note lists (.gratitude-list, .worry-notes, .day-detail-tasks, …). */
 .rte-editor li,
 .rich-text li {
   display: list-item;
@@ -2611,7 +2613,13 @@ h3.page-title {
   padding: 0;
   background: transparent;
   border: 0;
+  border-top: 0;
+  border-radius: 0;
   box-shadow: none;
+  animation: none;
+  overflow: visible;
+  flex: unset;
+  gap: unset;
 }
 
 .rte-editor table,
@@ -3019,7 +3027,7 @@ p.task-meta {
   gap: 1rem;
 }
 
-.gratitude-list li {
+.gratitude-list > li {
   padding: 0.85rem 0;
   border-top: 1px solid var(--line);
   animation: fade-slide 0.55s ease both;
@@ -3039,10 +3047,10 @@ p.task-meta {
   width: 100%;
 }
 
-.gratitude-list li:nth-child(2) { animation-delay: 0.06s; }
-.gratitude-list li:nth-child(3) { animation-delay: 0.12s; }
-.gratitude-list li:nth-child(4) { animation-delay: 0.18s; }
-.gratitude-list li:nth-child(5) { animation-delay: 0.24s; }
+.gratitude-list > li:nth-child(2) { animation-delay: 0.06s; }
+.gratitude-list > li:nth-child(3) { animation-delay: 0.12s; }
+.gratitude-list > li:nth-child(4) { animation-delay: 0.18s; }
+.gratitude-list > li:nth-child(5) { animation-delay: 0.24s; }
 
 .gratitude-meta {
   display: flex;
@@ -4092,7 +4100,7 @@ a.home-gratitude-link .notes-box .gratitude-list time {
   background: rgba(255, 255, 255, 0.72);
 }
 
-.notes-box .gratitude-list li:first-child {
+.notes-box .gratitude-list > li:first-child {
   border-top: 0;
   padding-top: 0.15rem;
 }
@@ -4360,25 +4368,48 @@ a.home-gratitude-link .notes-box .gratitude-list time {
   width: 100%;
 }
 
-/* Bullet/number markers must win over parent .worry-notes list-style:none. */
-.worry-notes .rich-text ul {
+/* Bullet/number markers must win over parent note lists' list-style:none. */
+.gratitude-list .rich-text ul,
+.cheer-card .rich-text ul,
+.worry-notes .rich-text ul,
+.worry-card .rich-text ul,
+.task .rich-text ul,
+.day-detail-tasks .rich-text ul,
+.notes-box .rte-editor ul {
   list-style-type: disc;
   list-style-position: outside;
   padding-left: 1.35rem;
 }
 
-.worry-notes .rich-text ol {
+.gratitude-list .rich-text ol,
+.cheer-card .rich-text ol,
+.worry-notes .rich-text ol,
+.worry-card .rich-text ol,
+.task .rich-text ol,
+.day-detail-tasks .rich-text ol,
+.notes-box .rte-editor ol {
   list-style-type: decimal;
   list-style-position: outside;
   padding-left: 1.45rem;
 }
 
-.worry-notes .rich-text li {
+.gratitude-list .rich-text li,
+.cheer-card .rich-text li,
+.worry-notes .rich-text li,
+.worry-card .rich-text li,
+.task .rich-text li,
+.day-detail-tasks .rich-text li,
+.notes-box .rte-editor li {
   display: list-item;
   list-style: inherit;
   background: transparent;
   padding: 0;
+  border: 0;
+  border-top: 0;
   border-radius: 0;
+  box-shadow: none;
+  animation: none;
+  overflow: visible;
 }
 
 .cheer-why {
