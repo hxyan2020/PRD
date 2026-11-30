@@ -34,6 +34,24 @@ Evening ritual timed to Asia/Singapore — intentions across five life categorie
 2. Write backlog lines for that category.
 3. Eventide **recommends** other backlog items in the same category to mark as **today’s must**.
 
+## Deploy (Vercel)
+
+**Production:** https://eventide.vercel.app
+
+```bash
+cd eventide
+# Permanent production URL (requires `vercel login` or VERCEL_TOKEN):
+npx vercel deploy --prod --yes --project eventide --create-if-missing
+# or: bash scripts/deploy-vercel.sh
+
+# Anonymous preview (temporary *.tmp.now; claim from the printed claim URL):
+npx vercel deploy --temporary --yes
+```
+
+`vercel.json` lives in this folder. Local `.vercel/` is gitignored (claim tokens / project link).
+
+For durable data on Vercel, set `DATABASE_URL` (Postgres) in the project env. Without it, Eventide falls back to ephemeral PGlite under `/tmp`.
+
 ## Local
 
 ```bash

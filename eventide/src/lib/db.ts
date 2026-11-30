@@ -27,9 +27,14 @@ export async function sql<T = Record<string, unknown>>(
 }
 
 async function startLocal(): Promise<PGlite> {
-  const dataDir = path.resolve(
-    process.env.EVENTIDE_DATA_DIR?.trim() || path.join(process.cwd(), ".data", "pglite"),
-  );
+  // On Vercel the filesystem is read-only except /tmp; use ephemeral PGlite there.
+  // Prefer DATABASE_URL (Postgres) for durable published hosting.
+  const onVercel = Boolean(process.env.VERCEL);
+  const dataDir = onVercel
+    ? path.join("/tmp", "eventide-pglite")
+    : path.resolve(
+        process.env.EVENTIDE_DATA_DIR?.trim() || path.join(process.cwd(), ".data", "pglite"),
+      );
   await mkdir(dataDir, { recursive: true });
   // File-backed PGlite keeps local journal/task/score/activity across restarts.
   const db = new PGlite(dataDir);
