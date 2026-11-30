@@ -6,6 +6,7 @@ import {
   uploadAttachmentFile,
   type PendingFile,
 } from "./AttachmentsPanel";
+import { CheerUps } from "./CheerUps";
 import { ManagePanel } from "./ManagePanel";
 import { NotificationScheduler } from "./NotificationScheduler";
 import { WorkTimer } from "./WorkTimer";
@@ -475,11 +476,14 @@ export function EventideApp() {
             <a href="#tasks">Intentions</a>
             <a href="#score-journal">Scores</a>
             <a href="#work-timer">Work time</a>
+            <a href="#cheer-ups">Cheer me up</a>
             <a href="#morning-gratitude">Gratitude</a>
             <a href="#finished">Finished</a>
             <a href="#activity">Log</a>
           </nav>
         </section>
+
+        <CheerUps busy={busy} onBusy={setBusy} onError={setError} onToast={setToast} />
 
         <section id="morning-gratitude" className="section">
           <h3>Morning light · active gratitude</h3>
@@ -925,6 +929,10 @@ export function EventideApp() {
             </li>
             <li>
               Attach photos or files (images, PDF, text) to tonight’s check-in and to tasks in Manage.
+            </li>
+            <li>
+              Things that cheer me up: keep a living list of what you love to do — and why it’s worth
+              loving.
             </li>
           </ol>
         </section>

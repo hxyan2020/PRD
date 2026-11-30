@@ -1455,6 +1455,52 @@ a {
   }
 }
 
+.cheer-form {
+  display: grid;
+  gap: 0.85rem;
+  margin: 0 0 1.35rem;
+}
+
+.cheer-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.85rem;
+}
+
+.cheer-card {
+  padding: 1rem 1.05rem 1.05rem;
+  border-radius: 16px;
+  border: 1px solid color-mix(in srgb, #f0a35a 28%, var(--line));
+  background: linear-gradient(
+    160deg,
+    color-mix(in srgb, #ffe7c2 55%, #fff) 0%,
+    color-mix(in srgb, #fff6ec 70%, #fff) 100%
+  );
+  box-shadow: 0 10px 24px rgba(29, 58, 74, 0.05);
+}
+
+.cheer-title {
+  margin: 0 0 0.35rem;
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  font-weight: 550;
+  color: var(--ink);
+  line-height: 1.35;
+}
+
+.cheer-why {
+  margin: 0 0 0.45rem;
+  color: var(--ink-soft);
+  line-height: 1.5;
+}
+
+.cheer-edit {
+  display: grid;
+  gap: 0.65rem;
+}
+
 .attachments-panel {
   display: grid;
   gap: 0.75rem;

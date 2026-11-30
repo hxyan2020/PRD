@@ -34,6 +34,10 @@ Evening ritual timed to Asia/Singapore — intentions across five life categorie
 2. Write backlog lines for that category.
 3. Eventide **recommends** other backlog items in the same category to mark as **today’s must**.
 
+## Things that cheer me up
+
+A living list of what you love to do — or find worth loving — with an optional “why”. Add, edit, or remove anytime (separate from ranked gratitude).
+
 ## Deploy (Vercel)
 
 **Production:** https://eventide.vercel.app
