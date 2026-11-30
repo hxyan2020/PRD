@@ -1,6 +1,7 @@
 import { logActivity } from "@/lib/activity";
 import { requireOwner, privateJson } from "@/lib/auth";
 import { ensureCategories, normalizeCategory, slugifyCategory } from "@/lib/categories";
+import { defaultIconForSlug, isCategoryIconKey } from "@/lib/category-icons";
 import { sql } from "@/lib/db";
 import type { CategoryRow } from "@/lib/types";
 
@@ -18,7 +19,7 @@ export async function POST(request: Request) {
   if (!auth.ok) return auth.response;
   await ensureCategories(auth.owner);
 
-  let body: { label?: string; slug?: string };
+  let body: { label?: string; slug?: string; icon?: string };
   try {
     body = await request.json();
   } catch {
@@ -29,6 +30,8 @@ export async function POST(request: Request) {
   if (!label) return privateJson({ error: "Label is required." }, 400);
   const slug = (body.slug?.trim() || slugifyCategory(label)).slice(0, 48);
   if (!slug) return privateJson({ error: "Slug is required." }, 400);
+  const icon =
+    body.icon && isCategoryIconKey(body.icon) ? body.icon : defaultIconForSlug(slug);
 
   const existing = await sql<{ id: string }>(
     `select id from categories where owner_key = $1 and slug = $2`,
@@ -43,8 +46,8 @@ export async function POST(request: Request) {
   const sortOrder = Number(max[0]?.m ?? -1) + 1;
   const id = crypto.randomUUID();
   await sql(
-    `insert into categories (id, owner_key, slug, label, sort_order) values ($1, $2, $3, $4, $5)`,
-    [id, auth.owner, slug, label, sortOrder],
+    `insert into categories (id, owner_key, slug, label, icon, sort_order) values ($1, $2, $3, $4, $5, $6)`,
+    [id, auth.owner, slug, label, icon, sortOrder],
   );
   const rows = await sql<CategoryRow>(`select * from categories where id = $1`, [id]);
   const category = normalizeCategory(rows[0]);
@@ -59,7 +62,7 @@ export async function PATCH(request: Request) {
   const auth = await requireOwner(request);
   if (!auth.ok) return auth.response;
 
-  let body: { id?: string; label?: string; slug?: string; sort_order?: number };
+  let body: { id?: string; label?: string; slug?: string; icon?: string; sort_order?: number };
   try {
     body = await request.json();
   } catch {
@@ -81,6 +84,12 @@ export async function PATCH(request: Request) {
       ? (body.slug.trim() || slugifyCategory(label)).slice(0, 48)
       : current.slug;
   const sortOrder = body.sort_order ?? current.sort_order;
+  const icon =
+    body.icon !== undefined
+      ? isCategoryIconKey(body.icon)
+        ? body.icon
+        : current.icon
+      : current.icon;
 
   if (slug !== current.slug) {
     const clash = await sql<{ id: string }>(
@@ -97,9 +106,9 @@ export async function PATCH(request: Request) {
 
   await sql(
     `update categories
-     set label = $1, slug = $2, sort_order = $3, updated_at = now()
-     where id = $4 and owner_key = $5`,
-    [label, slug, sortOrder, current.id, auth.owner],
+     set label = $1, slug = $2, icon = $3, sort_order = $4, updated_at = now()
+     where id = $5 and owner_key = $6`,
+    [label, slug, icon, sortOrder, current.id, auth.owner],
   );
   const updated = await sql<CategoryRow>(`select * from categories where id = $1`, [current.id]);
   const category = normalizeCategory(updated[0]);

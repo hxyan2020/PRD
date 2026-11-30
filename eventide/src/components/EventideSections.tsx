@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { AttachmentsPanel } from "./AttachmentsPanel";
+import { CategoryIcon } from "./CategoryIcon";
+import { CategoryPicker } from "./CategoryPicker";
 import { CheerUps } from "./CheerUps";
 import { ManagePanel } from "./ManagePanel";
 import { WorkTimer } from "./WorkTimer";
@@ -89,6 +91,7 @@ export function IntentionsSection() {
     openTasks,
     taskAction,
     categoryLabels,
+    categoryIcons,
     data,
   } = useEventide();
   if (signedOut) return <NeedSignIn />;
@@ -107,6 +110,7 @@ export function IntentionsSection() {
             busy={busy}
             onAction={taskAction}
             labels={categoryLabels}
+            icons={categoryIcons}
             attachmentsByTaskId={data?.attachmentsByTaskId}
           />
         </div>
@@ -119,6 +123,7 @@ export function IntentionsSection() {
             busy={busy}
             onAction={taskAction}
             labels={categoryLabels}
+            icons={categoryIcons}
             attachmentsByTaskId={data?.attachmentsByTaskId}
           />
         </div>
@@ -131,6 +136,7 @@ export function IntentionsSection() {
             busy={busy}
             onAction={taskAction}
             labels={categoryLabels}
+            icons={categoryIcons}
             attachmentsByTaskId={data?.attachmentsByTaskId}
           />
         </div>
@@ -143,6 +149,7 @@ export function IntentionsSection() {
             busy={busy}
             onAction={taskAction}
             labels={categoryLabels}
+            icons={categoryIcons}
             attachmentsByTaskId={data?.attachmentsByTaskId}
           />
         </div>
@@ -155,7 +162,7 @@ export function IntentionsSection() {
 }
 
 export function BacklogSection() {
-  const { signedOut, busy, backlog, taskAction, categoryLabels } = useEventide();
+  const { signedOut, busy, backlog, taskAction, categoryLabels, categoryIcons } = useEventide();
   if (signedOut) return <NeedSignIn />;
   return (
     <section className="section">
@@ -181,8 +188,11 @@ export function BacklogSection() {
                 <div>
                   <p className="task-title">{task.title}</p>
                   <p className="task-meta">
-                    {categoryLabels[task.kind] ?? task.kind} · backlog · created{" "}
-                    {formatSgtTimestamp(task.created_at)} SGT
+                    <span className="category-inline">
+                      <CategoryIcon icon={categoryIcons[task.kind]} slug={task.kind} />
+                      {categoryLabels[task.kind] ?? task.kind}
+                    </span>{" "}
+                    · backlog · created {formatSgtTimestamp(task.created_at)} SGT
                   </p>
                 </div>
               </div>
@@ -286,7 +296,7 @@ export function ScoresSection() {
 }
 
 export function FinishedSection() {
-  const { signedOut, busy, finished, taskAction, categoryLabels } = useEventide();
+  const { signedOut, busy, finished, taskAction, categoryLabels, categoryIcons } = useEventide();
   if (signedOut) return <NeedSignIn />;
   return (
     <section className="section">
@@ -311,8 +321,11 @@ export function FinishedSection() {
                 <div>
                   <p className="task-title">{task.title}</p>
                   <p className="task-meta">
-                    {categoryLabels[task.kind] ?? task.kind} · created{" "}
-                    {formatSgtTimestamp(task.created_at)} SGT · finished{" "}
+                    <span className="category-inline">
+                      <CategoryIcon icon={categoryIcons[task.kind]} slug={task.kind} />
+                      {categoryLabels[task.kind] ?? task.kind}
+                    </span>{" "}
+                    · created {formatSgtTimestamp(task.created_at)} SGT · finished{" "}
                     {formatSgtTimestamp(task.finished_at)} SGT
                   </p>
                 </div>
@@ -476,24 +489,18 @@ export function EveningSection() {
                   </button>
                 )}
               </div>
-              <select
+              <CategoryPicker
+                categories={categories}
                 value={categorySlugs.includes(item.category) ? item.category : categorySlugs[0] ?? ""}
-                onChange={(e) =>
+                disabled={busy}
+                onChange={(slug) =>
                   setIntentions(
                     intentions.map((i) =>
-                      i.key === item.key
-                        ? { ...i, category: e.target.value as typeof i.category }
-                        : i,
+                      i.key === item.key ? { ...i, category: slug as typeof i.category } : i,
                     ),
                   )
                 }
-              >
-                {categories.map((c) => (
-                  <option key={c.id} value={c.slug}>
-                    {c.label}
-                  </option>
-                ))}
-              </select>
+              />
               <textarea
                 value={item.title}
                 onChange={(e) =>

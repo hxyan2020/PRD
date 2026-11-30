@@ -1,13 +1,14 @@
+import { resolveCategoryIcon } from "./category-icons";
 import { sql } from "./db";
 import type { Category, CategoryRow, Severity, Task } from "./types";
 import { asTimestamp } from "./format";
 
-export const DEFAULT_CATEGORIES: { slug: string; label: string }[] = [
-  { slug: "freedom", label: "Freedom" },
-  { slug: "work_learn", label: "Work & learn" },
-  { slug: "relationship", label: "Relationship" },
-  { slug: "health", label: "Health" },
-  { slug: "experience", label: "Experience" },
+export const DEFAULT_CATEGORIES: { slug: string; label: string; icon: string }[] = [
+  { slug: "freedom", label: "Freedom", icon: "compass" },
+  { slug: "work_learn", label: "Work & learn", icon: "book" },
+  { slug: "relationship", label: "Relationship", icon: "heart" },
+  { slug: "health", label: "Health", icon: "leaf" },
+  { slug: "experience", label: "Experience", icon: "spark" },
 ];
 
 export function slugifyCategory(label: string): string {
@@ -30,6 +31,7 @@ export function migrateLegacyKind(kind: string): Category {
 export function normalizeCategory(row: CategoryRow): CategoryRow {
   return {
     ...row,
+    icon: resolveCategoryIcon(row.slug, row.icon),
     created_at: asTimestamp(row.created_at) ?? String(row.created_at),
     updated_at: asTimestamp(row.updated_at) ?? String(row.updated_at),
   };
@@ -38,6 +40,12 @@ export function normalizeCategory(row: CategoryRow): CategoryRow {
 export function labelMap(categories: CategoryRow[]): Record<string, string> {
   const map: Record<string, string> = {};
   for (const c of categories) map[c.slug] = c.label;
+  return map;
+}
+
+export function iconMap(categories: CategoryRow[]): Record<string, string> {
+  const map: Record<string, string> = {};
+  for (const c of categories) map[c.slug] = resolveCategoryIcon(c.slug, c.icon);
   return map;
 }
 
@@ -55,10 +63,10 @@ export async function ensureCategories(owner: string): Promise<CategoryRow[]> {
   let order = 0;
   for (const def of DEFAULT_CATEGORIES) {
     await sql(
-      `insert into categories (id, owner_key, slug, label, sort_order)
-       values ($1, $2, $3, $4, $5)
+      `insert into categories (id, owner_key, slug, label, icon, sort_order)
+       values ($1, $2, $3, $4, $5, $6)
        on conflict (owner_key, slug) do nothing`,
-      [crypto.randomUUID(), owner, def.slug, def.label, order++],
+      [crypto.randomUUID(), owner, def.slug, def.label, def.icon, order++],
     );
   }
 

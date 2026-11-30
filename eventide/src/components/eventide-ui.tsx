@@ -4,6 +4,7 @@ import type { AttachmentMeta } from "@/lib/attachments";
 import { formatSgtTimestamp } from "@/lib/format";
 import { recurrenceLabel } from "@/lib/recurrence";
 import type { Task } from "@/lib/types";
+import { CategoryIcon } from "./CategoryIcon";
 
 export function dateLabel(value: string | Date) {
   const iso = String(value).slice(0, 10);
@@ -135,6 +136,7 @@ export function TaskList({
   busy,
   onAction,
   labels,
+  icons,
   attachmentsByTaskId,
 }: {
   tasks: Task[];
@@ -144,6 +146,7 @@ export function TaskList({
     action: "postpone" | "complete" | "reopen" | "toggle_before_work",
   ) => void;
   labels: Record<string, string>;
+  icons?: Record<string, string>;
   attachmentsByTaskId?: Record<string, AttachmentMeta[]>;
 }) {
   return (
@@ -176,7 +179,11 @@ export function TaskList({
             <div>
               <p className="task-title">{task.title}</p>
               <p className="task-meta">
-                {labels[task.kind] ?? task.kind} · due {dateLabel(task.due_date)}
+                <span className="category-inline">
+                  <CategoryIcon icon={icons?.[task.kind]} slug={task.kind} />
+                  {labels[task.kind] ?? task.kind}
+                </span>{" "}
+                · due {dateLabel(task.due_date)}
                 {task.before_work ? " · before work" : ""}
                 {task.recurrence && task.recurrence !== "none"
                   ? ` · ${recurrenceLabel(task.recurrence, task.repeat_date)}`

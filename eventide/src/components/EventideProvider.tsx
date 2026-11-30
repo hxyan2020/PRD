@@ -155,6 +155,7 @@ type EventideContextValue = {
   activeGratitudes: ActiveGratitude[];
   categories: CategoryRow[];
   categoryLabels: Record<string, string>;
+  categoryIcons: Record<string, string>;
   categorySlugs: string[];
   gratitudes: JournalEntry[];
 };
@@ -410,6 +411,7 @@ export function EventideProvider({ children }: { children: ReactNode }) {
   const activeGratitudes = data?.activeGratitudes ?? [];
   const categories = data?.categories ?? [];
   const categoryLabels = Object.fromEntries(categories.map((c) => [c.slug, c.label]));
+  const categoryIcons = Object.fromEntries(categories.map((c) => [c.slug, c.icon]));
   const categorySlugs = categories.map((c) => c.slug);
   const gratitudes = (data?.entries ?? []).filter((e) => e.gratitude_text.trim() !== "");
 
@@ -451,6 +453,7 @@ export function EventideProvider({ children }: { children: ReactNode }) {
     activeGratitudes,
     categories,
     categoryLabels,
+    categoryIcons,
     categorySlugs,
     gratitudes,
   };

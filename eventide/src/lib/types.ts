@@ -10,6 +10,8 @@ export type CategoryRow = {
   owner_key: string;
   slug: string;
   label: string;
+  /** Icon key from CATEGORY_ICON_KEYS (e.g. book, leaf). */
+  icon: string;
   sort_order: number;
   created_at: string;
   updated_at: string;

@@ -2,6 +2,9 @@
 
 import { useState } from "react";
 import { AttachmentsPanel } from "./AttachmentsPanel";
+import { CategoryIcon } from "./CategoryIcon";
+import { CategoryPicker } from "./CategoryPicker";
+import { IconKeyPicker } from "./IconKeyPicker";
 import type { AttachmentMeta } from "@/lib/attachments";
 import { formatSgtTimestamp } from "@/lib/format";
 import { GRATITUDE_MORNING_DAYS, GRATITUDE_SEVERITIES } from "@/lib/gratitude";
@@ -79,7 +82,12 @@ export function ManagePanel({
         headers: { "content-type": "application/json" },
         body: JSON.stringify(
           editingCat
-            ? { id: editingCat.id, label: editingCat.label, slug: editingCat.slug }
+            ? {
+                id: editingCat.id,
+                label: editingCat.label,
+                slug: editingCat.slug,
+                icon: editingCat.icon,
+              }
             : { label: catLabel },
         ),
       });
@@ -307,6 +315,11 @@ export function ManagePanel({
                       value={editingCat.slug}
                       onChange={(e) => setEditingCat({ ...editingCat, slug: e.target.value })}
                     />
+                    <IconKeyPicker
+                      value={editingCat.icon}
+                      disabled={busy}
+                      onChange={(icon) => setEditingCat({ ...editingCat, icon })}
+                    />
                     <div className="cta-row">
                       <button type="button" className="btn-primary quiet" disabled={busy} onClick={() => void saveCategory()}>
                         Save
@@ -319,7 +332,10 @@ export function ManagePanel({
                 ) : (
                   <div className="manage-row">
                     <div>
-                      <p className="task-title">{c.label}</p>
+                      <p className="task-title category-inline">
+                        <CategoryIcon icon={c.icon} slug={c.slug} />
+                        {c.label}
+                      </p>
                       <p className="task-meta">{c.slug}</p>
                     </div>
                     <div className="task-actions">
@@ -387,16 +403,12 @@ export function ManagePanel({
                       value={editingTask.title}
                       onChange={(e) => setEditingTask({ ...editingTask, title: e.target.value })}
                     />
-                    <select
+                    <CategoryPicker
+                      categories={categories}
                       value={editingTask.kind}
-                      onChange={(e) => setEditingTask({ ...editingTask, kind: e.target.value })}
-                    >
-                      {categories.map((c) => (
-                        <option key={c.id} value={c.slug}>
-                          {c.label}
-                        </option>
-                      ))}
-                    </select>
+                      disabled={busy}
+                      onChange={(slug) => setEditingTask({ ...editingTask, kind: slug })}
+                    />
                     <label className="field">
                       <span>Due date</span>
                       <input
@@ -528,7 +540,11 @@ export function ManagePanel({
                     <div>
                       <p className="task-title">{t.title}</p>
                       <p className="task-meta">
-                        {labels[t.kind] ?? t.kind} · {t.status}
+                        <span className="category-inline">
+                          <CategoryIcon icon={categories.find((c) => c.slug === t.kind)?.icon} slug={t.kind} />
+                          {labels[t.kind] ?? t.kind}
+                        </span>{" "}
+                        · {t.status}
                         {t.is_backlog ? " · backlog" : ""}
                         {t.must_do ? " · must" : ""}
                         {t.before_work ? " · before work" : ""}
@@ -562,16 +578,12 @@ export function ManagePanel({
               onChange={(e) => setTaskDraft({ ...taskDraft, title: e.target.value })}
               placeholder="New task title"
             />
-            <select
+            <CategoryPicker
+              categories={categories}
               value={taskDraft.category}
-              onChange={(e) => setTaskDraft({ ...taskDraft, category: e.target.value })}
-            >
-              {categories.map((c) => (
-                <option key={c.id} value={c.slug}>
-                  {c.label}
-                </option>
-              ))}
-            </select>
+              disabled={busy}
+              onChange={(slug) => setTaskDraft({ ...taskDraft, category: slug })}
+            />
             <label className="field">
               <span>Due date</span>
               <input
