@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useMemo, useState } from "react";
 import { isBlankHtml, plainTextFromHtml } from "@/lib/rich-text";
 import { AttachmentsPanel, EMPTY_ATTACHMENTS } from "./AttachmentsPanel";
 import { CategoryIcon } from "./CategoryIcon";
@@ -21,8 +22,9 @@ import {
   TaskCompleteToggle,
   TaskList,
 } from "./eventide-ui";
+import type { AttachmentMeta } from "@/lib/attachments";
 import { formatSgtTimestamp } from "@/lib/format";
-import { GRATITUDE_SEVERITIES } from "@/lib/gratitude";
+import { GRATITUDE_SEVERITIES, type ActiveGratitude } from "@/lib/gratitude";
 import { sgtDateString } from "@/lib/time";
 import type { GratitudeSeverity } from "@/lib/types";
 import { SettingsWeights } from "./SettingsWeights";
@@ -280,27 +282,10 @@ export function GratitudeSection() {
         {activeGratitudes.length === 0 ? (
           <p className="empty">No gratitudes in an active morning window yet.</p>
         ) : (
-          <ul className="gratitude-list">
-            {activeGratitudes.map((entry) => (
-              <li key={entry.id}>
-                <div className="gratitude-meta">
-                  <span className={severityClass(entry.gratitude_severity)}>
-                    {entry.gratitude_severity}
-                  </span>
-                  <time dateTime={String(entry.entry_date).slice(0, 10)}>
-                    {dateLabel(entry.entry_date)}
-                  </time>
-                  <span className="gratitude-window">
-                    {entry.mornings_remaining} morning
-                    {entry.mornings_remaining === 1 ? "" : "s"} left · through{" "}
-                    {dateLabel(entry.expires_on)}
-                  </span>
-                </div>
-                <RichText html={entry.gratitude_text} />
-                <AttachmentThumbnails items={data?.attachmentsByJournalId?.[entry.id] ?? []} />
-              </li>
-            ))}
-          </ul>
+          <ActiveGratitudeItems
+            entries={sortActiveByRecent(activeGratitudes)}
+            attachmentsByJournalId={data?.attachmentsByJournalId}
+          />
         )}
       </div>
     </section>
@@ -376,6 +361,107 @@ export function FinishedSection() {
   );
 }
 
+function sortActiveByRecent(entries: ActiveGratitude[]): ActiveGratitude[] {
+  return [...entries].sort((a, b) => {
+    const byDate = String(b.entry_date).localeCompare(String(a.entry_date));
+    if (byDate !== 0) return byDate;
+    return String(b.created_at ?? "").localeCompare(String(a.created_at ?? ""));
+  });
+}
+
+function ActiveGratitudeItems({
+  entries,
+  attachmentsByJournalId,
+}: {
+  entries: ActiveGratitude[];
+  attachmentsByJournalId?: Record<string, AttachmentMeta[]>;
+}) {
+  return (
+    <ul className="gratitude-list">
+      {entries.map((entry) => (
+        <li key={entry.id}>
+          <div className="gratitude-meta">
+            <span className={severityClass(entry.gratitude_severity)}>{entry.gratitude_severity}</span>
+            <time dateTime={String(entry.entry_date).slice(0, 10)}>
+              {dateLabel(entry.entry_date)}
+            </time>
+            <span className="gratitude-window">
+              {entry.mornings_remaining} morning
+              {entry.mornings_remaining === 1 ? "" : "s"} left · through{" "}
+              {dateLabel(entry.expires_on)}
+            </span>
+          </div>
+          <RichText html={entry.gratitude_text} />
+          <AttachmentThumbnails items={attachmentsByJournalId?.[entry.id] ?? []} />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function StartMorningGratitude() {
+  const { activeGratitudes, data } = useEventide();
+  const [expanded, setExpanded] = useState(false);
+  const recentFirst = useMemo(() => sortActiveByRecent(activeGratitudes), [activeGratitudes]);
+  const latest = recentFirst[0];
+  if (!latest) return null;
+
+  const preview = plainTextFromHtml(latest.gratitude_text).trim();
+  const moreCount = Math.max(0, recentFirst.length - 1);
+
+  return (
+    <div className={`start-morning-gratitude ${expanded ? "expanded" : "collapsed"}`}>
+      {!expanded ? (
+        <button
+          type="button"
+          className="start-morning-preview"
+          aria-expanded={false}
+          onClick={() => setExpanded(true)}
+        >
+          <div className="start-morning-preview-head">
+            <span className="start-morning-kicker">Morning light</span>
+            <span className={severityClass(latest.gratitude_severity)}>{latest.gratitude_severity}</span>
+            <time dateTime={String(latest.entry_date).slice(0, 10)}>
+              {dateLabel(latest.entry_date)}
+            </time>
+            <span className="start-morning-expand-hint" aria-hidden="true">
+              Expand
+            </span>
+          </div>
+          <p className="start-morning-preview-text">
+            {preview || "A gratitude still in morning light"}
+          </p>
+          {moreCount > 0 ? (
+            <p className="start-morning-more">
+              +{moreCount} more still relevant
+            </p>
+          ) : (
+            <p className="start-morning-more">Tap to open the active gratitude journal</p>
+          )}
+        </button>
+      ) : (
+        <div className="start-morning-panel notes-box">
+          <div className="start-morning-panel-head">
+            <h4>Morning light · active</h4>
+            <button
+              type="button"
+              className="btn-ghost start-morning-collapse"
+              aria-expanded={true}
+              onClick={() => setExpanded(false)}
+            >
+              Collapse
+            </button>
+          </div>
+          <ActiveGratitudeItems
+            entries={recentFirst}
+            attachmentsByJournalId={data?.attachmentsByJournalId}
+          />
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function StartSection() {
   const {
     signedOut,
@@ -400,6 +486,8 @@ export function StartSection() {
       ) : me?.eveningDue ? (
         <p className="quiet-status">After 10:00 pm SGT</p>
       ) : null}
+
+      <StartMorningGratitude />
 
       <div className="compose-box start-check-in start-task-composer">
         {me?.restDay && !writeOnRestDay ? (
