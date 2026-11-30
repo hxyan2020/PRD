@@ -112,76 +112,74 @@ export function TaskList({
             ) : (
               <>
                 <div className="task-main">
-                  <TaskCompleteToggle
-                    checked={finished}
-                    disabled={busy}
-                    label={
-                      finished
-                        ? `Reopen ${plainTextFromHtml(task.title)}`
-                        : `Mark ${plainTextFromHtml(task.title)} complete`
-                    }
-                    onToggle={() => onAction(task.id, finished ? "reopen" : "complete")}
-                  />
-                  <span
-                    className={
-                      finished
-                        ? severityClass(task.severity)
+                  <div className="task-main-top">
+                    <TaskCompleteToggle
+                      checked={finished}
+                      disabled={busy}
+                      label={
+                        finished
+                          ? `Reopen ${plainTextFromHtml(task.title)}`
+                          : `Mark ${plainTextFromHtml(task.title)} complete`
+                      }
+                      onToggle={() => onAction(task.id, finished ? "reopen" : "complete")}
+                    />
+                    <span
+                      className={
+                        finished
+                          ? severityClass(task.severity)
+                          : task.must_do
+                            ? severityClass(task.severity, true)
+                            : task.before_work
+                              ? "sev before"
+                              : severityClass(task.severity)
+                      }
+                    >
+                      {finished
+                        ? "DONE"
                         : task.must_do
-                          ? severityClass(task.severity, true)
+                          ? "MUST"
                           : task.before_work
-                            ? "sev before"
-                            : severityClass(task.severity)
-                    }
-                  >
-                    {finished
-                      ? "DONE"
-                      : task.must_do
-                        ? "MUST"
-                        : task.before_work
-                          ? "BEFORE"
-                          : task.severity}
-                  </span>
+                            ? "BEFORE"
+                            : task.severity}
+                    </span>
+                    {canManage || (!finished && !task.must_do) ? (
+                      <NoteActions
+                        busy={busy}
+                        editLabel="Edit task"
+                        removeLabel="Delete task"
+                        postponeLabel="Postpone to tomorrow"
+                        onEdit={canManage ? () => setEditingId(task.id) : undefined}
+                        onRemove={canManage ? () => void removeTask(task.id) : undefined}
+                        onPostpone={
+                          !finished && !task.must_do
+                            ? () => onAction(task.id, "postpone")
+                            : undefined
+                        }
+                      />
+                    ) : null}
+                  </div>
                   <div className="note-card-copy">
-                    <div className="note-card-head">
-                      <div>
-                        <RichText html={task.title} className="task-title" as="div" />
-                        <ul className="task-meta">
-                          <li>
-                            <span className="category-inline">
-                              <CategoryIcon icon={icons?.[task.kind]} slug={task.kind} />
-                              {labels[task.kind] ?? task.kind}
-                            </span>
-                          </li>
-                          {task.is_backlog && !finished ? <li>backlog</li> : null}
-                          <li>due {formatDueWhen(task.due_date, task.due_time)}</li>
-                          {task.before_work && !finished ? <li>before work</li> : null}
-                          {task.recurrence && task.recurrence !== "none" ? (
-                            <li>{recurrenceLabel(task.recurrence, task.repeat_date)}</li>
-                          ) : null}
-                          {!finished ? <li>slips {task.postpone_count}/3</li> : null}
-                          <li>created {formatSgtTimestamp(task.created_at)} SGT</li>
-                          {finished && task.finished_at ? (
-                            <li>finished {formatSgtTimestamp(task.finished_at)} SGT</li>
-                          ) : null}
-                        </ul>
-                        <AttachmentThumbnails items={attachmentsByTaskId?.[task.id] ?? []} />
-                      </div>
-                      {canManage || (!finished && !task.must_do) ? (
-                        <NoteActions
-                          busy={busy}
-                          editLabel="Edit task"
-                          removeLabel="Delete task"
-                          postponeLabel="Postpone to tomorrow"
-                          onEdit={canManage ? () => setEditingId(task.id) : undefined}
-                          onRemove={canManage ? () => void removeTask(task.id) : undefined}
-                          onPostpone={
-                            !finished && !task.must_do
-                              ? () => onAction(task.id, "postpone")
-                              : undefined
-                          }
-                        />
+                    <RichText html={task.title} className="task-title" as="div" />
+                    <ul className="task-meta">
+                      <li>
+                        <span className="category-inline">
+                          <CategoryIcon icon={icons?.[task.kind]} slug={task.kind} />
+                          {labels[task.kind] ?? task.kind}
+                        </span>
+                      </li>
+                      {task.is_backlog && !finished ? <li>backlog</li> : null}
+                      <li>due {formatDueWhen(task.due_date, task.due_time)}</li>
+                      {task.before_work && !finished ? <li>before work</li> : null}
+                      {task.recurrence && task.recurrence !== "none" ? (
+                        <li>{recurrenceLabel(task.recurrence, task.repeat_date)}</li>
                       ) : null}
-                    </div>
+                      {!finished ? <li>slips {task.postpone_count}/3</li> : null}
+                      <li>created {formatSgtTimestamp(task.created_at)} SGT</li>
+                      {finished && task.finished_at ? (
+                        <li>finished {formatSgtTimestamp(task.finished_at)} SGT</li>
+                      ) : null}
+                    </ul>
+                    <AttachmentThumbnails items={attachmentsByTaskId?.[task.id] ?? []} />
                   </div>
                 </div>
               </>

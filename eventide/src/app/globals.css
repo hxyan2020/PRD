@@ -2662,11 +2662,22 @@ h3.page-title {
 }
 
 .task-main {
-  display: flex;
-  gap: 0.75rem;
-  align-items: flex-start;
+  display: grid;
+  gap: 0.45rem 0.75rem;
   flex: 1;
-  min-width: 220px;
+  min-width: 0;
+  width: 100%;
+}
+
+.task-main-top {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-width: 0;
+}
+
+.task-main-top .note-actions {
+  margin-inline-start: auto;
 }
 
 .task-check {
@@ -2910,13 +2921,9 @@ p.task-meta {
   gap: 0.65rem;
 }
 
-.task .note-card-head {
-  width: 100%;
-}
-
 .task .note-card-copy {
-  flex: 1;
   min-width: 0;
+  width: 100%;
 }
 
 .gratitude-list li:nth-child(2) { animation-delay: 0.06s; }
@@ -3520,10 +3527,24 @@ p.task-meta {
     width: 100%;
   }
 
+  .task-main {
+    gap: 0.4rem;
+  }
+
+  .task-main-top {
+    gap: 0.4rem;
+  }
+
+  .task .sev {
+    min-width: 2.35rem;
+    padding: 0.15rem 0.32rem;
+    font-size: 0.68rem;
+  }
+
   .task-check {
     width: 1.55rem;
     height: 1.55rem;
-    margin-top: 0.05rem;
+    margin-top: 0;
   }
 
   .task-check input:checked + .task-check-box::after {
@@ -3533,9 +3554,18 @@ p.task-meta {
     height: 0.72rem;
   }
 
+  .task .note-actions {
+    gap: 0.28rem;
+  }
+
+  .task .note-action-btn {
+    width: 1.85rem;
+    height: 1.85rem;
+  }
+
   .task-title {
     font-size: 1rem;
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
   }
 
   .task-meta {
