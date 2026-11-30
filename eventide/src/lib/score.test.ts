@@ -52,9 +52,9 @@ describe("scoreBand", () => {
 });
 
 describe("computeDailyScore", () => {
-  it("returns 100 green when nothing is due", () => {
+  it("returns 0 red when nothing is due", () => {
     const result = computeDailyScore([], "2026-11-30", toSgt);
-    expect(result).toMatchObject({ score: 100, band: "green", possible: 0 });
+    expect(result).toMatchObject({ score: 0, band: "red", possible: 0 });
   });
 
   it("scores by severity weights as tasks complete", () => {

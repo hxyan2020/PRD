@@ -38,7 +38,7 @@ function finishedSgtDate(
 
 /**
  * Daily score = severity-weighted completed today ÷ (due/must open today + completed today).
- * Empty plate → 100 (green). Bands: ≤60 red, 61–85 yellow, ≥86 green.
+ * Empty plate → 0 (red). Bands: ≤60 red, 61–85 yellow, ≥86 green.
  */
 export function computeDailyScore(
   tasks: Task[],
@@ -71,7 +71,7 @@ export function computeDailyScore(
   }
 
   const score =
-    possible === 0 ? 100 : Math.max(0, Math.min(100, Math.round((100 * earned) / possible)));
+    possible === 0 ? 0 : Math.max(0, Math.min(100, Math.round((100 * earned) / possible)));
 
   return {
     score,
