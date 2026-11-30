@@ -48,11 +48,12 @@ Mark any open intention as **before work** so it lands in its own list ahead of 
 
 ## Deploy (Vercel)
 
-**Production:** https://eventide.vercel.app
+**Production:** https://eventide-red-iota.vercel.app  
+(`eventide.vercel.app` was already taken on Vercel; this project’s production alias is `eventide-red-iota`.)
 
 ```bash
 cd eventide
-# Permanent production URL (requires `vercel login` or VERCEL_TOKEN):
+# Permanent production deploy (requires `vercel login` or VERCEL_TOKEN):
 npx vercel deploy --prod --yes --project eventide --create-if-missing
 # or: bash scripts/deploy-vercel.sh
 
