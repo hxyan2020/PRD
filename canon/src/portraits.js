@@ -87,6 +87,69 @@ export function pickAnecdote(extract, fallback = "") {
   return out || text.slice(0, 480);
 }
 
+const NON_SONG_ANECDOTE =
+  /\b(wavelength|spectrum of light|planet from the sun|mass wasting|flowering plants|winged insects|lepidopteran|public holidays|offspring of adult|secretary of the treasury|italian dish typically|mineral form of the element|fundamental interaction|insatiable desire|pedestal, or plinth|sex magic|sitcom originally|census-designated|republic of poland|given name|family name|monarch of|soteriological|wakefulness|rhythm game|english rock band formed|professional footballer)\b/i;
+
+const SONG_CUE =
+  /\b(song|single|track|ballad|recording|album|ep|released|recorded|written|composed|featuring|duet|remix|symphony|rhapsody|march|aria|anthem|hymn|power ballad|show tune|musical number|opening number|mixtape)\b/i;
+
+function artistTokens(track) {
+  const names = [
+    ...splitCredits(track?.singer),
+    ...splitCredits(track?.band),
+    ...splitCredits(track?.composer),
+  ];
+  const tokens = [];
+  for (const name of names) {
+    const cleaned = searchName(name) || name;
+    if (cleaned.length <= 2) {
+      tokens.push(cleaned);
+      continue;
+    }
+    for (const word of cleaned.split(/\s+/)) {
+      if (word.length > 2 && !/^(the|and|band|feat|with)$/i.test(word)) tokens.push(word);
+      else if (word.length >= 1 && cleaned.split(/\s+/).length === 1) tokens.push(word);
+    }
+  }
+  return [...new Set(tokens)];
+}
+
+/** True when prose is about this recording, not a dictionary/place/person page for the title. */
+export function isSongAnecdote(track, anecdote) {
+  const text = String(anecdote || "").replace(/\s+/g, " ").trim();
+  if (text.length < 40) return false;
+  if (NON_SONG_ANECDOTE.test(text)) return false;
+  if (/是光谱|是一种颜色|开花植物|蝴蝶是|质量浪费|太阳系中/.test(text)) return false;
+  if (!SONG_CUE.test(text) && !/(歌曲|单曲|专辑|发行|录制|创作|演唱|show tune)/.test(text)) return false;
+
+  const tokens = artistTokens(track);
+  if (tokens.length) {
+    const hit = tokens.some((token) => {
+      const escaped = token.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      return new RegExp(`\\b${escaped}\\b`, "i").test(text);
+    });
+    if (hit) return true;
+  }
+
+  // Allow credited composer/lyricist teams named in the extract (e.g. Rodgers and Hammerstein).
+  if (/\b(rodgers and hammerstein|lennon(?:–|-|\/)?\s*mccartney|jagger(?:–|-|\/)?\s*richards)\b/i.test(text) && SONG_CUE.test(text)) {
+    return true;
+  }
+
+  const title = String(track?.name || "")
+    .replace(/\s*\(song\)\s*$/i, "")
+    .trim();
+  if (!title) return false;
+  const escaped = title.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`[“"«『「]\\s*${escaped}\\s*[”"»』」].{0,120}${SONG_CUE.source}`, "i").test(text);
+}
+
+export function songAnecdoteOrFallback(track, extract = "") {
+  const picked = pickAnecdote(extract, "");
+  if (isSongAnecdote(track, picked)) return picked;
+  return fallbackSongAnecdote(track);
+}
+
 export function fallbackSongAnecdote(track) {
   const who = [...splitCredits(track?.singer), ...splitCredits(track?.band)];
   const names = who.length ? who.join(" and ") : "its credited performers";
@@ -96,7 +159,7 @@ export function fallbackSongAnecdote(track) {
       ? ` from ${track.releaseCountry}`
       : "";
   const genre = track?.genre && !isPlaceholderCredit(track.genre) ? ` ${track.genre}` : "";
-  return `${track?.name || "This recording"} is a${genre} work by ${names}${when}${where}. It remains in the canon because listeners kept it in circulation, not because of a single chart week.`;
+  return `${track?.name || "This recording"} is a${genre} recording by ${names}${when}${where}. It remains in the canon because listeners kept it in circulation, not because of one chart week.`;
 }
 
 export function fallbackPersonAnecdote(name, kind) {

@@ -1,4 +1,5 @@
 import { extrasFromItunes, extrasFromSearch, marketForCountry, searchTracksPath } from "../src/beyond.js";
+import { attachSpotifyPlayers } from "./resolve-spotify.js";
 import {
   ALL_COUNTRIES,
   ALL_GENRES,
@@ -103,7 +104,13 @@ export function createMusicSearchHandler({ spotify, itunes } = {}) {
         return;
       }
       const fromItunes = (await searchItunesTracks(filters)).slice(0, 12);
-      json(res, 200, { ok: true, source: "itunes", tracks: fromItunes });
+      // Prefer the same Spotify embed dock used by the original 1000.
+      const withPlayers = await attachSpotifyPlayers(fromItunes);
+      json(res, 200, {
+        ok: true,
+        source: withPlayers.some((track) => track.spotifyEmbedUrl) ? "itunes+spotify" : "itunes",
+        tracks: withPlayers,
+      });
     } catch {
       json(res, 503, { ok: false, error: "unavailable", tracks: [] });
     }

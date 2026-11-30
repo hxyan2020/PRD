@@ -119,6 +119,69 @@ export function searchTracksPath({ query, market = "", offset = 0, limit = 20 } 
   return `/search?${params}`;
 }
 
+export function spotifyEmbedUrlFor(spotifyId) {
+  const id = String(spotifyId || "").trim();
+  return id ? `https://open.spotify.com/embed/track/${id}?utm_source=generator` : "";
+}
+
+/** True when a track still needs Spotify embed resolution for the Canon dock player. */
+export function needsSpotifyPlayer(track) {
+  if (!track) return false;
+  if (String(track.spotifyEmbedUrl || "").trim()) return false;
+  return Boolean(String(track.name || "").trim());
+}
+
+export function spotifyResolveQuery(track) {
+  const name = String(track?.name || "").trim();
+  const artist = [track?.singer, track?.band]
+    .map((part) => String(part || "").trim())
+    .filter((part) => part && part !== "—")[0] || "";
+  return [name, artist].filter(Boolean).join(" ").trim();
+}
+
+/** Attach Spotify ids/embed from a Spotify search hit onto any track (keeps existing id). */
+export function applySpotifyMatch(track, item) {
+  if (!track || !item) return track;
+  const spotifyId = String(item.id || "").trim();
+  if (!spotifyId) return track;
+  const artists = (item.artists || []).map((artist) => artist.name).filter(Boolean);
+  const cover = pickHdCover(item.album?.images || []) || track.coverUrl || "";
+  return {
+    ...track,
+    spotifyId,
+    spotifyUrl: item.external_urls?.spotify || `https://open.spotify.com/track/${spotifyId}`,
+    spotifyEmbedUrl: spotifyEmbedUrlFor(spotifyId),
+    spotifyTitle: String(item.name || track.spotifyTitle || track.name || ""),
+    coverUrl: cover || track.coverUrl || "",
+    singer: track.singer && track.singer !== "—" ? track.singer : artists.join(", ") || track.singer,
+    popularity: Number(item.popularity || track.popularity || 0),
+  };
+}
+
+export function pickSpotifySearchMatch(payload, track) {
+  const items = payload?.tracks?.items || [];
+  if (!items.length) return null;
+  const wantName = String(track?.name || "")
+    .toLowerCase()
+    .replace(/['’]/g, "");
+  const wantArtist = String(track?.singer || track?.band || "")
+    .toLowerCase()
+    .replace(/['’]/g, "");
+  const scored = items.map((item) => {
+    const name = String(item?.name || "")
+      .toLowerCase()
+      .replace(/['’]/g, "");
+    const artists = (item.artists || []).map((artist) => String(artist.name || "").toLowerCase()).join(" ");
+    let score = 0;
+    if (name === wantName) score += 5;
+    else if (name.includes(wantName) || wantName.includes(name)) score += 2;
+    if (wantArtist && artists.includes(wantArtist.split(",")[0].trim())) score += 3;
+    return { item, score };
+  });
+  scored.sort((a, b) => b.score - a.score);
+  return scored[0]?.score > 0 ? scored[0].item : items[0];
+}
+
 export function mapSpotifyTrack(item, prefs = {}) {
   const artists = (item.artists || []).map((artist) => artist.name).filter(Boolean);
   const yearRaw = String(item.album?.release_date || "").slice(0, 4);
@@ -142,7 +205,7 @@ export function mapSpotifyTrack(item, prefs = {}) {
     genres: [String(prefs.genre || "").trim()].filter(Boolean),
     spotifyId,
     spotifyUrl: item.external_urls?.spotify || (spotifyId ? `https://open.spotify.com/track/${spotifyId}` : ""),
-    spotifyEmbedUrl: spotifyId ? `https://open.spotify.com/embed/track/${spotifyId}?utm_source=generator` : "",
+    spotifyEmbedUrl: spotifyEmbedUrlFor(spotifyId),
     coverUrl: cover,
     spotifyTitle: String(item.name || ""),
     streams: 0,

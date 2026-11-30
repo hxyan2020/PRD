@@ -3,6 +3,8 @@ import react from "@vitejs/plugin-react";
 import { createAuthHandler } from "./api/auth.js";
 import { createMusicSearchHandler } from "./api/music-search.js";
 import { createPersonalHandler } from "./api/personal.js";
+import { createTranslateHandler } from "./api/translate.js";
+import { createResolveSpotifyHandler } from "./api/resolve-spotify.js";
 import { normalizePersonalPayload } from "./src/personalApi.js";
 
 const localUsers = [];
@@ -23,6 +25,8 @@ const localPersonalApi = createPersonalHandler({
   },
 });
 const localMusicSearch = createMusicSearchHandler();
+const localTranslate = createTranslateHandler();
+const localResolveSpotify = createResolveSpotifyHandler();
 
 function readJsonBody(req) {
   return new Promise((resolve, reject) => {
@@ -51,6 +55,28 @@ function localAuthPlugin() {
           res.statusCode = 503;
           res.setHeader("Content-Type", "application/json");
           res.end(JSON.stringify({ ok: false, error: "unavailable", tracks: [] }));
+        }
+        return;
+      }
+      if (path === "/api/translate") {
+        try {
+          req.body = req.method === "POST" ? await readJsonBody(req) : {};
+          await localTranslate(req, res);
+        } catch {
+          res.statusCode = 503;
+          res.setHeader("Content-Type", "application/json");
+          res.end(JSON.stringify({ ok: false, error: "unavailable", translated: "" }));
+        }
+        return;
+      }
+      if (path === "/api/resolve-spotify") {
+        try {
+          req.body = req.method === "POST" ? await readJsonBody(req) : {};
+          await localResolveSpotify(req, res);
+        } catch {
+          res.statusCode = 503;
+          res.setHeader("Content-Type", "application/json");
+          res.end(JSON.stringify({ ok: false, error: "unavailable", track: null }));
         }
         return;
       }
