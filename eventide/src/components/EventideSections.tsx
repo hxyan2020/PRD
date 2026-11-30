@@ -695,7 +695,7 @@ export function SettingsSection() {
           <h4>Score &amp; gratitude weights</h4>
           <ul>
             <li>
-              Edit how many points each P level (and must-do) contributes to today’s score.
+              Edit how many points each P level (and must-do) adds when you complete a journal.
             </li>
             <li>
               Edit how many mornings each gratitude rank stays in morning light.
@@ -803,12 +803,14 @@ export function SettingsSection() {
           <h4>Daily score</h4>
           <ul>
             <li>
-              The day <strong>starts at 0</strong>. Score rises as you complete weighted journals.
+              The day <strong>starts at 0</strong>. Each completed journal <strong>adds</strong> its
+              must-do / P-level points — completing one task never jumps the score to 100 unless those
+              points alone reach 100.
             </li>
             <li>
-              Current weights: must-do <strong>{w.must_do}</strong> · P0 <strong>{w.P0}</strong> ·
-              P1 <strong>{w.P1}</strong> · P2 <strong>{w.P2}</strong> · P3 <strong>{w.P3}</strong>.
-              Edit them under Score &amp; gratitude weights.
+              Current points: must-do <strong>{w.must_do}</strong> · P0 <strong>{w.P0}</strong> · P1{" "}
+              <strong>{w.P1}</strong> · P2 <strong>{w.P2}</strong> · P3 <strong>{w.P3}</strong>. Edit
+              them under Score &amp; gratitude weights. Score is capped at 100.
             </li>
             <li>
               Theme bands: <strong>≤60 red</strong> · <strong>61–85 yellow</strong> ·{" "}

@@ -103,7 +103,7 @@ export function AppChrome({ children }: { children: ReactNode }) {
           <div className="topbar-trailing">
             <div
               className={`score-chip band-${dailyScore.band}`}
-              title={`Weighted by severity / must-do. ${dailyScore.earned}/${dailyScore.possible} points today. Starts at 0.`}
+              title={`Starts at 0. Each completed journal adds its must-do / P-level points (now ${dailyScore.earned} earned; ${dailyScore.possible} on today’s plate). Capped at 100.`}
               aria-label={`Today’s score ${dailyScore.score} out of 100, ${dailyScore.band}`}
             >
               <span className="score-chip-label">Today</span>

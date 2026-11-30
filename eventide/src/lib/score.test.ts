@@ -52,45 +52,81 @@ describe("scoreBand", () => {
 });
 
 describe("computeDailyScore", () => {
-  it("returns 0 red when nothing is due", () => {
-    const result = computeDailyScore([], "2026-11-30", toSgt);
-    expect(result).toMatchObject({ score: 0, band: "red", possible: 0 });
+  it("returns 0 red when nothing is completed", () => {
+    const result = computeDailyScore(
+      [task({ id: "1", title: "open", severity: "P0", status: "open" })],
+      "2026-11-30",
+      toSgt,
+    );
+    expect(result).toMatchObject({
+      score: 0,
+      band: "red",
+      earned: 0,
+      possible: 8,
+      openCount: 1,
+      completedCount: 0,
+    });
   });
 
-  it("scores by severity weights as tasks complete", () => {
-    const openP0 = task({ id: "1", title: "P0", severity: "P0", status: "open" });
-    const openP3 = task({ id: "2", title: "P3", severity: "P3", status: "open" });
-    // only P3 done → 1/(8+1) ≈ 11 → red
-    const mid = computeDailyScore(
+  it("adds weight points for each completion — one task is not 100", () => {
+    const onlyP1Done = computeDailyScore(
       [
-        openP0,
-        {
-          ...openP3,
+        task({
+          id: "1",
+          title: "P1",
+          severity: "P1",
           status: "done",
           finished_at: "2026-11-30T02:00:00.000Z",
-        },
+        }),
       ],
       "2026-11-30",
       toSgt,
     );
-    expect(mid.score).toBe(11);
-    expect(mid.band).toBe("red");
+    expect(onlyP1Done.score).toBe(5);
+    expect(onlyP1Done.band).toBe("red");
+    expect(onlyP1Done.earned).toBe(5);
+    expect(onlyP1Done.possible).toBe(5);
 
-    // both done → 100 green
-    const done = computeDailyScore(
+    const p3DoneP0Open = computeDailyScore(
       [
-        { ...openP0, status: "done", finished_at: "2026-11-30T03:00:00.000Z" },
-        { ...openP3, status: "done", finished_at: "2026-11-30T02:00:00.000Z" },
+        task({ id: "1", title: "P0", severity: "P0", status: "open" }),
+        task({
+          id: "2",
+          title: "P3",
+          severity: "P3",
+          status: "done",
+          finished_at: "2026-11-30T02:00:00.000Z",
+        }),
       ],
       "2026-11-30",
       toSgt,
     );
-    expect(done.score).toBe(100);
-    expect(done.band).toBe("green");
+    expect(p3DoneP0Open.score).toBe(1);
+    expect(p3DoneP0Open.earned).toBe(1);
+    expect(p3DoneP0Open.possible).toBe(9);
+    expect(p3DoneP0Open.band).toBe("red");
   });
 
-  it("lands in yellow for partial high-severity completion", () => {
-    // must(10) done + P0(8) open → 10/18 ≈ 56 red; must+P1 done + P2 open → 15/18 ≈ 83 yellow
+  it("sums completed weights and caps at 100", () => {
+    const tasks = Array.from({ length: 12 }, (_, i) =>
+      task({
+        id: `m${i}`,
+        title: `must ${i}`,
+        severity: "P0",
+        must_do: true,
+        status: "done",
+        finished_at: "2026-11-30T01:00:00.000Z",
+      }),
+    );
+    // 12 × 10 = 120 → capped at 100 green
+    const result = computeDailyScore(tasks, "2026-11-30", toSgt);
+    expect(result.earned).toBe(120);
+    expect(result.score).toBe(100);
+    expect(result.band).toBe("green");
+  });
+
+  it("reaches yellow when earned points cross 61", () => {
+    // must(10) + 7×P0(8) done = 10+56 = 66
     const result = computeDailyScore(
       [
         task({
@@ -101,19 +137,23 @@ describe("computeDailyScore", () => {
           status: "done",
           finished_at: "2026-11-30T01:00:00.000Z",
         }),
-        task({
-          id: "p1",
-          title: "p1",
-          severity: "P1",
-          status: "done",
-          finished_at: "2026-11-30T01:30:00.000Z",
-        }),
-        task({ id: "p2", title: "p2", severity: "P2", status: "open" }),
+        ...Array.from({ length: 7 }, (_, i) =>
+          task({
+            id: `p${i}`,
+            title: `p0-${i}`,
+            severity: "P0",
+            status: "done",
+            finished_at: "2026-11-30T01:30:00.000Z",
+          }),
+        ),
+        task({ id: "still-open", title: "open", severity: "P2", status: "open" }),
       ],
       "2026-11-30",
       toSgt,
     );
-    expect(result.score).toBe(83);
+    expect(result.earned).toBe(66);
+    expect(result.score).toBe(66);
     expect(result.band).toBe("yellow");
+    expect(result.possible).toBe(69);
   });
 });

@@ -1,6 +1,6 @@
 import type { Severity, Task } from "./types";
 
-/** Higher severity (and must-do) earns more toward the daily score. */
+/** Points each severity (and must-do) adds to today’s score when completed. */
 export type ScoreWeights = {
   must_do: number;
   P0: number;
@@ -58,8 +58,14 @@ function finishedSgtDate(
 }
 
 /**
- * Daily score = severity-weighted completed today ÷ (due/must open today + completed today).
- * Empty plate → 0 (red). Bands: ≤60 red, 61–85 yellow, ≥86 green.
+ * Daily score starts at 0 and rises by each completed task’s weight points
+ * (must-do / P0–P3), capped at 100.
+ *
+ * Eligible plate (for earned/possible context):
+ * - open must-do, or open non-backlog due today-or-earlier
+ * - plus anything finished today
+ *
+ * Bands: ≤60 red, 61–85 yellow, ≥86 green.
  */
 export function computeDailyScore(
   tasks: Task[],
@@ -92,8 +98,8 @@ export function computeDailyScore(
     }
   }
 
-  const score =
-    possible === 0 ? 0 : Math.max(0, Math.min(100, Math.round((100 * earned) / possible)));
+  // Absolute points from completions today — not a % of the open plate.
+  const score = Math.max(0, Math.min(100, Math.round(earned)));
 
   return {
     score,
