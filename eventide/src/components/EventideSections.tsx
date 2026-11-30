@@ -180,7 +180,8 @@ function BacklogBlock() {
                       <CategoryIcon icon={categoryIcons[task.kind]} slug={task.kind} />
                       {categoryLabels[task.kind] ?? task.kind}
                     </span>{" "}
-                    · backlog · created {formatSgtTimestamp(task.created_at)} SGT
+                    · backlog · due {dateLabel(task.due_date)} · created{" "}
+                    {formatSgtTimestamp(task.created_at)} SGT
                   </p>
                 </div>
               </div>
