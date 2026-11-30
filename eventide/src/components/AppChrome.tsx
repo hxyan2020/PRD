@@ -72,7 +72,6 @@ export function AppChrome({ children }: { children: ReactNode }) {
         <div className="topbar-row">
           <div className="topbar-leading">
             <Link href="/" className="brand-link" onClick={() => setMenuOpen(false)}>
-              <span className="brand-kicker">SGT ritual</span>
               <span className="brand-lockup">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img

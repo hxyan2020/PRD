@@ -1254,15 +1254,6 @@ a {
     0 6px 16px rgba(255, 122, 89, 0.18);
 }
 
-.brand-kicker {
-  font-size: 0.62rem;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--sea);
-  font-weight: 750;
-  line-height: 1;
-}
-
 .top-auth-btn {
   margin: 0;
   font-size: 0.8rem;
@@ -2772,11 +2763,6 @@ p.task-meta {
 
   .brand-link {
     overflow: hidden;
-  }
-
-  .brand-kicker {
-    font-size: 0.54rem;
-    letter-spacing: 0.11em;
   }
 
   .brand-lockup {
