@@ -7,6 +7,17 @@ const nextConfig: NextConfig = {
   outputFileTracingIncludes: {
     "/api/**/*": ["./migrations/**/*"],
   },
+  // Avoid sticky mobile Safari shells keeping an old Home gratitude expand preview.
+  async headers() {
+    return [
+      {
+        source: "/:path*",
+        headers: [
+          { key: "Cache-Control", value: "private, no-cache, no-store, max-age=0, must-revalidate" },
+        ],
+      },
+    ];
+  },
   // identity.ts imports ./identity.dev.js; resolve to the .ts sibling locally.
   turbopack: {
     resolveAlias: {

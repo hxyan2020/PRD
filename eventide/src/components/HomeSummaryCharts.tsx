@@ -138,12 +138,9 @@ function Breakdown({
         <div className="summary-breakdown-tasks">
           <p className="summary-breakdown-kicker">Tasks</p>
           <ul>
-            {point.finishedTasks.slice(0, 8).map((task) => (
+            {point.finishedTasks.map((task) => (
               <li key={task.id}>{plainTextFromHtml(task.title) || task.title}</li>
             ))}
-            {point.finishedTasks.length > 8 ? (
-              <li className="home-weekly-more">+{point.finishedTasks.length - 8} more</li>
-            ) : null}
           </ul>
         </div>
       ) : (

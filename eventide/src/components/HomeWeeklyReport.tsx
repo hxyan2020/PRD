@@ -157,12 +157,9 @@ export function HomeWeeklyReport({
                 </span>
               </p>
               <ul className="home-weekly-task-list">
-                {group.tasks.slice(0, 4).map((task) => (
+                {group.tasks.map((task) => (
                   <li key={task.id}>{plainTextFromHtml(task.title) || task.title}</li>
                 ))}
-                {group.tasks.length > 4 ? (
-                  <li className="home-weekly-more">+{group.tasks.length - 4} more</li>
-                ) : null}
               </ul>
             </div>
           ))}
