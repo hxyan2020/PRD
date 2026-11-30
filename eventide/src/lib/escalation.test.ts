@@ -9,13 +9,25 @@ describe("applyPostpone", () => {
     status: "open",
   };
 
-  it("slides due date and increments slip count under the limit", () => {
-    const result = applyPostpone(base);
+  it("slides due date to tomorrow and increments slip count under the limit", () => {
+    const result = applyPostpone({ ...base, today: "2026-03-20" });
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.task.due_date).toBe("2026-03-21");
     expect(result.task.postpone_count).toBe(1);
     expect(result.escalated).toBe(false);
+    expect(result.message).toMatch(/Moved to backlog/);
+  });
+
+  it("uses today + 1 when today is provided, even if due_date is further out", () => {
+    const result = applyPostpone({
+      ...base,
+      due_date: "2026-03-25",
+      today: "2026-03-20",
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.task.due_date).toBe("2026-03-21");
   });
 
   it("escalates P3 → P2 after three postpones", () => {

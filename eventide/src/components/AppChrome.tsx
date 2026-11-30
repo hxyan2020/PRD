@@ -5,12 +5,9 @@ import { usePathname } from "next/navigation";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { NotificationScheduler } from "./NotificationScheduler";
 import { useEventide } from "./EventideProvider";
-import { dateLabel, DayMarkBadge, SeverityPicker } from "./eventide-ui";
+import { dateLabel, DayMarkBadge } from "./eventide-ui";
 import { NAV_ITEMS } from "./nav";
 import { NavIcon } from "./NavIcon";
-import { TASK_SEVERITIES } from "./EventideProvider";
-import type { Severity } from "@/lib/types";
-import { severityClass } from "./eventide-ui";
 
 function navActive(pathname: string, href: string) {
   return href === "/"
@@ -29,11 +26,8 @@ export function AppChrome({ children }: { children: ReactNode }) {
     error,
     toast,
     busy,
-    panel,
     liveScore,
-    setPanel,
     setError,
-    submitPostponePanel,
     signOut,
   } = useEventide();
   const dailyScore = liveScore;
@@ -236,74 +230,6 @@ export function AppChrome({ children }: { children: ReactNode }) {
         <div className="rest-banner" role="status">
           <p>{me.restMessage}</p>
         </div>
-      )}
-
-      {panel && (
-        <section className="postpone-panel" aria-label="Backlog after postpone">
-          <h3>After postpone · {panel.categoryLabel}</h3>
-          <p className="section-lede">{panel.prompt}</p>
-
-          <label className="field">
-            <span>Write backlog for {panel.categoryLabel} (one item per line)</span>
-            <textarea
-              value={panel.backlogDraft}
-              onChange={(e) => setPanel({ ...panel, backlogDraft: e.target.value })}
-              rows={3}
-              placeholder="Ideas you still want in this category…"
-            />
-            <SeverityPicker
-              value={panel.backlogSeverity}
-              options={TASK_SEVERITIES}
-              onChange={(s) => setPanel({ ...panel, backlogSeverity: s as Severity })}
-              ariaLabel="Backlog severity"
-            />
-          </label>
-
-          {panel.recommendations.length > 0 ? (
-            <div className="recommend-block">
-              <h4>Recommend as today’s must</h4>
-              <ul className="recommend-list">
-                {panel.recommendations.map((r) => (
-                  <li key={r.id}>
-                    <label className="recommend-row">
-                      <input
-                        type="checkbox"
-                        checked={Boolean(panel.selected[r.id])}
-                        onChange={(e) =>
-                          setPanel({
-                            ...panel,
-                            selected: { ...panel.selected, [r.id]: e.target.checked },
-                          })
-                        }
-                      />
-                      <span className={severityClass(r.severity)}>{r.severity}</span>
-                      <div>
-                        <p className="task-title">{r.title}</p>
-                        <p className="task-meta">{r.reason}</p>
-                      </div>
-                    </label>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ) : (
-            <p className="empty">No other backlog in {panel.categoryLabel} yet — add lines above to seed it.</p>
-          )}
-
-          <div className="cta-row">
-            <button
-              type="button"
-              className="btn-primary"
-              disabled={busy}
-              onClick={() => void submitPostponePanel()}
-            >
-              Save backlog &amp; apply
-            </button>
-            <button type="button" className="btn-ghost" disabled={busy} onClick={() => setPanel(null)}>
-              Skip
-            </button>
-          </div>
-        </section>
       )}
 
       <main className="main">{children}</main>

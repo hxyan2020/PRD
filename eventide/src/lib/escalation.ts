@@ -15,7 +15,8 @@ export function escalateSeverity(severity: Severity): Severity | "must_do" {
 }
 
 /**
- * Postpone by one day.
+ * Postpone by one day (due date → tomorrow from `today`, else due_date + 1).
+ * Moves the task to backlog unless it escalates to must-do.
  * After 3 postpones, the next postpone (4th day) escalates:
  *   P0 → must do (cannot slip further)
  *   P1 → P0, postpone count resets
@@ -28,6 +29,8 @@ export function applyPostpone(input: {
   postpone_count: number;
   must_do: boolean;
   status: string;
+  /** SGT calendar day — when set, due date becomes tomorrow from this day. */
+  today?: string;
 }): PostponeResult {
   if (input.status !== "open") {
     return { ok: false, reason: "Completed tasks cannot be postponed." };
@@ -36,13 +39,13 @@ export function applyPostpone(input: {
     return { ok: false, reason: "Must-do tasks cannot be postponed." };
   }
 
-  const nextDue = addDays(input.due_date, 1);
+  const nextDue = addDays(input.today ?? input.due_date, 1);
 
   if (input.postpone_count < MAX_POSTPONES_BEFORE_ESCALATION) {
     return {
       ok: true,
       escalated: false,
-      message: `Postponed to ${nextDue} (${input.postpone_count + 1}/${MAX_POSTPONES_BEFORE_ESCALATION} slips used).`,
+      message: `Moved to backlog · due ${nextDue} (${input.postpone_count + 1}/${MAX_POSTPONES_BEFORE_ESCALATION} slips used).`,
       task: {
         severity: input.severity,
         due_date: nextDue,
@@ -71,7 +74,7 @@ export function applyPostpone(input: {
   return {
     ok: true,
     escalated: true,
-    message: `${input.severity} postponed 3 times — escalated to ${nextSeverity}. Slip counter reset.`,
+    message: `${input.severity} postponed 3 times — escalated to ${nextSeverity}, moved to backlog · due ${nextDue}.`,
     task: {
       severity: nextSeverity,
       due_date: nextDue,

@@ -641,9 +641,8 @@ export function SettingsSection() {
               <strong>Before work</strong> — mark tasks you want done before the workday starts.
             </li>
             <li>
-              <strong>Postpone</strong> slides due date +1 day and opens backlog capture for that
-              category. Eventide recommends other backlog items there as today’s must. Backlog fills
-              from postpone; promote items to today’s must from that panel.
+              <strong>Postpone +1 day</strong> moves the task to backlog with due date set to
+              tomorrow (SGT). No follow-up edit panel.
             </li>
             <li>
               After three postpones, severity climbs: P3 → P2 → P1 → P0 → must do.

@@ -96,16 +96,6 @@ export type IntentionDraft = {
   pendingAttachments: PendingFile[];
 };
 
-export type PostponePanel = {
-  category: Category;
-  categoryLabel: string;
-  prompt: string;
-  backlogDraft: string;
-  backlogSeverity: Severity;
-  recommendations: { id: string; title: string; severity: Severity; reason: string }[];
-  selected: Record<string, boolean>;
-};
-
 export const TASK_SEVERITIES: Severity[] = ["P0", "P1", "P2", "P3"];
 
 export function newIntention(category: Category = "work_learn"): IntentionDraft {
@@ -125,7 +115,6 @@ type EventideContextValue = {
   error: string | null;
   busy: boolean;
   toast: string | null;
-  panel: PostponePanel | null;
   intentions: IntentionDraft[];
   gratitudeText: string;
   gratitudeSeverity: GratitudeSeverity;
@@ -136,7 +125,6 @@ type EventideContextValue = {
   setError: (v: string | null) => void;
   setBusy: (v: boolean) => void;
   setToast: (v: string | null) => void;
-  setPanel: (v: PostponePanel | null) => void;
   setIntentions: (v: IntentionDraft[]) => void;
   setGratitudeText: (v: string) => void;
   setGratitudeSeverity: (v: GratitudeSeverity) => void;
@@ -150,7 +138,6 @@ type EventideContextValue = {
     id: string,
     action: "postpone" | "complete" | "reopen" | "toggle_before_work",
   ) => Promise<void>;
-  submitPostponePanel: () => Promise<void>;
   openTasks: Task[];
   mustDos: Task[];
   beforeWork: Task[];
@@ -182,7 +169,6 @@ export function EventideProvider({ children }: { children: ReactNode }) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
-  const [panel, setPanel] = useState<PostponePanel | null>(null);
   const [intentions, setIntentions] = useState<IntentionDraft[]>([
     newIntention("work_learn"),
   ]);
@@ -401,76 +387,14 @@ export function EventideProvider({ children }: { children: ReactNode }) {
         setError(json.error || "Action failed.");
         return;
       }
-      if (action === "postpone") {
-        const selected: Record<string, boolean> = {};
-        for (const r of json.recommendations ?? []) selected[r.id] = true;
-        setPanel({
-          category: json.category,
-          categoryLabel: json.categoryLabel,
-          prompt: json.prompt,
-          backlogDraft: "",
-          backlogSeverity: "P2",
-          recommendations: json.recommendations ?? [],
-          selected,
-        });
-        setToast(json.message);
-      } else {
-        setToast(json.message || (action === "reopen" ? "Reopened." : "Done."));
-      }
-      await refresh();
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function submitPostponePanel() {
-    if (!panel) return;
-    setBusy(true);
-    try {
-      const titles = panel.backlogDraft
-        .split("\n")
-        .map((l) => l.trim())
-        .filter(Boolean);
-      if (titles.length > 0) {
-        for (const title of titles) {
-          const res = await fetch("/api/tasks", {
-            method: "POST",
-            headers: { "content-type": "application/json" },
-            body: JSON.stringify({
-              action: "create_backlog",
-              title,
-              category: panel.category,
-              severity: panel.backlogSeverity,
-            }),
-          });
-          const json = await res.json();
-          if (!res.ok) {
-            setError(json.error || "Could not save backlog.");
-            return;
-          }
-        }
-      }
-      const ids = Object.entries(panel.selected)
-        .filter(([, on]) => on)
-        .map(([id]) => id);
-      if (ids.length > 0) {
-        const res = await fetch("/api/tasks", {
-          method: "PATCH",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ action: "promote_must", ids }),
-        });
-        const json = await res.json();
-        if (!res.ok) {
-          setError(json.error || "Could not promote must-dos.");
-          return;
-        }
-        setToast(json.message);
-      } else if (titles.length > 0) {
-        setToast(
-          `Added ${titles.length} backlog item${titles.length === 1 ? "" : "s"} to ${panel.categoryLabel}.`,
-        );
-      }
-      setPanel(null);
+      setToast(
+        json.message ||
+          (action === "postpone"
+            ? "Moved to backlog."
+            : action === "reopen"
+              ? "Reopened."
+              : "Done."),
+      );
       await refresh();
     } finally {
       setBusy(false);
@@ -508,7 +432,6 @@ export function EventideProvider({ children }: { children: ReactNode }) {
     error,
     busy,
     toast,
-    panel,
     intentions,
     gratitudeText,
     gratitudeSeverity,
@@ -519,7 +442,6 @@ export function EventideProvider({ children }: { children: ReactNode }) {
     setError,
     setBusy,
     setToast,
-    setPanel,
     setIntentions,
     setGratitudeText,
     setGratitudeSeverity,
@@ -530,7 +452,6 @@ export function EventideProvider({ children }: { children: ReactNode }) {
     saveIntention,
     saveGratitudeItem,
     taskAction,
-    submitPostponePanel,
     openTasks,
     mustDos,
     beforeWork,

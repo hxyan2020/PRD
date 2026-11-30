@@ -1,6 +1,6 @@
 # Eventide
 
-Evening ritual timed to Asia/Singapore — journals across five life categories, ranked gratitude, and backlog after postpone.
+Evening ritual timed to Asia/Singapore — journals across five life categories, ranked gratitude, and postpone-to-backlog.
 
 ## Categories
 

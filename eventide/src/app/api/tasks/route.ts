@@ -2,9 +2,7 @@ import { logActivity } from "@/lib/activity";
 import { requireOwner, privateJson } from "@/lib/auth";
 import {
   ensureCategories,
-  labelMap,
   ownerHasCategory,
-  recommendBacklogMustDos,
 } from "@/lib/categories";
 import { sql } from "@/lib/db";
 import { applyPostpone } from "@/lib/escalation";
@@ -47,12 +45,6 @@ async function spawnNextOccurrence(task: Task): Promise<Task | null> {
   );
   const rows = await sql<Task>(`select * from tasks where id = $1`, [id]);
   return rows[0] ? normalizeTask(rows[0]) : null;
-}
-
-async function loadOpenTasks(owner: string): Promise<Task[]> {
-  return (
-    await sql<Task>(`select * from tasks where owner_key = $1 and status = 'open'`, [owner])
-  ).map(normalizeTask);
 }
 
 export async function POST(request: Request) {
@@ -157,15 +149,12 @@ export async function PATCH(request: Request) {
   const auth = await requireOwner(request);
   if (!auth.ok) return auth.response;
   const owner = auth.owner;
-  const categories = await ensureCategories(owner);
-  const labels = labelMap(categories);
+  await ensureCategories(owner);
 
   let body: {
     id?: string;
     ids?: string[];
     action?: "postpone" | "complete" | "reopen" | "promote_must" | "update" | "toggle_before_work";
-    backlogTitles?: string[];
-    backlogSeverity?: Severity;
     title?: string;
     category?: string;
     severity?: Severity;
@@ -397,70 +386,40 @@ export async function PATCH(request: Request) {
   }
 
   if (body.action === "postpone") {
-    const result = applyPostpone(task);
+    const today = sgtDateString();
+    const result = applyPostpone({ ...task, today });
     if (!result.ok) return privateJson({ error: result.reason }, 400);
 
+    // Move to backlog with due tomorrow; must-do escalations stay in open journals.
+    const toBacklog = !result.task.must_do;
     await sql(
       `update tasks
-       set severity = $1, due_date = $2, postpone_count = $3, must_do = $4, updated_at = now()
-       where id = $5 and owner_key = $6`,
+       set severity = $1, due_date = $2, postpone_count = $3, must_do = $4,
+           is_backlog = $5, before_work = false, updated_at = now()
+       where id = $6 and owner_key = $7`,
       [
         result.task.severity,
         result.task.due_date,
         result.task.postpone_count,
         result.task.must_do,
+        toBacklog,
         task.id,
         owner,
       ],
     );
 
-    const createdBacklog: Task[] = [];
-    const titles = (body.backlogTitles ?? [])
-      .map((t) => t.trim())
-      .filter(Boolean)
-      .slice(0, 8);
-    const backlogSeverity: Severity = body.backlogSeverity ?? "P2";
-    const today = sgtDateString();
-    for (const title of titles) {
-      const id = crypto.randomUUID();
-      await sql(
-        `insert into tasks (id, owner_key, kind, title, severity, due_date, is_backlog)
-         values ($1, $2, $3, $4, $5, $6, true)`,
-        [id, owner, task.kind, title, backlogSeverity, today],
-      );
-      const created = await sql<Task>(`select * from tasks where id = $1`, [id]);
-      if (created[0]) createdBacklog.push(normalizeTask(created[0]));
-    }
-
-    const open = await loadOpenTasks(owner);
-    const categoryLabel = labels[task.kind] ?? task.kind;
-    const recommendations = recommendBacklogMustDos(open, task.kind, {
-      excludeId: task.id,
-      limit: 3,
-      categoryLabel,
-    });
-
     const updated = await sql<Task>(`select * from tasks where id = $1`, [task.id]);
-    await logActivity(owner, "task.postpone", `Postponed: ${task.title}`, {
+    await logActivity(owner, "task.postpone", `Postponed to backlog: ${task.title}`, {
       id: task.id,
       escalated: result.escalated,
-      backlogCreated: createdBacklog.length,
+      due_date: result.task.due_date,
+      is_backlog: toBacklog,
     });
     return privateJson({
       task: normalizeTask(updated[0]),
       escalated: result.escalated,
       message: result.message,
       today,
-      category: task.kind,
-      categoryLabel,
-      createdBacklog,
-      recommendations: recommendations.map((r) => ({
-        id: r.task.id,
-        title: r.task.title,
-        severity: r.task.severity,
-        reason: r.reason,
-      })),
-      prompt: `You postponed a ${categoryLabel} task. Capture backlog for ${categoryLabel}, and consider marking other backlog items as today’s must.`,
     });
   }
 
