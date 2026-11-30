@@ -42,7 +42,8 @@ export function GratitudeNoteList({
   function beginEdit(entry: ActiveGratitude) {
     setEditingId(entry.id);
     setEditText(entry.gratitude_text);
-    setEditSeverity(entry.gratitude_severity);
+    // P4 is legacy-only — picker is P0–P3; remap old P4 notes to P3 when editing.
+    setEditSeverity(entry.gratitude_severity === "P4" ? "P3" : entry.gratitude_severity);
   }
 
   function cancelEdit() {

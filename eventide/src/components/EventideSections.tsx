@@ -275,7 +275,7 @@ export function GratitudeSection() {
                       });
                     }}
                   >
-                    {savingKey === "gratitude" ? "Saving…" : "Save this gratitude"}
+                    {savingKey === "gratitude" ? "Saving…" : "Save"}
                   </button>
                   <button type="button" className="btn-ghost" disabled={busy} onClick={close}>
                     Close

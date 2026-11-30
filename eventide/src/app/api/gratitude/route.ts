@@ -9,7 +9,9 @@ import type { GratitudeSeverity, JournalEntry } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
+/** Stored ranks still include legacy P4; new writes only accept P0–P3. */
 const GRATITUDE_SEVS = new Set<GratitudeSeverity>(["P0", "P1", "P2", "P3", "P4"]);
+const PICKABLE_GRATITUDE_SEVS = new Set<GratitudeSeverity>(["P0", "P1", "P2", "P3"]);
 
 function normalizeEntry(row: JournalEntry): JournalEntry {
   const severity = (row.gratitude_severity as GratitudeSeverity) || "P2";
@@ -20,6 +22,14 @@ function normalizeEntry(row: JournalEntry): JournalEntry {
     created_at: asTimestamp(row.created_at) ?? String(row.created_at),
     updated_at: asTimestamp(row.updated_at) ?? String(row.updated_at),
   };
+}
+
+function pickableSeverity(
+  value: GratitudeSeverity | undefined,
+  fallback: GratitudeSeverity = "P2",
+): GratitudeSeverity {
+  if (value && PICKABLE_GRATITUDE_SEVS.has(value)) return value;
+  return PICKABLE_GRATITUDE_SEVS.has(fallback) ? fallback : "P2";
 }
 
 export async function GET(request: Request) {
@@ -66,10 +76,10 @@ export async function POST(request: Request) {
 
   const text = (body.gratitudeText ?? "").trim();
   if (!text) return privateJson({ error: "Gratitude text is required." }, 400);
-  const severity: GratitudeSeverity =
-    body.gratitudeSeverity && GRATITUDE_SEVS.has(body.gratitudeSeverity)
-      ? body.gratitudeSeverity
-      : "P2";
+  if (body.gratitudeSeverity === "P4") {
+    return privateJson({ error: "Choose P0–P3 for gratitude." }, 400);
+  }
+  const severity = pickableSeverity(body.gratitudeSeverity);
   const entryDate =
     body.entryDate && /^\d{4}-\d{2}-\d{2}$/.test(body.entryDate)
       ? body.entryDate
@@ -117,10 +127,13 @@ export async function PATCH(request: Request) {
   const text =
     body.gratitudeText !== undefined ? body.gratitudeText.trim() : current.gratitude_text;
   if (!text) return privateJson({ error: "Gratitude text is required." }, 400);
-  const severity: GratitudeSeverity =
-    body.gratitudeSeverity && GRATITUDE_SEVS.has(body.gratitudeSeverity)
-      ? body.gratitudeSeverity
-      : current.gratitude_severity;
+  if (body.gratitudeSeverity === "P4") {
+    return privateJson({ error: "Choose P0–P3 for gratitude." }, 400);
+  }
+  const severity = pickableSeverity(
+    body.gratitudeSeverity,
+    current.gratitude_severity === "P4" ? "P3" : current.gratitude_severity,
+  );
   const entryDate =
     body.entryDate && /^\d{4}-\d{2}-\d{2}$/.test(body.entryDate)
       ? body.entryDate

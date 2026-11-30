@@ -16,7 +16,7 @@ export const DEFAULT_GRATITUDE_MORNING_DAYS: GratitudeMorningDays = {
 /** @deprecated Prefer DEFAULT_GRATITUDE_MORNING_DAYS */
 export const GRATITUDE_MORNING_DAYS = DEFAULT_GRATITUDE_MORNING_DAYS;
 
-/** Ranks you can pick when writing gratitude (P4 kept in the type for older entries). */
+/** Ranks shown on the Gratitude page picker (P4 is legacy-only, not selectable). */
 export const GRATITUDE_SEVERITIES: GratitudeSeverity[] = ["P0", "P1", "P2", "P3"];
 
 export function gratitudeMorningDays(
