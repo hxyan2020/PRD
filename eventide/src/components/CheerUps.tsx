@@ -115,7 +115,7 @@ export function CheerUps({ busy, onBusy, onError, onToast }: Props) {
 
   return (
     <section className="section cheer-ups" id="cheer-ups">
-      <h3>Things that cheer me up</h3>
+      <h3 className="page-title">Things that cheer me up</h3>
 
       <form className="compose-box cheer-form" onSubmit={(e) => void saveNew(e)}>
         <h4>Write</h4>

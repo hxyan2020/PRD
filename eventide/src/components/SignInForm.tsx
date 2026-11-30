@@ -44,7 +44,7 @@ export function SignInForm() {
 
   return (
     <section className="section signin-section">
-      <h3>{mode === "login" ? "Sign in" : "Create account"}</h3>
+      <h3 className="page-title">{mode === "login" ? "Sign in" : "Create account"}</h3>
       <p className="section-lede">
         Use email and password to keep your Eventide journal private on Vercel or locally. Cursor
         sign-in still works when the app is opened through Cursor.

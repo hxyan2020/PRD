@@ -202,7 +202,7 @@ export function DayJournal({
 
   return (
     <section className={`section day-journal${embedded ? " embedded" : ""}`} id="day-journal">
-      {embedded ? <h4>Day journal</h4> : <h3>Day journal</h3>}
+      {embedded ? <h4>Day journal</h4> : <h3 className="page-title">Day journal</h3>}
       {loadError ? <p className="empty">{loadError}</p> : null}
 
       <div className="day-journal-board">

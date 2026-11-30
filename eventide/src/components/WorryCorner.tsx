@@ -225,7 +225,7 @@ export function WorryCorner({ busy, onBusy, onError, onToast }: Props) {
 
   return (
     <section className="section worry-corner" id="worry-corner">
-      <h3>Worry corner</h3>
+      <h3 className="page-title">Worry corner</h3>
 
       <form className="compose-box worry-form" onSubmit={(e) => void createWorry(e)}>
         <h4>Write</h4>

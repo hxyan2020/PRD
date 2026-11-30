@@ -26,7 +26,7 @@ import { SettingsWeights } from "./SettingsWeights";
 function NeedSignIn({ area }: { area: string }) {
   return (
     <section className="section">
-      <h3>{area}</h3>
+      <h3 className="page-title">{area}</h3>
       <p className="quiet-status">Sign in to use {area}.</p>
       <div className="cta-row">
         <Link className="btn-primary" href="/signin">
@@ -68,7 +68,7 @@ export function HomeSection() {
   return (
     <section className="section home-board" id="home">
       <div className="home-board-head">
-        <h3>Home</h3>
+        <h3 className="page-title">Home</h3>
         {me?.restDay ? (
           <p className="quiet-status">{me.restMessage || "Quiet day · Singapore"}</p>
         ) : null}
@@ -213,7 +213,7 @@ export function GratitudeSection() {
   const today = data?.today ?? "";
   return (
     <section className="section gratitude-page">
-      <h3>Gratitude</h3>
+      <h3 className="page-title">Gratitude</h3>
 
       <div className="compose-box gratitude-compose">
         <h4>Write tonight</h4>
@@ -366,7 +366,7 @@ export function FinishedSection() {
   const emptyGratitudes = expiredGratitudes.length === 0;
   return (
     <section className="section">
-      <h3>Finished</h3>
+      <h3 className="page-title">Finished</h3>
 
       <div className="notes-box">
         <FinishedHistory
@@ -533,7 +533,7 @@ export function StartSection() {
   const today = data?.today ?? me?.todaySgt ?? sgtDateString();
   return (
     <section className="section evening start-page">
-      <h3>Start</h3>
+      <h3 className="page-title">Start</h3>
       {me?.restDay ? (
         <p className="quiet-status">{me.restMessage || "Quiet day · Singapore"}</p>
       ) : me?.eveningDue ? (
@@ -592,7 +592,7 @@ export function SettingsSection() {
 
   return (
     <section className="section rules guide-page settings-page">
-      <h3>Settings</h3>
+      <h3 className="page-title">Settings</h3>
       <p className="section-lede">
         Tune categories, scores, and gratitude lasting durations. Other pages are for doing —
         this page holds the knobs and explanations. Times are Asia/Singapore.

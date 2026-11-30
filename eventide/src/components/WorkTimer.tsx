@@ -302,7 +302,7 @@ export function WorkTimer({ busy, onBusy, onError, onToast }: Props) {
 
   return (
     <section className="section" id="work-timer">
-      <h3>Work timer</h3>
+      <h3 className="page-title">Work timer</h3>
 
       <div className={`work-timer-panel work-band-${band}`}>
         <div className="work-timer-main">

@@ -442,7 +442,7 @@ a {
   gap: 0.5rem;
 }
 
-.home-board-head h3 {
+.home-board-head .page-title {
   margin: 0;
 }
 
@@ -1927,6 +1927,22 @@ a {
   letter-spacing: -0.02em;
 }
 
+/* Page name — beat `.section h3` so it reads apart from captions/body */
+.section h3.page-title,
+h3.page-title {
+  margin: 0 0 0.95rem;
+  padding-bottom: 0.55rem;
+  font-family: var(--font-display);
+  font-size: clamp(1.9rem, 4vw, 2.45rem);
+  font-weight: 650;
+  letter-spacing: -0.04em;
+  line-height: 1.05;
+  color: var(--ink);
+  border-bottom: 1px solid color-mix(in srgb, var(--sea) 28%, var(--line));
+  width: fit-content;
+  max-width: 100%;
+}
+
 .section-lede {
   margin: 0 0 1.25rem;
   color: var(--slate);
@@ -2043,10 +2059,12 @@ a {
 .gratitude-compose > h4,
 .gratitude-morning > h4 {
   margin: 0;
-  font-family: var(--font-display);
-  font-size: 1.15rem;
-  font-weight: 550;
-  color: #1f5a4c;
+  font-family: var(--font-body);
+  font-size: 0.78rem;
+  font-weight: 750;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--gold);
 }
 
 .start-open-intentions,
@@ -3024,10 +3042,12 @@ p.task-meta {
 
 .guide-block h4 {
   margin: 0 0 0.55rem;
-  font-family: var(--font-display);
-  font-size: 1.15rem;
-  font-weight: 550;
-  color: #1f5a4c;
+  font-family: var(--font-body);
+  font-size: 0.78rem;
+  font-weight: 750;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--gold);
 }
 
 .guide-block ul {
@@ -3355,6 +3375,13 @@ p.task-meta {
     margin-bottom: 0.65rem;
   }
 
+  .section h3.page-title,
+  h3.page-title {
+    font-size: clamp(1.65rem, 7vw, 2rem);
+    margin-bottom: 0.75rem;
+    padding-bottom: 0.45rem;
+  }
+
   .section-lede {
     font-size: 0.92rem;
     margin-bottom: 0.85rem;
@@ -3409,7 +3436,7 @@ p.task-meta {
   .start-check-in > h4,
   .gratitude-compose > h4,
   .gratitude-morning > h4 {
-    font-size: 1.05rem;
+    font-size: 0.74rem;
   }
 
   .rte-toolbar {
