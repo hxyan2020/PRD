@@ -1,7 +1,11 @@
 import {
   filterActiveGratitudes,
+  filterCoolingGratitudes,
+  filterExpiredGratitudes,
   gratitudeExpiresOn,
   isGratitudeActiveOn,
+  isGratitudeExpired,
+  isGratitudeInCoolingWindow,
   morningsRemaining,
 } from "./gratitude";
 import type { JournalEntry } from "./types";
@@ -27,6 +31,14 @@ describe("gratitude morning windows", () => {
     expect(gratitudeExpiresOn("2026-11-30", "P0")).toBe("2026-12-28");
   });
 
+  it("cooling window includes the write day through the last morning", () => {
+    expect(isGratitudeInCoolingWindow("2026-11-30", "P0", "2026-11-30")).toBe(true);
+    expect(isGratitudeInCoolingWindow("2026-11-30", "P0", "2026-12-28")).toBe(true);
+    expect(isGratitudeInCoolingWindow("2026-11-30", "P0", "2026-12-29")).toBe(false);
+    expect(isGratitudeExpired("2026-11-30", "P0", "2026-12-29")).toBe(true);
+    expect(morningsRemaining("2026-11-30", "P0", "2026-11-30")).toBe(28);
+  });
+
   it("scales P1/P2/P3/P4 to 21/14/7/1 mornings", () => {
     expect(isGratitudeActiveOn("2026-11-30", "P1", "2026-12-21")).toBe(true);
     expect(isGratitudeActiveOn("2026-11-30", "P1", "2026-12-22")).toBe(false);
@@ -49,5 +61,16 @@ describe("gratitude morning windows", () => {
     );
     expect(active.map((e) => e.id)).toEqual(["b", "d", "c"]);
     expect(morningsRemaining("2026-12-01", "P0", today)).toBe(25);
+  });
+
+  it("splits cooling vs expired lists for Gratitude / Finished pages", () => {
+    const today = "2026-12-05";
+    const rows = [
+      entry({ id: "tonight", entry_date: "2026-12-05", gratitude_severity: "P3", gratitude_text: "now" }),
+      entry({ id: "warm", entry_date: "2026-12-04", gratitude_severity: "P1", gratitude_text: "warm" }),
+      entry({ id: "gone", entry_date: "2026-11-20", gratitude_severity: "P4", gratitude_text: "old" }),
+    ];
+    expect(filterCoolingGratitudes(rows, today).map((e) => e.id)).toEqual(["tonight", "warm"]);
+    expect(filterExpiredGratitudes(rows, today).map((e) => e.id)).toEqual(["gone"]);
   });
 });

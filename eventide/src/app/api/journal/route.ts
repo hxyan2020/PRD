@@ -10,6 +10,8 @@ import { sql } from "@/lib/db";
 import { asDateString } from "@/lib/format";
 import {
   filterActiveGratitudes,
+  filterCoolingGratitudes,
+  filterExpiredGratitudes,
   gratitudeLookbackStart,
   gratitudeMorningDays,
   type ActiveGratitude,
@@ -119,7 +121,7 @@ export async function GET(request: Request) {
 
   const entries = (
     await sql<JournalEntry>(
-      `select * from journal_entries where owner_key = $1 order by entry_date desc limit 40`,
+      `select * from journal_entries where owner_key = $1 order by entry_date desc limit 120`,
       [auth.owner],
     )
   ).map(normalizeEntry);
@@ -147,12 +149,27 @@ export async function GET(request: Request) {
     today,
     settings.gratitudeMorningDays,
   );
+  const coolingGratitudes = filterCoolingGratitudes(
+    entries,
+    today,
+    settings.gratitudeMorningDays,
+  );
+  const expiredGratitudes = filterExpiredGratitudes(
+    entries,
+    today,
+    settings.gratitudeMorningDays,
+  );
   const backlog = tasks.filter((t) => t.is_backlog && !t.must_do);
   const scored = await recordTodayScore(auth.owner, today);
 
   const journalIds = Array.from(
     new Set(
-      [...entries.map((e) => e.id), ...activeGratitudes.map((e) => e.id)].filter(Boolean),
+      [
+        ...entries.map((e) => e.id),
+        ...activeGratitudes.map((e) => e.id),
+        ...coolingGratitudes.map((e) => e.id),
+        ...expiredGratitudes.map((e) => e.id),
+      ].filter(Boolean),
     ),
   );
   const taskIds = Array.from(
@@ -171,6 +188,8 @@ export async function GET(request: Request) {
     backlog,
     finished,
     activeGratitudes,
+    coolingGratitudes,
+    expiredGratitudes,
     categories,
     settings,
     dailyScore: scored.dailyScore,

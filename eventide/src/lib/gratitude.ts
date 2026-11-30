@@ -40,6 +40,30 @@ export function isGratitudeActiveOn(
   return age >= 1 && age <= window;
 }
 
+/**
+ * Cooling window = write day through the last morning-light day (inclusive).
+ * Example: written 2026-11-30 as P0 → still cooling through 2026-12-28.
+ */
+export function isGratitudeInCoolingWindow(
+  entryDate: string,
+  severity: GratitudeSeverity,
+  today: string,
+  days: GratitudeMorningDays = DEFAULT_GRATITUDE_MORNING_DAYS,
+): boolean {
+  const age = daysBetween(entryDate, today);
+  const window = days[severity];
+  return age >= 0 && age <= window;
+}
+
+export function isGratitudeExpired(
+  entryDate: string,
+  severity: GratitudeSeverity,
+  today: string,
+  days: GratitudeMorningDays = DEFAULT_GRATITUDE_MORNING_DAYS,
+): boolean {
+  return daysBetween(entryDate, today) > days[severity];
+}
+
 export function gratitudeExpiresOn(
   entryDate: string,
   severity: GratitudeSeverity,
@@ -54,9 +78,12 @@ export function morningsRemaining(
   today: string,
   days: GratitudeMorningDays = DEFAULT_GRATITUDE_MORNING_DAYS,
 ): number {
-  if (!isGratitudeActiveOn(entryDate, severity, today, days)) return 0;
+  if (!isGratitudeInCoolingWindow(entryDate, severity, today, days)) return 0;
   const age = daysBetween(entryDate, today);
-  return days[severity] - age + 1;
+  const window = days[severity];
+  // Write day: all configured mornings are still ahead.
+  if (age === 0) return window;
+  return window - age + 1;
 }
 
 export type ActiveGratitude = JournalEntry & {
@@ -65,6 +92,31 @@ export type ActiveGratitude = JournalEntry & {
   morning_days: number;
 };
 
+function annotateGratitude(
+  entry: JournalEntry,
+  today: string,
+  days: GratitudeMorningDays,
+): ActiveGratitude {
+  return {
+    ...entry,
+    morning_days: days[entry.gratitude_severity],
+    mornings_remaining: morningsRemaining(
+      entry.entry_date,
+      entry.gratitude_severity,
+      today,
+      days,
+    ),
+    expires_on: gratitudeExpiresOn(entry.entry_date, entry.gratitude_severity, days),
+  };
+}
+
+function sortBySeverityThenRecent(a: ActiveGratitude, b: ActiveGratitude) {
+  const sev = a.gratitude_severity.localeCompare(b.gratitude_severity);
+  if (sev !== 0) return sev;
+  return b.entry_date.localeCompare(a.entry_date);
+}
+
+/** Morning-light only (excludes the write-day evening). Used on Start. */
 export function filterActiveGratitudes(
   entries: JournalEntry[],
   today: string,
@@ -73,17 +125,38 @@ export function filterActiveGratitudes(
   return entries
     .filter((e) => !isBlankHtml(e.gratitude_text))
     .filter((e) => isGratitudeActiveOn(e.entry_date, e.gratitude_severity, today, days))
-    .map((e) => ({
-      ...e,
-      morning_days: days[e.gratitude_severity],
-      mornings_remaining: morningsRemaining(e.entry_date, e.gratitude_severity, today, days),
-      expires_on: gratitudeExpiresOn(e.entry_date, e.gratitude_severity, days),
-    }))
+    .map((e) => annotateGratitude(e, today, days))
+    .sort(sortBySeverityThenRecent);
+}
+
+/** All saved gratitudes still inside the cooling window (includes tonight). */
+export function filterCoolingGratitudes(
+  entries: JournalEntry[],
+  today: string,
+  days: GratitudeMorningDays = DEFAULT_GRATITUDE_MORNING_DAYS,
+): ActiveGratitude[] {
+  return entries
+    .filter((e) => !isBlankHtml(e.gratitude_text))
+    .filter((e) => isGratitudeInCoolingWindow(e.entry_date, e.gratitude_severity, today, days))
+    .map((e) => annotateGratitude(e, today, days))
     .sort((a, b) => {
-      const sev = a.gratitude_severity.localeCompare(b.gratitude_severity);
-      if (sev !== 0) return sev;
-      return b.entry_date.localeCompare(a.entry_date);
+      const byDate = b.entry_date.localeCompare(a.entry_date);
+      if (byDate !== 0) return byDate;
+      return a.gratitude_severity.localeCompare(b.gratitude_severity);
     });
+}
+
+/** Gratitudes whose cooling window has ended. */
+export function filterExpiredGratitudes(
+  entries: JournalEntry[],
+  today: string,
+  days: GratitudeMorningDays = DEFAULT_GRATITUDE_MORNING_DAYS,
+): ActiveGratitude[] {
+  return entries
+    .filter((e) => !isBlankHtml(e.gratitude_text))
+    .filter((e) => isGratitudeExpired(e.entry_date, e.gratitude_severity, today, days))
+    .map((e) => annotateGratitude(e, today, days))
+    .sort((a, b) => b.entry_date.localeCompare(a.entry_date));
 }
 
 /** Look back far enough to cover the longest configured window. */

@@ -37,6 +37,8 @@ export type Dashboard = {
   backlog: Task[];
   finished: Task[];
   activeGratitudes: ActiveGratitude[];
+  coolingGratitudes?: ActiveGratitude[];
+  expiredGratitudes?: ActiveGratitude[];
   categories: CategoryRow[];
   settings?: OwnerSettings;
   dailyScore?: DailyScore;
@@ -146,6 +148,8 @@ type EventideContextValue = {
   backlog: Task[];
   finished: Task[];
   activeGratitudes: ActiveGratitude[];
+  coolingGratitudes: ActiveGratitude[];
+  expiredGratitudes: ActiveGratitude[];
   categories: CategoryRow[];
   categoryLabels: Record<string, string>;
   categoryIcons: Record<string, string>;
@@ -420,6 +424,8 @@ export function EventideProvider({ children }: { children: ReactNode }) {
   const backlog = data?.backlog ?? [];
   const finished = data?.finished ?? [];
   const activeGratitudes = data?.activeGratitudes ?? [];
+  const coolingGratitudes = data?.coolingGratitudes ?? [];
+  const expiredGratitudes = data?.expiredGratitudes ?? [];
   const categories = data?.categories ?? [];
   const categoryLabels = Object.fromEntries(categories.map((c) => [c.slug, c.label]));
   const categoryIcons = Object.fromEntries(categories.map((c) => [c.slug, c.icon]));
@@ -461,6 +467,8 @@ export function EventideProvider({ children }: { children: ReactNode }) {
     backlog,
     finished,
     activeGratitudes,
+    coolingGratitudes,
+    expiredGratitudes,
     categories,
     categoryLabels,
     categoryIcons,

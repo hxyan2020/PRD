@@ -213,10 +213,11 @@ export function GratitudeSection() {
     setToast,
     refresh,
     saveGratitudeItem,
-    activeGratitudes,
+    coolingGratitudes,
     settings,
   } = useEventide();
   if (signedOut) return <NeedSignIn area="Gratitude" />;
+  const today = data?.today ?? "";
   return (
     <section className="section gratitude-page">
       <h3>Gratitude</h3>
@@ -279,46 +280,14 @@ export function GratitudeSection() {
       </div>
 
       <div className="notes-box gratitude-morning">
-        {data?.todayEntry && !isBlankHtml(data.todayEntry.gratitude_text) ? (
-          <>
-            <h4>Tonight</h4>
-            <ul className="gratitude-list">
-              <li>
-                <div className="gratitude-meta">
-                  <span className={severityClass(data.todayEntry.gratitude_severity)}>
-                    {data.todayEntry.gratitude_severity}
-                  </span>
-                  <time dateTime={String(data.todayEntry.entry_date).slice(0, 10)}>
-                    {dateLabel(data.todayEntry.entry_date)}
-                  </time>
-                  <span className="gratitude-window">
-                    Starts tomorrow ·{" "}
-                    {settings.gratitudeMorningDays[data.todayEntry.gratitude_severity]} morning
-                    {settings.gratitudeMorningDays[data.todayEntry.gratitude_severity] === 1
-                      ? ""
-                      : "s"}
-                  </span>
-                </div>
-                <RichText html={data.todayEntry.gratitude_text} />
-                <AttachmentThumbnails
-                  items={data.attachmentsByJournalId?.[data.todayEntry.id] ?? []}
-                />
-              </li>
-            </ul>
-          </>
-        ) : null}
-
-        <h4>Morning light · active</h4>
-        {activeGratitudes.length === 0 ? (
-          <p className="empty">
-            {data?.todayEntry && !isBlankHtml(data.todayEntry.gratitude_text)
-              ? "Tonight’s note will join morning light tomorrow."
-              : "No gratitudes in an active morning window yet."}
-          </p>
+        <h4>Cooling window</h4>
+        {coolingGratitudes.length === 0 ? (
+          <p className="empty">No saved gratitudes in the cooling window yet.</p>
         ) : (
           <ActiveGratitudeItems
-            entries={sortActiveByRecent(activeGratitudes)}
+            entries={sortActiveByRecent(coolingGratitudes)}
             attachmentsByJournalId={data?.attachmentsByJournalId}
+            today={today}
           />
         )}
       </div>
@@ -356,41 +325,85 @@ export function ScoresSection() {
 }
 
 export function FinishedSection() {
-  const { signedOut, busy, finished, taskAction, categoryLabels, categoryIcons } = useEventide();
+  const {
+    signedOut,
+    busy,
+    finished,
+    expiredGratitudes,
+    taskAction,
+    categoryLabels,
+    categoryIcons,
+    data,
+  } = useEventide();
   if (signedOut) return <NeedSignIn area="Finished" />;
+  const emptyTasks = finished.length === 0;
+  const emptyGratitudes = expiredGratitudes.length === 0;
   return (
     <section className="section">
       <h3>Finished</h3>
-      {finished.length === 0 ? (
-        <p className="empty">Nothing finished yet — check a task to stamp the finish time.</p>
-      ) : (
-        <ul className="task-list">
-          {finished.map((task) => (
-            <li key={task.id} className="task finished-task">
-              <div className="task-main">
-                <TaskCompleteToggle
-                  checked
-                  disabled={busy}
-                  label={`Reopen ${plainTextFromHtml(task.title)}`}
-                  onToggle={() => void taskAction(task.id, "reopen")}
-                />
-                <span className={severityClass(task.severity)}>DONE</span>
-                <div>
-                  <RichText html={task.title} className="task-title" as="div" />
-                  <p className="task-meta">
-                    <span className="category-inline">
-                      <CategoryIcon icon={categoryIcons[task.kind]} slug={task.kind} />
-                      {categoryLabels[task.kind] ?? task.kind}
-                    </span>{" "}
-                    · created {formatSgtTimestamp(task.created_at)} SGT · finished{" "}
-                    {formatSgtTimestamp(task.finished_at)} SGT
-                  </p>
+
+      <div className="notes-box">
+        <h4>Finished tasks</h4>
+        {emptyTasks ? (
+          <p className="empty">Nothing finished yet — check a task to stamp the finish time.</p>
+        ) : (
+          <ul className="task-list">
+            {finished.map((task) => (
+              <li key={task.id} className="task finished-task">
+                <div className="task-main">
+                  <TaskCompleteToggle
+                    checked
+                    disabled={busy}
+                    label={`Reopen ${plainTextFromHtml(task.title)}`}
+                    onToggle={() => void taskAction(task.id, "reopen")}
+                  />
+                  <span className={severityClass(task.severity)}>DONE</span>
+                  <div>
+                    <RichText html={task.title} className="task-title" as="div" />
+                    <p className="task-meta">
+                      <span className="category-inline">
+                        <CategoryIcon icon={categoryIcons[task.kind]} slug={task.kind} />
+                        {categoryLabels[task.kind] ?? task.kind}
+                      </span>{" "}
+                      · created {formatSgtTimestamp(task.created_at)} SGT · finished{" "}
+                      {formatSgtTimestamp(task.finished_at)} SGT
+                    </p>
+                  </div>
                 </div>
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
+      <div className="notes-box">
+        <h4>Past cooling window</h4>
+        {emptyGratitudes ? (
+          <p className="empty">No gratitudes have left the cooling window yet.</p>
+        ) : (
+          <ul className="gratitude-list">
+            {expiredGratitudes.map((entry) => (
+              <li key={entry.id}>
+                <div className="gratitude-meta">
+                  <span className={severityClass(entry.gratitude_severity)}>
+                    {entry.gratitude_severity}
+                  </span>
+                  <time dateTime={String(entry.entry_date).slice(0, 10)}>
+                    {dateLabel(entry.entry_date)}
+                  </time>
+                  <span className="gratitude-window">
+                    Cooled through {dateLabel(entry.expires_on)}
+                  </span>
+                </div>
+                <RichText html={entry.gratitude_text} />
+                <AttachmentThumbnails
+                  items={data?.attachmentsByJournalId?.[entry.id] ?? []}
+                />
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
     </section>
   );
 }
@@ -406,29 +419,37 @@ function sortActiveByRecent(entries: ActiveGratitude[]): ActiveGratitude[] {
 function ActiveGratitudeItems({
   entries,
   attachmentsByJournalId,
+  today = "",
 }: {
   entries: ActiveGratitude[];
   attachmentsByJournalId?: Record<string, AttachmentMeta[]>;
+  today?: string;
 }) {
   return (
     <ul className="gratitude-list">
-      {entries.map((entry) => (
-        <li key={entry.id}>
-          <div className="gratitude-meta">
-            <span className={severityClass(entry.gratitude_severity)}>{entry.gratitude_severity}</span>
-            <time dateTime={String(entry.entry_date).slice(0, 10)}>
-              {dateLabel(entry.entry_date)}
-            </time>
-            <span className="gratitude-window">
-              {entry.mornings_remaining} morning
-              {entry.mornings_remaining === 1 ? "" : "s"} left · through{" "}
-              {dateLabel(entry.expires_on)}
-            </span>
-          </div>
-          <RichText html={entry.gratitude_text} />
-          <AttachmentThumbnails items={attachmentsByJournalId?.[entry.id] ?? []} />
-        </li>
-      ))}
+      {entries.map((entry) => {
+        const isTonight = today && String(entry.entry_date).slice(0, 10) === today;
+        return (
+          <li key={entry.id}>
+            <div className="gratitude-meta">
+              <span className={severityClass(entry.gratitude_severity)}>
+                {entry.gratitude_severity}
+              </span>
+              <time dateTime={String(entry.entry_date).slice(0, 10)}>
+                {dateLabel(entry.entry_date)}
+                {isTonight ? " · tonight" : ""}
+              </time>
+              <span className="gratitude-window">
+                {isTonight
+                  ? `Starts tomorrow · ${entry.mornings_remaining} morning${entry.mornings_remaining === 1 ? "" : "s"}`
+                  : `${entry.mornings_remaining} morning${entry.mornings_remaining === 1 ? "" : "s"} left · through ${dateLabel(entry.expires_on)}`}
+              </span>
+            </div>
+            <RichText html={entry.gratitude_text} />
+            <AttachmentThumbnails items={attachmentsByJournalId?.[entry.id] ?? []} />
+          </li>
+        );
+      })}
     </ul>
   );
 }
@@ -705,8 +726,8 @@ export function SettingsSection() {
               <strong>P4 = {g.P4}</strong>. Edit them under Score &amp; gratitude weights.
             </li>
             <li>
-              Tonight’s save appears under <strong>Tonight</strong> on the same page; it joins{" "}
-              <strong>Morning light</strong> from tomorrow until the window ends.
+              All saved gratitudes still in the <strong>cooling window</strong> appear on this page
+              (including tonight). After the window ends they move to <strong>Finished</strong>.
             </li>
           </ul>
         </article>
@@ -757,10 +778,12 @@ export function SettingsSection() {
           <h4>Finished</h4>
           <ul>
             <li>
-              <strong>Finished</strong> lists completed journals with created and finished SGT
-              timestamps.
+              <strong>Finished tasks</strong> lists completed journals with created and finished SGT
+              timestamps. Uncheck a row to reopen it.
             </li>
-            <li>Uncheck a finished row to reopen it.</li>
+            <li>
+              <strong>Past cooling window</strong> lists gratitudes whose morning window has ended.
+            </li>
           </ul>
         </article>
 
