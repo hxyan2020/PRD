@@ -391,6 +391,12 @@ export function EventideApp() {
               Manage
             </a>
           </div>
+          <nav className="mobile-jump" aria-label="Jump to section">
+            <a href="#tasks">Intentions</a>
+            <a href="#score-journal">Scores</a>
+            <a href="#morning-gratitude">Gratitude</a>
+            <a href="#finished">Finished</a>
+          </nav>
         </section>
 
         <section id="morning-gratitude" className="section">

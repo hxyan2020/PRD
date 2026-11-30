@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Fraunces, Outfit } from "next/font/google";
 import "./globals.css";
 
@@ -17,6 +17,24 @@ export const metadata: Metadata = {
   description:
     "Evening check-in for tomorrow's work, financial freedom, and gratitude — with morning week-of-thanks reminders in Singapore time.",
   manifest: "/manifest.webmanifest",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "black-translucent",
+    title: "Eventide",
+  },
+  formatDetection: {
+    telephone: false,
+  },
+};
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  themeColor: [
+    { media: "(prefers-color-scheme: dark)", color: "#0c1a1f" },
+    { media: "(prefers-color-scheme: light)", color: "#0c1a1f" },
+  ],
 };
 
 export default function RootLayout({
