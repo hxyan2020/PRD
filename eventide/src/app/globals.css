@@ -1519,6 +1519,9 @@ a {
   align-items: center;
   font-size: 0.75rem;
   color: var(--mist);
+  padding: 0.15rem 0.2rem 0.05rem;
+  background: rgba(255, 255, 255, 0.92);
+  border-radius: 8px;
 }
 
 .attachment-thumbs {
