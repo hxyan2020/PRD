@@ -214,35 +214,53 @@ export function EventideProvider({ children }: { children: ReactNode }) {
     void refresh();
   }, [refresh]);
 
-  // Daily score is per SGT calendar day — refresh at 00:00 SGT (end of prior day 23:59).
+  // Client SGT calendar day — flips at 00:00 SGT (end of prior day 23:59) so the
+  // score chip can zero immediately without waiting on the journal fetch.
+  const [clockToday, setClockToday] = useState(() => sgtDateString());
+
   useEffect(() => {
     if (signedOut) return;
     let cancelled = false;
     let timeoutId = 0;
     let intervalId = 0;
 
+    const syncSgtDay = (opts?: { forceRefresh?: boolean }) => {
+      const liveToday = sgtDateString();
+      setClockToday((prev) => (prev === liveToday ? prev : liveToday));
+      const known = data?.today ?? me?.todaySgt ?? "";
+      if (opts?.forceRefresh || (known && known !== liveToday)) {
+        void refresh();
+      }
+    };
+
     const armMidnight = () => {
       window.clearTimeout(timeoutId);
+      // Fire just after 00:00 SGT (= the instant 23:59:59.xxx rolls over).
       const wait = msUntilNextSgtMidnight() + 250;
       timeoutId = window.setTimeout(() => {
         if (cancelled) return;
-        void refresh();
+        syncSgtDay({ forceRefresh: true });
         armMidnight();
       }, wait);
     };
 
     armMidnight();
     // Catch a tab that slept through the midnight timeout.
-    intervalId = window.setInterval(() => {
-      const liveToday = sgtDateString();
-      const known = data?.today ?? me?.todaySgt ?? "";
-      if (known && known !== liveToday) void refresh();
-    }, 60_000);
+    intervalId = window.setInterval(() => syncSgtDay(), 30_000);
+
+    const onVisible = () => {
+      if (document.visibilityState === "visible") syncSgtDay();
+    };
+    const onFocus = () => syncSgtDay();
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("focus", onFocus);
 
     return () => {
       cancelled = true;
       window.clearTimeout(timeoutId);
       window.clearInterval(intervalId);
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("focus", onFocus);
     };
   }, [signedOut, refresh, data?.today, me?.todaySgt]);
 
@@ -253,7 +271,8 @@ export function EventideProvider({ children }: { children: ReactNode }) {
   }, [toast]);
 
   const settings = data?.settings ?? DEFAULT_OWNER_SETTINGS;
-  const todayForScore = data?.today ?? me?.todaySgt ?? sgtDateString();
+  // Prefer the live SGT clock so score resets at 23:59→00:00 even before /api/journal returns.
+  const todayForScore = clockToday || data?.today || me?.todaySgt || sgtDateString();
   const liveScore = computeDailyScore(
     [...(data?.tasks ?? []), ...(data?.finished ?? [])],
     todayForScore,

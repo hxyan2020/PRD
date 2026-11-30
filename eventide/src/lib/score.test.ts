@@ -126,6 +126,27 @@ describe("computeDailyScore", () => {
     expect(result.band).toBe("green");
   });
 
+  it("resets to 0 on the next SGT day after 23:59 (yesterday finishes no longer count)", () => {
+    const yesterdayDone = task({
+      id: "y",
+      title: "done before midnight",
+      severity: "P0",
+      status: "done",
+      // 23:30 SGT on 30 Nov = 15:30 UTC
+      finished_at: "2026-11-30T15:30:00.000Z",
+      due_date: "2026-11-30",
+    });
+    const onNov30 = computeDailyScore([yesterdayDone], "2026-11-30", toSgt);
+    expect(onNov30.earned).toBe(8);
+    expect(onNov30.score).toBe(8);
+
+    // After 23:59 → 00:00 SGT on 1 Dec, same task must not count.
+    const onDec1 = computeDailyScore([yesterdayDone], "2026-12-01", toSgt);
+    expect(onDec1.earned).toBe(0);
+    expect(onDec1.score).toBe(0);
+    expect(onDec1.band).toBe("red");
+  });
+
   it("reaches yellow when earned points cross 61", () => {
     // must(10) + 7×P0(8) done = 10+56 = 66
     const result = computeDailyScore(
