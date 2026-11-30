@@ -22,6 +22,8 @@ type Props = {
   onChanged: () => Promise<void>;
   /** Cooling / expired / all (per-note cooling status). */
   mode?: "cooling" | "expired" | "all";
+  /** Hide edit/delete — used when the note is a navigation preview. */
+  hideActions?: boolean;
 };
 
 export function GratitudeNoteList({
@@ -34,6 +36,7 @@ export function GratitudeNoteList({
   onToast,
   onChanged,
   mode = "cooling",
+  hideActions = false,
 }: Props) {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editText, setEditText] = useState("");
@@ -177,13 +180,15 @@ export function GratitudeNoteList({
                     ) : null}
                     <AttachmentThumbnails items={attachmentsByJournalId?.[entry.id] ?? []} />
                   </div>
-                  <NoteActions
-                    busy={busy}
-                    editLabel="Edit gratitude"
-                    removeLabel="Delete gratitude"
-                    onEdit={() => beginEdit(entry)}
-                    onRemove={() => void remove(entry.id)}
-                  />
+                  {hideActions ? null : (
+                    <NoteActions
+                      busy={busy}
+                      editLabel="Edit gratitude"
+                      removeLabel="Delete gratitude"
+                      onEdit={() => beginEdit(entry)}
+                      onRemove={() => void remove(entry.id)}
+                    />
+                  )}
                 </div>
               </>
             )}

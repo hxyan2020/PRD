@@ -79,6 +79,8 @@ export function HomeSection() {
         title="Gratitude · cooling"
         today={today}
         attachmentsByJournalId={data?.attachmentsByJournalId}
+        limit={1}
+        href="/gratitude"
       />
 
       <DayJournal
@@ -402,36 +404,61 @@ function GratitudeNotesPreview({
   today = "",
   attachmentsByJournalId,
   className = "",
+  limit,
+  href,
 }: {
   entries: ActiveGratitude[];
   title: string;
   today?: string;
   attachmentsByJournalId?: Record<string, import("@/lib/attachments").AttachmentMeta[]>;
   className?: string;
+  /** When set, only the N most recent notes are shown. */
+  limit?: number;
+  /** When set, the preview navigates here on tap (actions hidden). */
+  href?: string;
 }) {
   const { busy, setBusy, setError, setToast, refresh } = useEventide();
-  const recentFirst = useMemo(() => sortActiveByRecent(entries), [entries]);
+  const recentFirst = useMemo(() => {
+    const sorted = sortActiveByRecent(entries);
+    return typeof limit === "number" ? sorted.slice(0, Math.max(0, limit)) : sorted;
+  }, [entries, limit]);
   if (recentFirst.length === 0) return null;
 
-  return (
-    <div className={`start-morning-gratitude expanded ${className}`.trim()}>
-      <div className="start-morning-panel notes-box">
-        <div className="start-morning-panel-head">
-          <h4>{title}</h4>
-        </div>
-        <GratitudeNoteList
-          entries={recentFirst}
-          attachmentsByJournalId={attachmentsByJournalId}
-          today={today}
-          busy={busy}
-          onBusy={setBusy}
-          onError={setError}
-          onToast={setToast}
-          onChanged={refresh}
-          mode="cooling"
-        />
+  const panel = (
+    <div className="start-morning-panel notes-box">
+      <div className="start-morning-panel-head">
+        <h4>{title}</h4>
+        {href ? <span className="home-gratitude-open-hint">Open</span> : null}
       </div>
+      <GratitudeNoteList
+        entries={recentFirst}
+        attachmentsByJournalId={attachmentsByJournalId}
+        today={today}
+        busy={busy}
+        onBusy={setBusy}
+        onError={setError}
+        onToast={setToast}
+        onChanged={refresh}
+        mode="cooling"
+        hideActions={Boolean(href)}
+      />
     </div>
+  );
+
+  if (href) {
+    return (
+      <Link
+        href={href}
+        className={`start-morning-gratitude expanded home-gratitude-link ${className}`.trim()}
+        aria-label="Open Gratitude"
+      >
+        {panel}
+      </Link>
+    );
+  }
+
+  return (
+    <div className={`start-morning-gratitude expanded ${className}`.trim()}>{panel}</div>
   );
 }
 
@@ -700,8 +727,10 @@ export function SettingsSection() {
           <ul>
             <li>
               <strong>Start</strong> holds open journals, backlog, and the full task composer (title,
-              category, P level, due date, repeats, backlog / before work, attachments). Old Evening /
-              Intentions / Backlog links redirect here.
+              category, P level, due date, repeats, backlog / before work, attachments). Completing a
+              recurring task parks the next occurrence in <strong>Backlog</strong> with its next due
+              date (when that due is still ahead). Old Evening / Intentions / Backlog links redirect
+              here.
             </li>
             <li>
               Open journals group as <strong>Must do</strong>, <strong>Before work</strong>,{" "}
@@ -775,7 +804,7 @@ export function SettingsSection() {
               you complete or reopen tasks.
             </li>
             <li>
-              Home opens with the most recent gratitude still cooling, then the day journal calendar
+              Home shows only the most recent cooling gratitude (tap opens Gratitude), then the day journal calendar
               with shortened task lists for the selected day, then live <strong>Day / Week</strong>{" "}
               finished progress at the bottom (with <strong>View all history</strong>).
             </li>
