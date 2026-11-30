@@ -8,6 +8,7 @@ import { GRATITUDE_MORNING_DAYS, GRATITUDE_SEVERITIES } from "@/lib/gratitude";
 import type { ActiveGratitude } from "@/lib/gratitude";
 import type { ScoreJournalEntry } from "@/lib/score-history";
 import { computeDailyScore, type DailyScore } from "@/lib/score";
+import { recurrenceLabel } from "@/lib/recurrence";
 import { dayMarkForDate } from "@/lib/sg-calendar";
 import { sgtDateString } from "@/lib/time";
 import type {
@@ -848,6 +849,10 @@ export function EventideApp() {
               Weekends and Singapore public holidays: no evening or morning prompts — write only if
               you want to.
             </li>
+            <li>
+              Recurring tasks can repeat daily, weekly, or monthly from a date you pick. Completing
+              one schedules the next occurrence.
+            </li>
           </ol>
         </section>
       </main>
@@ -965,8 +970,11 @@ function TaskList({
             <div>
               <p className="task-title">{task.title}</p>
               <p className="task-meta">
-                {labels[task.kind] ?? task.kind} · due {dateLabel(task.due_date)} · slips{" "}
-                {task.postpone_count}/3 · created {formatSgtTimestamp(task.created_at)} SGT
+                {labels[task.kind] ?? task.kind} · due {dateLabel(task.due_date)}
+                {task.recurrence && task.recurrence !== "none"
+                  ? ` · ${recurrenceLabel(task.recurrence, task.repeat_date)}`
+                  : ""}{" "}
+                · slips {task.postpone_count}/3 · created {formatSgtTimestamp(task.created_at)} SGT
               </p>
             </div>
           </div>

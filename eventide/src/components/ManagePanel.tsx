@@ -3,9 +3,16 @@
 import { useState } from "react";
 import { formatSgtTimestamp } from "@/lib/format";
 import { GRATITUDE_MORNING_DAYS, GRATITUDE_SEVERITIES } from "@/lib/gratitude";
+import { recurrenceLabel, type Recurrence } from "@/lib/recurrence";
 import type { CategoryRow, GratitudeSeverity, JournalEntry, Severity, Task } from "@/lib/types";
 
 const TASK_SEVERITIES: Severity[] = ["P0", "P1", "P2", "P3"];
+const RECURRENCE_OPTIONS: { value: Recurrence; label: string }[] = [
+  { value: "none", label: "Does not repeat" },
+  { value: "daily", label: "Daily" },
+  { value: "weekly", label: "Weekly" },
+  { value: "monthly", label: "Monthly" },
+];
 
 type Props = {
   categories: CategoryRow[];
@@ -44,6 +51,8 @@ export function ManagePanel({
     severity: "P1" as Severity,
     dueDate: today,
     isBacklog: false,
+    recurrence: "none" as Recurrence,
+    repeatDate: today,
   });
   const [editingTask, setEditingTask] = useState<Task | null>(null);
 
@@ -121,6 +130,11 @@ export function ManagePanel({
             isBacklog: editingTask.is_backlog,
             mustDo: editingTask.must_do,
             status: editingTask.status,
+            recurrence: editingTask.recurrence ?? "none",
+            repeatDate:
+              (editingTask.recurrence ?? "none") === "none"
+                ? null
+                : editingTask.repeat_date || today,
           }),
         });
         const json = await res.json();
@@ -128,7 +142,7 @@ export function ManagePanel({
           onError(json.error || "Task update failed.");
           return;
         }
-        onToast("Task updated.");
+        onToast(json.message || "Task updated.");
         setEditingTask(null);
       } else {
         const res = await fetch("/api/tasks", {
@@ -141,6 +155,8 @@ export function ManagePanel({
             severity: taskDraft.severity,
             dueDate: taskDraft.dueDate,
             isBacklog: taskDraft.isBacklog,
+            recurrence: taskDraft.recurrence,
+            repeatDate: taskDraft.recurrence === "none" ? undefined : taskDraft.repeatDate,
           }),
         });
         const json = await res.json();
@@ -155,6 +171,8 @@ export function ManagePanel({
           severity: "P1",
           dueDate: today,
           isBacklog: false,
+          recurrence: "none",
+          repeatDate: today,
         });
       }
       await onRefresh();
@@ -259,7 +277,8 @@ export function ManagePanel({
     <section className="section manage" id="manage">
       <h3>Manage</h3>
       <p className="section-lede">
-        Add, edit, or delete categories, tasks, and gratitude items anytime.
+        Add, edit, or delete categories, tasks, and gratitude items anytime. Tasks can repeat daily,
+        weekly, or monthly from a date you choose.
       </p>
 
       <div className="manage-grid">
@@ -368,11 +387,54 @@ export function ManagePanel({
                         </option>
                       ))}
                     </select>
-                    <input
-                      type="date"
-                      value={editingTask.due_date}
-                      onChange={(e) => setEditingTask({ ...editingTask, due_date: e.target.value })}
-                    />
+                    <label className="field">
+                      <span>Due date</span>
+                      <input
+                        type="date"
+                        value={editingTask.due_date}
+                        onChange={(e) => setEditingTask({ ...editingTask, due_date: e.target.value })}
+                      />
+                    </label>
+                    <label className="field">
+                      <span>Repeats</span>
+                      <select
+                        value={editingTask.recurrence ?? "none"}
+                        onChange={(e) =>
+                          setEditingTask({
+                            ...editingTask,
+                            recurrence: e.target.value as Recurrence,
+                            repeat_date:
+                              e.target.value === "none"
+                                ? null
+                                : editingTask.repeat_date || editingTask.due_date || today,
+                          })
+                        }
+                      >
+                        {RECURRENCE_OPTIONS.map((o) => (
+                          <option key={o.value} value={o.value}>
+                            {o.label}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    {(editingTask.recurrence ?? "none") !== "none" && (
+                      <label className="field">
+                        <span>
+                          {editingTask.recurrence === "daily"
+                            ? "Start / repeating date"
+                            : editingTask.recurrence === "weekly"
+                              ? "Repeating date (weekday)"
+                              : "Repeating date (day of month)"}
+                        </span>
+                        <input
+                          type="date"
+                          value={editingTask.repeat_date || today}
+                          onChange={(e) =>
+                            setEditingTask({ ...editingTask, repeat_date: e.target.value })
+                          }
+                        />
+                      </label>
+                    )}
                     <div className="sev-picker" role="group">
                       {TASK_SEVERITIES.map((s) => (
                         <button
@@ -437,7 +499,11 @@ export function ManagePanel({
                       <p className="task-meta">
                         {labels[t.kind] ?? t.kind} · {t.status}
                         {t.is_backlog ? " · backlog" : ""}
-                        {t.must_do ? " · must" : ""} · created {formatSgtTimestamp(t.created_at)}
+                        {t.must_do ? " · must" : ""}
+                        {t.recurrence && t.recurrence !== "none"
+                          ? ` · ${recurrenceLabel(t.recurrence, t.repeat_date)}`
+                          : ""}{" "}
+                        · due {t.due_date} · created {formatSgtTimestamp(t.created_at)}
                         {t.finished_at ? ` · finished ${formatSgtTimestamp(t.finished_at)}` : ""}
                       </p>
                     </div>
@@ -471,11 +537,50 @@ export function ManagePanel({
                 </option>
               ))}
             </select>
-            <input
-              type="date"
-              value={taskDraft.dueDate}
-              onChange={(e) => setTaskDraft({ ...taskDraft, dueDate: e.target.value })}
-            />
+            <label className="field">
+              <span>Due date</span>
+              <input
+                type="date"
+                value={taskDraft.dueDate}
+                onChange={(e) => setTaskDraft({ ...taskDraft, dueDate: e.target.value })}
+              />
+            </label>
+            <label className="field">
+              <span>Repeats</span>
+              <select
+                value={taskDraft.recurrence}
+                onChange={(e) =>
+                  setTaskDraft({
+                    ...taskDraft,
+                    recurrence: e.target.value as Recurrence,
+                    repeatDate:
+                      e.target.value === "none" ? taskDraft.repeatDate : taskDraft.repeatDate || today,
+                  })
+                }
+              >
+                {RECURRENCE_OPTIONS.map((o) => (
+                  <option key={o.value} value={o.value}>
+                    {o.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {taskDraft.recurrence !== "none" && (
+              <label className="field">
+                <span>
+                  {taskDraft.recurrence === "daily"
+                    ? "Start / repeating date"
+                    : taskDraft.recurrence === "weekly"
+                      ? "Repeating date (weekday)"
+                      : "Repeating date (day of month)"}
+                </span>
+                <input
+                  type="date"
+                  value={taskDraft.repeatDate}
+                  onChange={(e) => setTaskDraft({ ...taskDraft, repeatDate: e.target.value })}
+                />
+              </label>
+            )}
             <label className="check-row">
               <input
                 type="checkbox"
@@ -503,6 +608,9 @@ export function ManagePanel({
                         severity: taskDraft.severity,
                         dueDate: taskDraft.dueDate,
                         isBacklog: taskDraft.isBacklog,
+                        recurrence: taskDraft.recurrence,
+                        repeatDate:
+                          taskDraft.recurrence === "none" ? undefined : taskDraft.repeatDate,
                       }),
                     });
                     const json = await res.json();
@@ -517,6 +625,8 @@ export function ManagePanel({
                       severity: "P1",
                       dueDate: today,
                       isBacklog: false,
+                      recurrence: "none",
+                      repeatDate: today,
                     });
                     await onRefresh();
                   } finally {

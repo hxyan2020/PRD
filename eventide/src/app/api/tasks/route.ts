@@ -5,28 +5,47 @@ import {
   labelMap,
   ownerHasCategory,
   recommendBacklogMustDos,
-  migrateLegacyKind,
 } from "@/lib/categories";
 import { sql } from "@/lib/db";
 import { applyPostpone } from "@/lib/escalation";
-import { asDateString, asTimestamp } from "@/lib/format";
+import {
+  firstDueOnOrAfter,
+  nextDueDate,
+  parseRecurrence,
+  type Recurrence,
+} from "@/lib/recurrence";
 import { recordTodayScore } from "@/lib/score-history";
+import { normalizeTask } from "@/lib/task-normalize";
 import { addDays, sgtDateString } from "@/lib/time";
 import type { Severity, Task } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
-function normalizeTask(row: Task): Task {
-  return {
-    ...row,
-    kind: migrateLegacyKind(String(row.kind)),
-    due_date: asDateString(row.due_date),
-    is_backlog: Boolean(row.is_backlog),
-    must_do: Boolean(row.must_do),
-    created_at: asTimestamp(row.created_at) ?? String(row.created_at),
-    finished_at: asTimestamp(row.finished_at),
-    updated_at: asTimestamp(row.updated_at) ?? String(row.updated_at),
-  };
+async function spawnNextOccurrence(task: Task): Promise<Task | null> {
+  const recurrence = parseRecurrence(task.recurrence);
+  if (recurrence === "none" || !task.repeat_date) return null;
+  const nextDue = nextDueDate(task.due_date, recurrence, task.repeat_date);
+  const id = crypto.randomUUID();
+  const seriesId = task.series_id || task.id;
+  await sql(
+    `insert into tasks (
+       id, owner_key, kind, title, severity, due_date, is_backlog, must_do,
+       recurrence, repeat_date, series_id, postpone_count, status
+     ) values ($1, $2, $3, $4, $5, $6, false, false, $7, $8, $9, 0, 'open')`,
+    [
+      id,
+      task.owner_key,
+      task.kind,
+      task.title,
+      task.severity,
+      nextDue,
+      recurrence,
+      task.repeat_date,
+      seriesId,
+    ],
+  );
+  const rows = await sql<Task>(`select * from tasks where id = $1`, [id]);
+  return rows[0] ? normalizeTask(rows[0]) : null;
 }
 
 async function loadOpenTasks(owner: string): Promise<Task[]> {
@@ -49,6 +68,8 @@ export async function POST(request: Request) {
     dueDate?: string;
     isBacklog?: boolean;
     mustDo?: boolean;
+    recurrence?: Recurrence | string;
+    repeatDate?: string;
   };
   try {
     body = await request.json();
@@ -68,20 +89,48 @@ export async function POST(request: Request) {
 
   const today = sgtDateString();
   const isBacklog = action === "create_backlog" || Boolean(body.isBacklog);
-  const dueDate =
-    body.dueDate && /^\d{4}-\d{2}-\d{2}$/.test(body.dueDate)
-      ? body.dueDate
-      : isBacklog
-        ? today
-        : addDays(today, 1);
+  const recurrence = parseRecurrence(body.recurrence);
+  const repeatDate =
+    body.repeatDate && /^\d{4}-\d{2}-\d{2}$/.test(body.repeatDate) ? body.repeatDate : null;
+  if (recurrence !== "none" && !repeatDate) {
+    return privateJson({ error: "Select a repeating date for recurring tasks." }, 400);
+  }
+
+  let dueDate: string;
+  if (recurrence !== "none" && repeatDate) {
+    dueDate =
+      body.dueDate && /^\d{4}-\d{2}-\d{2}$/.test(body.dueDate)
+        ? body.dueDate
+        : firstDueOnOrAfter(today, recurrence, repeatDate);
+  } else if (body.dueDate && /^\d{4}-\d{2}-\d{2}$/.test(body.dueDate)) {
+    dueDate = body.dueDate;
+  } else {
+    dueDate = isBacklog ? today : addDays(today, 1);
+  }
+
   const severity: Severity = body.severity ?? (isBacklog ? "P2" : "P1");
   const mustDo = !isBacklog && Boolean(body.mustDo);
   const id = crypto.randomUUID();
+  const seriesId = recurrence !== "none" ? id : null;
 
   await sql(
-    `insert into tasks (id, owner_key, kind, title, severity, due_date, is_backlog, must_do)
-     values ($1, $2, $3, $4, $5, $6, $7, $8)`,
-    [id, owner, body.category, title, severity, dueDate, isBacklog, mustDo],
+    `insert into tasks (
+       id, owner_key, kind, title, severity, due_date, is_backlog, must_do,
+       recurrence, repeat_date, series_id
+     ) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+    [
+      id,
+      owner,
+      body.category,
+      title,
+      severity,
+      dueDate,
+      isBacklog,
+      mustDo,
+      recurrence,
+      repeatDate,
+      seriesId,
+    ],
   );
   const rows = await sql<Task>(`select * from tasks where id = $1`, [id]);
   const task = normalizeTask(rows[0]);
@@ -89,7 +138,7 @@ export async function POST(request: Request) {
     owner,
     isBacklog ? "task.backlog_create" : "task.create",
     isBacklog ? `Backlog saved: ${title}` : `Task created: ${title}`,
-    { id, category: body.category, severity, dueDate, mustDo },
+    { id, category: body.category, severity, dueDate, mustDo, recurrence, repeatDate },
   );
   return privateJson(
     {
@@ -120,6 +169,8 @@ export async function PATCH(request: Request) {
     isBacklog?: boolean;
     mustDo?: boolean;
     status?: "open" | "done";
+    recurrence?: Recurrence | string;
+    repeatDate?: string | null;
   };
   try {
     body = await request.json();
@@ -194,8 +245,21 @@ export async function PATCH(request: Request) {
       body.dueDate && /^\d{4}-\d{2}-\d{2}$/.test(body.dueDate) ? body.dueDate : task.due_date;
     const isBacklog = body.isBacklog ?? task.is_backlog;
     const mustDo = body.mustDo ?? task.must_do;
+    const recurrence =
+      body.recurrence !== undefined ? parseRecurrence(body.recurrence) : task.recurrence;
+    let repeatDate =
+      body.repeatDate === null
+        ? null
+        : body.repeatDate && /^\d{4}-\d{2}-\d{2}$/.test(body.repeatDate)
+          ? body.repeatDate
+          : task.repeat_date;
+    if (recurrence === "none") repeatDate = null;
+    if (recurrence !== "none" && !repeatDate) {
+      return privateJson({ error: "Select a repeating date for recurring tasks." }, 400);
+    }
     let status = body.status ?? task.status;
     let finishedAt = task.finished_at;
+    let nextSpawn: Task | null = null;
 
     if (status === "done" && task.status !== "done") {
       finishedAt = new Date().toISOString();
@@ -204,11 +268,15 @@ export async function PATCH(request: Request) {
       finishedAt = null;
     }
 
+    const seriesId =
+      recurrence !== "none" ? task.series_id || task.id : null;
+
     await sql(
       `update tasks
        set title = $1, kind = $2, severity = $3, due_date = $4,
-           is_backlog = $5, must_do = $6, status = $7, finished_at = $8, updated_at = now()
-       where id = $9 and owner_key = $10`,
+           is_backlog = $5, must_do = $6, status = $7, finished_at = $8,
+           recurrence = $9, repeat_date = $10, series_id = $11, updated_at = now()
+       where id = $12 and owner_key = $13`,
       [
         title,
         kind,
@@ -218,18 +286,32 @@ export async function PATCH(request: Request) {
         mustDo && !isBacklog,
         status,
         finishedAt,
+        recurrence,
+        repeatDate,
+        seriesId,
         task.id,
         owner,
       ],
     );
     const updated = await sql<Task>(`select * from tasks where id = $1`, [task.id]);
     const next = normalizeTask(updated[0]);
+    if (status === "done" && task.status !== "done") {
+      nextSpawn = await spawnNextOccurrence(next);
+    }
     await logActivity(owner, "task.update", `Task updated: ${next.title}`, {
       id: next.id,
       status: next.status,
       severity: next.severity,
+      recurrence,
+      repeatDate,
     });
-    return privateJson({ task: next, message: "Task updated." });
+    return privateJson({
+      task: next,
+      nextOccurrence: nextSpawn,
+      message: nextSpawn
+        ? `Task updated. Next ${recurrence} due ${nextSpawn.due_date}.`
+        : "Task updated.",
+    });
   }
 
   if (body.action === "complete") {
@@ -243,11 +325,19 @@ export async function PATCH(request: Request) {
       [task.id, owner],
     );
     const updated = await sql<Task>(`select * from tasks where id = $1`, [task.id]);
+    const done = normalizeTask(updated[0]);
+    const nextOccurrence = await spawnNextOccurrence(done);
     const scored = await recordTodayScore(owner);
-    await logActivity(owner, "task.complete", `Completed: ${task.title}`, { id: task.id });
+    await logActivity(owner, "task.complete", `Completed: ${task.title}`, {
+      id: task.id,
+      nextDue: nextOccurrence?.due_date ?? null,
+    });
     return privateJson({
-      task: normalizeTask(updated[0]),
-      message: "Marked complete.",
+      task: done,
+      nextOccurrence,
+      message: nextOccurrence
+        ? `Marked complete. Next ${done.recurrence} due ${nextOccurrence.due_date}.`
+        : "Marked complete.",
       dailyScore: scored.dailyScore,
       scoreHistory: scored.scoreHistory,
     });

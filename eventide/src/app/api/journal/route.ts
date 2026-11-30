@@ -1,8 +1,8 @@
 import { logActivity } from "@/lib/activity";
 import { requireOwner, privateJson } from "@/lib/auth";
-import { ensureCategories, migrateLegacyKind, ownerHasCategory } from "@/lib/categories";
+import { ensureCategories, ownerHasCategory } from "@/lib/categories";
 import { sql } from "@/lib/db";
-import { asDateString, asTimestamp } from "@/lib/format";
+import { asDateString } from "@/lib/format";
 import {
   filterActiveGratitudes,
   gratitudeLookbackStart,
@@ -10,6 +10,7 @@ import {
   type ActiveGratitude,
 } from "@/lib/gratitude";
 import { recordTodayScore } from "@/lib/score-history";
+import { normalizeTask } from "@/lib/task-normalize";
 import { addDays, sgtDateString } from "@/lib/time";
 import type {
   Category,
@@ -31,19 +32,6 @@ function normalizeEntry(row: JournalEntry): JournalEntry {
     ...row,
     entry_date: asDateString(row.entry_date),
     gratitude_severity: GRATITUDE_SEVS.has(severity) ? severity : "P2",
-  };
-}
-
-function normalizeTask(row: Task): Task {
-  return {
-    ...row,
-    kind: migrateLegacyKind(String(row.kind)),
-    due_date: asDateString(row.due_date),
-    is_backlog: Boolean(row.is_backlog),
-    must_do: Boolean(row.must_do),
-    created_at: asTimestamp(row.created_at) ?? String(row.created_at),
-    finished_at: asTimestamp(row.finished_at),
-    updated_at: asTimestamp(row.updated_at) ?? String(row.updated_at),
   };
 }
 

@@ -1,9 +1,9 @@
 import { sql } from "./db";
 import { asDateString, asTimestamp } from "./format";
 import { computeDailyScore, type DailyScore, type ScoreBand } from "./score";
+import { normalizeTask } from "./task-normalize";
 import { sgtDateString } from "./time";
 import type { Task } from "./types";
-import { migrateLegacyKind } from "./categories";
 
 export type ScoreJournalEntry = {
   id: string;
@@ -18,19 +18,6 @@ export type ScoreJournalEntry = {
   created_at: string;
   updated_at: string;
 };
-
-function normalizeTask(row: Task): Task {
-  return {
-    ...row,
-    kind: migrateLegacyKind(String(row.kind)),
-    due_date: asDateString(row.due_date),
-    is_backlog: Boolean(row.is_backlog),
-    must_do: Boolean(row.must_do),
-    created_at: asTimestamp(row.created_at) ?? String(row.created_at),
-    finished_at: asTimestamp(row.finished_at),
-    updated_at: asTimestamp(row.updated_at) ?? String(row.updated_at),
-  };
-}
 
 export function normalizeScoreRow(row: ScoreJournalEntry): ScoreJournalEntry {
   return {

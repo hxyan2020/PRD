@@ -3,6 +3,7 @@ export type GratitudeSeverity = "P0" | "P1" | "P2" | "P3" | "P4";
 /** Category slug — user-managed, no longer a fixed enum. */
 export type Category = string;
 export type TaskStatus = "open" | "done";
+export type Recurrence = "none" | "daily" | "weekly" | "monthly";
 
 export type CategoryRow = {
   id: string;
@@ -38,6 +39,9 @@ export type Task = {
   is_backlog: boolean;
   status: TaskStatus;
   journal_entry_id: string | null;
+  recurrence: Recurrence;
+  repeat_date: string | null;
+  series_id: string | null;
   created_at: string;
   finished_at: string | null;
   updated_at: string;
