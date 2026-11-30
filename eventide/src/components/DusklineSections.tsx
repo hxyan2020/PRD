@@ -21,6 +21,7 @@ import { GRATITUDE_SEVERITIES, type ActiveGratitude } from "@/lib/gratitude";
 import { sgtDateString } from "@/lib/time";
 import type { GratitudeSeverity } from "@/lib/types";
 import { HomeWeeklyReport } from "./HomeWeeklyReport";
+import { LandingPage } from "./LandingPage";
 import { SettingsWeights } from "./SettingsWeights";
 
 function NeedSignIn({ area }: { area: string }) {
@@ -47,18 +48,7 @@ export function HomeSection() {
   const { me, signedOut, data, finished, coolingGratitudes, categoryLabels } = useDuskline();
 
   if (signedOut) {
-    return (
-      <section className="hero">
-        <h2 className="hero-title">
-          Close the day bright. Aim tomorrow lighter. Keep what made you smile.
-        </h2>
-        <div className="cta-row">
-          <Link className="btn-primary" href="/signin">
-            Sign in
-          </Link>
-        </div>
-      </section>
-    );
+    return <LandingPage />;
   }
 
   const today = data?.today ?? sgtDateString();
