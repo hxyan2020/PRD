@@ -825,8 +825,8 @@ export function SettingsSection() {
               group ahead of due today.
             </li>
             <li>
-              <strong>Postpone +1 day</strong> moves the task to backlog with due date set to
-              tomorrow (SGT). No follow-up edit panel.
+              <strong>Postpone</strong> moves the task to backlog with due date set to tomorrow
+              (SGT). No follow-up edit panel.
             </li>
             <li>
               After three postpones, severity climbs: P3 → P2 → P1 → P0 → must do.

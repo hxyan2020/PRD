@@ -208,7 +208,7 @@ export function TaskList({
                 disabled={busy}
                 onClick={() => onAction(task.id, "postpone")}
               >
-                Postpone +1 day
+                Postpone
               </button>
             </div>
           ) : null}
