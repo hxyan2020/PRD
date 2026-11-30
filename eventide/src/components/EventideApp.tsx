@@ -422,7 +422,7 @@ export function EventideApp() {
 
       <main className="main">
         <section className="hero">
-          <h2 className="hero-title">Close the day. Aim tomorrow. Keep what mattered.</h2>
+          <h2 className="hero-title">Close the day bright. Aim tomorrow lighter. Keep what made you smile.</h2>
           <p className="hero-lede">
             {me?.restDay
               ? "Today is a quiet day in Singapore — no check-in prompts. Open evening only if you want to write."

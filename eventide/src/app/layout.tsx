@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Fraunces, Outfit } from "next/font/google";
+import { Fraunces, Nunito } from "next/font/google";
 import "./globals.css";
 
 const fraunces = Fraunces({
@@ -7,8 +7,8 @@ const fraunces = Fraunces({
   subsets: ["latin"],
 });
 
-const outfit = Outfit({
-  variable: "--font-outfit",
+const nunito = Nunito({
+  variable: "--font-nunito",
   subsets: ["latin"],
 });
 
@@ -19,7 +19,7 @@ export const metadata: Metadata = {
   manifest: "/manifest.webmanifest",
   appleWebApp: {
     capable: true,
-    statusBarStyle: "black-translucent",
+    statusBarStyle: "default",
     title: "Eventide",
   },
   formatDetection: {
@@ -32,8 +32,8 @@ export const viewport: Viewport = {
   initialScale: 1,
   viewportFit: "cover",
   themeColor: [
-    { media: "(prefers-color-scheme: dark)", color: "#0c1a1f" },
-    { media: "(prefers-color-scheme: light)", color: "#0c1a1f" },
+    { media: "(prefers-color-scheme: light)", color: "#fff4e8" },
+    { media: "(prefers-color-scheme: dark)", color: "#fff4e8" },
   ],
 };
 
@@ -44,7 +44,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <body className={`${fraunces.variable} ${outfit.variable} antialiased`}>{children}</body>
+      <body className={`${fraunces.variable} ${nunito.variable} antialiased`}>{children}</body>
     </html>
   );
 }
