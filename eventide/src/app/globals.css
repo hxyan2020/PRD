@@ -100,7 +100,8 @@ a {
 .shell {
   position: relative;
   min-height: 100vh;
-  overflow-x: hidden;
+  /* clip (not hidden) so overflow-y stays visible and chrome-sticky can stick to the viewport */
+  overflow-x: clip;
 }
 
 .atmosphere {
