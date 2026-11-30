@@ -1,12 +1,14 @@
-export const NAV_ITEMS = [
-  { href: "/", label: "Home" },
-  { href: "/start", label: "Start" },
-  { href: "/gratitude", label: "Gratitude" },
-  { href: "/cheer-ups", label: "Cheer ups" },
-  { href: "/worries", label: "Worries" },
-  { href: "/work-time", label: "Work time" },
-  { href: "/scores", label: "Scores" },
-  { href: "/finished", label: "Finished" },
-  { href: "/manage", label: "Manage" },
-  { href: "/guide", label: "Guide" },
+import type { NavIconKey } from "./NavIcon";
+
+export const NAV_ITEMS: { href: string; label: string; icon: NavIconKey }[] = [
+  { href: "/", label: "Home", icon: "home" },
+  { href: "/start", label: "Start", icon: "start" },
+  { href: "/gratitude", label: "Gratitude", icon: "gratitude" },
+  { href: "/cheer-ups", label: "Cheer ups", icon: "cheer" },
+  { href: "/worries", label: "Worries", icon: "worry" },
+  { href: "/work-time", label: "Work time", icon: "work" },
+  { href: "/scores", label: "Scores", icon: "scores" },
+  { href: "/finished", label: "Finished", icon: "finished" },
+  { href: "/manage", label: "Manage", icon: "manage" },
+  { href: "/guide", label: "Guide", icon: "guide" },
 ];

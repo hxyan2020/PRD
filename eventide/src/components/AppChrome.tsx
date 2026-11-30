@@ -7,6 +7,7 @@ import { NotificationScheduler } from "./NotificationScheduler";
 import { useEventide } from "./EventideProvider";
 import { dateLabel, DayMarkBadge, SeverityPicker } from "./eventide-ui";
 import { NAV_ITEMS } from "./nav";
+import { NavIcon } from "./NavIcon";
 import { TASK_SEVERITIES } from "./EventideProvider";
 import type { Severity } from "@/lib/types";
 import { severityClass } from "./eventide-ui";
@@ -147,7 +148,8 @@ export function AppChrome({ children }: { children: ReactNode }) {
               className={active ? "menubar-link active" : "menubar-link"}
               aria-current={active ? "page" : undefined}
             >
-              {item.label}
+              <NavIcon icon={item.icon} />
+              <span>{item.label}</span>
             </Link>
           );
         })}
@@ -177,7 +179,8 @@ export function AppChrome({ children }: { children: ReactNode }) {
                   onClick={() => setMenuOpen(false)}
                   tabIndex={menuOpen ? 0 : -1}
                 >
-                  {item.label}
+                  <NavIcon icon={item.icon} />
+                  <span>{item.label}</span>
                 </Link>
               </li>
             );
