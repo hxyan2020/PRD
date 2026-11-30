@@ -12,9 +12,18 @@ import LyricsPanel from "./LyricsPanel.jsx";
 import TrackCard from "./TrackCard.jsx";
 import SearchBox from "./SearchBox.jsx";
 import ArchiveGrid from "./ArchiveGrid.jsx";
-import { findTrackById, loadExtraTracks, persistExtraTracks } from "./beyond.js";
+import {
+  applySpotifyMatch,
+  findTrackById,
+  loadExtraTracks,
+  needsSpotifyPlayer,
+  persistExtraTracks,
+  pickSpotifySearchMatch,
+  spotifyResolveQuery,
+} from "./beyond.js";
 import { enrichExtraTrack, needsPortraitEnrichment } from "./enrich-extra.js";
-import { searchOutsideMusic } from "./music-search.js";
+import { resolveSpotifyPlayer, searchOutsideMusic } from "./music-search.js";
+import DockPlayer from "./DockPlayer.jsx";
 import {
   ALL_COUNTRIES,
   ALL_ERAS,
@@ -269,11 +278,40 @@ export default function App() {
     });
   }
 
+  async function ensureSpotifyDockPlayer(track) {
+    if (!track || !needsSpotifyPlayer(track)) return track;
+
+    const api = await resolveSpotifyPlayer(track);
+    if (api.ok && api.track?.spotifyEmbedUrl) {
+      if (api.track.extra) rememberExtras([api.track]);
+      return api.track;
+    }
+
+    if (spotify?.configured && spotify?.searchTracks) {
+      try {
+        if (!spotify.user) await spotify.connect?.();
+        const payload = await spotify.searchTracks({
+          query: spotifyResolveQuery(track),
+          limit: 5,
+        });
+        const match = pickSpotifySearchMatch(payload, track);
+        if (match) {
+          const next = applySpotifyMatch(track, match);
+          if (next.extra) rememberExtras([next]);
+          return next;
+        }
+      } catch {
+        /* keep preview dock if Spotify auth/search is unavailable */
+      }
+    }
+
+    return api.track || track;
+  }
+
   function openTrack(track, play = false, lyrics = false) {
     if (track?.extra) rememberExtras([track]);
     rememberView(track.id);
     window.location.hash = routeHash(page, track.id);
-    if (play) setPlayingId(track.id);
     setLyricsOpen(Boolean(lyrics));
     if (
       signedIn &&
@@ -283,6 +321,13 @@ export default function App() {
       !albumAskDismissed.has(track.id)
     ) {
       setAlbumAskId(track.id);
+    }
+    if (!play) return;
+    setPlayingId(track.id);
+    if (needsSpotifyPlayer(track)) {
+      void ensureSpotifyDockPlayer(track).then((next) => {
+        if (next?.id) setPlayingId(next.id);
+      });
     }
   }
 
@@ -680,18 +725,9 @@ export default function App() {
 
       <SiteFooter page={page} />
 
-      {playing && (playing.spotifyEmbedUrl || playing.previewUrl) ? (
+      {playing ? (
         <footer className="dock">
-          {playing.spotifyEmbedUrl ? (
-            <iframe
-              className="dock-frame"
-              title={t("nowPlaying")}
-              src={playing.spotifyEmbedUrl}
-              allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
-            />
-          ) : (
-            <audio className="dock-audio" title={t("nowPlaying")} controls autoPlay src={playing.previewUrl} />
-          )}
+          <DockPlayer track={playing} resolving={needsSpotifyPlayer(playing)} />
         </footer>
       ) : null}
     </div>

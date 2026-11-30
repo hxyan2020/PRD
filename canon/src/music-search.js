@@ -1,4 +1,4 @@
-import { extrasFromItunes, marketForCountry } from "./beyond.js";
+import { extrasFromItunes, marketForCountry, needsSpotifyPlayer } from "./beyond.js";
 import {
   ALL_COUNTRIES,
   ALL_ERAS,
@@ -8,6 +8,8 @@ import {
   itunesSearchUrl,
   MUSIC_SEARCH_PATH,
 } from "./search.js";
+
+export const RESOLVE_SPOTIFY_PATH = "/api/resolve-spotify";
 
 function filtersFrom(input) {
   if (typeof input === "string") return { query: input, genre: "", era: "", country: "" };
@@ -67,4 +69,28 @@ export async function searchOutsideMusic(input, { fetchFn = fetch } = {}) {
 
 export async function searchMusicByName(query, options) {
   return searchOutsideMusic({ query }, options);
+}
+
+/** Resolve a track (usually an iTunes extra) to the Spotify embed used by the Canon dock. */
+export async function resolveSpotifyPlayer(track, { fetchFn = fetch } = {}) {
+  if (!track) return { ok: false, track: null };
+  if (!needsSpotifyPlayer(track)) return { ok: true, track, source: "passthrough" };
+  try {
+    const response = await fetchFn(RESOLVE_SPOTIFY_PATH, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({ track }),
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok || !payload?.track) {
+      return { ok: false, track, error: payload?.error || "unavailable" };
+    }
+    return {
+      ok: Boolean(payload.track.spotifyEmbedUrl),
+      track: payload.track,
+      source: payload.source || "",
+    };
+  } catch {
+    return { ok: false, track, error: "unavailable" };
+  }
 }
