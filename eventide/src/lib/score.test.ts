@@ -7,6 +7,7 @@ function task(partial: Partial<Task> & Pick<Task, "id" | "title" | "severity">):
     owner_key: "t",
     kind: "work_learn",
     due_date: "2026-11-30",
+    due_time: null,
     postpone_count: 0,
     must_do: false,
     before_work: false,

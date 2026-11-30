@@ -1,7 +1,7 @@
 "use client";
 
 import type { AttachmentMeta } from "@/lib/attachments";
-import { formatSgtTimestamp } from "@/lib/format";
+import { formatDueWhen, formatSgtTimestamp } from "@/lib/format";
 import { plainTextFromHtml } from "@/lib/rich-text";
 import { recurrenceLabel } from "@/lib/recurrence";
 import type { Task } from "@/lib/types";
@@ -185,7 +185,7 @@ export function TaskList({
                   <CategoryIcon icon={icons?.[task.kind]} slug={task.kind} />
                   {labels[task.kind] ?? task.kind}
                 </span>{" "}
-                · due {dateLabel(task.due_date)}
+                · due {formatDueWhen(task.due_date, task.due_time)}
                 {task.before_work ? " · before work" : ""}
                 {task.recurrence && task.recurrence !== "none"
                   ? ` · ${recurrenceLabel(task.recurrence, task.repeat_date)}`

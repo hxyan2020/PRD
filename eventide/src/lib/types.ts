@@ -36,6 +36,8 @@ export type Task = {
   title: string;
   severity: Severity;
   due_date: string;
+  /** Optional due clock time in SGT as HH:MM, or null when unset. */
+  due_time: string | null;
   postpone_count: number;
   must_do: boolean;
   is_backlog: boolean;

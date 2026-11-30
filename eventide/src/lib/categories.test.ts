@@ -5,6 +5,7 @@ function task(partial: Partial<Task> & Pick<Task, "id" | "kind" | "title" | "sev
   return {
     owner_key: "production:user:dev",
     due_date: "2026-12-10",
+    due_time: null,
     postpone_count: 0,
     must_do: false,
     before_work: false,

@@ -9,6 +9,40 @@ export function asDateString(value: string | Date): string {
   return String(value).slice(0, 10);
 }
 
+/** Normalize PG/PGlite time fields to HH:MM (24h), or null. */
+export function asTimeString(value: string | Date | null | undefined): string | null {
+  if (value == null || value === "") return null;
+  if (value instanceof Date) {
+    const h = String(value.getUTCHours()).padStart(2, "0");
+    const m = String(value.getUTCMinutes()).padStart(2, "0");
+    return `${h}:${m}`;
+  }
+  const match = String(value).trim().match(/^(\d{1,2}):(\d{2})/);
+  if (!match) return null;
+  const hours = Number(match[1]);
+  const minutes = Number(match[2]);
+  if (hours > 23 || minutes > 59) return null;
+  return `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}`;
+}
+
+/** Accept HH:MM (optional :SS) from the client; reject anything else. */
+export function parseDueTime(value: unknown): string | null {
+  if (value == null || value === "") return null;
+  const match = String(value).trim().match(/^(\d{2}):(\d{2})(?::\d{2}(?:\.\d+)?)?$/);
+  if (!match) return null;
+  const hours = Number(match[1]);
+  const minutes = Number(match[2]);
+  if (hours > 23 || minutes > 59) return null;
+  return `${match[1]}:${match[2]}`;
+}
+
+/** Display due date, optionally with time (SGT clock). */
+export function formatDueWhen(dueDate: string | Date, dueTime?: string | null): string {
+  const date = formatDisplayDate(dueDate);
+  const time = asTimeString(dueTime ?? null);
+  return time ? `${date}, ${time}` : date;
+}
+
 export function asTimestamp(value: string | Date | null | undefined): string | null {
   if (value == null || value === "") return null;
   if (value instanceof Date) return value.toISOString();

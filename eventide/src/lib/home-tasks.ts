@@ -5,11 +5,17 @@ function dueKey(task: Task): string {
   return String(task.due_date).slice(0, 10);
 }
 
-/** Chronological: due date ascending, then created_at ascending. */
+function dueTimeKey(task: Task): string {
+  return task.due_time ?? "99:99";
+}
+
+/** Chronological: due date, then due time (unset last), then created_at. */
 export function sortTasksChronological(tasks: Task[]): Task[] {
   return [...tasks].sort((a, b) => {
     const due = dueKey(a).localeCompare(dueKey(b));
     if (due !== 0) return due;
+    const time = dueTimeKey(a).localeCompare(dueTimeKey(b));
+    if (time !== 0) return time;
     return String(a.created_at).localeCompare(String(b.created_at));
   });
 }

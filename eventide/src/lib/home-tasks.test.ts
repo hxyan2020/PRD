@@ -12,6 +12,7 @@ function task(partial: Partial<Task> & Pick<Task, "id" | "due_date">): Task {
     kind: "work",
     title: partial.title ?? partial.id,
     severity: "P2",
+    due_time: null,
     postpone_count: 0,
     must_do: false,
     is_backlog: false,
@@ -29,13 +30,15 @@ function task(partial: Partial<Task> & Pick<Task, "id" | "due_date">): Task {
 }
 
 describe("home-tasks", () => {
-  it("sorts chronologically by due date then created_at", () => {
+  it("sorts chronologically by due date, due time, then created_at", () => {
     const sorted = sortTasksChronological([
       task({ id: "b", due_date: "2026-12-01", created_at: "2026-11-29T12:00:00.000Z" }),
       task({ id: "a", due_date: "2026-11-30", created_at: "2026-11-30T08:00:00.000Z" }),
       task({ id: "c", due_date: "2026-11-30", created_at: "2026-11-30T02:00:00.000Z" }),
+      task({ id: "d", due_date: "2026-11-30", due_time: "14:00", created_at: "2026-11-30T09:00:00.000Z" }),
+      task({ id: "e", due_date: "2026-11-30", due_time: "09:30", created_at: "2026-11-30T09:00:00.000Z" }),
     ]);
-    expect(sorted.map((t) => t.id)).toEqual(["c", "a", "b"]);
+    expect(sorted.map((t) => t.id)).toEqual(["e", "d", "c", "a", "b"]);
   });
 
   it("puts overdue and today under Today, tomorrow under Tomorrow", () => {

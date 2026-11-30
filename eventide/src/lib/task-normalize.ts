@@ -1,5 +1,5 @@
 import { migrateLegacyKind } from "./categories";
-import { asDateString, asTimestamp } from "./format";
+import { asDateString, asTimeString, asTimestamp } from "./format";
 import { parseRecurrence } from "./recurrence";
 import type { Task } from "./types";
 
@@ -8,6 +8,7 @@ export function normalizeTask(row: Task): Task {
     ...row,
     kind: migrateLegacyKind(String(row.kind)),
     due_date: asDateString(row.due_date),
+    due_time: asTimeString(row.due_time),
     is_backlog: Boolean(row.is_backlog),
     must_do: Boolean(row.must_do),
     before_work: Boolean(row.before_work),

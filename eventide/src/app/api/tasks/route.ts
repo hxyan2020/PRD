@@ -6,6 +6,7 @@ import {
 } from "@/lib/categories";
 import { sql } from "@/lib/db";
 import { applyPostpone } from "@/lib/escalation";
+import { parseDueTime } from "@/lib/format";
 import {
   firstDueOnOrAfter,
   nextDueDate,
@@ -17,6 +18,13 @@ import { normalizeTask } from "@/lib/task-normalize";
 import { addDays, sgtDateString } from "@/lib/time";
 import type { Severity, Task } from "@/lib/types";
 
+function readDueTime(value: unknown): { ok: true; value: string | null } | { ok: false } {
+  if (value == null || value === "") return { ok: true, value: null };
+  const parsed = parseDueTime(value);
+  if (!parsed) return { ok: false };
+  return { ok: true, value: parsed };
+}
+
 export const dynamic = "force-dynamic";
 
 async function spawnNextOccurrence(task: Task): Promise<Task | null> {
@@ -27,9 +35,9 @@ async function spawnNextOccurrence(task: Task): Promise<Task | null> {
   const seriesId = task.series_id || task.id;
   await sql(
     `insert into tasks (
-       id, owner_key, kind, title, severity, due_date, is_backlog, must_do, before_work,
+       id, owner_key, kind, title, severity, due_date, due_time, is_backlog, must_do, before_work,
        recurrence, repeat_date, series_id, postpone_count, status
-     ) values ($1, $2, $3, $4, $5, $6, false, false, $7, $8, $9, $10, 0, 'open')`,
+     ) values ($1, $2, $3, $4, $5, $6, $7, false, false, $8, $9, $10, $11, 0, 'open')`,
     [
       id,
       task.owner_key,
@@ -37,6 +45,7 @@ async function spawnNextOccurrence(task: Task): Promise<Task | null> {
       task.title,
       task.severity,
       nextDue,
+      task.due_time,
       Boolean(task.before_work),
       recurrence,
       task.repeat_date,
@@ -59,6 +68,7 @@ export async function POST(request: Request) {
     title?: string;
     severity?: Severity;
     dueDate?: string;
+    dueTime?: string | null;
     isBacklog?: boolean;
     mustDo?: boolean;
     beforeWork?: boolean;
@@ -102,6 +112,12 @@ export async function POST(request: Request) {
     dueDate = isBacklog ? today : addDays(today, 1);
   }
 
+  const dueTimeResult = readDueTime(body.dueTime);
+  if (!dueTimeResult.ok) {
+    return privateJson({ error: "Due time must be HH:MM." }, 400);
+  }
+  const dueTime = dueTimeResult.value;
+
   const severity: Severity = body.severity ?? (isBacklog ? "P2" : "P1");
   const mustDo = !isBacklog && Boolean(body.mustDo);
   const beforeWork = !isBacklog && Boolean(body.beforeWork);
@@ -110,9 +126,9 @@ export async function POST(request: Request) {
 
   await sql(
     `insert into tasks (
-       id, owner_key, kind, title, severity, due_date, is_backlog, must_do, before_work,
+       id, owner_key, kind, title, severity, due_date, due_time, is_backlog, must_do, before_work,
        recurrence, repeat_date, series_id
-     ) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
+     ) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
     [
       id,
       owner,
@@ -120,6 +136,7 @@ export async function POST(request: Request) {
       title,
       severity,
       dueDate,
+      dueTime,
       isBacklog,
       mustDo,
       beforeWork,
@@ -134,7 +151,17 @@ export async function POST(request: Request) {
     owner,
     isBacklog ? "task.backlog_create" : "task.create",
     isBacklog ? `Backlog saved: ${title}` : `Task created: ${title}`,
-    { id, category: body.category, severity, dueDate, mustDo, beforeWork, recurrence, repeatDate },
+    {
+      id,
+      category: body.category,
+      severity,
+      dueDate,
+      dueTime,
+      mustDo,
+      beforeWork,
+      recurrence,
+      repeatDate,
+    },
   );
   return privateJson(
     {
@@ -159,6 +186,7 @@ export async function PATCH(request: Request) {
     category?: string;
     severity?: Severity;
     dueDate?: string;
+    dueTime?: string | null;
     isBacklog?: boolean;
     mustDo?: boolean;
     beforeWork?: boolean;
@@ -237,6 +265,14 @@ export async function PATCH(request: Request) {
     const severity = body.severity ?? task.severity;
     const dueDate =
       body.dueDate && /^\d{4}-\d{2}-\d{2}$/.test(body.dueDate) ? body.dueDate : task.due_date;
+    let dueTime = task.due_time;
+    if (body.dueTime !== undefined) {
+      const dueTimeResult = readDueTime(body.dueTime);
+      if (!dueTimeResult.ok) {
+        return privateJson({ error: "Due time must be HH:MM." }, 400);
+      }
+      dueTime = dueTimeResult.value;
+    }
     const isBacklog = body.isBacklog ?? task.is_backlog;
     const mustDo = body.mustDo ?? task.must_do;
     const beforeWork = body.beforeWork ?? task.before_work;
@@ -268,15 +304,16 @@ export async function PATCH(request: Request) {
 
     await sql(
       `update tasks
-       set title = $1, kind = $2, severity = $3, due_date = $4,
-           is_backlog = $5, must_do = $6, before_work = $7, status = $8, finished_at = $9,
-           recurrence = $10, repeat_date = $11, series_id = $12, updated_at = now()
-       where id = $13 and owner_key = $14`,
+       set title = $1, kind = $2, severity = $3, due_date = $4, due_time = $5,
+           is_backlog = $6, must_do = $7, before_work = $8, status = $9, finished_at = $10,
+           recurrence = $11, repeat_date = $12, series_id = $13, updated_at = now()
+       where id = $14 and owner_key = $15`,
       [
         title,
         kind,
         severity,
         dueDate,
+        dueTime,
         isBacklog,
         mustDo && !isBacklog,
         beforeWork && !isBacklog,

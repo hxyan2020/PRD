@@ -23,7 +23,7 @@ import {
   TaskList,
 } from "./eventide-ui";
 import type { AttachmentMeta } from "@/lib/attachments";
-import { formatSgtTimestamp } from "@/lib/format";
+import { formatDueWhen, formatSgtTimestamp } from "@/lib/format";
 import { GRATITUDE_SEVERITIES, type ActiveGratitude } from "@/lib/gratitude";
 import { partitionTodayTomorrow } from "@/lib/home-tasks";
 import { sgtDateString } from "@/lib/time";
@@ -265,7 +265,7 @@ function BacklogBlock() {
                       <CategoryIcon icon={categoryIcons[task.kind]} slug={task.kind} />
                       {categoryLabels[task.kind] ?? task.kind}
                     </span>{" "}
-                    · backlog · due {dateLabel(task.due_date)} · created{" "}
+                    · backlog · due {formatDueWhen(task.due_date, task.due_time)} · created{" "}
                     {formatSgtTimestamp(task.created_at)} SGT
                   </p>
                 </div>

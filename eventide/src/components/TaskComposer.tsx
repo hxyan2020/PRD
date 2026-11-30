@@ -23,6 +23,7 @@ type Draft = {
   category: string;
   severity: Severity;
   dueDate: string;
+  dueTime: string;
   isBacklog: boolean;
   beforeWork: boolean;
   recurrence: Recurrence;
@@ -47,6 +48,7 @@ function emptyDraft(categories: CategoryRow[], today: string): Draft {
     category: categories[0]?.slug ?? "freedom",
     severity: "P1",
     dueDate: today,
+    dueTime: "",
     isBacklog: false,
     beforeWork: false,
     recurrence: "none",
@@ -92,6 +94,7 @@ export function TaskComposer({
           category: draft.category,
           severity: draft.severity,
           dueDate: draft.dueDate,
+          dueTime: draft.dueTime || null,
           isBacklog: draft.isBacklog,
           beforeWork: draft.beforeWork,
           recurrence: draft.recurrence,
@@ -148,14 +151,25 @@ export function TaskComposer({
           ariaLabel="P level"
         />
       </label>
-      <label className="field">
-        <span>Due date</span>
-        <input
-          type="date"
-          value={draft.dueDate}
-          onChange={(e) => setDraft({ ...draft, dueDate: e.target.value })}
-        />
-      </label>
+      <div className="field-row">
+        <label className="field">
+          <span>Due date</span>
+          <input
+            type="date"
+            value={draft.dueDate}
+            onChange={(e) => setDraft({ ...draft, dueDate: e.target.value })}
+          />
+        </label>
+        <label className="field">
+          <span>Time</span>
+          <input
+            type="time"
+            value={draft.dueTime}
+            onChange={(e) => setDraft({ ...draft, dueTime: e.target.value })}
+            aria-label="Due time"
+          />
+        </label>
+      </div>
       <label className="field">
         <span>Repeats</span>
         <select
@@ -192,23 +206,25 @@ export function TaskComposer({
           />
         </label>
       ) : null}
-      <label className="check-row">
-        <input
-          type="checkbox"
-          checked={draft.isBacklog}
-          onChange={(e) => setDraft({ ...draft, isBacklog: e.target.checked })}
-        />
-        Save as backlog
-      </label>
-      <label className="check-row">
-        <input
-          type="checkbox"
-          checked={draft.beforeWork}
-          disabled={draft.isBacklog}
-          onChange={(e) => setDraft({ ...draft, beforeWork: e.target.checked })}
-        />
-        Before work
-      </label>
+      <div className="check-row-group">
+        <label className="check-row">
+          <input
+            type="checkbox"
+            checked={draft.isBacklog}
+            onChange={(e) => setDraft({ ...draft, isBacklog: e.target.checked })}
+          />
+          Save as backlog
+        </label>
+        <label className="check-row">
+          <input
+            type="checkbox"
+            checked={draft.beforeWork}
+            disabled={draft.isBacklog}
+            onChange={(e) => setDraft({ ...draft, beforeWork: e.target.checked })}
+          />
+          Before work
+        </label>
+      </div>
       <AttachmentsPanel
         embedded
         compact
