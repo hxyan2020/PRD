@@ -1701,8 +1701,8 @@ export async function enrichDailyMarketWithAi(
     .slice(0, 1200)
 
   try {
-    const { chatComplete } = await import('./llm.js')
-    const raw = await chatComplete({
+    const { chatCompleteDetailed } = await import('./llm.js')
+    const llm = await chatCompleteDetailed({
       lang,
       temperature: 0.25,
       systemExtra: [
@@ -1728,7 +1728,8 @@ export async function enrichDailyMarketWithAi(
         ruleTldr || '(none)',
       ].join('\n'),
     })
-    if (!raw) return { snap, aiUsed: false, reason: 'llm_unavailable' }
+    const raw = llm.text
+    if (!raw) return { snap, aiUsed: false, reason: llm.reason || 'llm_unavailable' }
     const parsed = parseAiDailyDigest(raw)
     if (!parsed) return { snap, aiUsed: false, reason: 'bad_json' }
 
