@@ -2589,13 +2589,22 @@ h3.page-title {
 .rte-editor ul,
 .rich-text ul {
   margin: 0.25rem 0 0.25rem 1.1rem;
-  padding: 0;
+  padding: 0 0 0 0.35rem;
+  /* Parent note lists set list-style:none; that inherits unless we reset. */
+  list-style: disc outside;
 }
 
 .rte-editor ol,
 .rich-text ol {
   margin: 0.25rem 0 0.25rem 1.2rem;
-  padding: 0;
+  padding: 0 0 0 0.35rem;
+  list-style: decimal outside;
+}
+
+.rte-editor li,
+.rich-text li {
+  display: list-item;
+  margin: 0.15rem 0;
 }
 
 .rte-editor table,
@@ -4284,6 +4293,34 @@ a.home-gratitude-link .notes-box .gratitude-list time {
     color-mix(in srgb, #fff6ec 70%, #fff) 100%
   );
   box-shadow: 0 10px 24px rgba(29, 58, 74, 0.05);
+}
+
+.cheer-card.cheer-card-new-to-try {
+  border: 1px solid color-mix(in srgb, #2bb7c4 55%, #9ee8f0);
+  background:
+    radial-gradient(120% 90% at 12% 0%, color-mix(in srgb, #9af0f8 78%, #fff) 0%, transparent 55%),
+    linear-gradient(
+      155deg,
+      color-mix(in srgb, #5fd4e0 72%, #e8fcff) 0%,
+      color-mix(in srgb, #2eb8c8 55%, #c5f4fa) 48%,
+      color-mix(in srgb, #1a9aab 42%, #b8eef5) 100%
+    );
+  box-shadow:
+    0 14px 32px rgba(20, 110, 128, 0.22),
+    inset 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+
+.cheer-card.cheer-card-new-to-try .cheer-title,
+.cheer-card.cheer-card-new-to-try .cheer-title.rich-text,
+.cheer-card.cheer-card-new-to-try .cheer-title.rich-text p {
+  color: #0d3a42;
+}
+
+.cheer-card.cheer-card-new-to-try .task-meta,
+.notes-box .cheer-card.cheer-card-new-to-try .task-meta {
+  color: #134850;
+  opacity: 1;
+  font-weight: 550;
 }
 
 .cheer-title {

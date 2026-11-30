@@ -171,7 +171,10 @@ export function CheerUps({ busy, onBusy, onError, onToast }: Props) {
         ) : (
           <ul className="cheer-list">
             {items.map((item) => (
-              <li key={item.id} className="cheer-card">
+              <li
+                key={item.id}
+                className={item.new_to_try ? "cheer-card cheer-card-new-to-try" : "cheer-card"}
+              >
                 {editing?.id === item.id ? (
                   <div className="cheer-edit">
                     <RichTextEditor
