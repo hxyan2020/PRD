@@ -428,6 +428,10 @@ a {
   margin-top: 0;
 }
 
+.home-gratitude-preview.start-morning-gratitude {
+  margin-top: 0;
+}
+
 .day-journal {
   display: grid;
   gap: 1.25rem;

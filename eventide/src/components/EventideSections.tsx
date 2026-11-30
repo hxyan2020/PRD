@@ -60,6 +60,7 @@ export function HomeSection() {
     categoryLabels,
     categoryIcons,
     finished,
+    coolingGratitudes,
   } = useEventide();
 
   if (signedOut) {
@@ -106,6 +107,19 @@ export function HomeSection() {
           </Link>
         </div>
       </div>
+
+      <CollapsibleGratitudePreview
+        className="home-gratitude-preview"
+        entries={coolingGratitudes}
+        kicker="Gratitude"
+        expandedTitle="Cooling window"
+        emptyPreview="A gratitude still in the cooling window"
+        moreSingular="more still cooling"
+        morePlural="more still cooling"
+        openHint="Tap to see all gratitudes in the cooling window"
+        today={today}
+        attachmentsByJournalId={data?.attachmentsByJournalId}
+      />
 
       <div className="home-agenda notes-box">
         <h4>Today</h4>
@@ -521,10 +535,31 @@ function ActiveGratitudeItems({
   );
 }
 
-function StartMorningGratitude() {
-  const { activeGratitudes, data } = useEventide();
+function CollapsibleGratitudePreview({
+  entries,
+  kicker,
+  expandedTitle,
+  emptyPreview,
+  moreSingular,
+  morePlural,
+  openHint,
+  today = "",
+  attachmentsByJournalId,
+  className = "",
+}: {
+  entries: ActiveGratitude[];
+  kicker: string;
+  expandedTitle: string;
+  emptyPreview: string;
+  moreSingular: string;
+  morePlural: string;
+  openHint: string;
+  today?: string;
+  attachmentsByJournalId?: Record<string, AttachmentMeta[]>;
+  className?: string;
+}) {
   const [expanded, setExpanded] = useState(false);
-  const recentFirst = useMemo(() => sortActiveByRecent(activeGratitudes), [activeGratitudes]);
+  const recentFirst = useMemo(() => sortActiveByRecent(entries), [entries]);
   const latest = recentFirst[0];
   if (!latest) return null;
 
@@ -532,7 +567,9 @@ function StartMorningGratitude() {
   const moreCount = Math.max(0, recentFirst.length - 1);
 
   return (
-    <div className={`start-morning-gratitude ${expanded ? "expanded" : "collapsed"}`}>
+    <div
+      className={`start-morning-gratitude ${className} ${expanded ? "expanded" : "collapsed"}`.trim()}
+    >
       {!expanded ? (
         <button
           type="button"
@@ -541,7 +578,7 @@ function StartMorningGratitude() {
           onClick={() => setExpanded(true)}
         >
           <div className="start-morning-preview-head">
-            <span className="start-morning-kicker">Morning light</span>
+            <span className="start-morning-kicker">{kicker}</span>
             <span className={severityClass(latest.gratitude_severity)}>{latest.gratitude_severity}</span>
             <time dateTime={String(latest.entry_date).slice(0, 10)}>
               {dateLabel(latest.entry_date)}
@@ -550,21 +587,19 @@ function StartMorningGratitude() {
               Expand
             </span>
           </div>
-          <p className="start-morning-preview-text">
-            {preview || "A gratitude still in morning light"}
-          </p>
+          <p className="start-morning-preview-text">{preview || emptyPreview}</p>
           {moreCount > 0 ? (
             <p className="start-morning-more">
-              +{moreCount} more still relevant
+              +{moreCount} {moreCount === 1 ? moreSingular : morePlural}
             </p>
           ) : (
-            <p className="start-morning-more">Tap to open the active gratitude journal</p>
+            <p className="start-morning-more">{openHint}</p>
           )}
         </button>
       ) : (
         <div className="start-morning-panel notes-box">
           <div className="start-morning-panel-head">
-            <h4>Morning light · active</h4>
+            <h4>{expandedTitle}</h4>
             <button
               type="button"
               className="btn-ghost start-morning-collapse"
@@ -576,11 +611,28 @@ function StartMorningGratitude() {
           </div>
           <ActiveGratitudeItems
             entries={recentFirst}
-            attachmentsByJournalId={data?.attachmentsByJournalId}
+            attachmentsByJournalId={attachmentsByJournalId}
+            today={today}
           />
         </div>
       )}
     </div>
+  );
+}
+
+function StartMorningGratitude() {
+  const { activeGratitudes, data } = useEventide();
+  return (
+    <CollapsibleGratitudePreview
+      entries={activeGratitudes}
+      kicker="Morning light"
+      expandedTitle="Morning light · active"
+      emptyPreview="A gratitude still in morning light"
+      moreSingular="more still relevant"
+      morePlural="more still relevant"
+      openHint="Tap to open the active gratitude journal"
+      attachmentsByJournalId={data?.attachmentsByJournalId}
+    />
   );
 }
 
@@ -821,7 +873,8 @@ export function SettingsSection() {
               you complete or reopen tasks.
             </li>
             <li>
-              Home shows today’s and tomorrow’s tasks first, then the calendar — tap a date for that
+              Home opens with the most recent gratitude still cooling (tap to expand the full cooling
+              window), then today’s and tomorrow’s tasks, then the calendar — tap a date for that
               day’s score, work time, and tasks.
             </li>
           </ul>
