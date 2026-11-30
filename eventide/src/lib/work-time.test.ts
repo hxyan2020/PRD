@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+  applyTimerAction,
   formatDuration,
   liveTotalMs,
+  rollTimerToDate,
   workTimeBand,
   WORK_GREEN_MS,
   WORK_YELLOW_MS,
@@ -44,5 +46,61 @@ describe("formatDuration", () => {
   it("formats hh:mm:ss", () => {
     expect(formatDuration(0)).toBe("00:00:00");
     expect(formatDuration(3661000)).toBe("01:01:01");
+  });
+});
+
+describe("applyTimerAction", () => {
+  it("starts, pauses, and resumes using wall clock", () => {
+    const t0 = new Date("2026-11-30T01:00:00.000Z");
+    const started = applyTimerAction(
+      {
+        workDate: "2026-11-30",
+        status: "stopped",
+        accruedMs: 0,
+        segmentStartedAt: null,
+        totalMs: 0,
+        band: "green",
+      },
+      "start",
+      "2026-11-30",
+      t0,
+    );
+    expect(started.status).toBe("running");
+    expect(started.segmentStartedAt).toBe(t0.toISOString());
+
+    const t1 = new Date("2026-11-30T01:10:00.000Z");
+    const paused = applyTimerAction(started, "pause", "2026-11-30", t1);
+    expect(paused.status).toBe("paused");
+    expect(paused.accruedMs).toBe(10 * 60 * 1000);
+    expect(paused.segmentStartedAt).toBeNull();
+
+    const t2 = new Date("2026-11-30T01:15:00.000Z");
+    const resumed = applyTimerAction(paused, "resume", "2026-11-30", t2);
+    expect(resumed.status).toBe("running");
+    expect(resumed.accruedMs).toBe(10 * 60 * 1000);
+    expect(resumed.segmentStartedAt).toBe(t2.toISOString());
+  });
+});
+
+describe("rollTimerToDate", () => {
+  it("closes yesterday and opens a fresh day", () => {
+    const now = new Date("2026-12-01T02:00:00.000Z");
+    const { timer, closedDay } = rollTimerToDate(
+      {
+        workDate: "2026-11-30",
+        status: "running",
+        accruedMs: 3_600_000,
+        segmentStartedAt: "2026-11-30T20:00:00.000Z",
+        totalMs: 3_600_000,
+        band: "green",
+      },
+      "2026-12-01",
+      now,
+    );
+    expect(timer.workDate).toBe("2026-12-01");
+    expect(timer.status).toBe("stopped");
+    expect(timer.accruedMs).toBe(0);
+    expect(closedDay?.workDate).toBe("2026-11-30");
+    expect(closedDay?.totalMs).toBeGreaterThan(3_600_000);
   });
 });

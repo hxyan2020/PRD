@@ -6,6 +6,7 @@ import { sgtDateString } from "@/lib/time";
 import { workTimeBand } from "@/lib/work-time";
 import {
   pauseWorkTimer,
+  pushWorkTimer,
   startOrResumeWorkTimer,
   stopWorkTimer,
   syncWorkTimer,
@@ -32,9 +33,15 @@ export async function POST(request: Request) {
   if (!auth.ok) return auth.response;
 
   let body: {
-    action?: "start" | "resume" | "pause" | "stop" | "sync" | "seed";
+    action?: "start" | "resume" | "pause" | "stop" | "sync" | "seed" | "push";
     seedTotalMs?: number;
     seedDate?: string;
+    timer?: {
+      workDate?: string;
+      status?: string;
+      accruedMs?: number;
+      segmentStartedAt?: string | null;
+    };
   };
   try {
     body = await request.json();
@@ -128,6 +135,20 @@ export async function POST(request: Request) {
     });
   } else if (action === "sync") {
     result = await syncWorkTimer(auth.owner);
+  } else if (action === "push") {
+    const t = body.timer;
+    if (!t) return privateJson({ error: "Missing timer snapshot." }, 400);
+    result = await pushWorkTimer(auth.owner, {
+      workDate: String(t.workDate ?? ""),
+      status: (t.status as "stopped" | "running" | "paused") ?? "stopped",
+      accruedMs: Number(t.accruedMs) || 0,
+      segmentStartedAt: t.segmentStartedAt ?? null,
+    });
+    await logActivity(auth.owner, "work_timer.push", "Work timer synced after offline.", {
+      totalMs: result.timer.totalMs,
+      band: result.timer.band,
+      status: result.timer.status,
+    });
   } else {
     return privateJson({ error: "Unknown action." }, 400);
   }
@@ -146,6 +167,8 @@ export async function POST(request: Request) {
           ? "Stopped."
           : action === "start" || action === "resume"
             ? "Timer running."
-            : "Synced.",
+            : action === "push"
+              ? "Synced offline time."
+              : "Synced.",
   });
 }

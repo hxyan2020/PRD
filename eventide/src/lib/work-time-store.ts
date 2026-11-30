@@ -222,3 +222,56 @@ export async function stopWorkTimer(owner: string): Promise<{
   });
   return syncWorkTimer(owner, now);
 }
+
+/**
+ * Accept a client-authoritative timer snapshot (used after offline timing).
+ * Older SGT days are journaled; today’s live state is written from the client.
+ */
+export async function pushWorkTimer(
+  owner: string,
+  client: {
+    workDate: string;
+    status: WorkTimerStatus;
+    accruedMs: number;
+    segmentStartedAt: string | null;
+  },
+  now = new Date(),
+): Promise<{
+  timer: WorkTimerSnapshot;
+  history: WorkTimeJournalEntry[];
+}> {
+  const today = sgtDateString(now);
+  const workDate =
+    typeof client.workDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(client.workDate)
+      ? client.workDate
+      : today;
+  const status = parseStatus(client.status);
+  const accruedMs = Math.max(0, Math.floor(Number(client.accruedMs) || 0));
+  const segmentStartedAt =
+    status === "running" && client.segmentStartedAt ? String(client.segmentStartedAt) : null;
+  const clientLive = liveTotalMs({
+    accruedMs,
+    status,
+    segmentStartedAt,
+    now,
+  });
+
+  if (workDate !== today) {
+    await upsertJournal(owner, workDate, clientLive);
+    return syncWorkTimer(owner, now);
+  }
+
+  const server = await syncWorkTimer(owner, now);
+  // Prefer the larger live total so a stale tab cannot shrink time already earned.
+  if (clientLive + 1000 < server.timer.totalMs && server.timer.status === "running") {
+    return server;
+  }
+
+  await writeState(owner, {
+    workDate: today,
+    status,
+    segmentStartedAt,
+    accruedMs: status === "running" ? accruedMs : clientLive,
+  });
+  return syncWorkTimer(owner, now);
+}

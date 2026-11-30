@@ -4,6 +4,7 @@ export const WORK_YELLOW_MS = 6 * 60 * 60 * 1000;
 
 export type WorkTimeBand = "green" | "yellow" | "red";
 export type WorkTimerStatus = "stopped" | "running" | "paused";
+export type WorkTimerAction = "start" | "resume" | "pause" | "stop";
 
 export type WorkTimerSnapshot = {
   workDate: string;
@@ -44,6 +45,94 @@ export function liveTotalMs(input: {
   if (!Number.isFinite(started)) return accrued;
   const now = (input.now ?? new Date()).getTime();
   return accrued + Math.max(0, now - started);
+}
+
+export function emptyWorkTimer(workDate: string): WorkTimerSnapshot {
+  return {
+    workDate,
+    status: "stopped",
+    accruedMs: 0,
+    segmentStartedAt: null,
+    totalMs: 0,
+    band: "green",
+  };
+}
+
+export function withLiveTotals(timer: WorkTimerSnapshot, now = new Date()): WorkTimerSnapshot {
+  const totalMs = liveTotalMs({
+    accruedMs: timer.accruedMs,
+    status: timer.status,
+    segmentStartedAt: timer.segmentStartedAt,
+    now,
+  });
+  return {
+    ...timer,
+    totalMs,
+    band: workTimeBand(totalMs),
+  };
+}
+
+/** If the SGT calendar day rolled over, freeze yesterday’s total and start a fresh day. */
+export function rollTimerToDate(
+  timer: WorkTimerSnapshot,
+  today: string,
+  now = new Date(),
+): { timer: WorkTimerSnapshot; closedDay: { workDate: string; totalMs: number } | null } {
+  const live = withLiveTotals(timer, now);
+  if (live.workDate === today) {
+    return { timer: live, closedDay: null };
+  }
+  return {
+    timer: emptyWorkTimer(today),
+    closedDay: { workDate: live.workDate, totalMs: live.totalMs },
+  };
+}
+
+export function applyTimerAction(
+  timer: WorkTimerSnapshot,
+  action: WorkTimerAction,
+  today: string,
+  now = new Date(),
+): WorkTimerSnapshot {
+  const { timer: rolled } = rollTimerToDate(timer, today, now);
+  const live = withLiveTotals(rolled, now);
+
+  if (action === "start" || action === "resume") {
+    if (live.status === "running") return live;
+    return withLiveTotals(
+      {
+        workDate: today,
+        status: "running",
+        accruedMs: live.totalMs,
+        segmentStartedAt: now.toISOString(),
+        totalMs: live.totalMs,
+        band: live.band,
+      },
+      now,
+    );
+  }
+
+  if (action === "pause") {
+    if (live.status !== "running") return live;
+    return {
+      workDate: today,
+      status: "paused",
+      accruedMs: live.totalMs,
+      segmentStartedAt: null,
+      totalMs: live.totalMs,
+      band: workTimeBand(live.totalMs),
+    };
+  }
+
+  // stop
+  return {
+    workDate: today,
+    status: "stopped",
+    accruedMs: live.totalMs,
+    segmentStartedAt: null,
+    totalMs: live.totalMs,
+    band: workTimeBand(live.totalMs),
+  };
 }
 
 export function formatDuration(ms: number): string {
