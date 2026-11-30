@@ -639,6 +639,8 @@ type CloudRuntime = {
   state: CloudRuntimeState
   lastSyncedAt: string | null
   error: string | null
+  /** Non-error progress while syncing (e.g. Uploading ~12MB…). */
+  detail: string | null
   gistId: string
 }
 
@@ -672,6 +674,7 @@ let cloudRuntime: CloudRuntime = {
   state: anyCloudBackendReady() ? 'synced' : 'off',
   lastSyncedAt: unifiedCloudSyncStatus().lastSyncedAt,
   error: null,
+  detail: null,
   gistId: unifiedCloudSyncStatus().gistId,
 }
 
@@ -687,6 +690,7 @@ function refreshCloudRuntimeFromSettings() {
       state: 'off',
       lastSyncedAt: status.lastSyncedAt,
       error: null,
+      detail: null,
       gistId: status.gistId,
     })
     return
@@ -694,6 +698,7 @@ function refreshCloudRuntimeFromSettings() {
   setCloudRuntime({
     state: cloudRuntime.state === 'error' ? 'error' : 'synced',
     lastSyncedAt: status.lastSyncedAt,
+    detail: cloudRuntime.state === 'syncing' ? cloudRuntime.detail : null,
     gistId: status.gistId,
   })
 }
@@ -718,12 +723,12 @@ function scheduleFolderBackup() {
  */
 async function flushCloudSync() {
   if (!anyCloudBackendReady()) {
-    setCloudRuntime({ state: 'off', error: null })
+    setCloudRuntime({ state: 'off', error: null, detail: null })
     return
   }
   cloudPushDirty = true
   if (cloudPushInFlight) return cloudPushInFlight
-  setCloudRuntime({ state: 'syncing', error: null })
+  setCloudRuntime({ state: 'syncing', error: null, detail: 'Preparing…' })
   cloudPushInFlight = (async () => {
     try {
       while (cloudPushDirty) {
@@ -740,23 +745,42 @@ async function flushCloudSync() {
 
         let pushed = false
         if (isAccountSyncReady()) {
-          const result = await pushAccountBackup(buildBackupJson())
+          const payload = buildBackupJson()
+          const bytes = new TextEncoder().encode(payload).length
+          const exactMb = Math.max(1, Math.round((bytes / (1024 * 1024)) * 10) / 10)
+          const localCount = cache.entries.length
+          setCloudRuntime({
+            state: 'syncing',
+            error: null,
+            detail: `Uploading ~${exactMb}MB (${localCount} notes)…`,
+          })
+          const result = await pushAccountBackup(payload)
           cloudEtag = result.etag
           setCloudRuntime({
             state: 'synced',
             lastSyncedAt: new Date().toISOString(),
             error: null,
+            detail: null,
             gistId: `account:${loadCachedAccountUser()}`,
           })
           pushed = true
         } else if (isVercelSyncReady()) {
           const { cloudKey } = loadVercelSyncSettings()
-          const result = await pushVercelBackup(buildBackupJson(), cloudKey)
+          const payload = buildBackupJson()
+          const bytes = new TextEncoder().encode(payload).length
+          const exactMb = Math.max(1, Math.round((bytes / (1024 * 1024)) * 10) / 10)
+          setCloudRuntime({
+            state: 'syncing',
+            error: null,
+            detail: `Uploading ~${exactMb}MB (${cache.entries.length} notes)…`,
+          })
+          const result = await pushVercelBackup(payload, cloudKey)
           cloudEtag = result.etag
           setCloudRuntime({
             state: 'synced',
             lastSyncedAt: new Date().toISOString(),
             error: null,
+            detail: null,
             gistId: `vercel:${cloudKey.slice(0, 8)}…`,
           })
           pushed = true
@@ -771,6 +795,7 @@ async function flushCloudSync() {
                 state: 'synced',
                 lastSyncedAt: new Date().toISOString(),
                 error: null,
+                detail: null,
                 gistId: result.gistId,
               })
               pushed = true
@@ -796,6 +821,7 @@ async function flushCloudSync() {
       setCloudRuntime({
         state: 'error',
         error: err instanceof Error ? err.message : 'Cloud sync failed',
+        detail: null,
       })
     } finally {
       cloudPushInFlight = null
