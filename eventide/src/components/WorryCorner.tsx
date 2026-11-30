@@ -282,7 +282,7 @@ export function WorryCorner({ busy, onBusy, onError, onToast }: Props) {
                         <div className="note-card-copy">
                           <RichText html={worry.title} className="worry-title" as="div" />
                           <p className="task-meta">
-                            Updated {formatSgtTimestamp(worry.updated_at)} SGT
+                            Created {formatSgtTimestamp(worry.created_at)} SGT
                           </p>
                         </div>
                         <NoteActions

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import type { AttachmentMeta } from "@/lib/attachments";
+import { formatSgtTimestamp } from "@/lib/format";
 import { GRATITUDE_SEVERITIES, type ActiveGratitude } from "@/lib/gratitude";
 import { isBlankHtml, sanitizeHtml } from "@/lib/rich-text";
 import type { GratitudeSeverity } from "@/lib/types";
@@ -19,8 +20,8 @@ type Props = {
   onError: (msg: string | null) => void;
   onToast: (msg: string) => void;
   onChanged: () => Promise<void>;
-  /** Cooling list shows “tonight / mornings left”; expired shows cooled-through. */
-  mode?: "cooling" | "expired";
+  /** Cooling / expired / all (per-note cooling status). */
+  mode?: "cooling" | "expired" | "all";
 };
 
 export function GratitudeNoteList({
@@ -107,6 +108,8 @@ export function GratitudeNoteList({
     <ul className="gratitude-list">
       {entries.map((entry) => {
         const isTonight = today && String(entry.entry_date).slice(0, 10) === today;
+        const expired =
+          mode === "expired" || (mode === "all" && entry.mornings_remaining === 0 && !isTonight);
         const editing = editingId === entry.id;
         return (
           <li key={entry.id} className={editing ? "gratitude-note editing" : "gratitude-note"}>
@@ -155,10 +158,10 @@ export function GratitudeNoteList({
                       </span>
                       <time dateTime={String(entry.entry_date).slice(0, 10)}>
                         {dateLabel(entry.entry_date)}
-                        {mode === "cooling" && isTonight ? " · tonight" : ""}
+                        {!expired && isTonight ? " · tonight" : ""}
                       </time>
                       <span className="gratitude-window">
-                        {mode === "expired"
+                        {expired
                           ? `Cooled through ${dateLabel(entry.expires_on)}`
                           : isTonight
                             ? `Starts tomorrow · ${entry.mornings_remaining} morning${entry.mornings_remaining === 1 ? "" : "s"}`
@@ -166,6 +169,11 @@ export function GratitudeNoteList({
                       </span>
                     </div>
                     <RichText html={entry.gratitude_text} />
+                    {entry.created_at ? (
+                      <p className="task-meta">
+                        Created {formatSgtTimestamp(entry.created_at)} SGT
+                      </p>
+                    ) : null}
                     <AttachmentThumbnails items={attachmentsByJournalId?.[entry.id] ?? []} />
                   </div>
                   <NoteActions

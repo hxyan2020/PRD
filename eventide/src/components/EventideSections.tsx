@@ -206,7 +206,7 @@ export function GratitudeSection() {
     setToast,
     refresh,
     saveGratitudeItem,
-    coolingGratitudes,
+    allGratitudes,
     settings,
   } = useEventide();
   if (signedOut) return <NeedSignIn area="Gratitude" />;
@@ -245,15 +245,11 @@ export function GratitudeSection() {
             <AttachmentsPanel
               embedded
               compact
-              journalEntryId={data?.todayEntry?.id ?? null}
-              attachments={
-                data?.todayEntry?.id
-                  ? (data.attachmentsByJournalId?.[data.todayEntry.id] ?? EMPTY_ATTACHMENTS)
-                  : EMPTY_ATTACHMENTS
-              }
+              journalEntryId={null}
+              attachments={EMPTY_ATTACHMENTS}
               pending={gratitudePending}
               onPendingChange={setGratitudePending}
-              immediate={Boolean(data?.todayEntry?.id)}
+              immediate={false}
               busy={busy}
               onBusy={setBusy}
               onError={setError}
@@ -273,12 +269,12 @@ export function GratitudeSection() {
       </div>
 
       <div className="notes-box gratitude-morning">
-        <h4>Cooling window</h4>
-        {coolingGratitudes.length === 0 ? (
-          <p className="empty">No saved gratitudes in the cooling window yet.</p>
+        <h4>All notes</h4>
+        {allGratitudes.length === 0 ? (
+          <p className="empty">No saved gratitudes yet.</p>
         ) : (
           <GratitudeNoteList
-            entries={sortActiveByRecent(coolingGratitudes)}
+            entries={allGratitudes}
             attachmentsByJournalId={data?.attachmentsByJournalId}
             today={today}
             busy={busy}
@@ -286,7 +282,7 @@ export function GratitudeSection() {
             onError={setError}
             onToast={setToast}
             onChanged={refresh}
-            mode="cooling"
+            mode="all"
           />
         )}
       </div>
@@ -727,8 +723,8 @@ export function SettingsSection() {
               &amp; gratitude duration.
             </li>
             <li>
-              All saved gratitudes still in the <strong>cooling window</strong> appear on this page
-              (including tonight). After the window ends they move to <strong>Finished</strong>.
+              Every saved gratitude appears here in chronological order (newest first), with cooling
+              status on each note. After a window ends it also lists under <strong>Finished</strong>.
             </li>
             <li>
               Use the pencil and trash on each gratitude note to edit or delete it (same on Finished

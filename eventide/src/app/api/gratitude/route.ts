@@ -30,8 +30,8 @@ export async function GET(request: Request) {
     await sql<JournalEntry>(
       `select * from journal_entries
        where owner_key = $1 and gratitude_text <> ''
-       order by entry_date desc, created_at desc
-       limit 100`,
+       order by created_at desc, entry_date desc
+       limit 500`,
       [auth.owner],
     )
   ).map(normalizeEntry);
@@ -75,28 +75,7 @@ export async function POST(request: Request) {
       ? body.entryDate
       : sgtDateString();
 
-  const existing = await sql<JournalEntry>(
-    `select * from journal_entries where owner_key = $1 and entry_date = $2`,
-    [auth.owner, entryDate],
-  );
-
-  if (existing[0]) {
-    await sql(
-      `update journal_entries
-       set gratitude_text = $1, gratitude_severity = $2, updated_at = now()
-       where id = $3 and owner_key = $4`,
-      [text, severity, existing[0].id, auth.owner],
-    );
-    const rows = await sql<JournalEntry>(`select * from journal_entries where id = $1`, [
-      existing[0].id,
-    ]);
-    await logActivity(auth.owner, "gratitude.update", `Gratitude updated for ${entryDate}`, {
-      id: existing[0].id,
-      severity,
-    });
-    return privateJson({ entry: normalizeEntry(rows[0]), message: "Gratitude updated." });
-  }
-
+  // Always insert — each save is its own note (same day can have many).
   const id = crypto.randomUUID();
   await sql(
     `insert into journal_entries (id, owner_key, entry_date, work_text, finance_text, gratitude_text, gratitude_severity)

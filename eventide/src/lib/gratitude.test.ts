@@ -6,6 +6,7 @@ import {
   isGratitudeActiveOn,
   isGratitudeExpired,
   isGratitudeInCoolingWindow,
+  listAllGratitudes,
   morningsRemaining,
 } from "./gratitude";
 import type { JournalEntry } from "./types";
@@ -72,5 +73,33 @@ describe("gratitude morning windows", () => {
     ];
     expect(filterCoolingGratitudes(rows, today).map((e) => e.id)).toEqual(["tonight", "warm"]);
     expect(filterExpiredGratitudes(rows, today).map((e) => e.id)).toEqual(["gone"]);
+  });
+
+  it("lists all gratitudes newest-first by created_at", () => {
+    const today = "2026-12-05";
+    const rows = [
+      entry({
+        id: "older",
+        entry_date: "2026-12-04",
+        gratitude_severity: "P1",
+        gratitude_text: "a",
+        created_at: "2026-12-04T10:00:00.000Z",
+      }),
+      entry({
+        id: "newer",
+        entry_date: "2026-12-05",
+        gratitude_severity: "P2",
+        gratitude_text: "b",
+        created_at: "2026-12-05T12:00:00.000Z",
+      }),
+      entry({
+        id: "gone",
+        entry_date: "2026-11-20",
+        gratitude_severity: "P4",
+        gratitude_text: "c",
+        created_at: "2026-11-20T08:00:00.000Z",
+      }),
+    ];
+    expect(listAllGratitudes(rows, today).map((e) => e.id)).toEqual(["newer", "older", "gone"]);
   });
 });

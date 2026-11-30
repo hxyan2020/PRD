@@ -39,6 +39,7 @@ export type Dashboard = {
   activeGratitudes: ActiveGratitude[];
   coolingGratitudes?: ActiveGratitude[];
   expiredGratitudes?: ActiveGratitude[];
+  allGratitudes?: ActiveGratitude[];
   categories: CategoryRow[];
   settings?: OwnerSettings;
   dailyScore?: DailyScore;
@@ -150,6 +151,7 @@ type EventideContextValue = {
   activeGratitudes: ActiveGratitude[];
   coolingGratitudes: ActiveGratitude[];
   expiredGratitudes: ActiveGratitude[];
+  allGratitudes: ActiveGratitude[];
   categories: CategoryRow[];
   categoryLabels: Record<string, string>;
   categoryIcons: Record<string, string>;
@@ -204,13 +206,7 @@ export function EventideProvider({ children }: { children: ReactNode }) {
       setSignedOut(false);
       setMe(meJson);
       setData(dashJson);
-      if (dashJson.todayEntry) {
-        // Re-sanitize so previously over-escaped entities (&amp;amp;nbsp;) repair in the editor.
-        setGratitudeText(sanitizeHtml(dashJson.todayEntry.gratitude_text || ""));
-        if (dashJson.todayEntry.gratitude_severity) {
-          setGratitudeSeverity(dashJson.todayEntry.gratitude_severity);
-        }
-      }
+      // Gratitude compose stays empty — each save adds a new note; edits happen on cards.
     });
   }, []);
 
@@ -364,6 +360,8 @@ export function EventideProvider({ children }: { children: ReactNode }) {
       const days =
         (json.gratitudeMornings as number | undefined) ??
         settings.gratitudeMorningDays[gratitudeSeverity];
+      setGratitudeText("");
+      setGratitudePending([]);
       setToast(
         pendingCount > 0
           ? `Gratitude saved with ${pendingCount} attachment${pendingCount === 1 ? "" : "s"} · ${days} morning${days === 1 ? "" : "s"}.`
@@ -427,6 +425,7 @@ export function EventideProvider({ children }: { children: ReactNode }) {
   const activeGratitudes = data?.activeGratitudes ?? [];
   const coolingGratitudes = data?.coolingGratitudes ?? [];
   const expiredGratitudes = data?.expiredGratitudes ?? [];
+  const allGratitudes = data?.allGratitudes ?? [];
   const categories = data?.categories ?? [];
   const categoryLabels = Object.fromEntries(categories.map((c) => [c.slug, c.label]));
   const categoryIcons = Object.fromEntries(categories.map((c) => [c.slug, c.icon]));
@@ -470,6 +469,7 @@ export function EventideProvider({ children }: { children: ReactNode }) {
     activeGratitudes,
     coolingGratitudes,
     expiredGratitudes,
+    allGratitudes,
     categories,
     categoryLabels,
     categoryIcons,

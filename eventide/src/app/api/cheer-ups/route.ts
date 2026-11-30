@@ -12,7 +12,7 @@ export async function GET(request: Request) {
 
   const rows = (
     await sql<CheerUp>(
-      `select * from cheer_ups where owner_key = $1 order by updated_at desc limit 100`,
+      `select * from cheer_ups where owner_key = $1 order by created_at desc limit 500`,
       [auth.owner],
     )
   ).map(normalizeCheerUp);

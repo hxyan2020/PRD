@@ -15,7 +15,7 @@ export const dynamic = "force-dynamic";
 async function loadWorries(owner: string): Promise<Worry[]> {
   const worries = (
     await sql<Worry>(
-      `select * from worries where owner_key = $1 order by updated_at desc limit 80`,
+      `select * from worries where owner_key = $1 order by created_at desc limit 500`,
       [owner],
     )
   ).map((row) => normalizeWorry({ ...row, notes: [] }));

@@ -13,6 +13,7 @@ import {
   filterCoolingGratitudes,
   filterExpiredGratitudes,
   gratitudeLookbackStart,
+  listAllGratitudes,
   gratitudeMorningDays,
   type ActiveGratitude,
 } from "@/lib/gratitude";
@@ -121,7 +122,7 @@ export async function GET(request: Request) {
 
   const entries = (
     await sql<JournalEntry>(
-      `select * from journal_entries where owner_key = $1 order by entry_date desc limit 120`,
+      `select * from journal_entries where owner_key = $1 order by created_at desc, entry_date desc limit 500`,
       [auth.owner],
     )
   ).map(normalizeEntry);
@@ -143,7 +144,13 @@ export async function GET(request: Request) {
     )
   ).map(normalizeTask);
   const settings = await loadOwnerSettings(auth.owner);
-  const todayEntry = entries.find((e) => e.entry_date === today) ?? null;
+  const todayRows = entries.filter((e) => e.entry_date === today);
+  const todayEntry =
+    todayRows.find(
+      (e) => (e.work_text ?? "").trim() !== "" || (e.finance_text ?? "").trim() !== "",
+    ) ??
+    todayRows[todayRows.length - 1] ??
+    null;
   const activeGratitudes = filterActiveGratitudes(
     entries.filter((e) => e.entry_date < today),
     today,
@@ -159,6 +166,7 @@ export async function GET(request: Request) {
     today,
     settings.gratitudeMorningDays,
   );
+  const allGratitudes = listAllGratitudes(entries, today, settings.gratitudeMorningDays);
   const backlog = tasks.filter((t) => t.is_backlog && !t.must_do);
   const scored = await recordTodayScore(auth.owner, today);
 
@@ -169,6 +177,7 @@ export async function GET(request: Request) {
         ...activeGratitudes.map((e) => e.id),
         ...coolingGratitudes.map((e) => e.id),
         ...expiredGratitudes.map((e) => e.id),
+        ...allGratitudes.map((e) => e.id),
       ].filter(Boolean),
     ),
   );
@@ -190,6 +199,7 @@ export async function GET(request: Request) {
     activeGratitudes,
     coolingGratitudes,
     expiredGratitudes,
+    allGratitudes,
     categories,
     settings,
     dailyScore: scored.dailyScore,
@@ -270,8 +280,13 @@ export async function POST(request: Request) {
     "";
   const freedomSummary = intentions.find((i) => i.category === "freedom")?.title ?? "";
 
+  // Prefer updating a day-journal row (has work/finance); never overwrite a gratitude-only note.
   const existing = await sql<JournalEntry>(
-    `select * from journal_entries where owner_key = $1 and entry_date = $2`,
+    `select * from journal_entries
+     where owner_key = $1 and entry_date = $2
+       and (coalesce(work_text, '') <> '' or coalesce(finance_text, '') <> '')
+     order by created_at asc
+     limit 1`,
     [owner, entryDate],
   );
 

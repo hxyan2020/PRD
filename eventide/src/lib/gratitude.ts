@@ -157,7 +157,27 @@ export function filterExpiredGratitudes(
     .filter((e) => !isBlankHtml(e.gratitude_text))
     .filter((e) => isGratitudeExpired(e.entry_date, e.gratitude_severity, today, days))
     .map((e) => annotateGratitude(e, today, days))
-    .sort((a, b) => b.entry_date.localeCompare(a.entry_date));
+    .sort(sortByRecentCreated);
+}
+
+/** Every saved gratitude, newest first (by created_at, then entry_date). */
+export function listAllGratitudes(
+  entries: JournalEntry[],
+  today: string,
+  days: GratitudeMorningDays = DEFAULT_GRATITUDE_MORNING_DAYS,
+): ActiveGratitude[] {
+  return entries
+    .filter((e) => !isBlankHtml(e.gratitude_text))
+    .map((e) => annotateGratitude(e, today, days))
+    .sort(sortByRecentCreated);
+}
+
+function sortByRecentCreated(a: ActiveGratitude, b: ActiveGratitude) {
+  const byCreated = String(b.created_at ?? "").localeCompare(String(a.created_at ?? ""));
+  if (byCreated !== 0) return byCreated;
+  const byDate = b.entry_date.localeCompare(a.entry_date);
+  if (byDate !== 0) return byDate;
+  return a.gratitude_severity.localeCompare(b.gratitude_severity);
 }
 
 /** Look back far enough to cover the longest configured window. */

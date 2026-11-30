@@ -171,7 +171,9 @@ export function CheerUps({ busy, onBusy, onError, onToast }: Props) {
                     <div className="note-card-head">
                       <div className="note-card-copy">
                         <RichText html={item.title} className="cheer-title" as="div" />
-                        <p className="task-meta">Updated {formatSgtTimestamp(item.updated_at)} SGT</p>
+                        <p className="task-meta">
+                          Created {formatSgtTimestamp(item.created_at)} SGT
+                        </p>
                       </div>
                       <NoteActions
                         busy={busy}
