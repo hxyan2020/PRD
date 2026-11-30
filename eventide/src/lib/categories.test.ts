@@ -11,6 +11,7 @@ function task(partial: Partial<Task> & Pick<Task, "id" | "kind" | "title" | "sev
     is_backlog: true,
     journal_entry_id: null,
     created_at: "2026-11-01T00:00:00.000Z",
+    finished_at: null,
     updated_at: "2026-11-01T00:00:00.000Z",
     ...partial,
   };

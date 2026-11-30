@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState, startTransition } from "react";
 import { NotificationScheduler } from "./NotificationScheduler";
 import { CATEGORIES, CATEGORY_LABELS } from "@/lib/categories";
+import { formatSgtTimestamp } from "@/lib/format";
 import { GRATITUDE_MORNING_DAYS, GRATITUDE_SEVERITIES } from "@/lib/gratitude";
 import type { ActiveGratitude } from "@/lib/gratitude";
 import type { Category, GratitudeSeverity, JournalEntry, Severity, Task } from "@/lib/types";
@@ -13,6 +14,7 @@ type Dashboard = {
   entries: JournalEntry[];
   tasks: Task[];
   backlog: Task[];
+  finished: Task[];
   activeGratitudes: ActiveGratitude[];
 };
 
@@ -241,6 +243,7 @@ export function EventideApp() {
     (t) => !t.must_do && String(t.due_date).slice(0, 10) > (data?.today ?? ""),
   );
   const backlog = data?.backlog ?? [];
+  const finished = data?.finished ?? [];
   const activeGratitudes = data?.activeGratitudes ?? [];
 
   return (
@@ -420,7 +423,10 @@ export function EventideApp() {
                     <span className={severityClass(task.severity)}>{task.severity}</span>
                     <div>
                       <p className="task-title">{task.title}</p>
-                      <p className="task-meta">{CATEGORY_LABELS[task.kind]} · backlog</p>
+                      <p className="task-meta">
+                        {CATEGORY_LABELS[task.kind]} · backlog · created{" "}
+                        {formatSgtTimestamp(task.created_at)} SGT
+                      </p>
                     </div>
                   </div>
                   <div className="task-actions">
@@ -460,6 +466,33 @@ export function EventideApp() {
                     >
                       Done
                     </button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
+        <section className="section" id="finished">
+          <h3>Finished</h3>
+          <p className="section-lede">
+            Each task keeps the SGT timestamp when you created it and when you marked it done.
+          </p>
+          {finished.length === 0 ? (
+            <p className="empty">Nothing finished yet — Done stamps the finish time.</p>
+          ) : (
+            <ul className="task-list">
+              {finished.map((task) => (
+                <li key={task.id} className="task finished-task">
+                  <div className="task-main">
+                    <span className={severityClass(task.severity)}>DONE</span>
+                    <div>
+                      <p className="task-title">{task.title}</p>
+                      <p className="task-meta">
+                        {CATEGORY_LABELS[task.kind]} · created {formatSgtTimestamp(task.created_at)}{" "}
+                        SGT · finished {formatSgtTimestamp(task.finished_at)} SGT
+                      </p>
+                    </div>
                   </div>
                 </li>
               ))}
@@ -630,7 +663,7 @@ function TaskList({
               <p className="task-title">{task.title}</p>
               <p className="task-meta">
                 {CATEGORY_LABELS[task.kind]} · due {dateLabel(task.due_date)} · slips{" "}
-                {task.postpone_count}/3
+                {task.postpone_count}/3 · created {formatSgtTimestamp(task.created_at)} SGT
               </p>
             </div>
           </div>

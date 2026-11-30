@@ -29,6 +29,7 @@ export type Task = {
   status: TaskStatus;
   journal_entry_id: string | null;
   created_at: string;
+  finished_at: string | null;
   updated_at: string;
 };
 

@@ -1,7 +1,7 @@
 import { requireOwner, privateJson } from "@/lib/auth";
 import { isCategory, migrateLegacyKind } from "@/lib/categories";
 import { sql } from "@/lib/db";
-import { asDateString } from "@/lib/format";
+import { asDateString, asTimestamp } from "@/lib/format";
 import {
   filterActiveGratitudes,
   gratitudeLookbackStart,
@@ -39,6 +39,9 @@ function normalizeTask(row: Task): Task {
     due_date: asDateString(row.due_date),
     is_backlog: Boolean(row.is_backlog),
     must_do: Boolean(row.must_do),
+    created_at: asTimestamp(row.created_at) ?? String(row.created_at),
+    finished_at: asTimestamp(row.finished_at),
+    updated_at: asTimestamp(row.updated_at) ?? String(row.updated_at),
   };
 }
 
@@ -116,6 +119,15 @@ export async function GET(request: Request) {
       [auth.owner],
     )
   ).map(normalizeTask);
+  const finished = (
+    await sql<Task>(
+      `select * from tasks
+       where owner_key = $1 and status = 'done'
+       order by finished_at desc nulls last, updated_at desc
+       limit 20`,
+      [auth.owner],
+    )
+  ).map(normalizeTask);
   const todayEntry = entries.find((e) => e.entry_date === today) ?? null;
   const activeGratitudes = filterActiveGratitudes(
     entries.filter((e) => e.entry_date < today),
@@ -129,6 +141,7 @@ export async function GET(request: Request) {
     entries,
     tasks,
     backlog,
+    finished,
     activeGratitudes,
   });
 }

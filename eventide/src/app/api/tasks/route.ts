@@ -2,7 +2,7 @@ import { requireOwner, privateJson } from "@/lib/auth";
 import { CATEGORY_LABELS, isCategory, migrateLegacyKind, recommendBacklogMustDos } from "@/lib/categories";
 import { sql } from "@/lib/db";
 import { applyPostpone } from "@/lib/escalation";
-import { asDateString } from "@/lib/format";
+import { asDateString, asTimestamp } from "@/lib/format";
 import { sgtDateString } from "@/lib/time";
 import type { Category, Severity, Task } from "@/lib/types";
 
@@ -15,6 +15,9 @@ function normalizeTask(row: Task): Task {
     due_date: asDateString(row.due_date),
     is_backlog: Boolean(row.is_backlog),
     must_do: Boolean(row.must_do),
+    created_at: asTimestamp(row.created_at) ?? String(row.created_at),
+    finished_at: asTimestamp(row.finished_at),
+    updated_at: asTimestamp(row.updated_at) ?? String(row.updated_at),
   };
 }
 
@@ -126,7 +129,9 @@ export async function PATCH(request: Request) {
 
   if (body.action === "complete") {
     await sql(
-      `update tasks set status = 'done', updated_at = now() where id = $1 and owner_key = $2`,
+      `update tasks
+       set status = 'done', finished_at = coalesce(finished_at, now()), updated_at = now()
+       where id = $1 and owner_key = $2`,
       [task.id, owner],
     );
     const updated = await sql<Task>(`select * from tasks where id = $1`, [task.id]);
