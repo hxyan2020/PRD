@@ -68,106 +68,108 @@ export function AppChrome({ children }: { children: ReactNode }) {
   return (
     <div className={`shell band-${dailyScore.band}`} data-score-band={dailyScore.band}>
       <div className="atmosphere" aria-hidden />
-      <header className="topbar">
-        <div className="topbar-row">
-          <div className="topbar-leading">
-            <Link href="/" className="brand-link" onClick={() => setMenuOpen(false)}>
-              <span className="brand-lockup">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  className="brand-mark"
-                  src="/logo.png"
-                  width={44}
-                  height={44}
-                  alt=""
-                  decoding="async"
-                />
-                <h1 className="brand">Eventide</h1>
-              </span>
-            </Link>
-          </div>
-
-          <div className="topbar-trailing">
-            <div
-              className={`score-chip band-${dailyScore.band}`}
-              title={`Starts at 0. Each completed journal adds its must-do / P-level points (now ${dailyScore.earned} earned; ${dailyScore.possible} on today’s plate). Capped at 100.`}
-              aria-label={`Today’s score ${dailyScore.score} out of 100, ${dailyScore.band}`}
-            >
-              <span className="score-chip-label">Today</span>
-              <strong className="score-chip-value">{dailyScore.score}</strong>
-            </div>
-            {signedOut ? (
-              <Link className="btn-secondary top-auth-btn top-auth-desktop" href="/signin">
-                Sign in
+      <div className="chrome-sticky">
+        <header className="topbar">
+          <div className="topbar-row">
+            <div className="topbar-leading">
+              <Link href="/" className="brand-link" onClick={() => setMenuOpen(false)}>
+                <span className="brand-lockup">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    className="brand-mark"
+                    src="/logo.png"
+                    width={44}
+                    height={44}
+                    alt=""
+                    decoding="async"
+                  />
+                  <h1 className="brand">Eventide</h1>
+                </span>
               </Link>
-            ) : (
+            </div>
+
+            <div className="topbar-trailing">
+              <div
+                className={`score-chip band-${dailyScore.band}`}
+                title={`Starts at 0. Each completed journal adds its must-do / P-level points (now ${dailyScore.earned} earned; ${dailyScore.possible} on today’s plate). Capped at 100.`}
+                aria-label={`Today’s score ${dailyScore.score} out of 100, ${dailyScore.band}`}
+              >
+                <span className="score-chip-label">Today</span>
+                <strong className="score-chip-value">{dailyScore.score}</strong>
+              </div>
+              {signedOut ? (
+                <Link className="btn-secondary top-auth-btn top-auth-desktop" href="/signin">
+                  Sign in
+                </Link>
+              ) : (
+                <button
+                  type="button"
+                  className="btn-ghost top-auth-btn top-auth-desktop"
+                  disabled={busy}
+                  onClick={() => void signOut()}
+                >
+                  Sign out
+                </button>
+              )}
               <button
                 type="button"
-                className="btn-ghost top-auth-btn top-auth-desktop"
-                disabled={busy}
-                onClick={() => void signOut()}
+                className={`hamburger${menuOpen ? " open" : ""}`}
+                aria-label={menuOpen ? "Close menu" : "Open menu"}
+                aria-expanded={menuOpen}
+                aria-controls={menuId}
+                onClick={() => setMenuOpen((v) => !v)}
               >
-                Sign out
+                <span aria-hidden />
+                <span aria-hidden />
+                <span aria-hidden />
               </button>
-            )}
-            <button
-              type="button"
-              className={`hamburger${menuOpen ? " open" : ""}`}
-              aria-label={menuOpen ? "Close menu" : "Open menu"}
-              aria-expanded={menuOpen}
-              aria-controls={menuId}
-              onClick={() => setMenuOpen((v) => !v)}
-            >
-              <span aria-hidden />
-              <span aria-hidden />
-              <span aria-hidden />
-            </button>
+            </div>
           </div>
-        </div>
 
-        <div className="topbar-sub topbar-sub-desktop">
-          <span className="topbar-who">
-            {signedOut ? "Guest" : (me?.name ?? "…")}
-            {!signedOut && sessionLabel ? (
-              <span
-                className="session-pill"
-                title={
-                  me?.authMethod === "password"
-                    ? "Signed in with email and password"
-                    : "Your Cursor identity keeps this journal attached across visits"
-                }
+          <div className="topbar-sub topbar-sub-desktop">
+            <span className="topbar-who">
+              {signedOut ? "Guest" : (me?.name ?? "…")}
+              {!signedOut && sessionLabel ? (
+                <span
+                  className="session-pill"
+                  title={
+                    me?.authMethod === "password"
+                      ? "Signed in with email and password"
+                      : "Your Cursor identity keeps this journal attached across visits"
+                  }
+                >
+                  {sessionLabel}
+                </span>
+              ) : null}
+            </span>
+            <span className="topbar-sub-sep" aria-hidden>
+              ·
+            </span>
+            <span className="today-date-block">
+              <span>{me ? dateLabel(me.todaySgt) : ""}</span>
+              {me?.dayMark ? <DayMarkBadge mark={me.dayMark} /> : null}
+            </span>
+          </div>
+        </header>
+
+        <nav ref={menubarRef} className="menubar menubar-desktop" aria-label="Primary">
+          {NAV_ITEMS.map((item) => {
+            const active = navActive(pathname, item.href);
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                className={active ? "menubar-link active" : "menubar-link"}
+                aria-current={active ? "page" : undefined}
+                prefetch
               >
-                {sessionLabel}
-              </span>
-            ) : null}
-          </span>
-          <span className="topbar-sub-sep" aria-hidden>
-            ·
-          </span>
-          <span className="today-date-block">
-            <span>{me ? dateLabel(me.todaySgt) : ""}</span>
-            {me?.dayMark ? <DayMarkBadge mark={me.dayMark} /> : null}
-          </span>
-        </div>
-      </header>
-
-      <nav ref={menubarRef} className="menubar menubar-desktop" aria-label="Primary">
-        {NAV_ITEMS.map((item) => {
-          const active = navActive(pathname, item.href);
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              className={active ? "menubar-link active" : "menubar-link"}
-              aria-current={active ? "page" : undefined}
-              prefetch
-            >
-              <NavIcon icon={item.icon} />
-              <span>{item.label}</span>
-            </Link>
-          );
-        })}
-      </nav>
+                <NavIcon icon={item.icon} />
+                <span>{item.label}</span>
+              </Link>
+            );
+          })}
+        </nav>
+      </div>
 
       <div
         className={`menu-drawer-backdrop${menuOpen ? " open" : ""}`}
