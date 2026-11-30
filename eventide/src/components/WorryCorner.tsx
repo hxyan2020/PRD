@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { formatSgtTimestamp } from "@/lib/format";
 import { isBlankHtml, sanitizeHtml } from "@/lib/rich-text";
-import type { Worry, WorryNoteKind } from "@/lib/worries";
+import type { Worry, WorryNote, WorryNoteKind } from "@/lib/worries";
 import { NoteActions } from "./NoteActions";
 import { RichText } from "./RichText";
 import { RichTextEditor } from "./RichTextEditor";
@@ -15,10 +15,46 @@ type Props = {
   onToast: (msg: string) => void;
 };
 
+type NoteDrafts = { canDo: string; out: string };
+
+function NoteList({
+  notes,
+  empty,
+  busy,
+  canRemove,
+  onRemove,
+}: {
+  notes: WorryNote[];
+  empty: string;
+  busy: boolean;
+  canRemove: boolean;
+  onRemove: (id: string) => void;
+}) {
+  if (notes.length === 0) {
+    return <p className="empty quiet">{empty}</p>;
+  }
+  return (
+    <ul className="worry-notes">
+      {notes.map((n) => (
+        <li key={n.id}>
+          <RichText html={n.body} as="div" />
+          {canRemove ? (
+            <NoteActions
+              busy={busy}
+              removeLabel="Remove note"
+              onRemove={() => onRemove(n.id)}
+            />
+          ) : null}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export function WorryCorner({ busy, onBusy, onError, onToast }: Props) {
   const [worries, setWorries] = useState<Worry[]>([]);
   const [title, setTitle] = useState("");
-  const [drafts, setDrafts] = useState<Record<string, { canDo: string; out: string }>>({});
+  const [drafts, setDrafts] = useState<Record<string, NoteDrafts>>({});
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editTitle, setEditTitle] = useState("");
 
@@ -40,8 +76,29 @@ export function WorryCorner({ busy, onBusy, onError, onToast }: Props) {
     void refresh();
   }, [refresh]);
 
-  function draftFor(id: string) {
+  function draftFor(id: string): NoteDrafts {
     return drafts[id] ?? { canDo: "", out: "" };
+  }
+
+  function beginEdit(worry: Worry) {
+    setEditingId(worry.id);
+    setEditTitle(worry.title);
+    setDrafts((prev) => ({
+      ...prev,
+      [worry.id]: prev[worry.id] ?? { canDo: "", out: "" },
+    }));
+  }
+
+  function cancelEdit() {
+    if (editingId) {
+      setDrafts((prev) => {
+        const next = { ...prev };
+        delete next[editingId];
+        return next;
+      });
+    }
+    setEditingId(null);
+    setEditTitle("");
   }
 
   async function createWorry(e: React.FormEvent) {
@@ -62,8 +119,11 @@ export function WorryCorner({ busy, onBusy, onError, onToast }: Props) {
         return;
       }
       setTitle("");
-      setWorries(json.worries ?? []);
+      const nextWorries = (json.worries ?? []) as Worry[];
+      setWorries(nextWorries);
       onToast(json.message || "Saved.");
+      const created = nextWorries[0];
+      if (created) beginEdit(created);
     } finally {
       onBusy(false);
     }
@@ -118,6 +178,11 @@ export function WorryCorner({ busy, onBusy, onError, onToast }: Props) {
         return;
       }
       setEditingId(null);
+      setDrafts((prev) => {
+        const next = { ...prev };
+        delete next[id];
+        return next;
+      });
       setWorries(json.worries ?? []);
       onToast(json.message || "Updated.");
     } finally {
@@ -140,6 +205,7 @@ export function WorryCorner({ busy, onBusy, onError, onToast }: Props) {
         onError(json.error || "Could not remove.");
         return;
       }
+      if (editingId === id) cancelEdit();
       setWorries(json.worries ?? []);
       onToast(json.message || "Removed.");
     } finally {
@@ -197,142 +263,153 @@ export function WorryCorner({ busy, onBusy, onError, onToast }: Props) {
         ) : (
           <ul className="worry-list">
             {worries.map((worry) => {
-            const canDos = (worry.notes ?? []).filter((n) => n.kind === "can_do");
-            const outs = (worry.notes ?? []).filter((n) => n.kind === "out_of_control");
-            const draft = draftFor(worry.id);
-            return (
-              <li key={worry.id} className="worry-card">
-                {editingId === worry.id ? (
-                  <div className="worry-edit">
-                    <RichTextEditor
-                      value={editTitle}
-                      disabled={busy}
-                      ariaLabel="Edit worry"
-                      minHeight="4.5rem"
-                      onChange={setEditTitle}
-                    />
-                    <div className="cta-row">
-                      <button
-                        type="button"
-                        className="btn-primary quiet"
-                        disabled={busy || isBlankHtml(editTitle)}
-                        onClick={() => void saveWorryTitle(worry.id)}
-                      >
-                        Save
-                      </button>
-                      <button type="button" className="btn-ghost" onClick={() => setEditingId(null)}>
-                        Cancel
-                      </button>
-                    </div>
-                  </div>
-                ) : (
-                  <>
-                    <div className="note-card-head">
-                      <div className="note-card-copy">
-                        <RichText html={worry.title} className="worry-title" as="div" />
-                        <p className="task-meta">Updated {formatSgtTimestamp(worry.updated_at)} SGT</p>
+              const canDos = (worry.notes ?? []).filter((n) => n.kind === "can_do");
+              const outs = (worry.notes ?? []).filter((n) => n.kind === "out_of_control");
+              const draft = draftFor(worry.id);
+              const editing = editingId === worry.id;
+
+              return (
+                <li key={worry.id} className={`worry-card${editing ? " editing" : ""}`}>
+                  {editing ? (
+                    <div className="worry-edit">
+                      <div className="field">
+                        <span>Worry</span>
+                        <RichTextEditor
+                          value={editTitle}
+                          disabled={busy}
+                          ariaLabel="Edit worry"
+                          minHeight="4.5rem"
+                          onChange={setEditTitle}
+                        />
                       </div>
-                      <NoteActions
-                        busy={busy}
-                        onEdit={() => {
-                          setEditingId(worry.id);
-                          setEditTitle(worry.title);
-                        }}
-                        onRemove={() => void removeWorry(worry.id)}
-                      />
-                    </div>
-                  </>
-                )}
 
-                <div className="worry-columns">
-                  <div className="worry-col can-do">
-                    <h4>Things I can do</h4>
-                    {canDos.length === 0 ? (
-                      <p className="empty quiet">No actions yet.</p>
-                    ) : (
-                      <ul className="worry-notes">
-                        {canDos.map((n) => (
-                          <li key={n.id}>
-                            <RichText html={n.body} as="div" />
-                            <NoteActions
-                              busy={busy}
-                              removeLabel="Remove note"
-                              onRemove={() => void removeNote(n.id)}
+                      <div className="worry-columns">
+                        <div className="worry-col can-do">
+                          <h4>Things I can do</h4>
+                          <NoteList
+                            notes={canDos}
+                            empty="No actions yet."
+                            busy={busy}
+                            canRemove
+                            onRemove={(id) => void removeNote(id)}
+                          />
+                          <div className="field compact">
+                            <RichTextEditor
+                              value={draft.canDo}
+                              disabled={busy}
+                              placeholder="One concrete step…"
+                              ariaLabel="Add something you can do"
+                              minHeight="3.75rem"
+                              onChange={(html) =>
+                                setDrafts((prev) => ({
+                                  ...prev,
+                                  [worry.id]: { ...draftFor(worry.id), canDo: html },
+                                }))
+                              }
                             />
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                    <div className="field compact">
-                      <RichTextEditor
-                        value={draft.canDo}
-                        disabled={busy}
-                        placeholder="One concrete step…"
-                        ariaLabel="Add something you can do"
-                        minHeight="3.75rem"
-                        onChange={(html) =>
-                          setDrafts((prev) => ({
-                            ...prev,
-                            [worry.id]: { ...draftFor(worry.id), canDo: html },
-                          }))
-                        }
-                      />
-                    </div>
-                    <button
-                      type="button"
-                      className="btn-secondary"
-                      disabled={busy || isBlankHtml(draft.canDo)}
-                      onClick={() => void addNote(worry.id, "can_do")}
-                    >
-                      Add action
-                    </button>
-                  </div>
+                          </div>
+                          <button
+                            type="button"
+                            className="btn-secondary"
+                            disabled={busy || isBlankHtml(draft.canDo)}
+                            onClick={() => void addNote(worry.id, "can_do")}
+                          >
+                            Add action
+                          </button>
+                        </div>
 
-                  <div className="worry-col out-of-control">
-                    <h4>Out of my control</h4>
-                    {outs.length === 0 ? (
-                      <p className="empty quiet">Nothing parked here yet.</p>
-                    ) : (
-                      <ul className="worry-notes">
-                        {outs.map((n) => (
-                          <li key={n.id}>
-                            <RichText html={n.body} as="div" />
-                            <NoteActions
-                              busy={busy}
-                              removeLabel="Remove note"
-                              onRemove={() => void removeNote(n.id)}
+                        <div className="worry-col out-of-control">
+                          <h4>Out of my control</h4>
+                          <NoteList
+                            notes={outs}
+                            empty="Nothing parked here yet."
+                            busy={busy}
+                            canRemove
+                            onRemove={(id) => void removeNote(id)}
+                          />
+                          <div className="field compact">
+                            <RichTextEditor
+                              value={draft.out}
+                              disabled={busy}
+                              placeholder="Name it so you can set it down…"
+                              ariaLabel="Add something out of your control"
+                              minHeight="3.75rem"
+                              onChange={(html) =>
+                                setDrafts((prev) => ({
+                                  ...prev,
+                                  [worry.id]: { ...draftFor(worry.id), out: html },
+                                }))
+                              }
                             />
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                    <div className="field compact">
-                      <RichTextEditor
-                        value={draft.out}
-                        disabled={busy}
-                        placeholder="Name it so you can set it down…"
-                        ariaLabel="Add something out of your control"
-                        minHeight="3.75rem"
-                        onChange={(html) =>
-                          setDrafts((prev) => ({
-                            ...prev,
-                            [worry.id]: { ...draftFor(worry.id), out: html },
-                          }))
-                        }
-                      />
+                          </div>
+                          <button
+                            type="button"
+                            className="btn-secondary"
+                            disabled={busy || isBlankHtml(draft.out)}
+                            onClick={() => void addNote(worry.id, "out_of_control")}
+                          >
+                            Add out-of-control
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="cta-row">
+                        <button
+                          type="button"
+                          className="btn-primary quiet"
+                          disabled={busy || isBlankHtml(editTitle)}
+                          onClick={() => void saveWorryTitle(worry.id)}
+                        >
+                          Done
+                        </button>
+                        <button type="button" className="btn-ghost" disabled={busy} onClick={cancelEdit}>
+                          Cancel
+                        </button>
+                      </div>
                     </div>
-                    <button
-                      type="button"
-                      className="btn-secondary"
-                      disabled={busy || isBlankHtml(draft.out)}
-                      onClick={() => void addNote(worry.id, "out_of_control")}
-                    >
-                      Add out-of-control
-                    </button>
-                  </div>
-                </div>
-              </li>
-            );
+                  ) : (
+                    <>
+                      <div className="note-card-head">
+                        <div className="note-card-copy">
+                          <RichText html={worry.title} className="worry-title" as="div" />
+                          <p className="task-meta">
+                            Updated {formatSgtTimestamp(worry.updated_at)} SGT
+                          </p>
+                        </div>
+                        <NoteActions
+                          busy={busy}
+                          onEdit={() => beginEdit(worry)}
+                          onRemove={() => void removeWorry(worry.id)}
+                        />
+                      </div>
+
+                      <div className="worry-columns">
+                        <div className="worry-col can-do">
+                          <h4>Things I can do</h4>
+                          <NoteList
+                            notes={canDos}
+                            empty="No actions yet — tap edit to add."
+                            busy={busy}
+                            canRemove={false}
+                            onRemove={() => undefined}
+                          />
+                        </div>
+
+                        <div className="worry-col out-of-control">
+                          <h4>Out of my control</h4>
+                          <NoteList
+                            notes={outs}
+                            empty="Nothing parked here yet — tap edit to add."
+                            busy={busy}
+                            canRemove={false}
+                            onRemove={() => undefined}
+                          />
+                        </div>
+                      </div>
+                    </>
+                  )}
+                </li>
+              );
             })}
           </ul>
         )}
