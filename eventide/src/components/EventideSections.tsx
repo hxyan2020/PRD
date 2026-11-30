@@ -671,8 +671,8 @@ export function SettingsSection() {
               their resurfacing window.
             </li>
             <li>
-              <strong>Friday 17:00 SGT</strong> — week review push (browser notification + Home
-              card you can dismiss with ×): completed-task count and gratitude lodged Mon–Fri
+              <strong>Friday 17:00 SGT</strong> — week review push (browser notification + live
+              Home progress summary): completed-task count and gratitude lodged Mon–Fri
               (keep Eventide open or pinned with notifications on).
             </li>
           </ul>

@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   activeWeeklyReportFriday,
   formatWeeklyNotificationBody,
-  homeWeeklyDismissKey,
   isWeeklySummaryWindow,
   mondayOfWeek,
   weekRangeEndingFriday,
@@ -65,12 +64,6 @@ describe("weekRangeForFriday", () => {
       start: "2026-11-30",
       end: "2026-12-04",
     });
-  });
-});
-
-describe("homeWeeklyDismissKey", () => {
-  it("keys dismiss by Friday date", () => {
-    expect(homeWeeklyDismissKey("2026-11-27")).toBe("eventide:home-weekly-dismissed:2026-11-27");
   });
 });
 

@@ -41,10 +41,6 @@ export function activeWeeklyReportFriday(
   return addDays(friday, -7);
 }
 
-export function homeWeeklyDismissKey(fridaySgt: string): string {
-  return `eventide:home-weekly-dismissed:${fridaySgt}`;
-}
-
 export type WeeklyGratitude = {
   entry_date: string;
   gratitude_text: string;
