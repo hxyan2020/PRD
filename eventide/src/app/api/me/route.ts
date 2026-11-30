@@ -55,6 +55,7 @@ export async function GET(request: Request) {
     name: auth.name,
     email: auth.email || profile.email || null,
     simulated: auth.simulated,
+    authMethod: auth.authMethod,
     persistence: persistenceMode(),
     stayLoggedIn: true,
     profile: {
