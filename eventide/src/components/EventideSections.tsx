@@ -71,7 +71,7 @@ export function HomeSection() {
             Start
           </Link>
         )}
-        <Link className="btn-ghost" href="/settings">
+        <Link className="btn-secondary" href="/settings">
           Settings
         </Link>
       </div>

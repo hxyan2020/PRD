@@ -188,7 +188,18 @@ export function AppChrome({ children }: { children: ReactNode }) {
         aria-hidden={!menuOpen}
         inert={!menuOpen ? true : undefined}
       >
-        <p className="menu-drawer-title">Navigate</p>
+        <div className="menu-drawer-head">
+          <p className="menu-drawer-title">Navigate</p>
+          <button
+            type="button"
+            className="menu-drawer-close"
+            aria-label="Close menu"
+            tabIndex={menuOpen ? 0 : -1}
+            onClick={() => setMenuOpen(false)}
+          >
+            Close
+          </button>
+        </div>
         <ul className="menu-drawer-list">
           {NAV_ITEMS.map((item) => {
             const active = navActive(pathname, item.href);
