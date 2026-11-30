@@ -134,8 +134,11 @@ function TaskMiniList({
             {task.must_do ? "Must" : task.before_work ? "Before" : task.severity}
           </span>
           <RichText html={task.title} className="day-detail-task-title" as="div" />
+          {task.created_at ? (
+            <span className="task-meta">Created {formatSgtTimestamp(task.created_at)} SGT</span>
+          ) : null}
           {mode === "done" && task.finished_at ? (
-            <span className="task-meta">{formatSgtTimestamp(task.finished_at)} SGT</span>
+            <span className="task-meta">Finished {formatSgtTimestamp(task.finished_at)} SGT</span>
           ) : null}
         </li>
       ))}

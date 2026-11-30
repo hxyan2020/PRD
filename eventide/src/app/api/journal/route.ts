@@ -7,7 +7,7 @@ import {
 import { requireOwner, privateJson } from "@/lib/auth";
 import { ensureCategories, ownerHasCategory } from "@/lib/categories";
 import { sql } from "@/lib/db";
-import { asDateString } from "@/lib/format";
+import { asDateString, asTimestamp } from "@/lib/format";
 import {
   filterActiveGratitudes,
   filterCoolingGratitudes,
@@ -54,6 +54,8 @@ function normalizeEntry(row: JournalEntry): JournalEntry {
     ...row,
     entry_date: asDateString(row.entry_date),
     gratitude_severity: GRATITUDE_SEVS.has(severity) ? severity : "P2",
+    created_at: asTimestamp(row.created_at) ?? String(row.created_at ?? ""),
+    updated_at: asTimestamp(row.updated_at) ?? String(row.updated_at ?? ""),
   };
 }
 

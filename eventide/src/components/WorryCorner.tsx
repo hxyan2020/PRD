@@ -40,6 +40,9 @@ function NoteList({ notes, empty }: { notes: WorryNote[]; empty: string }) {
       {notes.map((n) => (
         <li key={n.id}>
           <RichText html={n.body} as="div" />
+          {n.created_at ? (
+            <p className="task-meta">Created {formatSgtTimestamp(n.created_at)} SGT</p>
+          ) : null}
         </li>
       ))}
     </ul>

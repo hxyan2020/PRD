@@ -174,9 +174,9 @@ export function TaskList({
                         <li>{recurrenceLabel(task.recurrence, task.repeat_date)}</li>
                       ) : null}
                       {!finished ? <li>slips {task.postpone_count}/3</li> : null}
-                      <li>created {formatSgtTimestamp(task.created_at)} SGT</li>
+                      <li>Created {formatSgtTimestamp(task.created_at)} SGT</li>
                       {finished && task.finished_at ? (
-                        <li>finished {formatSgtTimestamp(task.finished_at)} SGT</li>
+                        <li>Finished {formatSgtTimestamp(task.finished_at)} SGT</li>
                       ) : null}
                     </ul>
                     <AttachmentThumbnails items={attachmentsByTaskId?.[task.id] ?? []} />

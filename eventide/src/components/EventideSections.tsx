@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
+import { formatSgtTimestamp } from "@/lib/format";
 import { isBlankHtml, plainTextFromHtml } from "@/lib/rich-text";
 import { AttachmentsPanel, EMPTY_ATTACHMENTS } from "./AttachmentsPanel";
 import { CategoryManager } from "./CategoryManager";
@@ -454,6 +455,11 @@ function CollapsibleGratitudePreview({
             </span>
           </div>
           <p className="start-morning-preview-text">{preview || emptyPreview}</p>
+          {latest.created_at ? (
+            <p className="task-meta">
+              Created {formatSgtTimestamp(latest.created_at)} SGT
+            </p>
+          ) : null}
           {moreCount > 0 ? (
             <p className="start-morning-more">
               +{moreCount} {moreCount === 1 ? moreSingular : morePlural}
