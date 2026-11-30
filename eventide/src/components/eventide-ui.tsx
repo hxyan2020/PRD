@@ -2,9 +2,11 @@
 
 import type { AttachmentMeta } from "@/lib/attachments";
 import { formatSgtTimestamp } from "@/lib/format";
+import { plainTextFromHtml } from "@/lib/rich-text";
 import { recurrenceLabel } from "@/lib/recurrence";
 import type { Task } from "@/lib/types";
 import { CategoryIcon } from "./CategoryIcon";
+import { RichText } from "./RichText";
 
 export function dateLabel(value: string | Date) {
   const iso = String(value).slice(0, 10);
@@ -162,7 +164,7 @@ export function TaskList({
             <TaskCompleteToggle
               checked={false}
               disabled={busy}
-              label={`Mark ${task.title} complete`}
+              label={`Mark ${plainTextFromHtml(task.title)} complete`}
               onToggle={() => onAction(task.id, "complete")}
             />
             <span
@@ -177,7 +179,7 @@ export function TaskList({
               {task.must_do ? "MUST" : task.before_work ? "BEFORE" : task.severity}
             </span>
             <div>
-              <p className="task-title">{task.title}</p>
+              <RichText html={task.title} className="task-title" as="div" />
               <p className="task-meta">
                 <span className="category-inline">
                   <CategoryIcon icon={icons?.[task.kind]} slug={task.kind} />

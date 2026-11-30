@@ -5,9 +5,12 @@ import { AttachmentsPanel, uploadAttachmentFile, type PendingFile } from "./Atta
 import { CategoryIcon } from "./CategoryIcon";
 import { CategoryPicker } from "./CategoryPicker";
 import { IconKeyPicker } from "./IconKeyPicker";
+import { RichText } from "./RichText";
+import { RichTextEditor } from "./RichTextEditor";
 import type { AttachmentMeta } from "@/lib/attachments";
 import { formatSgtTimestamp } from "@/lib/format";
 import { GRATITUDE_MORNING_DAYS, GRATITUDE_SEVERITIES } from "@/lib/gratitude";
+import { isBlankHtml, sanitizeHtml } from "@/lib/rich-text";
 import { recurrenceLabel, type Recurrence } from "@/lib/recurrence";
 import type { CategoryRow, GratitudeSeverity, JournalEntry, Severity, Task } from "@/lib/types";
 
@@ -140,7 +143,7 @@ export function ManagePanel({
           body: JSON.stringify({
             action: "update",
             id: editingTask.id,
-            title: editingTask.title,
+            title: sanitizeHtml(editingTask.title),
             category: editingTask.kind,
             severity: editingTask.severity,
             dueDate: editingTask.due_date,
@@ -168,7 +171,7 @@ export function ManagePanel({
           headers: { "content-type": "application/json" },
           body: JSON.stringify({
             action: "create",
-            title: taskDraft.title,
+            title: sanitizeHtml(taskDraft.title),
             category: taskDraft.category,
             severity: taskDraft.severity,
             dueDate: taskDraft.dueDate,
@@ -234,7 +237,7 @@ export function ManagePanel({
           headers: { "content-type": "application/json" },
           body: JSON.stringify({
             id: editingGrat.id,
-            gratitudeText: editingGrat.gratitude_text,
+            gratitudeText: sanitizeHtml(editingGrat.gratitude_text),
             gratitudeSeverity: editingGrat.gratitude_severity,
             entryDate: editingGrat.entry_date,
           }),
@@ -400,10 +403,11 @@ export function ManagePanel({
               <li key={t.id}>
                 {editingTask?.id === t.id ? (
                   <div className="manage-edit">
-                    <textarea
-                      rows={2}
+                    <RichTextEditor
                       value={editingTask.title}
-                      onChange={(e) => setEditingTask({ ...editingTask, title: e.target.value })}
+                      disabled={busy}
+                      ariaLabel="Task"
+                      onChange={(html) => setEditingTask({ ...editingTask, title: html })}
                     />
                     <CategoryPicker
                       categories={categories}
@@ -541,7 +545,7 @@ export function ManagePanel({
                 ) : (
                   <div className="manage-row">
                     <div>
-                      <p className="task-title">{t.title}</p>
+                      <RichText html={t.title} className="task-title" as="div" />
                       <p className="task-meta">
                         <span className="category-inline">
                           <CategoryIcon icon={categories.find((c) => c.slug === t.kind)?.icon} slug={t.kind} />
@@ -575,11 +579,12 @@ export function ManagePanel({
             ))}
           </ul>
           <div className="manage-edit">
-            <textarea
-              rows={2}
+            <RichTextEditor
               value={taskDraft.title}
-              onChange={(e) => setTaskDraft({ ...taskDraft, title: e.target.value })}
+              disabled={busy}
               placeholder="New task title"
+              ariaLabel="New task"
+              onChange={(html) => setTaskDraft({ ...taskDraft, title: html })}
             />
             <CategoryPicker
               categories={categories}
@@ -661,7 +666,7 @@ export function ManagePanel({
             <button
               type="button"
               className="btn-primary"
-              disabled={busy || !taskDraft.title.trim()}
+              disabled={busy || isBlankHtml(taskDraft.title)}
               onClick={() => {
                 void (async () => {
                   onBusy(true);
@@ -672,7 +677,7 @@ export function ManagePanel({
                       headers: { "content-type": "application/json" },
                       body: JSON.stringify({
                         action: "create",
-                        title: taskDraft.title,
+                        title: sanitizeHtml(taskDraft.title),
                         category: taskDraft.category,
                         severity: taskDraft.severity,
                         dueDate: taskDraft.dueDate,
@@ -730,11 +735,12 @@ export function ManagePanel({
               <li key={g.id}>
                 {editingGrat?.id === g.id ? (
                   <div className="manage-edit">
-                    <textarea
-                      rows={2}
+                    <RichTextEditor
                       value={editingGrat.gratitude_text}
-                      onChange={(e) =>
-                        setEditingGrat({ ...editingGrat, gratitude_text: e.target.value })
+                      disabled={busy}
+                      ariaLabel="Gratitude"
+                      onChange={(html) =>
+                        setEditingGrat({ ...editingGrat, gratitude_text: html })
                       }
                     />
                     <input
@@ -786,7 +792,7 @@ export function ManagePanel({
                 ) : (
                   <div className="manage-row">
                     <div>
-                      <p className="task-title">{g.gratitude_text}</p>
+                      <RichText html={g.gratitude_text} className="task-title" as="div" />
                       <p className="task-meta">
                         {g.gratitude_severity} · {g.entry_date} · {GRATITUDE_MORNING_DAYS[g.gratitude_severity]}{" "}
                         mornings
@@ -814,11 +820,12 @@ export function ManagePanel({
             ))}
           </ul>
           <div className="manage-edit">
-            <textarea
-              rows={2}
+            <RichTextEditor
               value={gratDraft.text}
-              onChange={(e) => setGratDraft({ ...gratDraft, text: e.target.value })}
+              disabled={busy}
               placeholder="New gratitude"
+              ariaLabel="New gratitude"
+              onChange={(html) => setGratDraft({ ...gratDraft, text: html })}
             />
             <input
               type="date"
@@ -854,7 +861,7 @@ export function ManagePanel({
             <button
               type="button"
               className="btn-primary"
-              disabled={busy || !gratDraft.text.trim()}
+              disabled={busy || isBlankHtml(gratDraft.text)}
               onClick={() => {
                 void (async () => {
                   onBusy(true);
@@ -864,7 +871,7 @@ export function ManagePanel({
                       method: "POST",
                       headers: { "content-type": "application/json" },
                       body: JSON.stringify({
-                        gratitudeText: gratDraft.text,
+                        gratitudeText: sanitizeHtml(gratDraft.text),
                         gratitudeSeverity: gratDraft.severity,
                         entryDate: gratDraft.entryDate,
                       }),

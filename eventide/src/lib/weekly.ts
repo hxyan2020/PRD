@@ -1,3 +1,4 @@
+import { plainTextFromHtml } from "./rich-text";
 import { addDays } from "./time";
 
 /** Minutes since midnight for the Friday weekly push (17:00 SGT). */
@@ -43,7 +44,9 @@ export function formatWeeklyNotificationBody(summary: WeeklySummary): string {
         ? "1 task completed."
         : `${summary.completedCount} tasks completed.`;
 
-  const texts = summary.gratitudes.map((g) => g.gratitude_text.trim()).filter(Boolean);
+  const texts = summary.gratitudes
+    .map((g) => plainTextFromHtml(g.gratitude_text))
+    .filter(Boolean);
   if (texts.length === 0) {
     return `${taskPart} No gratitude lodged this week.`;
   }

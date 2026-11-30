@@ -1,11 +1,14 @@
 "use client";
 
 import Link from "next/link";
+import { isBlankHtml, plainTextFromHtml } from "@/lib/rich-text";
 import { AttachmentsPanel } from "./AttachmentsPanel";
 import { CategoryIcon } from "./CategoryIcon";
 import { CategoryPicker } from "./CategoryPicker";
 import { CheerUps } from "./CheerUps";
 import { ManagePanel } from "./ManagePanel";
+import { RichText } from "./RichText";
+import { RichTextEditor } from "./RichTextEditor";
 import { WorkTimer } from "./WorkTimer";
 import { WorryCorner } from "./WorryCorner";
 import {
@@ -175,12 +178,12 @@ function BacklogBlock() {
                 <TaskCompleteToggle
                   checked={false}
                   disabled={busy}
-                  label={`Mark ${task.title} complete`}
+                  label={`Mark ${plainTextFromHtml(task.title)} complete`}
                   onToggle={() => void taskAction(task.id, "complete")}
                 />
                 <span className={severityClass(task.severity)}>{task.severity}</span>
                 <div>
-                  <p className="task-title">{task.title}</p>
+                  <RichText html={task.title} className="task-title" as="div" />
                   <p className="task-meta">
                     <span className="category-inline">
                       <CategoryIcon icon={categoryIcons[task.kind]} slug={task.kind} />
@@ -224,7 +227,7 @@ export function GratitudeSection() {
                   {dateLabel(entry.expires_on)}
                 </span>
               </div>
-              <p>{entry.gratitude_text}</p>
+              <RichText html={entry.gratitude_text} />
               <AttachmentThumbnails items={data?.attachmentsByJournalId?.[entry.id] ?? []} />
             </li>
           ))}
@@ -308,12 +311,12 @@ export function FinishedSection() {
                 <TaskCompleteToggle
                   checked
                   disabled={busy}
-                  label={`Reopen ${task.title}`}
+                  label={`Reopen ${plainTextFromHtml(task.title)}`}
                   onToggle={() => void taskAction(task.id, "reopen")}
                 />
                 <span className={severityClass(task.severity)}>DONE</span>
                 <div>
-                  <p className="task-title">{task.title}</p>
+                  <RichText html={task.title} className="task-title" as="div" />
                   <p className="task-meta">
                     <span className="category-inline">
                       <CategoryIcon icon={categoryIcons[task.kind]} slug={task.kind} />
@@ -454,17 +457,18 @@ export function StartSection() {
                     )
                   }
                 />
-                <textarea
+                <RichTextEditor
                   value={item.title}
-                  onChange={(e) =>
+                  disabled={busy}
+                  placeholder={`One thing for ${(categoryLabels[item.category] ?? item.category).toLowerCase()}…`}
+                  ariaLabel={`Journal ${index + 1}`}
+                  onChange={(html) =>
                     setIntentions(
                       intentions.map((i) =>
-                        i.key === item.key ? { ...i, title: e.target.value } : i,
+                        i.key === item.key ? { ...i, title: html } : i,
                       ),
                     )
                   }
-                  rows={2}
-                  placeholder={`One thing for ${(categoryLabels[item.category] ?? item.category).toLowerCase()}…`}
                 />
                 <SeverityPicker
                   value={item.severity}
@@ -496,7 +500,7 @@ export function StartSection() {
                 <button
                   type="button"
                   className="btn-primary"
-                  disabled={busy || !item.title.trim()}
+                  disabled={busy || isBlankHtml(item.title)}
                   onClick={() => void saveIntention(item.key)}
                 >
                   {savingKey === item.key ? "Saving…" : "Save this journal"}
@@ -518,11 +522,12 @@ export function StartSection() {
               <span className="editor-label">
                 One thing I am grateful for · mornings {GRATITUDE_MORNING_DAYS[gratitudeSeverity]}
               </span>
-              <textarea
+              <RichTextEditor
                 value={gratitudeText}
-                onChange={(e) => setGratitudeText(e.target.value)}
-                rows={2}
+                disabled={busy}
                 placeholder="A quiet dinner, a clear decision, someone’s patience…"
+                ariaLabel="Gratitude"
+                onChange={setGratitudeText}
               />
               <SeverityPicker
                 value={gratitudeSeverity}
@@ -551,7 +556,7 @@ export function StartSection() {
               <button
                 type="button"
                 className="btn-primary"
-                disabled={busy || !gratitudeText.trim()}
+                disabled={busy || isBlankHtml(gratitudeText)}
                 onClick={() => void saveGratitudeItem()}
               >
                 {savingKey === "gratitude" ? "Saving…" : "Save this gratitude"}
@@ -711,6 +716,11 @@ export function GuideSection() {
         <article className="guide-block">
           <h4>Attachments</h4>
           <ul>
+            <li>
+              Journal and gratitude editors use the same formatting toolbar as OwnLab notes:
+              bold, italic, underline, lists, nest/un-nest, font size, text color, highlight,
+              clear formatting, picture, table, and code block.
+            </li>
             <li>
               Drop, paste, or pick images (JPEG, PNG, WebP, GIF) or files (PDF, plain text) inside
               each journal or gratitude editor — they save with that item.

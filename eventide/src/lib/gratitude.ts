@@ -1,3 +1,4 @@
+import { isBlankHtml } from "./rich-text";
 import type { GratitudeSeverity, JournalEntry } from "./types";
 import { addDays, daysBetween } from "./time";
 
@@ -44,7 +45,7 @@ export type ActiveGratitude = JournalEntry & {
 
 export function filterActiveGratitudes(entries: JournalEntry[], today: string): ActiveGratitude[] {
   return entries
-    .filter((e) => e.gratitude_text.trim() !== "")
+    .filter((e) => !isBlankHtml(e.gratitude_text))
     .filter((e) => isGratitudeActiveOn(e.entry_date, e.gratitude_severity, today))
     .map((e) => ({
       ...e,

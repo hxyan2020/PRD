@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { plainTextFromHtml } from "@/lib/rich-text";
 import { isRestDay } from "@/lib/sg-calendar";
 import { isWeeklySummaryWindow } from "@/lib/weekly";
 
@@ -45,7 +46,7 @@ async function fetchMorningGratitudes(): Promise<{ text: string; severity: strin
     const data = await res.json();
     return (data.entries ?? [])
       .map((e: { gratitude_text: string; gratitude_severity: string }) => ({
-        text: e.gratitude_text,
+        text: plainTextFromHtml(e.gratitude_text),
         severity: e.gratitude_severity,
       }))
       .filter((e: { text: string }) => Boolean(e.text));

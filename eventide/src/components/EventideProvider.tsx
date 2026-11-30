@@ -18,6 +18,7 @@ import type { ActiveGratitude } from "@/lib/gratitude";
 import { GRATITUDE_MORNING_DAYS } from "@/lib/gratitude";
 import type { ScoreJournalEntry } from "@/lib/score-history";
 import { computeDailyScore, type DailyScore } from "@/lib/score";
+import { isBlankHtml } from "@/lib/rich-text";
 import { addDays, sgtDateString } from "@/lib/time";
 import type {
   Category,
@@ -282,8 +283,9 @@ export function EventideProvider({ children }: { children: ReactNode }) {
   async function saveIntention(key: string) {
     const item = intentions.find((i) => i.key === key);
     if (!item) return;
-    const title = item.title.trim();
-    if (!title) {
+    const { isBlankHtml, sanitizeHtml } = await import("@/lib/rich-text");
+    const title = sanitizeHtml(item.title);
+    if (isBlankHtml(title)) {
       setError("Write a journal before saving.");
       return;
     }
@@ -334,8 +336,9 @@ export function EventideProvider({ children }: { children: ReactNode }) {
   }
 
   async function saveGratitudeItem() {
-    const text = gratitudeText.trim();
-    if (!text) {
+    const { isBlankHtml, sanitizeHtml } = await import("@/lib/rich-text");
+    const text = sanitizeHtml(gratitudeText);
+    if (isBlankHtml(text)) {
       setError("Write a gratitude before saving.");
       return;
     }
@@ -491,7 +494,7 @@ export function EventideProvider({ children }: { children: ReactNode }) {
   const categoryLabels = Object.fromEntries(categories.map((c) => [c.slug, c.label]));
   const categoryIcons = Object.fromEntries(categories.map((c) => [c.slug, c.icon]));
   const categorySlugs = categories.map((c) => c.slug);
-  const gratitudes = (data?.entries ?? []).filter((e) => e.gratitude_text.trim() !== "");
+  const gratitudes = (data?.entries ?? []).filter((e) => !isBlankHtml(e.gratitude_text));
 
   const value: EventideContextValue = {
     me,
