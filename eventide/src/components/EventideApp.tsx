@@ -2,15 +2,17 @@
 
 import { useCallback, useEffect, useState, startTransition } from "react";
 import { NotificationScheduler } from "./NotificationScheduler";
+import { CATEGORIES, CATEGORY_LABELS } from "@/lib/categories";
 import { GRATITUDE_MORNING_DAYS, GRATITUDE_SEVERITIES } from "@/lib/gratitude";
 import type { ActiveGratitude } from "@/lib/gratitude";
-import type { GratitudeSeverity, JournalEntry, Severity, Task } from "@/lib/types";
+import type { Category, GratitudeSeverity, JournalEntry, Severity, Task } from "@/lib/types";
 
 type Dashboard = {
   today: string;
   todayEntry: JournalEntry | null;
   entries: JournalEntry[];
   tasks: Task[];
+  backlog: Task[];
   activeGratitudes: ActiveGratitude[];
 };
 
@@ -20,6 +22,18 @@ type Me = {
   eveningDue: boolean;
   morningWindow: boolean;
   schedules: { eveningPrompt: string; morningGratitude: string };
+};
+
+type IntentionDraft = { key: string; category: Category; title: string; severity: Severity };
+
+type PostponePanel = {
+  category: Category;
+  categoryLabel: string;
+  prompt: string;
+  backlogDraft: string;
+  backlogSeverity: Severity;
+  recommendations: { id: string; title: string; severity: Severity; reason: string }[];
+  selected: Record<string, boolean>;
 };
 
 const TASK_SEVERITIES: Severity[] = ["P0", "P1", "P2", "P3"];
@@ -40,18 +54,28 @@ function severityClass(s: string, mustDo = false) {
   return `sev ${s.toLowerCase()}`;
 }
 
+function newIntention(category: Category = "work_learn"): IntentionDraft {
+  return {
+    key: crypto.randomUUID(),
+    category,
+    title: "",
+    severity: category === "freedom" ? "P2" : "P1",
+  };
+}
+
 export function EventideApp() {
   const [me, setMe] = useState<Me | null>(null);
   const [data, setData] = useState<Dashboard | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+  const [panel, setPanel] = useState<PostponePanel | null>(null);
 
-  const [workText, setWorkText] = useState("");
-  const [financeText, setFinanceText] = useState("");
+  const [intentions, setIntentions] = useState<IntentionDraft[]>([
+    newIntention("work_learn"),
+    newIntention("freedom"),
+  ]);
   const [gratitudeText, setGratitudeText] = useState("");
-  const [workSeverity, setWorkSeverity] = useState<Severity>("P1");
-  const [financeSeverity, setFinanceSeverity] = useState<Severity>("P2");
   const [gratitudeSeverity, setGratitudeSeverity] = useState<GratitudeSeverity>("P2");
 
   const refresh = useCallback(async () => {
@@ -74,8 +98,6 @@ export function EventideApp() {
       setMe(meJson);
       setData(dashJson);
       if (dashJson.todayEntry) {
-        setWorkText(dashJson.todayEntry.work_text || "");
-        setFinanceText(dashJson.todayEntry.finance_text || "");
         setGratitudeText(dashJson.todayEntry.gratitude_text || "");
         if (dashJson.todayEntry.gratitude_severity) {
           setGratitudeSeverity(dashJson.todayEntry.gratitude_severity);
@@ -103,12 +125,11 @@ export function EventideApp() {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
-          workText,
-          financeText,
           gratitudeText,
-          workSeverity,
-          financeSeverity,
           gratitudeSeverity,
+          intentions: intentions
+            .filter((i) => i.title.trim())
+            .map(({ category, title, severity }) => ({ category, title, severity })),
         }),
       });
       const json = await res.json();
@@ -117,7 +138,7 @@ export function EventideApp() {
         return;
       }
       const days = json.gratitudeMornings ?? GRATITUDE_MORNING_DAYS[gratitudeSeverity];
-      setToast(`Saved. This gratitude will surface for ${days} morning${days === 1 ? "" : "s"}.`);
+      setToast(`Saved. Gratitude will surface for ${days} morning${days === 1 ? "" : "s"}.`);
       await refresh();
     } finally {
       setBusy(false);
@@ -137,14 +158,81 @@ export function EventideApp() {
         setError(json.error || "Action failed.");
         return;
       }
-      setToast(json.message || (action === "complete" ? "Done." : "Postponed."));
+      if (action === "postpone") {
+        const selected: Record<string, boolean> = {};
+        for (const r of json.recommendations ?? []) selected[r.id] = true;
+        setPanel({
+          category: json.category,
+          categoryLabel: json.categoryLabel,
+          prompt: json.prompt,
+          backlogDraft: "",
+          backlogSeverity: "P2",
+          recommendations: json.recommendations ?? [],
+          selected,
+        });
+        setToast(json.message);
+      } else {
+        setToast(json.message || "Done.");
+      }
       await refresh();
     } finally {
       setBusy(false);
     }
   }
 
-  const openTasks = data?.tasks ?? [];
+  async function submitPostponePanel() {
+    if (!panel) return;
+    setBusy(true);
+    try {
+      const titles = panel.backlogDraft
+        .split("\n")
+        .map((l) => l.trim())
+        .filter(Boolean);
+      if (titles.length > 0) {
+        for (const title of titles) {
+          const res = await fetch("/api/tasks", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({
+              action: "create_backlog",
+              category: panel.category,
+              title,
+              severity: panel.backlogSeverity,
+            }),
+          });
+          if (!res.ok) {
+            const json = await res.json();
+            setError(json.error || "Could not save backlog.");
+            return;
+          }
+        }
+      }
+      const ids = Object.entries(panel.selected)
+        .filter(([, on]) => on)
+        .map(([id]) => id);
+      if (ids.length > 0) {
+        const res = await fetch("/api/tasks", {
+          method: "PATCH",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ action: "promote_must", ids }),
+        });
+        const json = await res.json();
+        if (!res.ok) {
+          setError(json.error || "Could not promote backlog.");
+          return;
+        }
+        setToast(json.message);
+      } else if (titles.length > 0) {
+        setToast(`Added ${titles.length} backlog item${titles.length === 1 ? "" : "s"} to ${panel.categoryLabel}.`);
+      }
+      setPanel(null);
+      await refresh();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const openTasks = (data?.tasks ?? []).filter((t) => !t.is_backlog || t.must_do);
   const mustDos = openTasks.filter((t) => t.must_do);
   const dueToday = openTasks.filter(
     (t) => !t.must_do && String(t.due_date).slice(0, 10) <= (data?.today ?? ""),
@@ -152,6 +240,7 @@ export function EventideApp() {
   const upcoming = openTasks.filter(
     (t) => !t.must_do && String(t.due_date).slice(0, 10) > (data?.today ?? ""),
   );
+  const backlog = data?.backlog ?? [];
   const activeGratitudes = data?.activeGratitudes ?? [];
 
   return (
@@ -173,20 +262,85 @@ export function EventideApp() {
       {toast && <div className="toast" role="status">{toast}</div>}
       {error && <div className="error-banner" role="alert">{error}</div>}
 
+      {panel && (
+        <section className="postpone-panel" aria-label="Backlog after postpone">
+          <h3>After postpone · {panel.categoryLabel}</h3>
+          <p className="section-lede">{panel.prompt}</p>
+
+          <label className="field">
+            <span>Write backlog for {panel.categoryLabel} (one item per line)</span>
+            <textarea
+              value={panel.backlogDraft}
+              onChange={(e) => setPanel({ ...panel, backlogDraft: e.target.value })}
+              rows={3}
+              placeholder="Ideas you still want in this category…"
+            />
+            <SeverityPicker
+              value={panel.backlogSeverity}
+              options={TASK_SEVERITIES}
+              onChange={(s) => setPanel({ ...panel, backlogSeverity: s as Severity })}
+              ariaLabel="Backlog severity"
+            />
+          </label>
+
+          {panel.recommendations.length > 0 ? (
+            <div className="recommend-block">
+              <h4>Recommend as today’s must</h4>
+              <p className="section-lede">
+                Other backlog in {panel.categoryLabel}. Keep checked ones to lock as must-do for today.
+              </p>
+              <ul className="recommend-list">
+                {panel.recommendations.map((r) => (
+                  <li key={r.id}>
+                    <label className="recommend-row">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(panel.selected[r.id])}
+                        onChange={(e) =>
+                          setPanel({
+                            ...panel,
+                            selected: { ...panel.selected, [r.id]: e.target.checked },
+                          })
+                        }
+                      />
+                      <span className={severityClass(r.severity)}>{r.severity}</span>
+                      <div>
+                        <p className="task-title">{r.title}</p>
+                        <p className="task-meta">{r.reason}</p>
+                      </div>
+                    </label>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : (
+            <p className="empty">No other backlog in {panel.categoryLabel} yet — add lines above to seed it.</p>
+          )}
+
+          <div className="cta-row">
+            <button type="button" className="btn-primary" disabled={busy} onClick={() => void submitPostponePanel()}>
+              Save backlog &amp; apply
+            </button>
+            <button type="button" className="btn-ghost" disabled={busy} onClick={() => setPanel(null)}>
+              Skip
+            </button>
+          </div>
+        </section>
+      )}
+
       <main className="main">
         <section className="hero">
           <h2 className="hero-title">Close the day. Aim tomorrow. Keep what mattered.</h2>
           <p className="hero-lede">
-            At {me?.schedules.eveningPrompt ?? "22:00 SGT"}, capture work, financial freedom, and a
-            ranked gratitude. At {me?.schedules.morningGratitude ?? "07:15 SGT"}, Eventide resurfaces
-            active gratitudes — P0 for 28 mornings, down to P4 for one.
+            Evening intentions across Freedom, Work &amp; learn, Relationship, Health, and Experience —
+            plus ranked gratitude. Postpone opens backlog for that category and recommends today’s musts.
           </p>
           <div className="cta-row">
             <a className="btn-primary" href="#evening">
               Evening check-in
             </a>
-            <a className="btn-ghost" href="#morning-gratitude">
-              Morning gratitude
+            <a className="btn-ghost" href="#backlog">
+              Backlog
             </a>
           </div>
         </section>
@@ -194,14 +348,10 @@ export function EventideApp() {
         <section id="morning-gratitude" className="section">
           <h3>Morning light · active gratitude</h3>
           <p className="section-lede">
-            Ranked thanks return each morning for their window: P0 · 28 days · P1 · 21 · P2 · 14 · P3
-            · 7 · P4 · 1.
+            P0 · 28 mornings · P1 · 21 · P2 · 14 · P3 · 7 · P4 · 1 — starting the morning after you write.
           </p>
           {activeGratitudes.length === 0 ? (
-            <p className="empty">
-              No gratitudes in an active morning window. Rank one tonight to seed tomorrow&apos;s
-              light.
-            </p>
+            <p className="empty">No gratitudes in an active morning window yet.</p>
           ) : (
             <ul className="gratitude-list">
               {activeGratitudes.map((entry) => (
@@ -227,8 +377,8 @@ export function EventideApp() {
         <section className="section" id="tasks">
           <h3>Open intentions</h3>
           <p className="section-lede">
-            Postpone slides a task one day. After three slips, severity climbs — P3→P2→P1→P0, then must
-            do.
+            Postpone slides one day and opens backlog capture for that category. After three slips,
+            severity climbs — then must do.
           </p>
 
           {mustDos.length > 0 && (
@@ -250,9 +400,70 @@ export function EventideApp() {
             </div>
           )}
           {openTasks.length === 0 && (
-            <p className="empty">
-              No open tasks. Your evening check-in will create tomorrow&apos;s work and finance aims.
-            </p>
+            <p className="empty">No scheduled intentions yet — add them in tonight&apos;s check-in.</p>
+          )}
+        </section>
+
+        <section className="section" id="backlog">
+          <h3>Backlog by category</h3>
+          <p className="section-lede">
+            Filled when you postpone. Promote items to today’s must from the postpone panel, or keep
+            them waiting here.
+          </p>
+          {backlog.length === 0 ? (
+            <p className="empty">Backlog is empty. Postpone a task to start capturing category ideas.</p>
+          ) : (
+            <ul className="task-list">
+              {backlog.map((task) => (
+                <li key={task.id} className="task">
+                  <div className="task-main">
+                    <span className={severityClass(task.severity)}>{task.severity}</span>
+                    <div>
+                      <p className="task-title">{task.title}</p>
+                      <p className="task-meta">{CATEGORY_LABELS[task.kind]} · backlog</p>
+                    </div>
+                  </div>
+                  <div className="task-actions">
+                    <button
+                      type="button"
+                      className="btn-secondary"
+                      disabled={busy}
+                      onClick={() =>
+                        void (async () => {
+                          setBusy(true);
+                          try {
+                            const res = await fetch("/api/tasks", {
+                              method: "PATCH",
+                              headers: { "content-type": "application/json" },
+                              body: JSON.stringify({ action: "promote_must", ids: [task.id] }),
+                            });
+                            const json = await res.json();
+                            if (!res.ok) {
+                              setError(json.error || "Could not promote.");
+                              return;
+                            }
+                            setToast(json.message);
+                            await refresh();
+                          } finally {
+                            setBusy(false);
+                          }
+                        })()
+                      }
+                    >
+                      Make today’s must
+                    </button>
+                    <button
+                      type="button"
+                      className="btn-primary quiet"
+                      disabled={busy}
+                      onClick={() => void taskAction(task.id, "complete")}
+                    >
+                      Done
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ul>
           )}
         </section>
 
@@ -260,45 +471,76 @@ export function EventideApp() {
           <h3>Evening check-in</h3>
           <p className="section-lede">
             {me?.eveningDue
-              ? "It is after 10:00 pm SGT — a good moment to write tonight’s three lines."
+              ? "It is after 10:00 pm SGT — write intentions and a ranked gratitude."
               : "You can write anytime; reminders fire near 10:00 pm SGT."}
           </p>
 
           <form className="evening-form" onSubmit={(e) => void submitEvening(e)}>
-            <label className="field">
-              <span>One thing to finish tomorrow for work</span>
-              <textarea
-                value={workText}
-                onChange={(e) => setWorkText(e.target.value)}
-                rows={2}
-                placeholder="Ship the reconciliation patch…"
-              />
-              <SeverityPicker
-                value={workSeverity}
-                options={TASK_SEVERITIES}
-                onChange={(s) => setWorkSeverity(s as Severity)}
-              />
-            </label>
+            {intentions.map((item, index) => (
+              <div className="field intention-row" key={item.key}>
+                <div className="intention-head">
+                  <span>Intention {index + 1}</span>
+                  {intentions.length > 1 && (
+                    <button
+                      type="button"
+                      className="linkish"
+                      onClick={() => setIntentions(intentions.filter((i) => i.key !== item.key))}
+                    >
+                      Remove
+                    </button>
+                  )}
+                </div>
+                <select
+                  value={item.category}
+                  onChange={(e) =>
+                    setIntentions(
+                      intentions.map((i) =>
+                        i.key === item.key ? { ...i, category: e.target.value as Category } : i,
+                      ),
+                    )
+                  }
+                >
+                  {CATEGORIES.map((c) => (
+                    <option key={c} value={c}>
+                      {CATEGORY_LABELS[c]}
+                    </option>
+                  ))}
+                </select>
+                <textarea
+                  value={item.title}
+                  onChange={(e) =>
+                    setIntentions(
+                      intentions.map((i) => (i.key === item.key ? { ...i, title: e.target.value } : i)),
+                    )
+                  }
+                  rows={2}
+                  placeholder={`One thing for ${CATEGORY_LABELS[item.category].toLowerCase()}…`}
+                />
+                <SeverityPicker
+                  value={item.severity}
+                  options={TASK_SEVERITIES}
+                  onChange={(s) =>
+                    setIntentions(
+                      intentions.map((i) =>
+                        i.key === item.key ? { ...i, severity: s as Severity } : i,
+                      ),
+                    )
+                  }
+                />
+              </div>
+            ))}
 
-            <label className="field">
-              <span>One thing for long-term financial freedom</span>
-              <textarea
-                value={financeText}
-                onChange={(e) => setFinanceText(e.target.value)}
-                rows={2}
-                placeholder="Review index allocation / cut one subscription…"
-              />
-              <SeverityPicker
-                value={financeSeverity}
-                options={TASK_SEVERITIES}
-                onChange={(s) => setFinanceSeverity(s as Severity)}
-              />
-            </label>
+            <button
+              type="button"
+              className="btn-secondary"
+              onClick={() => setIntentions([...intentions, newIntention("relationship")])}
+            >
+              Add another category
+            </button>
 
             <label className="field">
               <span>
-                One thing I am grateful for · mornings{" "}
-                {GRATITUDE_MORNING_DAYS[gratitudeSeverity]}
+                One thing I am grateful for · mornings {GRATITUDE_MORNING_DAYS[gratitudeSeverity]}
               </span>
               <textarea
                 value={gratitudeText}
@@ -322,14 +564,17 @@ export function EventideApp() {
         </section>
 
         <section className="section rules">
-          <h3>How ranking works</h3>
+          <h3>How ranking &amp; backlog work</h3>
           <ol>
+            <li>Categories: Freedom, Work &amp; learn, Relationship, Health, Experience.</li>
             <li>
-              Gratitude P0 returns for 28 mornings, P1 for 21, P2 for 14, P3 for 7, P4 for 1 —
-              starting the morning after you write it.
+              Gratitude P0–P4 resurfaces for 28 / 21 / 14 / 7 / 1 mornings after you write it.
             </li>
-            <li>Work/finance postpone moves due date by one day (max three slips at the current level).</li>
-            <li>On the fourth day after three postpones: P3→P2, P2→P1, P1→P0, P0→must do.</li>
+            <li>
+              Postpone a task → write backlog in that category; Eventide recommends promoting other
+              backlog items there to today’s must.
+            </li>
+            <li>After three slips: P3→P2→P1→P0→must do for scheduled intentions.</li>
           </ol>
         </section>
       </main>
@@ -384,8 +629,8 @@ function TaskList({
             <div>
               <p className="task-title">{task.title}</p>
               <p className="task-meta">
-                {task.kind === "work" ? "Work" : "Financial freedom"} · due {dateLabel(task.due_date)} ·
-                slips {task.postpone_count}/3
+                {CATEGORY_LABELS[task.kind]} · due {dateLabel(task.due_date)} · slips{" "}
+                {task.postpone_count}/3
               </p>
             </div>
           </div>

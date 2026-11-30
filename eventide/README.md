@@ -1,43 +1,40 @@
 # Eventide
 
-Evening ritual for **work**, **financial freedom**, and **gratitude** — timed to Asia/Singapore.
+Evening ritual timed to Asia/Singapore — intentions across five life categories, ranked gratitude, and backlog after postpone.
+
+## Categories
+
+- Freedom
+- Work & learn
+- Relationship
+- Health
+- Experience
 
 ## Daily rhythm
 
-- **22:00 SGT** — write one work finish for tomorrow, one finance step, one ranked gratitude
-- **07:15 SGT** — morning queue of active gratitudes (browser notification when Eventide is open)
+- **22:00 SGT** — intentions (any categories) + ranked gratitude
+- **07:15 SGT** — active gratitude queue by rank window
 
-## Gratitude ranking (replaces “past week”)
+## Gratitude ranking
 
-| Rank | Mornings it resurfaces |
-|------|-------------------------|
-| P0   | 28                      |
-| P1   | 21                      |
-| P2   | 14                      |
-| P3   | 7                       |
-| P4   | 1                       |
+| Rank | Mornings |
+|------|----------|
+| P0   | 28       |
+| P1   | 21       |
+| P2   | 14       |
+| P3   | 7        |
+| P4   | 1        |
 
-Windows start the morning after you write the entry.
+## Postpone → backlog → today’s must
 
-## Severity & postpone (work / finance)
-
-Each postpone slides a task by one day. After **three** slips, the fourth day escalates:
-
-| From | After 3 postpones |
-|------|-------------------|
-| P3   | → P2              |
-| P2   | → P1              |
-| P1   | → P0              |
-| P0   | → **must do**     |
-
-Must-do tasks cannot be postponed again.
+1. Postpone a scheduled intention (+1 day; severity climbs after 3 slips).
+2. Write backlog lines for that category.
+3. Eventide **recommends** other backlog items in the same category to mark as **today’s must**.
 
 ## Local
 
 ```bash
 npm install
-npm run dev    # http://127.0.0.1:3456  (PGlite, simulated Cursor identity)
+npm run dev
 npm test
 ```
-
-Published apps get Postgres via `cursor-app.json` and private/team Cursor sign-in.

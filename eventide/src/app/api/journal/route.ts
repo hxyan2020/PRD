@@ -1,4 +1,5 @@
 import { requireOwner, privateJson } from "@/lib/auth";
+import { isCategory, migrateLegacyKind } from "@/lib/categories";
 import { sql } from "@/lib/db";
 import { asDateString } from "@/lib/format";
 import {
@@ -8,7 +9,14 @@ import {
   type ActiveGratitude,
 } from "@/lib/gratitude";
 import { addDays, sgtDateString } from "@/lib/time";
-import type { GratitudeSeverity, JournalEntry, Severity, Task } from "@/lib/types";
+import type {
+  Category,
+  GratitudeSeverity,
+  IntentionInput,
+  JournalEntry,
+  Severity,
+  Task,
+} from "@/lib/types";
 import { applyDueDayEscalation } from "@/lib/escalation";
 
 export const dynamic = "force-dynamic";
@@ -25,13 +33,19 @@ function normalizeEntry(row: JournalEntry): JournalEntry {
 }
 
 function normalizeTask(row: Task): Task {
-  return { ...row, due_date: asDateString(row.due_date) };
+  return {
+    ...row,
+    kind: migrateLegacyKind(String(row.kind)),
+    due_date: asDateString(row.due_date),
+    is_backlog: Boolean(row.is_backlog),
+    must_do: Boolean(row.must_do),
+  };
 }
 
 async function escalateDueTasks(owner: string, today: string) {
   const open = (
     await sql<Task>(
-      `select * from tasks where owner_key = $1 and status = 'open' and due_date <= $2 and must_do = false`,
+      `select * from tasks where owner_key = $1 and status = 'open' and due_date <= $2 and must_do = false and is_backlog = false`,
       [owner, today],
     )
   ).map(normalizeTask);
@@ -96,7 +110,9 @@ export async function GET(request: Request) {
   ).map(normalizeEntry);
   const tasks = (
     await sql<Task>(
-      `select * from tasks where owner_key = $1 and status = 'open' order by must_do desc, severity asc, due_date asc`,
+      `select * from tasks
+       where owner_key = $1 and status = 'open'
+       order by must_do desc, is_backlog asc, severity asc, due_date asc`,
       [auth.owner],
     )
   ).map(normalizeTask);
@@ -105,12 +121,14 @@ export async function GET(request: Request) {
     entries.filter((e) => e.entry_date < today),
     today,
   );
+  const backlog = tasks.filter((t) => t.is_backlog && !t.must_do);
 
   return privateJson({
     today,
     todayEntry,
     entries,
     tasks,
+    backlog,
     activeGratitudes,
   });
 }
@@ -121,12 +139,14 @@ export async function POST(request: Request) {
   const owner = auth.owner;
 
   let body: {
+    gratitudeText?: string;
+    gratitudeSeverity?: GratitudeSeverity;
+    intentions?: IntentionInput[];
+    /** @deprecated prefer intentions */
     workText?: string;
     financeText?: string;
-    gratitudeText?: string;
     workSeverity?: Severity;
     financeSeverity?: Severity;
-    gratitudeSeverity?: GratitudeSeverity;
     entryDate?: string;
   };
   try {
@@ -136,25 +156,52 @@ export async function POST(request: Request) {
   }
 
   const gratitude = (body.gratitudeText ?? "").trim();
-  const work = (body.workText ?? "").trim();
-  const finance = (body.financeText ?? "").trim();
   if (!gratitude) {
     return privateJson({ error: "Gratitude is required." }, 400);
   }
-  if (!work && !finance) {
-    return privateJson({ error: "Add at least one work or finance intention." }, 400);
+
+  const intentions: IntentionInput[] = [];
+  for (const item of body.intentions ?? []) {
+    const title = (item.title ?? "").trim();
+    if (!title) continue;
+    if (!isCategory(item.category)) {
+      return privateJson({ error: `Invalid category: ${item.category}` }, 400);
+    }
+    intentions.push({
+      category: item.category,
+      title,
+      severity: item.severity ?? "P1",
+    });
+  }
+
+  // Legacy fields → categories
+  const legacyWork = (body.workText ?? "").trim();
+  const legacyFinance = (body.financeText ?? "").trim();
+  if (legacyWork && !intentions.some((i) => i.category === "work_learn" && i.title === legacyWork)) {
+    intentions.push({ category: "work_learn", title: legacyWork, severity: body.workSeverity ?? "P1" });
+  }
+  if (legacyFinance && !intentions.some((i) => i.category === "freedom" && i.title === legacyFinance)) {
+    intentions.push({ category: "freedom", title: legacyFinance, severity: body.financeSeverity ?? "P2" });
+  }
+
+  if (intentions.length === 0) {
+    return privateJson({ error: "Add at least one intention in a life category." }, 400);
   }
 
   const today = sgtDateString();
   const entryDate = body.entryDate && /^\d{4}-\d{2}-\d{2}$/.test(body.entryDate) ? body.entryDate : today;
-  const workSeverity: Severity = body.workSeverity ?? "P1";
-  const financeSeverity: Severity = body.financeSeverity ?? "P2";
   const gratitudeSeverity: GratitudeSeverity =
     body.gratitudeSeverity && GRATITUDE_SEVS.has(body.gratitudeSeverity)
       ? body.gratitudeSeverity
       : "P2";
   const tomorrow = addDays(entryDate, 1);
   const id = crypto.randomUUID();
+
+  const workSummary =
+    intentions.find((i) => i.category === "work_learn")?.title ??
+    intentions[0]?.title ??
+    "";
+  const freedomSummary = intentions.find((i) => i.category === "freedom")?.title ?? "";
 
   const existing = await sql<JournalEntry>(
     `select * from journal_entries where owner_key = $1 and entry_date = $2`,
@@ -168,26 +215,26 @@ export async function POST(request: Request) {
       `update journal_entries
        set work_text = $1, finance_text = $2, gratitude_text = $3, gratitude_severity = $4, updated_at = now()
        where id = $5 and owner_key = $6`,
-      [work, finance, gratitude, gratitudeSeverity, entryId, owner],
+      [workSummary, freedomSummary, gratitude, gratitudeSeverity, entryId, owner],
     );
   } else {
     await sql(
       `insert into journal_entries (id, owner_key, entry_date, work_text, finance_text, gratitude_text, gratitude_severity)
        values ($1, $2, $3, $4, $5, $6, $7)`,
-      [id, owner, entryDate, work, finance, gratitude, gratitudeSeverity],
+      [id, owner, entryDate, workSummary, freedomSummary, gratitude, gratitudeSeverity],
     );
   }
 
   const createdTasks: Task[] = [];
   const linkedOpen = (
     await sql<Task>(
-      `select * from tasks where owner_key = $1 and journal_entry_id = $2 and status = 'open'`,
+      `select * from tasks where owner_key = $1 and journal_entry_id = $2 and status = 'open' and is_backlog = false`,
       [owner, entryId],
     )
   ).map(normalizeTask);
 
-  async function upsertTask(kind: "work" | "finance", title: string, severity: Severity) {
-    const existingTask = linkedOpen.find((t) => t.kind === kind);
+  async function upsertTask(category: Category, title: string, severity: Severity) {
+    const existingTask = linkedOpen.find((t) => t.kind === category);
     if (existingTask) {
       await sql(
         `update tasks set title = $1, severity = $2, updated_at = now()
@@ -200,16 +247,17 @@ export async function POST(request: Request) {
     }
     const taskId = crypto.randomUUID();
     await sql(
-      `insert into tasks (id, owner_key, kind, title, severity, due_date, journal_entry_id)
-       values ($1, $2, $3, $4, $5, $6, $7)`,
-      [taskId, owner, kind, title, severity, tomorrow, entryId],
+      `insert into tasks (id, owner_key, kind, title, severity, due_date, journal_entry_id, is_backlog)
+       values ($1, $2, $3, $4, $5, $6, $7, false)`,
+      [taskId, owner, category, title, severity, tomorrow, entryId],
     );
     const rows = await sql<Task>(`select * from tasks where id = $1`, [taskId]);
     if (rows[0]) createdTasks.push(normalizeTask(rows[0]));
   }
 
-  if (work) await upsertTask("work", work, workSeverity);
-  if (finance) await upsertTask("finance", finance, financeSeverity);
+  for (const intention of intentions) {
+    await upsertTask(intention.category, intention.title, intention.severity ?? "P1");
+  }
 
   const entryRows = await sql<JournalEntry>(`select * from journal_entries where id = $1`, [entryId]);
   const entry = normalizeEntry(entryRows[0]);

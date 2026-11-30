@@ -1,6 +1,7 @@
 export type Severity = "P0" | "P1" | "P2" | "P3";
 export type GratitudeSeverity = "P0" | "P1" | "P2" | "P3" | "P4";
-export type TaskKind = "work" | "finance";
+/** Life categories for intentions and backlog. */
+export type Category = "freedom" | "work_learn" | "relationship" | "health" | "experience";
 export type TaskStatus = "open" | "done";
 
 export type JournalEntry = {
@@ -18,12 +19,13 @@ export type JournalEntry = {
 export type Task = {
   id: string;
   owner_key: string;
-  kind: TaskKind;
+  kind: Category;
   title: string;
   severity: Severity;
   due_date: string;
   postpone_count: number;
   must_do: boolean;
+  is_backlog: boolean;
   status: TaskStatus;
   journal_entry_id: string | null;
   created_at: string;
@@ -31,5 +33,16 @@ export type Task = {
 };
 
 export type PostponeResult =
-  | { ok: true; task: Pick<Task, "severity" | "due_date" | "postpone_count" | "must_do">; escalated: boolean; message: string }
+  | {
+      ok: true;
+      task: Pick<Task, "severity" | "due_date" | "postpone_count" | "must_do">;
+      escalated: boolean;
+      message: string;
+    }
   | { ok: false; reason: string };
+
+export type IntentionInput = {
+  category: Category;
+  title: string;
+  severity?: Severity;
+};
