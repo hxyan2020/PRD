@@ -5,6 +5,7 @@ import { AttachmentsPanel, uploadAttachmentFile, type PendingFile } from "./Atta
 import { CategoryIcon } from "./CategoryIcon";
 import { CategoryPicker } from "./CategoryPicker";
 import { IconKeyPicker } from "./IconKeyPicker";
+import { NoteActions } from "./NoteActions";
 import { RichText } from "./RichText";
 import { RichTextEditor } from "./RichTextEditor";
 import type { AttachmentMeta } from "@/lib/attachments";
@@ -339,14 +340,13 @@ export function ManagePanel({
                       </p>
                       <p className="task-meta">{c.slug}</p>
                     </div>
-                    <div className="task-actions">
-                      <button type="button" className="btn-secondary" disabled={busy} onClick={() => setEditingCat(c)}>
-                        Edit
-                      </button>
-                      <button type="button" className="btn-ghost" disabled={busy} onClick={() => void deleteCategory(c.id)}>
-                        Delete
-                      </button>
-                    </div>
+                    <NoteActions
+                      busy={busy}
+                      editLabel="Edit category"
+                      removeLabel="Delete category"
+                      onEdit={() => setEditingCat(c)}
+                      onRemove={() => void deleteCategory(c.id)}
+                    />
                   </div>
                 )}
               </li>
@@ -561,14 +561,13 @@ export function ManagePanel({
                           : ""}
                       </p>
                     </div>
-                    <div className="task-actions">
-                      <button type="button" className="btn-secondary" disabled={busy} onClick={() => setEditingTask(t)}>
-                        Edit
-                      </button>
-                      <button type="button" className="btn-ghost" disabled={busy} onClick={() => void deleteTask(t.id)}>
-                        Delete
-                      </button>
-                    </div>
+                    <NoteActions
+                      busy={busy}
+                      editLabel="Edit task"
+                      removeLabel="Delete task"
+                      onEdit={() => setEditingTask(t)}
+                      onRemove={() => void deleteTask(t.id)}
+                    />
                   </div>
                 )}
               </li>
@@ -797,19 +796,13 @@ export function ManagePanel({
                           : ""}
                       </p>
                     </div>
-                    <div className="task-actions">
-                      <button type="button" className="btn-secondary" disabled={busy} onClick={() => setEditingGrat(g)}>
-                        Edit
-                      </button>
-                      <button
-                        type="button"
-                        className="btn-ghost"
-                        disabled={busy}
-                        onClick={() => void deleteGratitude(g.id)}
-                      >
-                        Delete
-                      </button>
-                    </div>
+                    <NoteActions
+                      busy={busy}
+                      editLabel="Edit gratitude"
+                      removeLabel="Delete gratitude"
+                      onEdit={() => setEditingGrat(g)}
+                      onRemove={() => void deleteGratitude(g.id)}
+                    />
                   </div>
                 )}
               </li>

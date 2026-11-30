@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { formatSgtTimestamp } from "@/lib/format";
 import type { Worry, WorryNoteKind } from "@/lib/worries";
+import { NoteActions } from "./NoteActions";
 
 type Props = {
   busy: boolean;
@@ -212,28 +213,19 @@ export function WorryCorner({ busy, onBusy, onError, onToast }: Props) {
                   </div>
                 ) : (
                   <>
-                    <p className="worry-title">{worry.title}</p>
-                    <p className="task-meta">Updated {formatSgtTimestamp(worry.updated_at)} SGT</p>
-                    <div className="cta-row">
-                      <button
-                        type="button"
-                        className="btn-secondary"
-                        disabled={busy}
-                        onClick={() => {
+                    <div className="note-card-head">
+                      <div className="note-card-copy">
+                        <p className="worry-title">{worry.title}</p>
+                        <p className="task-meta">Updated {formatSgtTimestamp(worry.updated_at)} SGT</p>
+                      </div>
+                      <NoteActions
+                        busy={busy}
+                        onEdit={() => {
                           setEditingId(worry.id);
                           setEditTitle(worry.title);
                         }}
-                      >
-                        Edit
-                      </button>
-                      <button
-                        type="button"
-                        className="btn-ghost"
-                        disabled={busy}
-                        onClick={() => void removeWorry(worry.id)}
-                      >
-                        Remove
-                      </button>
+                        onRemove={() => void removeWorry(worry.id)}
+                      />
                     </div>
                   </>
                 )}
@@ -248,14 +240,11 @@ export function WorryCorner({ busy, onBusy, onError, onToast }: Props) {
                         {canDos.map((n) => (
                           <li key={n.id}>
                             <span>{n.body}</span>
-                            <button
-                              type="button"
-                              className="linkish"
-                              disabled={busy}
-                              onClick={() => void removeNote(n.id)}
-                            >
-                              Remove
-                            </button>
+                            <NoteActions
+                              busy={busy}
+                              removeLabel="Remove note"
+                              onRemove={() => void removeNote(n.id)}
+                            />
                           </li>
                         ))}
                       </ul>
@@ -293,14 +282,11 @@ export function WorryCorner({ busy, onBusy, onError, onToast }: Props) {
                         {outs.map((n) => (
                           <li key={n.id}>
                             <span>{n.body}</span>
-                            <button
-                              type="button"
-                              className="linkish"
-                              disabled={busy}
-                              onClick={() => void removeNote(n.id)}
-                            >
-                              Remove
-                            </button>
+                            <NoteActions
+                              busy={busy}
+                              removeLabel="Remove note"
+                              onRemove={() => void removeNote(n.id)}
+                            />
                           </li>
                         ))}
                       </ul>

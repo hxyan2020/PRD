@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { formatSgtTimestamp } from "@/lib/format";
 import type { CheerUp } from "@/lib/cheer-ups";
+import { NoteActions } from "./NoteActions";
 
 type Props = {
   busy: boolean;
@@ -149,25 +150,16 @@ export function CheerUps({ busy, onBusy, onError, onToast }: Props) {
                 </div>
               ) : (
                 <>
-                  <p className="cheer-title">{item.title}</p>
-                  <p className="task-meta">Updated {formatSgtTimestamp(item.updated_at)} SGT</p>
-                  <div className="cta-row">
-                    <button
-                      type="button"
-                      className="btn-secondary"
-                      disabled={busy}
-                      onClick={() => setEditing(item)}
-                    >
-                      Edit
-                    </button>
-                    <button
-                      type="button"
-                      className="btn-ghost"
-                      disabled={busy}
-                      onClick={() => void remove(item.id)}
-                    >
-                      Remove
-                    </button>
+                  <div className="note-card-head">
+                    <div className="note-card-copy">
+                      <p className="cheer-title">{item.title}</p>
+                      <p className="task-meta">Updated {formatSgtTimestamp(item.updated_at)} SGT</p>
+                    </div>
+                    <NoteActions
+                      busy={busy}
+                      onEdit={() => setEditing(item)}
+                      onRemove={() => void remove(item.id)}
+                    />
                   </div>
                 </>
               )}
