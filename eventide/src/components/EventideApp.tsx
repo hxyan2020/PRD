@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState, startTransition } from "react";
 import { ManagePanel } from "./ManagePanel";
 import { NotificationScheduler } from "./NotificationScheduler";
+import { WorkTimer } from "./WorkTimer";
 import { formatSgtTimestamp } from "@/lib/format";
 import { GRATITUDE_MORNING_DAYS, GRATITUDE_SEVERITIES } from "@/lib/gratitude";
 import type { ActiveGratitude } from "@/lib/gratitude";
@@ -449,6 +450,7 @@ export function EventideApp() {
           <nav className="mobile-jump" aria-label="Jump to section">
             <a href="#tasks">Intentions</a>
             <a href="#score-journal">Scores</a>
+            <a href="#work-timer">Work time</a>
             <a href="#morning-gratitude">Gratitude</a>
             <a href="#finished">Finished</a>
             <a href="#activity">Log</a>
@@ -611,6 +613,8 @@ export function EventideApp() {
             </ul>
           )}
         </section>
+
+        <WorkTimer busy={busy} onBusy={setBusy} onError={setError} onToast={setToast} />
 
         <section className="section" id="score-journal">
           <h3>Score journal</h3>
@@ -852,6 +856,10 @@ export function EventideApp() {
             <li>
               Recurring tasks can repeat daily, weekly, or monthly from a date you pick. Completing
               one schedules the next occurrence.
+            </li>
+            <li>
+              Work timer: start / pause / resume through the day. Totals journal by SGT day — green
+              within 4 hours, yellow past 4, red past 6.
             </li>
           </ol>
         </section>
