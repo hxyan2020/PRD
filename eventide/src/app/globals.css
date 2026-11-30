@@ -497,12 +497,7 @@ a.home-gratitude-link .start-morning-panel.notes-box,
   color: #2a170f;
 }
 
-.home-gratitude-preview .gratitude-window,
-.home-gratitude-preview .task-meta,
-.home-gratitude-preview .gratitude-list time {
-  color: color-mix(in srgb, #4a1c0c 78%, #7a3a18);
-  opacity: 0.92;
-}
+/* Contrast for meta on the vivid orange wash — kept after general .task-meta rules via higher specificity below. */
 
 a.home-gratitude-link:hover .start-morning-panel,
 a.home-gratitude-link:focus-visible .start-morning-panel {
@@ -3081,6 +3076,19 @@ p.task-meta {
   line-height: 1.35;
   color: color-mix(in srgb, var(--slate) 62%, #fff);
   letter-spacing: 0.02em;
+}
+
+/* Home gratitude vivid card: beat .notes-box/.gratitude-list meta wash. */
+.home-gratitude-preview .notes-box .gratitude-list .task-meta,
+.home-gratitude-preview .notes-box .gratitude-window,
+.home-gratitude-preview .notes-box .gratitude-list time,
+.home-gratitude-preview .notes-box .gratitude-meta,
+a.home-gratitude-link .notes-box .gratitude-list .task-meta,
+a.home-gratitude-link .notes-box .gratitude-window,
+a.home-gratitude-link .notes-box .gratitude-list time {
+  color: #3d1608;
+  opacity: 1;
+  font-weight: 550;
 }
 
 .rules ol {
