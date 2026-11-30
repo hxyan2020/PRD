@@ -162,12 +162,11 @@ export function NotificationScheduler() {
   return (
     <div className="notify-banner">
       <p>
-        Enable notifications for weekday 10:00&nbsp;pm SGT evening prompts, 7:15&nbsp;am gratitude,
-        and Friday 5:00&nbsp;pm SGT week review. Weekends and Singapore public holidays stay quiet.
-        Keep Eventide open or pinned for reminders to fire.
+        Weekday reminders: 10:00&nbsp;pm · 7:15&nbsp;am · Fri 5:00&nbsp;pm SGT (quiet on weekends
+        &amp; PH). Keep Eventide open or pinned.
       </p>
       <button type="button" className="btn-secondary" onClick={() => void enable()}>
-        Enable reminders
+        Enable
       </button>
     </div>
   );

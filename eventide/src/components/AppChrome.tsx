@@ -54,70 +54,86 @@ export function AppChrome({ children }: { children: ReactNode }) {
     };
   }, [menuOpen]);
 
+  const sessionLabel =
+    me?.authMethod === "password"
+      ? "Email"
+      : me?.stayLoggedIn
+        ? "Cursor"
+        : null;
+
   return (
     <div className={`shell band-${dailyScore.band}`} data-score-band={dailyScore.band}>
       <div className="atmosphere" aria-hidden />
       <header className="topbar">
-        <div className="topbar-brand-row">
-          <button
-            type="button"
-            className={`hamburger${menuOpen ? " open" : ""}`}
-            aria-label={menuOpen ? "Close menu" : "Open menu"}
-            aria-expanded={menuOpen}
-            aria-controls={menuId}
-            onClick={() => setMenuOpen((v) => !v)}
-          >
-            <span aria-hidden />
-            <span aria-hidden />
-            <span aria-hidden />
-          </button>
-          <div>
-            <p className="eyebrow">Asia/Singapore · daily ritual</p>
+        <div className="topbar-row">
+          <div className="topbar-leading">
+            <button
+              type="button"
+              className={`hamburger${menuOpen ? " open" : ""}`}
+              aria-label={menuOpen ? "Close menu" : "Open menu"}
+              aria-expanded={menuOpen}
+              aria-controls={menuId}
+              onClick={() => setMenuOpen((v) => !v)}
+            >
+              <span aria-hidden />
+              <span aria-hidden />
+              <span aria-hidden />
+            </button>
             <Link href="/" className="brand-link" onClick={() => setMenuOpen(false)}>
+              <span className="brand-kicker">SGT ritual</span>
               <h1 className="brand">Eventide</h1>
             </Link>
           </div>
-        </div>
-        <div className="top-meta">
-          <span>{signedOut ? "Guest" : (me?.name ?? "…")}</span>
-          {!signedOut && (
-            <span
-              className="session-pill"
-              title={
-                me?.authMethod === "password"
-                  ? "Signed in with email and password"
-                  : "Your Cursor identity keeps this journal attached across visits"
-              }
+
+          <div className="topbar-trailing">
+            <div
+              className={`score-chip band-${dailyScore.band}`}
+              title={`Weighted by severity / must-do. ${dailyScore.earned}/${dailyScore.possible} points today. Starts at 0.`}
+              aria-label={`Today’s score ${dailyScore.score} out of 100, ${dailyScore.band}`}
             >
-              {me?.authMethod === "password" ? "Email session" : me?.stayLoggedIn ? "Stayed signed in" : "…"}
-            </span>
-          )}
+              <span className="score-chip-label">Today</span>
+              <strong className="score-chip-value">{dailyScore.score}</strong>
+            </div>
+            {signedOut ? (
+              <Link className="btn-secondary top-auth-btn" href="/signin">
+                Sign in
+              </Link>
+            ) : (
+              <button
+                type="button"
+                className="btn-ghost top-auth-btn"
+                disabled={busy}
+                onClick={() => void signOut()}
+              >
+                Sign out
+              </button>
+            )}
+          </div>
+        </div>
+
+        <div className="topbar-sub">
+          <span className="topbar-who">
+            {signedOut ? "Guest" : (me?.name ?? "…")}
+            {!signedOut && sessionLabel ? (
+              <span
+                className="session-pill"
+                title={
+                  me?.authMethod === "password"
+                    ? "Signed in with email and password"
+                    : "Your Cursor identity keeps this journal attached across visits"
+                }
+              >
+                {sessionLabel}
+              </span>
+            ) : null}
+          </span>
+          <span className="topbar-sub-sep" aria-hidden>
+            ·
+          </span>
           <span className="today-date-block">
             <span>{me ? dateLabel(me.todaySgt) : ""}</span>
             {me?.dayMark ? <DayMarkBadge mark={me.dayMark} /> : null}
           </span>
-          <div
-            className={`score-chip band-${dailyScore.band}`}
-            title={`Weighted by severity / must-do. ${dailyScore.earned}/${dailyScore.possible} points today. Starts at 0.`}
-            aria-label={`Today’s score ${dailyScore.score} out of 100, ${dailyScore.band}`}
-          >
-            <span className="score-chip-label">Today</span>
-            <strong className="score-chip-value">{dailyScore.score}</strong>
-          </div>
-          {signedOut ? (
-            <Link className="btn-secondary top-auth-btn" href="/signin">
-              Sign in
-            </Link>
-          ) : (
-            <button
-              type="button"
-              className="btn-ghost top-auth-btn"
-              disabled={busy}
-              onClick={() => void signOut()}
-            >
-              Sign out
-            </button>
-          )}
         </div>
       </header>
 
