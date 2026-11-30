@@ -6,6 +6,7 @@ import { AttachmentsPanel } from "./AttachmentsPanel";
 import { CategoryIcon } from "./CategoryIcon";
 import { CategoryPicker } from "./CategoryPicker";
 import { CheerUps } from "./CheerUps";
+import { DayJournal } from "./DayJournal";
 import { ManagePanel } from "./ManagePanel";
 import { RichText } from "./RichText";
 import { RichTextEditor } from "./RichTextEditor";
@@ -15,7 +16,6 @@ import { TASK_SEVERITIES, useEventide } from "./EventideProvider";
 import {
   AttachmentThumbnails,
   dateLabel,
-  DayMarkBadge,
   severityClass,
   SeverityPicker,
   TaskCompleteToggle,
@@ -23,7 +23,6 @@ import {
 } from "./eventide-ui";
 import { formatSgtTimestamp } from "@/lib/format";
 import { GRATITUDE_MORNING_DAYS, GRATITUDE_SEVERITIES } from "@/lib/gratitude";
-import { dayMarkForDate } from "@/lib/sg-calendar";
 import type { GratitudeSeverity, Severity } from "@/lib/types";
 
 function NeedSignIn({ area }: { area: string }) {
@@ -327,37 +326,15 @@ export function WorkTimeSection() {
   return <WorkTimer busy={busy} onBusy={setBusy} onError={setError} onToast={setToast} />;
 }
 
-export function ScoresSection() {
+export function DayJournalSection() {
   const { signedOut, data } = useEventide();
-  if (signedOut) return <NeedSignIn area="Scores" />;
-  return (
-    <section className="section">
-      <h3>Score journal</h3>
-      {(data?.scoreHistory ?? []).length === 0 ? (
-        <p className="empty">No scores recorded yet — check a task or open Eventide to stamp today.</p>
-      ) : (
-        <ul className="score-history">
-          {(data?.scoreHistory ?? []).map((row) => {
-            const mark = dayMarkForDate(String(row.score_date).slice(0, 10));
-            return (
-              <li key={row.id} className={`score-history-row band-${row.band}`}>
-                <div className="score-history-main">
-                  <time dateTime={row.score_date}>{dateLabel(row.score_date)}</time>
-                  {mark ? <DayMarkBadge mark={mark} compact /> : null}
-                  <span className={`score-history-band band-${row.band}`}>{row.band}</span>
-                </div>
-                <strong className="score-history-value">{row.score}</strong>
-                <p className="task-meta">
-                  {row.completed_count} done · {row.open_count} open · {row.earned}/{row.possible}{" "}
-                  pts · updated {formatSgtTimestamp(row.updated_at)} SGT
-                </p>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-    </section>
-  );
+  if (signedOut) return <NeedSignIn area="Day journal" />;
+  return <DayJournal scoreHistory={data?.scoreHistory ?? []} />;
+}
+
+/** @deprecated Prefer DayJournalSection — /scores redirects to /day-journal. */
+export function ScoresSection() {
+  return <DayJournalSection />;
 }
 
 export function FinishedSection() {
@@ -587,7 +564,7 @@ export function GuideSection() {
               and morning prompts.
             </li>
             <li>You can still write — open Start or Gratitude and tap Write anyway.</li>
-            <li>The top bar marks Weekend or Singapore public holiday; Score journal shows chips.</li>
+            <li>The top bar marks Weekend or Singapore public holiday; Day journal shows chips.</li>
           </ul>
         </article>
 
@@ -672,8 +649,11 @@ export function GuideSection() {
               <strong>86–100 green</strong>.
             </li>
             <li>
-              Every SGT day is saved in <strong>Scores</strong> and kept in history as you complete
+              Every SGT day is saved in <strong>Day journal</strong> (with work time) as you complete
               or reopen tasks.
+            </li>
+            <li>
+              Open the calendar on Day journal and tap a date to see that day’s score and work time.
             </li>
           </ul>
         </article>
@@ -686,7 +666,9 @@ export function GuideSection() {
               Band by total hours: <strong>≤4h green</strong> · <strong>&gt;4h yellow</strong> ·{" "}
               <strong>&gt;6h red</strong>.
             </li>
-            <li>Each day is journaled under Work time.</li>
+            <li>
+              Daily totals live in <strong>Day journal</strong> beside the score for that date.
+            </li>
           </ul>
         </article>
 
@@ -742,7 +724,7 @@ export function GuideSection() {
               published as a private app.
             </li>
             <li>
-              Menu pages: Home · Start · Gratitude · Cheer ups · Worries · Work time · Scores ·
+              Menu pages: Home · Start · Gratitude · Cheer ups · Worries · Work time · Day journal ·
               Finished · Manage · Guide.
             </li>
             <li>On phones, open the hamburger to jump between pages.</li>

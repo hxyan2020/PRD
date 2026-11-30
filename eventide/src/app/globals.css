@@ -311,6 +311,373 @@ a {
   color: var(--gold);
 }
 
+.work-journal-link {
+  margin: 0.35rem 0 0;
+}
+
+.day-journal {
+  display: grid;
+  gap: 1.25rem;
+}
+
+.day-journal-board {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(16rem, 0.85fr);
+  gap: 1rem;
+  align-items: start;
+}
+
+.day-cal {
+  padding: 1rem 1.05rem 1.15rem;
+  border-radius: 18px;
+  border: 1px solid color-mix(in srgb, var(--sea) 22%, var(--line));
+  background: linear-gradient(
+    165deg,
+    color-mix(in srgb, #fff8ef 70%, #fff) 0%,
+    color-mix(in srgb, #eef7f4 55%, #fff) 100%
+  );
+  box-shadow: 0 12px 28px rgba(29, 58, 74, 0.05);
+}
+
+.day-cal-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.85rem;
+}
+
+.day-cal-month {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.2rem;
+  font-weight: 550;
+  color: var(--ink);
+  text-align: center;
+}
+
+.day-cal-nav {
+  min-width: 2.4rem;
+  min-height: 2.4rem;
+  padding: 0;
+  font-size: 1.35rem;
+  line-height: 1;
+}
+
+.day-cal-weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 0.25rem;
+  margin-bottom: 0.35rem;
+  text-align: center;
+  font-size: 0.72rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--slate);
+  font-weight: 700;
+}
+
+.day-cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 0.3rem;
+}
+
+.day-cal-cell {
+  aspect-ratio: 1;
+  min-height: 2.7rem;
+  border-radius: 12px;
+  border: 1px solid transparent;
+  background: color-mix(in srgb, #fff 70%, transparent);
+  color: var(--ink);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.2rem;
+  padding: 0.2rem;
+  cursor: pointer;
+  transition:
+    background 140ms ease,
+    border-color 140ms ease,
+    transform 140ms ease;
+}
+
+.day-cal-cell.empty {
+  background: transparent;
+  cursor: default;
+  pointer-events: none;
+}
+
+.day-cal-cell.has-data {
+  background: color-mix(in srgb, var(--sea) 8%, #fff);
+}
+
+.day-cal-cell.today {
+  border-color: color-mix(in srgb, var(--amber) 55%, var(--line));
+}
+
+.day-cal-cell.selected {
+  border-color: color-mix(in srgb, var(--sea) 55%, var(--line));
+  background: color-mix(in srgb, var(--sea) 16%, #fff);
+  transform: translateY(-1px);
+}
+
+.day-cal-cell:hover:not(.empty) {
+  border-color: color-mix(in srgb, var(--sea) 35%, var(--line));
+}
+
+.day-cal-num {
+  font-size: 0.92rem;
+  font-weight: 650;
+  line-height: 1;
+}
+
+.day-cal-dots {
+  display: flex;
+  gap: 0.2rem;
+  min-height: 0.4rem;
+}
+
+.day-cal-dot {
+  width: 0.38rem;
+  height: 0.38rem;
+  border-radius: 999px;
+}
+
+.day-cal-dot.score.band-red {
+  background: #d45248;
+}
+.day-cal-dot.score.band-yellow {
+  background: #e0b13a;
+}
+.day-cal-dot.score.band-green {
+  background: #2fad6e;
+}
+.day-cal-dot.work.work-band-green {
+  background: #22c58b;
+}
+.day-cal-dot.work.work-band-yellow {
+  background: #f0b429;
+}
+.day-cal-dot.work.work-band-red {
+  background: #ff6b57;
+}
+
+.day-detail {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.day-detail-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+  align-items: center;
+}
+
+.day-detail-head h4 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  font-weight: 550;
+}
+
+.day-detail-today {
+  font-size: 0.72rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  font-weight: 700;
+  color: var(--amber-ink, #8a4b00);
+  border: 1px solid color-mix(in srgb, var(--amber) 40%, transparent);
+  background: color-mix(in srgb, var(--amber) 12%, #fff);
+  padding: 0.12rem 0.45rem;
+  border-radius: 999px;
+}
+
+.day-detail-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.75rem;
+}
+
+.day-detail-card {
+  padding: 0.95rem 1rem 1.05rem;
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  background: color-mix(in srgb, #fff 88%, var(--mist));
+}
+
+.day-detail-card.band-red,
+.day-detail-card.score.band-red {
+  --band: #d45248;
+  border-color: color-mix(in srgb, var(--band) 35%, var(--line));
+  background: color-mix(in srgb, var(--band) 8%, #fff);
+}
+
+.day-detail-card.band-yellow,
+.day-detail-card.score.band-yellow {
+  --band: #e0b13a;
+  border-color: color-mix(in srgb, var(--band) 35%, var(--line));
+  background: color-mix(in srgb, var(--band) 10%, #fff);
+}
+
+.day-detail-card.band-green,
+.day-detail-card.score.band-green {
+  --band: #2fad6e;
+  border-color: color-mix(in srgb, var(--band) 35%, var(--line));
+  background: color-mix(in srgb, var(--band) 8%, #fff);
+}
+
+.day-detail-card.work.work-band-green {
+  --work-band: #22c58b;
+  border-color: color-mix(in srgb, var(--work-band) 35%, var(--line));
+  background: color-mix(in srgb, var(--work-band) 9%, #fff);
+}
+
+.day-detail-card.work.work-band-yellow {
+  --work-band: #f0b429;
+  border-color: color-mix(in srgb, var(--work-band) 35%, var(--line));
+  background: color-mix(in srgb, var(--work-band) 10%, #fff);
+}
+
+.day-detail-card.work.work-band-red {
+  --work-band: #ff6b57;
+  border-color: color-mix(in srgb, var(--work-band) 35%, var(--line));
+  background: color-mix(in srgb, var(--work-band) 9%, #fff);
+}
+
+.day-detail-label {
+  margin: 0 0 0.35rem;
+  font-size: 0.72rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  font-weight: 700;
+  color: var(--slate);
+}
+
+.day-detail-value {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.7rem, 4vw, 2.2rem);
+  font-weight: 550;
+  line-height: 1;
+  color: var(--band, var(--work-band, var(--ink)));
+}
+
+.day-detail-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  align-items: center;
+  margin: 0.55rem 0 0.25rem;
+  color: var(--ink-soft);
+  font-size: 0.9rem;
+}
+
+.day-journal-list-heading {
+  margin: 0.25rem 0 0;
+  font-size: 0.8rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--gold);
+}
+
+.day-journal-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.45rem;
+}
+
+.day-journal-row {
+  width: 100%;
+  text-align: left;
+  display: grid;
+  gap: 0.35rem;
+  padding: 0.75rem 0.85rem;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: color-mix(in srgb, #fff 82%, var(--mist));
+  cursor: pointer;
+  color: inherit;
+}
+
+.day-journal-row.selected {
+  border-color: color-mix(in srgb, var(--sea) 45%, var(--line));
+  background: color-mix(in srgb, var(--sea) 10%, #fff);
+}
+
+.day-journal-row-main {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.day-journal-row-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.day-stat {
+  font-size: 0.82rem;
+  font-weight: 650;
+  padding: 0.15rem 0.5rem;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+}
+
+.day-stat.score.band-red {
+  color: #d45248;
+  border-color: color-mix(in srgb, #d45248 40%, var(--line));
+  background: color-mix(in srgb, #d45248 8%, #fff);
+}
+.day-stat.score.band-yellow {
+  color: #9a7400;
+  border-color: color-mix(in srgb, #e0b13a 40%, var(--line));
+  background: color-mix(in srgb, #e0b13a 12%, #fff);
+}
+.day-stat.score.band-green {
+  color: #1f8a55;
+  border-color: color-mix(in srgb, #2fad6e 40%, var(--line));
+  background: color-mix(in srgb, #2fad6e 10%, #fff);
+}
+.day-stat.work.work-band-green {
+  color: #0f8a62;
+  border-color: color-mix(in srgb, #22c58b 40%, var(--line));
+  background: color-mix(in srgb, #22c58b 10%, #fff);
+}
+.day-stat.work.work-band-yellow {
+  color: #9a7400;
+  border-color: color-mix(in srgb, #f0b429 40%, var(--line));
+  background: color-mix(in srgb, #f0b429 12%, #fff);
+}
+.day-stat.work.work-band-red {
+  color: #c24538;
+  border-color: color-mix(in srgb, #ff6b57 40%, var(--line));
+  background: color-mix(in srgb, #ff6b57 10%, #fff);
+}
+.day-stat.muted {
+  color: var(--slate);
+  font-weight: 550;
+}
+
+@media (max-width: 900px) {
+  .day-journal-board {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 720px) {
+  .day-cal-cell {
+    min-height: 2.45rem;
+    border-radius: 10px;
+  }
+}
+
 .work-history {
   list-style: none;
   margin: 0;

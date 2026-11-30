@@ -1,5 +1,5 @@
-import { ScoresSection } from "@/components/EventideSections";
+import { redirect } from "next/navigation";
 
 export default function ScoresPage() {
-  return <ScoresSection />;
+  redirect("/day-journal");
 }

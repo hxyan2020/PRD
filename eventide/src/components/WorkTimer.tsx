@@ -1,7 +1,7 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { formatSgtTimestamp } from "@/lib/format";
 import { sgtDateString } from "@/lib/time";
 import {
   applyLocalTimerAction,
@@ -28,17 +28,6 @@ type Props = {
   onError: (msg: string | null) => void;
   onToast: (msg: string) => void;
 };
-
-function dateLabel(value: string) {
-  const iso = String(value).slice(0, 10);
-  const [y, m, d] = iso.split("-").map(Number);
-  return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString("en-SG", {
-    weekday: "short",
-    month: "short",
-    day: "numeric",
-    timeZone: "UTC",
-  });
-}
 
 export function WorkTimer({ busy, onBusy, onError, onToast }: Props) {
   const [timer, setTimer] = useState<WorkTimerSnapshot | null>(null);
@@ -297,25 +286,11 @@ export function WorkTimer({ busy, onBusy, onError, onToast }: Props) {
         </div>
       </div>
 
-      <h4 className="work-journal-heading">Work time journal</h4>
-      {history.length === 0 ? (
-        <p className="empty">No work time recorded yet — start the timer to stamp today.</p>
-      ) : (
-        <ul className="work-history">
-          {history.map((row) => (
-            <li key={row.id} className={`work-history-row work-band-${row.band}`}>
-              <div className="work-history-main">
-                <time dateTime={row.work_date}>{dateLabel(row.work_date)}</time>
-                <span className={`work-band-pill work-band-${row.band}`}>{row.band}</span>
-              </div>
-              <strong className="work-history-value">{formatDuration(row.total_ms)}</strong>
-              <p className="task-meta">
-                {formatHoursCompact(row.total_ms)} · updated {formatSgtTimestamp(row.updated_at)} SGT
-              </p>
-            </li>
-          ))}
-        </ul>
-      )}
+      <p className="work-journal-link">
+        <Link className="btn-ghost" href="/day-journal">
+          Day journal — scores &amp; work time
+        </Link>
+      </p>
     </section>
   );
 }
