@@ -6,6 +6,8 @@ import { NotificationScheduler } from "./NotificationScheduler";
 import { formatSgtTimestamp } from "@/lib/format";
 import { GRATITUDE_MORNING_DAYS, GRATITUDE_SEVERITIES } from "@/lib/gratitude";
 import type { ActiveGratitude } from "@/lib/gratitude";
+import { computeDailyScore } from "@/lib/score";
+import { sgtDateString } from "@/lib/time";
 import type {
   Category,
   CategoryRow,
@@ -125,6 +127,22 @@ export function EventideApp() {
     const t = window.setTimeout(() => setToast(null), 4200);
     return () => window.clearTimeout(t);
   }, [toast]);
+
+  const todayForScore = data?.today ?? me?.todaySgt ?? "";
+  const liveScore = computeDailyScore(
+    [...(data?.tasks ?? []), ...(data?.finished ?? [])],
+    todayForScore,
+    (iso) => sgtDateString(new Date(iso)),
+  );
+
+  useEffect(() => {
+    document.documentElement.dataset.scoreBand = liveScore.band;
+    document.body.dataset.scoreBand = liveScore.band;
+    return () => {
+      delete document.documentElement.dataset.scoreBand;
+      delete document.body.dataset.scoreBand;
+    };
+  }, [liveScore.band]);
 
   async function submitEvening(e: React.FormEvent) {
     e.preventDefault();
@@ -257,9 +275,10 @@ export function EventideApp() {
   const categoryLabels = Object.fromEntries(categories.map((c) => [c.slug, c.label]));
   const categorySlugs = categories.map((c) => c.slug);
   const gratitudes = (data?.entries ?? []).filter((e) => e.gratitude_text.trim() !== "");
+  const dailyScore = liveScore;
 
   return (
-    <div className="shell">
+    <div className={`shell band-${dailyScore.band}`} data-score-band={dailyScore.band}>
       <div className="atmosphere" aria-hidden />
       <header className="topbar">
         <div>
@@ -269,6 +288,14 @@ export function EventideApp() {
         <div className="top-meta">
           <span>{me?.name ?? "…"}</span>
           <span>{me ? dateLabel(me.todaySgt) : ""}</span>
+          <div
+            className={`score-chip band-${dailyScore.band}`}
+            title={`Weighted by severity / must-do. ${dailyScore.earned}/${dailyScore.possible} points today.`}
+            aria-label={`Today’s score ${dailyScore.score} out of 100, ${dailyScore.band}`}
+          >
+            <span className="score-chip-label">Today</span>
+            <strong className="score-chip-value">{dailyScore.score}</strong>
+          </div>
         </div>
       </header>
 
@@ -649,6 +676,10 @@ export function EventideApp() {
             <li>
               Friday 17:00 SGT push: completed task count and gratitude lodged Mon–Fri (keep Eventide
               open or pinned with notifications enabled).
+            </li>
+            <li>
+              Daily score weights must-do / P0–P3 as you check tasks off. Theme shifts red (≤60),
+              yellow (61–85), or green (86–100).
             </li>
           </ol>
         </section>

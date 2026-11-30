@@ -13,11 +13,56 @@
   --amber: #d4893a;
   --slate: #5d7a78;
   --line: rgba(215, 236, 230, 0.16);
-  --shadow-glow: radial-gradient(ellipse 80% 55% at 20% 0%, rgba(42, 154, 143, 0.28), transparent 55%),
+  --band: #2a9a8f;
+  --band-soft: rgba(42, 154, 143, 0.28);
+  --shadow-glow: radial-gradient(ellipse 80% 55% at 20% 0%, var(--band-soft), transparent 55%),
     radial-gradient(ellipse 70% 50% at 90% 10%, rgba(196, 163, 90, 0.18), transparent 50%),
     radial-gradient(ellipse 60% 40% at 50% 100%, rgba(15, 40, 48, 0.9), transparent 60%);
   --font-display: var(--font-fraunces), Georgia, serif;
   --font-body: var(--font-outfit), "Trebuchet MS", sans-serif;
+  --atmosphere-base: linear-gradient(165deg, #0a161b 0%, #10262d 42%, #0c1a1f 100%);
+  --transition-band: background-color 0.45s ease, color 0.45s ease, border-color 0.45s ease,
+    box-shadow 0.45s ease;
+}
+
+/* Daily score theme bands — ≤60 red, 61–85 yellow, ≥86 green */
+.shell.band-red,
+html[data-score-band="red"],
+body[data-score-band="red"] {
+  --sea: #8f2f2a;
+  --sea-bright: #d45248;
+  --gold: #d4893a;
+  --gold-soft: #f0c9a0;
+  --band: #d45248;
+  --band-soft: rgba(212, 82, 72, 0.34);
+  --atmosphere-base: linear-gradient(165deg, #1a0c0c 0%, #2d1412 42%, #140a0a 100%);
+  --ink: #1a0c0c;
+}
+
+.shell.band-yellow,
+html[data-score-band="yellow"],
+body[data-score-band="yellow"] {
+  --sea: #9a6f1f;
+  --sea-bright: #e0b13a;
+  --gold: #e6c35c;
+  --gold-soft: #f5e4a8;
+  --band: #e0b13a;
+  --band-soft: rgba(224, 177, 58, 0.32);
+  --atmosphere-base: linear-gradient(165deg, #1a1508 0%, #2d2410 42%, #14100a 100%);
+  --ink: #1a1508;
+}
+
+.shell.band-green,
+html[data-score-band="green"],
+body[data-score-band="green"] {
+  --sea: #1f6f4a;
+  --sea-bright: #2fad6e;
+  --gold: #a8c45a;
+  --gold-soft: #d5e8a3;
+  --band: #2fad6e;
+  --band-soft: rgba(47, 173, 110, 0.3);
+  --atmosphere-base: linear-gradient(165deg, #0a1a12 0%, #10301f 42%, #0c1a14 100%);
+  --ink: #0a1a12;
 }
 
 @theme inline {
@@ -40,6 +85,7 @@ body {
   font-family: var(--font-body);
   font-size: 1.05rem;
   line-height: 1.55;
+  transition: var(--transition-band);
 }
 
 a {
@@ -57,10 +103,37 @@ a {
   pointer-events: none;
   position: fixed;
   inset: 0;
-  background:
-    linear-gradient(165deg, #0a161b 0%, #10262d 42%, #0c1a1f 100%),
-    var(--shadow-glow);
+  background: var(--atmosphere-base), var(--shadow-glow);
   z-index: 0;
+  transition: var(--transition-band);
+}
+
+.score-chip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.45rem;
+  margin-top: 0.35rem;
+  padding: 0.28rem 0.7rem;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--band) 55%, transparent);
+  background: color-mix(in srgb, var(--band) 18%, transparent);
+  color: var(--foam);
+  transition: var(--transition-band);
+}
+
+.score-chip-label {
+  font-size: 0.72rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  opacity: 0.8;
+}
+
+.score-chip-value {
+  font-family: var(--font-display);
+  font-size: 1.35rem;
+  font-weight: 500;
+  line-height: 1;
+  color: var(--band);
 }
 
 .atmosphere::after {
