@@ -42,3 +42,9 @@ next-env.d.ts
 
 # durable local PGlite data (journal, scores, activity)
 .data/
+
+# local tooling leftovers
+.projects/
+.env
+.env.*
+!.env.example
