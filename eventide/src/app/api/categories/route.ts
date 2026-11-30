@@ -1,3 +1,4 @@
+import { logActivity } from "@/lib/activity";
 import { requireOwner, privateJson } from "@/lib/auth";
 import { ensureCategories, normalizeCategory, slugifyCategory } from "@/lib/categories";
 import { sql } from "@/lib/db";
@@ -46,7 +47,12 @@ export async function POST(request: Request) {
     [id, auth.owner, slug, label, sortOrder],
   );
   const rows = await sql<CategoryRow>(`select * from categories where id = $1`, [id]);
-  return privateJson({ category: normalizeCategory(rows[0]) }, 201);
+  const category = normalizeCategory(rows[0]);
+  await logActivity(auth.owner, "category.create", `Category added: ${category.label}`, {
+    id,
+    slug,
+  });
+  return privateJson({ category }, 201);
 }
 
 export async function PATCH(request: Request) {
@@ -96,7 +102,12 @@ export async function PATCH(request: Request) {
     [label, slug, sortOrder, current.id, auth.owner],
   );
   const updated = await sql<CategoryRow>(`select * from categories where id = $1`, [current.id]);
-  return privateJson({ category: normalizeCategory(updated[0]) });
+  const category = normalizeCategory(updated[0]);
+  await logActivity(auth.owner, "category.update", `Category updated: ${category.label}`, {
+    id: category.id,
+    slug: category.slug,
+  });
+  return privateJson({ category });
 }
 
 export async function DELETE(request: Request) {
@@ -137,6 +148,10 @@ export async function DELETE(request: Request) {
     current.slug,
   ]);
   await sql(`delete from categories where id = $1 and owner_key = $2`, [current.id, auth.owner]);
+  await logActivity(auth.owner, "category.delete", `Deleted category: ${current.label}`, {
+    id: current.id,
+    reassignedTo: reassignSlug,
+  });
   return privateJson({
     deleted: current.id,
     reassignedTo: reassignSlug,

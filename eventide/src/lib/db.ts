@@ -1,10 +1,15 @@
-import { readdir, readFile } from "node:fs/promises";
+import { mkdir, readdir, readFile } from "node:fs/promises";
+import path from "node:path";
 import { PGlite } from "@electric-sql/pglite";
 import pg from "pg";
 
 const databaseUrl = process.env.DATABASE_URL?.trim() ?? "";
 let pool: pg.Pool | undefined;
 let local: Promise<PGlite> | undefined;
+
+export function persistenceMode(): "postgres" | "local-file" {
+  return databaseUrl !== "" ? "postgres" : "local-file";
+}
 
 export async function sql<T = Record<string, unknown>>(
   text: string,
@@ -22,12 +27,28 @@ export async function sql<T = Record<string, unknown>>(
 }
 
 async function startLocal(): Promise<PGlite> {
-  const db = new PGlite();
+  const dataDir = path.resolve(
+    process.env.EVENTIDE_DATA_DIR?.trim() || path.join(process.cwd(), ".data", "pglite"),
+  );
+  await mkdir(dataDir, { recursive: true });
+  // File-backed PGlite keeps local journal/task/score/activity across restarts.
+  const db = new PGlite(dataDir);
   const files = (await readdir("migrations").catch(() => []))
     .filter((f) => f.endsWith(".sql"))
     .sort();
+  await db.exec(`
+    create table if not exists schema_migrations (
+      name text primary key,
+      applied_at timestamptz not null default now()
+    );
+  `);
+  const done = new Set(
+    (await db.query<{ name: string }>(`select name from schema_migrations`)).rows.map((r) => r.name),
+  );
   for (const file of files) {
+    if (done.has(file)) continue;
     await db.exec(await readFile(`migrations/${file}`, "utf8"));
+    await db.query(`insert into schema_migrations (name) values ($1)`, [file]);
   }
   return db;
 }

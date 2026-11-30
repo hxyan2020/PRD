@@ -1,10 +1,18 @@
 import { requireIdentity } from "../../cursor/identity";
 import { ownerKey } from "./owner";
 
-export async function requireOwner(request: Request): Promise<
-  | { ok: true; owner: string; name: string }
-  | { ok: false; response: Response }
-> {
+export type OwnerAuth = {
+  ok: true;
+  owner: string;
+  name: string;
+  email: string;
+  sub: string;
+  simulated: boolean;
+};
+
+export async function requireOwner(
+  request: Request,
+): Promise<OwnerAuth | { ok: false; response: Response }> {
   const identity = await requireIdentity(request);
   if (identity instanceof Response) {
     return { ok: false, response: identity };
@@ -22,6 +30,9 @@ export async function requireOwner(request: Request): Promise<
     ok: true,
     owner: ownerKey(identity),
     name: identity.name || "Traveler",
+    email: identity.email || "",
+    sub: identity.sub,
+    simulated: Boolean(identity.simulated),
   };
 }
 

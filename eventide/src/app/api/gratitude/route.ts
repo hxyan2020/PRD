@@ -1,3 +1,4 @@
+import { logActivity } from "@/lib/activity";
 import { requireOwner, privateJson } from "@/lib/auth";
 import { sql } from "@/lib/db";
 import { asDateString, asTimestamp } from "@/lib/format";
@@ -85,6 +86,10 @@ export async function POST(request: Request) {
     const rows = await sql<JournalEntry>(`select * from journal_entries where id = $1`, [
       existing[0].id,
     ]);
+    await logActivity(auth.owner, "gratitude.update", `Gratitude updated for ${entryDate}`, {
+      id: existing[0].id,
+      severity,
+    });
     return privateJson({ entry: normalizeEntry(rows[0]), message: "Gratitude updated." });
   }
 
@@ -95,6 +100,10 @@ export async function POST(request: Request) {
     [id, auth.owner, entryDate, text, severity],
   );
   const rows = await sql<JournalEntry>(`select * from journal_entries where id = $1`, [id]);
+  await logActivity(auth.owner, "gratitude.create", `Gratitude added for ${entryDate}`, {
+    id,
+    severity,
+  });
   return privateJson({ entry: normalizeEntry(rows[0]), message: "Gratitude added." }, 201);
 }
 
@@ -153,6 +162,10 @@ export async function PATCH(request: Request) {
   const updated = await sql<JournalEntry>(`select * from journal_entries where id = $1`, [
     current.id,
   ]);
+  await logActivity(auth.owner, "gratitude.update", `Gratitude saved for ${entryDate}`, {
+    id: current.id,
+    severity,
+  });
   return privateJson({ entry: normalizeEntry(updated[0]), message: "Gratitude saved." });
 }
 
@@ -190,5 +203,8 @@ export async function DELETE(request: Request) {
       auth.owner,
     ]);
   }
+  await logActivity(auth.owner, "gratitude.delete", `Gratitude deleted for ${asDateString(current.entry_date)}`, {
+    id: current.id,
+  });
   return privateJson({ deleted: current.id, message: "Gratitude deleted." });
 }

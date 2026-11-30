@@ -1,3 +1,4 @@
+import { logActivity } from "@/lib/activity";
 import { requireOwner, privateJson } from "@/lib/auth";
 import {
   ensureCategories,
@@ -83,9 +84,16 @@ export async function POST(request: Request) {
     [id, owner, body.category, title, severity, dueDate, isBacklog, mustDo],
   );
   const rows = await sql<Task>(`select * from tasks where id = $1`, [id]);
+  const task = normalizeTask(rows[0]);
+  await logActivity(
+    owner,
+    isBacklog ? "task.backlog_create" : "task.create",
+    isBacklog ? `Backlog saved: ${title}` : `Task created: ${title}`,
+    { id, category: body.category, severity, dueDate, mustDo },
+  );
   return privateJson(
     {
-      task: normalizeTask(rows[0]),
+      task,
       message: isBacklog ? "Backlog item saved." : "Task created.",
     },
     201,
@@ -143,6 +151,14 @@ export async function PATCH(request: Request) {
       const updated = await sql<Task>(`select * from tasks where id = $1`, [id]);
       if (updated[0]) promoted.push(normalizeTask(updated[0]));
     }
+    await logActivity(
+      owner,
+      "task.promote_must",
+      promoted.length === 1
+        ? `Marked as today’s must: ${promoted[0].title}`
+        : `Marked ${promoted.length} backlog items as today’s must.`,
+      { ids: promoted.map((t) => t.id) },
+    );
     return privateJson({
       tasks: promoted,
       message:
@@ -207,7 +223,13 @@ export async function PATCH(request: Request) {
       ],
     );
     const updated = await sql<Task>(`select * from tasks where id = $1`, [task.id]);
-    return privateJson({ task: normalizeTask(updated[0]), message: "Task updated." });
+    const next = normalizeTask(updated[0]);
+    await logActivity(owner, "task.update", `Task updated: ${next.title}`, {
+      id: next.id,
+      status: next.status,
+      severity: next.severity,
+    });
+    return privateJson({ task: next, message: "Task updated." });
   }
 
   if (body.action === "complete") {
@@ -222,6 +244,7 @@ export async function PATCH(request: Request) {
     );
     const updated = await sql<Task>(`select * from tasks where id = $1`, [task.id]);
     const scored = await recordTodayScore(owner);
+    await logActivity(owner, "task.complete", `Completed: ${task.title}`, { id: task.id });
     return privateJson({
       task: normalizeTask(updated[0]),
       message: "Marked complete.",
@@ -242,6 +265,7 @@ export async function PATCH(request: Request) {
     );
     const updated = await sql<Task>(`select * from tasks where id = $1`, [task.id]);
     const scored = await recordTodayScore(owner);
+    await logActivity(owner, "task.reopen", `Reopened: ${task.title}`, { id: task.id });
     return privateJson({
       task: normalizeTask(updated[0]),
       message: "Reopened.",
@@ -295,6 +319,11 @@ export async function PATCH(request: Request) {
     });
 
     const updated = await sql<Task>(`select * from tasks where id = $1`, [task.id]);
+    await logActivity(owner, "task.postpone", `Postponed: ${task.title}`, {
+      id: task.id,
+      escalated: result.escalated,
+      backlogCreated: createdBacklog.length,
+    });
     return privateJson({
       task: normalizeTask(updated[0]),
       escalated: result.escalated,
@@ -335,5 +364,8 @@ export async function DELETE(request: Request) {
   if (!rows[0]) return privateJson({ error: "Task not found." }, 404);
 
   await sql(`delete from tasks where id = $1 and owner_key = $2`, [body.id, auth.owner]);
+  await logActivity(auth.owner, "task.delete", `Deleted task: ${rows[0].title}`, {
+    id: body.id,
+  });
   return privateJson({ deleted: body.id, message: "Task deleted." });
 }

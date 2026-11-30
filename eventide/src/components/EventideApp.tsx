@@ -31,8 +31,25 @@ type Dashboard = {
   scoreHistory?: ScoreJournalEntry[];
 };
 
+type ActivityRow = {
+  id: string;
+  action: string;
+  summary: string;
+  created_at: string;
+};
+
 type Me = {
   name: string;
+  email?: string | null;
+  simulated?: boolean;
+  persistence?: "postgres" | "local-file";
+  stayLoggedIn?: boolean;
+  profile?: {
+    firstSeenAt: string;
+    lastSeenAt: string;
+    visitCount: number;
+  };
+  activity?: ActivityRow[];
   todaySgt: string;
   eveningDue: boolean;
   morningWindow: boolean;
@@ -290,6 +307,9 @@ export function EventideApp() {
         </div>
         <div className="top-meta">
           <span>{me?.name ?? "…"}</span>
+          <span className="session-pill" title="Your Cursor identity keeps this journal attached across visits">
+            {me?.stayLoggedIn ? "Stayed signed in" : "…"}
+          </span>
           <span>{me ? dateLabel(me.todaySgt) : ""}</span>
           <div
             className={`score-chip band-${dailyScore.band}`}
@@ -396,6 +416,7 @@ export function EventideApp() {
             <a href="#score-journal">Scores</a>
             <a href="#morning-gratitude">Gratitude</a>
             <a href="#finished">Finished</a>
+            <a href="#activity">Log</a>
           </nav>
         </section>
 
@@ -577,6 +598,59 @@ export function EventideApp() {
                     {row.completed_count} done · {row.open_count} open · {row.earned}/{row.possible}{" "}
                     pts · updated {formatSgtTimestamp(row.updated_at)} SGT
                   </p>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
+        <section className="section" id="activity">
+          <h3>Session &amp; activity log</h3>
+          <p className="section-lede">
+            You stay signed in through Cursor. Every input, completion, and edit is stored under your
+            account
+            {me?.persistence === "postgres"
+              ? " in durable Postgres"
+              : " in a local durable database"}
+            .
+          </p>
+          {me?.profile ? (
+            <dl className="session-meta">
+              <div>
+                <dt>Visits</dt>
+                <dd>{me.profile.visitCount}</dd>
+              </div>
+              <div>
+                <dt>First seen</dt>
+                <dd>{formatSgtTimestamp(me.profile.firstSeenAt)} SGT</dd>
+              </div>
+              <div>
+                <dt>Last seen</dt>
+                <dd>{formatSgtTimestamp(me.profile.lastSeenAt)} SGT</dd>
+              </div>
+              <div>
+                <dt>Storage</dt>
+                <dd>{me.persistence === "postgres" ? "Postgres (published)" : "Local file store"}</dd>
+              </div>
+              {me.email ? (
+                <div>
+                  <dt>Signed in as</dt>
+                  <dd>{me.email}</dd>
+                </div>
+              ) : null}
+            </dl>
+          ) : null}
+          {(me?.activity ?? []).length === 0 ? (
+            <p className="empty">No interactions logged yet — save a check-in or toggle a task.</p>
+          ) : (
+            <ul className="activity-list">
+              {(me?.activity ?? []).map((row) => (
+                <li key={row.id} className="activity-row">
+                  <code className="activity-action">{row.action}</code>
+                  <p className="activity-summary">{row.summary}</p>
+                  <time className="task-meta" dateTime={row.created_at}>
+                    {formatSgtTimestamp(row.created_at)} SGT
+                  </time>
                 </li>
               ))}
             </ul>

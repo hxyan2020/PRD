@@ -134,6 +134,22 @@ export function NotificationScheduler() {
     if (!("Notification" in window)) return;
     const result = await Notification.requestPermission();
     setPermission(result);
+    try {
+      await fetch("/api/activity", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          action: "ui.notifications",
+          summary:
+            result === "granted"
+              ? "Browser notifications enabled"
+              : `Notification permission: ${result}`,
+          detail: { permission: result },
+        }),
+      });
+    } catch {
+      // Non-blocking breadcrumb.
+    }
   }
 
   if (permission === "unsupported" || permission === "granted") {

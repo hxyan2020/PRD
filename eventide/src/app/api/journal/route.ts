@@ -1,3 +1,4 @@
+import { logActivity } from "@/lib/activity";
 import { requireOwner, privateJson } from "@/lib/auth";
 import { ensureCategories, migrateLegacyKind, ownerHasCategory } from "@/lib/categories";
 import { sql } from "@/lib/db";
@@ -281,6 +282,20 @@ export async function POST(request: Request) {
 
   const entryRows = await sql<JournalEntry>(`select * from journal_entries where id = $1`, [entryId]);
   const entry = normalizeEntry(entryRows[0]);
+  await logActivity(
+    owner,
+    existing[0] ? "journal.update" : "journal.create",
+    existing[0]
+      ? `Evening check-in updated for ${entryDate}`
+      : `Evening check-in saved for ${entryDate}`,
+    {
+      entryId,
+      entryDate,
+      gratitudeSeverity,
+      intentionCount: intentions.length,
+      taskCount: createdTasks.length,
+    },
+  );
   return privateJson(
     {
       entry,
