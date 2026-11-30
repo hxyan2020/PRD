@@ -3474,6 +3474,14 @@ a.home-gratitude-link .notes-box .gratitude-list time {
   line-height: 1.35;
 }
 
+.notify-banner-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  align-items: center;
+  flex-shrink: 0;
+}
+
 .error-banner {
   background: rgba(255, 107, 87, 0.14);
   border: 1px solid rgba(255, 107, 87, 0.4);
@@ -4111,7 +4119,15 @@ a.home-gratitude-link .notes-box .gratitude-list time {
     align-items: stretch;
   }
 
-  .notify-banner .btn-secondary {
+  .notify-banner-actions {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 0.45rem;
+  }
+
+  .notify-banner-actions > .btn-secondary,
+  .notify-banner-actions > .btn-ghost {
     width: 100%;
   }
 

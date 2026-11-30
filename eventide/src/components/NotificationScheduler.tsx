@@ -4,10 +4,14 @@ import { useEffect, useRef, useState } from "react";
 import { plainTextFromHtml } from "@/lib/rich-text";
 import { isRestDay } from "@/lib/sg-calendar";
 import { isWeeklySummaryWindow } from "@/lib/weekly";
+import { useDuskline } from "./DusklineProvider";
 
 const EVENING_KEY = "duskline:last-evening-notify";
 const MORNING_KEY = "duskline:last-morning-notify";
 const WEEKLY_KEY = "duskline:last-weekly-notify";
+const DISMISS_KEY = "duskline:notify-banner-dismissed";
+
+type BannerMode = "ask" | "ios-install" | "denied" | "hidden";
 
 function sgtParts(now = new Date()) {
   const parts = new Intl.DateTimeFormat("en-GB", {
@@ -37,6 +41,43 @@ function sgtParts(now = new Date()) {
     minute: Number(get("minute")),
     weekday: weekdayMap[weekdayName] ?? -1,
   };
+}
+
+function isIosDevice() {
+  if (typeof navigator === "undefined") return false;
+  const ua = navigator.userAgent || "";
+  if (/iPad|iPhone|iPod/.test(ua)) return true;
+  // iPadOS desktop UA
+  return navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1;
+}
+
+function isStandaloneDisplay() {
+  if (typeof window === "undefined") return false;
+  const nav = window.navigator as Navigator & { standalone?: boolean };
+  return window.matchMedia("(display-mode: standalone)").matches || nav.standalone === true;
+}
+
+function notificationApiAvailable() {
+  return typeof window !== "undefined" && "Notification" in window;
+}
+
+/** Safari may still use the callback form; normalize to a Promise. */
+function requestNotificationPermission(): Promise<NotificationPermission> {
+  try {
+    const result = Notification.requestPermission();
+    if (result != null && typeof (result as Promise<NotificationPermission>).then === "function") {
+      return result as Promise<NotificationPermission>;
+    }
+  } catch {
+    // Fall through to callback form.
+  }
+  return new Promise((resolve) => {
+    try {
+      Notification.requestPermission((permission) => resolve(permission));
+    } catch {
+      resolve(Notification.permission);
+    }
+  });
 }
 
 async function fetchMorningGratitudes(): Promise<{ text: string; severity: string }[]> {
@@ -69,16 +110,35 @@ async function fetchWeeklySummaryBody(): Promise<string> {
   }
 }
 
+function resolveBannerMode(): BannerMode {
+  if (typeof window === "undefined") return "hidden";
+  try {
+    if (localStorage.getItem(DISMISS_KEY) === "1") return "hidden";
+  } catch {
+    // Private mode — keep showing.
+  }
+  if (!notificationApiAvailable()) {
+    // iOS Safari in a normal tab: API often missing until the app is on the Home Screen.
+    return isIosDevice() ? "ios-install" : "hidden";
+  }
+  const permission = Notification.permission;
+  if (permission === "granted") return "hidden";
+  if (permission === "denied") return "denied";
+  // API present but iOS only prompts inside an installed PWA.
+  if (isIosDevice() && !isStandaloneDisplay()) return "ios-install";
+  return "ask";
+}
+
 export function NotificationScheduler() {
-  const [permission, setPermission] = useState<NotificationPermission | "unsupported">("default");
+  const { setToast } = useDuskline();
+  const [mode, setMode] = useState<BannerMode>("hidden");
+  const [busy, setBusy] = useState(false);
   const tickRef = useRef<number | null>(null);
 
   useEffect(() => {
-    if (typeof window === "undefined" || !("Notification" in window)) {
-      setPermission("unsupported");
-      return;
-    }
-    setPermission(Notification.permission);
+    setMode(resolveBannerMode());
+
+    if (!notificationApiAvailable()) return;
 
     const check = async () => {
       if (Notification.permission !== "granted") return;
@@ -134,10 +194,16 @@ export function NotificationScheduler() {
     };
   }, []);
 
-  async function enable() {
-    if (!("Notification" in window)) return;
-    const result = await Notification.requestPermission();
-    setPermission(result);
+  function dismiss() {
+    try {
+      localStorage.setItem(DISMISS_KEY, "1");
+    } catch {
+      // ignore
+    }
+    setMode("hidden");
+  }
+
+  async function logPermission(result: NotificationPermission) {
     try {
       await fetch("/api/activity", {
         method: "POST",
@@ -148,7 +214,7 @@ export function NotificationScheduler() {
             result === "granted"
               ? "Browser notifications enabled"
               : `Notification permission: ${result}`,
-          detail: { permission: result },
+          detail: { permission: result, standalone: isStandaloneDisplay(), ios: isIosDevice() },
         }),
       });
     } catch {
@@ -156,8 +222,84 @@ export function NotificationScheduler() {
     }
   }
 
-  if (permission === "unsupported" || permission === "granted") {
-    return null;
+  async function enable() {
+    if (!notificationApiAvailable()) {
+      setMode(isIosDevice() ? "ios-install" : "hidden");
+      setToast(
+        isIosDevice()
+          ? "On iPhone, add Duskline to your Home Screen first, then open it and tap Enable."
+          : "This browser does not support notifications.",
+      );
+      return;
+    }
+
+    // iOS only shows the permission prompt from an installed Home Screen app.
+    if (isIosDevice() && !isStandaloneDisplay()) {
+      setMode("ios-install");
+      setToast("Add Duskline to your Home Screen, open that icon, then tap Enable.");
+      return;
+    }
+
+    setBusy(true);
+    try {
+      const result = await requestNotificationPermission();
+      await logPermission(result);
+      if (result === "granted") {
+        setMode("hidden");
+        setToast("Reminders on — keep Duskline open or pinned.");
+        return;
+      }
+      if (result === "denied") {
+        setMode("denied");
+        setToast("Notifications are blocked for this site. Allow them in browser Settings.");
+        return;
+      }
+      // Still default — prompt may have been dismissed without a choice.
+      setToast("Notification prompt closed — tap Enable again if you want reminders.");
+      setMode(resolveBannerMode());
+    } catch {
+      setToast("Could not request notification permission.");
+      setMode(resolveBannerMode());
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (mode === "hidden") return null;
+
+  if (mode === "ios-install") {
+    return (
+      <div className="notify-banner">
+        <p>
+          Weekday reminders need the Home Screen app on iPhone: Share → Add to Home Screen, open
+          that Duskline icon, then enable notifications.
+        </p>
+        <div className="notify-banner-actions">
+          <button type="button" className="btn-secondary" disabled={busy} onClick={() => void enable()}>
+            {busy ? "Working…" : "Enable"}
+          </button>
+          <button type="button" className="btn-ghost" onClick={dismiss}>
+            Not now
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  if (mode === "denied") {
+    return (
+      <div className="notify-banner">
+        <p>
+          Notifications are blocked for this site. Allow them in your browser settings, then reload
+          Duskline.
+        </p>
+        <div className="notify-banner-actions">
+          <button type="button" className="btn-ghost" onClick={dismiss}>
+            Dismiss
+          </button>
+        </div>
+      </div>
+    );
   }
 
   return (
@@ -166,9 +308,14 @@ export function NotificationScheduler() {
         Weekday reminders: 10:00&nbsp;pm · 7:15&nbsp;am · Fri 5:00&nbsp;pm SGT (quiet on weekends
         &amp; PH). Keep Duskline open or pinned.
       </p>
-      <button type="button" className="btn-secondary" onClick={() => void enable()}>
-        Enable
-      </button>
+      <div className="notify-banner-actions">
+        <button type="button" className="btn-secondary" disabled={busy} onClick={() => void enable()}>
+          {busy ? "Working…" : "Enable"}
+        </button>
+        <button type="button" className="btn-ghost" onClick={dismiss}>
+          Not now
+        </button>
+      </div>
     </div>
   );
 }
