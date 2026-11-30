@@ -17,7 +17,6 @@ import { useEventide } from "./EventideProvider";
 import { dateLabel, severityClass, SeverityPicker } from "./eventide-ui";
 import { TaskList } from "./TaskList";
 import { GRATITUDE_SEVERITIES, type ActiveGratitude } from "@/lib/gratitude";
-import { partitionTodayTomorrow } from "@/lib/home-tasks";
 import { sgtDateString } from "@/lib/time";
 import type { GratitudeSeverity } from "@/lib/types";
 import { HomeWeeklyReport } from "./HomeWeeklyReport";
@@ -63,7 +62,6 @@ export function HomeSection() {
 
   const today = data?.today ?? sgtDateString();
   const openIncludingBacklog = data?.tasks ?? [];
-  const { todayTasks, tomorrowTasks } = partitionTodayTomorrow(openIncludingBacklog, today);
 
   return (
     <section className="section home-board" id="home">
@@ -93,8 +91,6 @@ export function HomeSection() {
         today={today}
         attachmentsByJournalId={data?.attachmentsByJournalId}
       />
-
-      <HomeAgendaTasks todayTasks={todayTasks} tomorrowTasks={tomorrowTasks} />
 
       <DayJournal
         embedded
@@ -287,33 +283,6 @@ export function GratitudeSection() {
         )}
       </div>
     </section>
-  );
-}
-
-function HomeAgendaTasks({
-  todayTasks,
-  tomorrowTasks,
-}: {
-  todayTasks: ReturnType<typeof partitionTodayTomorrow>["todayTasks"];
-  tomorrowTasks: ReturnType<typeof partitionTodayTomorrow>["tomorrowTasks"];
-}) {
-  const listProps = useTaskListProps();
-  return (
-    <div className="home-agenda notes-box">
-      <h4>Today</h4>
-      {todayTasks.length === 0 ? (
-        <p className="empty">Nothing due today.</p>
-      ) : (
-        <TaskList tasks={todayTasks} {...listProps} />
-      )}
-
-      <h4>Tomorrow</h4>
-      {tomorrowTasks.length === 0 ? (
-        <p className="empty">Nothing due tomorrow.</p>
-      ) : (
-        <TaskList tasks={tomorrowTasks} {...listProps} />
-      )}
-    </div>
   );
 }
 
@@ -757,7 +726,8 @@ export function SettingsSection() {
             <li>
               Home opens with live <strong>Day / Week</strong> finished progress (no wait for Friday
               to end) and a <strong>View all history</strong> button, then the most recent gratitude
-              still cooling, then today’s and tomorrow’s tasks, then the calendar.
+              still cooling, then the day journal calendar with shortened task lists for the selected
+              day.
             </li>
           </ul>
         </article>
