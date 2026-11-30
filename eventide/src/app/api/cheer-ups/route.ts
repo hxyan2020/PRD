@@ -24,7 +24,7 @@ export async function POST(request: Request) {
   const auth = await requireOwner(request);
   if (!auth.ok) return auth.response;
 
-  let body: { title?: string; whyText?: string };
+  let body: { title?: string; whyText?: string; newToTry?: boolean };
   try {
     body = await request.json();
   } catch {
@@ -36,18 +36,19 @@ export async function POST(request: Request) {
     return privateJson({ error: "Write something that cheers you up." }, 400);
   }
   const whyText = sanitizeHtml(body.whyText ?? "");
+  const newToTry = Boolean(body.newToTry);
 
   const id = crypto.randomUUID();
   await sql(
-    `insert into cheer_ups (id, owner_key, title, why_text) values ($1, $2, $3, $4)`,
-    [id, auth.owner, title, whyText],
+    `insert into cheer_ups (id, owner_key, title, why_text, new_to_try) values ($1, $2, $3, $4, $5)`,
+    [id, auth.owner, title, whyText, newToTry],
   );
   const rows = await sql<CheerUp>(`select * from cheer_ups where id = $1`, [id]);
   await logActivity(
     auth.owner,
     "cheer_up.create",
     `Cheer-up saved: ${plainTextFromHtml(title).slice(0, 80)}`,
-    { id },
+    { id, newToTry },
   );
   return privateJson({ cheerUp: normalizeCheerUp(rows[0]), message: "Saved to Things that cheer me up." }, 201);
 }
@@ -56,7 +57,7 @@ export async function PATCH(request: Request) {
   const auth = await requireOwner(request);
   if (!auth.ok) return auth.response;
 
-  let body: { id?: string; title?: string; whyText?: string };
+  let body: { id?: string; title?: string; whyText?: string; newToTry?: boolean };
   try {
     body = await request.json();
   } catch {
@@ -78,17 +79,18 @@ export async function PATCH(request: Request) {
   }
   const whyText =
     body.whyText !== undefined ? sanitizeHtml(body.whyText) : sanitizeHtml(current.why_text);
+  const newToTry = body.newToTry !== undefined ? Boolean(body.newToTry) : current.new_to_try;
 
   await sql(
-    `update cheer_ups set title = $1, why_text = $2, updated_at = now() where id = $3 and owner_key = $4`,
-    [title, whyText, current.id, auth.owner],
+    `update cheer_ups set title = $1, why_text = $2, new_to_try = $3, updated_at = now() where id = $4 and owner_key = $5`,
+    [title, whyText, newToTry, current.id, auth.owner],
   );
   const rows = await sql<CheerUp>(`select * from cheer_ups where id = $1`, [current.id]);
   await logActivity(
     auth.owner,
     "cheer_up.update",
     `Cheer-up updated: ${plainTextFromHtml(title).slice(0, 80)}`,
-    { id: current.id },
+    { id: current.id, newToTry },
   );
   return privateJson({ cheerUp: normalizeCheerUp(rows[0]), message: "Updated." });
 }
