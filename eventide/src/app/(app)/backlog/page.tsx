@@ -1,5 +1,5 @@
-import { BacklogSection } from "@/components/EventideSections";
+import { redirect } from "next/navigation";
 
 export default function BacklogPage() {
-  return <BacklogSection />;
+  redirect("/start");
 }

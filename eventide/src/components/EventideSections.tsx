@@ -156,12 +156,11 @@ function OpenIntentionsBlock() {
   );
 }
 
-export function BacklogSection() {
-  const { signedOut, busy, backlog, taskAction, categoryLabels, categoryIcons } = useEventide();
-  if (signedOut) return <NeedSignIn />;
+function BacklogBlock() {
+  const { busy, backlog, taskAction, categoryLabels, categoryIcons } = useEventide();
   return (
-    <section className="section">
-      <h3>Backlog by category</h3>
+    <div className="start-backlog">
+      <h4>Backlog</h4>
       <p className="section-lede">
         Filled when you postpone. Promote items to today’s must from the postpone panel, or keep
         them waiting here.
@@ -195,7 +194,7 @@ export function BacklogSection() {
           ))}
         </ul>
       )}
-    </section>
+    </div>
   );
 }
 
@@ -461,10 +460,11 @@ export function StartSection() {
           ? me.restMessage || "Quiet day — no prompts. You can still write if you want."
           : me?.eveningDue
             ? "It is after 10:00 pm SGT — review open intentions, then save each new intention or gratitude on its own."
-            : "Review open intentions, then add new ones or gratitude below. Attach files inside each editor — they save with that item."}
+            : "Review open intentions and backlog, then add new ones or gratitude below. Attach files inside each editor — they save with that item."}
       </p>
 
       <OpenIntentionsBlock />
+      <BacklogBlock />
 
       <div className="start-check-in">
         <h4>Check-in</h4>
@@ -681,8 +681,8 @@ export function GuideSection() {
           <h4>Intentions on Start</h4>
           <ul>
             <li>
-              Open intentions and tonight&apos;s check-in share the <strong>Start</strong> page (old
-              Evening / Intentions links redirect here).
+              Open intentions, backlog, and tonight&apos;s check-in share the <strong>Start</strong>{" "}
+              page (old Evening / Intentions / Backlog links redirect here).
             </li>
             <li>
               Open intentions group as <strong>Must do</strong>, <strong>Before work</strong>,{" "}
@@ -789,8 +789,8 @@ export function GuideSection() {
               published as a private app.
             </li>
             <li>
-              Menu pages: Home · Start · Backlog · Gratitude · Cheer ups · Worries · Work time ·
-              Scores · Finished · Activity · Manage · Guide.
+              Menu pages: Home · Start · Gratitude · Cheer ups · Worries · Work time · Scores ·
+              Finished · Activity · Manage · Guide.
             </li>
             <li>On phones, open the hamburger to jump between pages.</li>
           </ul>

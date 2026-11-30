@@ -815,13 +815,15 @@ a {
 }
 
 .start-open-intentions,
+.start-backlog,
 .start-check-in {
   display: grid;
   gap: 0.85rem;
   margin-top: 0.35rem;
 }
 
-.start-open-intentions {
+.start-open-intentions,
+.start-backlog {
   padding-bottom: 1.15rem;
   border-bottom: 1px solid var(--line);
   margin-bottom: 0.35rem;
@@ -829,6 +831,7 @@ a {
 
 .start-page > h4,
 .start-open-intentions > h4,
+.start-backlog > h4,
 .start-check-in > h4 {
   margin: 0;
   font-family: var(--font-display);
