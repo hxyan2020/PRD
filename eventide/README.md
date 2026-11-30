@@ -15,10 +15,10 @@ Evening ritual timed to Asia/Singapore — journals across five life categories,
 - **22:00 SGT** — journals on Start (any categories); ranked gratitude on the Gratitude page
 - **07:15 SGT** — active gratitude queue by rank window
 - **Friday 17:00 SGT** — week review push: completed task count + gratitude lodged Mon–Fri
-- **Daily score** — starts at **0**; severity-weighted completion (must-do / P0–P3); theme red ≤60, yellow 61–85, green 86–100
+- **Daily score** — starts at **0**; each completed journal adds its must-do / P-level score points; theme red ≤60, yellow 61–85, green 86–100
 - **Score journal** — each SGT day is upserted into `daily_score_journal` and kept as full history
 - **Rich journal editor** — OwnLab-notes-style toolbar on Start (bold, italic, underline, lists, nest/un-nest, font size, text color, highlight, clear, picture, table, code).
-- **Pages + menu bar** — Home, Start (open journals + backlog + task composer), Gratitude (write + morning light), Cheer ups, Worries, Work time, Day journal, Finished, Settings — each with a line icon in the desktop bar and mobile drawer. Categories, score weights, and gratitude durations are managed on Settings. `/evening`, `/intentions`, `/backlog`, and `/activity` redirect to `/start`; `/manage` and `/guide` redirect to Settings.
+- **Pages + menu bar** — Home, Start (open journals + backlog + task composer), Gratitude (write + morning light), Cheer ups, Worries, Work time, Day journal, Finished, Settings — each with a line icon in the desktop bar and mobile drawer. Categories, scores, and gratitude durations are managed on Settings. `/evening`, `/intentions`, `/backlog`, and `/activity` redirect to `/start`; `/manage` and `/guide` redirect to Settings.
 - **Sign in** — email + password (cookie session), or Cursor identity when opened as a private Cursor app
 
 ## Gratitude ranking

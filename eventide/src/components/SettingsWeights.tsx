@@ -81,11 +81,11 @@ export function SettingsWeights({
   return (
     <div className="settings-weights">
       <div className="settings-weight-group">
-        <h5>Score weights</h5>
+        <h5>Scores</h5>
         <p className="quiet-status">
           Points added to today’s score (starts at 0) when a journal completes — capped at 100.
         </p>
-        <div className="settings-weight-grid" role="group" aria-label="Score weights by P level">
+        <div className="settings-weight-grid" role="group" aria-label="Scores by P level">
           {SCORE_KEYS.map(({ key, label }) => (
             <label key={key} className="settings-weight-field">
               <span>{label}</span>
@@ -102,7 +102,7 @@ export function SettingsWeights({
                     [key]: e.target.value === "" ? prev[key] : Number(e.target.value),
                   }))
                 }
-                aria-label={`${label} score weight`}
+                aria-label={`${label} score`}
               />
             </label>
           ))}
@@ -143,7 +143,7 @@ export function SettingsWeights({
 
       <div className="cta-row settings-weight-actions">
         <button type="button" className="btn-primary" disabled={busy} onClick={() => void save()}>
-          {busy ? "Saving…" : "Save weights"}
+          {busy ? "Saving…" : "Save scores"}
         </button>
         <button type="button" className="btn-secondary" disabled={busy} onClick={resetDefaults}>
           Reset defaults

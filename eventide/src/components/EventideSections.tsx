@@ -663,7 +663,7 @@ export function SettingsSection() {
     <section className="section rules guide-page settings-page">
       <h3>Settings</h3>
       <p className="section-lede">
-        Tune categories, score weights, and gratitude lasting durations. Other pages are for doing —
+        Tune categories, scores, and gratitude lasting durations. Other pages are for doing —
         this page holds the knobs and explanations. Times are Asia/Singapore.
       </p>
 
@@ -692,7 +692,7 @@ export function SettingsSection() {
         </article>
 
         <article className="guide-block" id="settings-weights">
-          <h4>Score &amp; gratitude weights</h4>
+          <h4>Scores &amp; gratitude duration</h4>
           <ul>
             <li>
               Edit how many points each P level (and must-do) adds when you complete a journal.
@@ -702,7 +702,7 @@ export function SettingsSection() {
             </li>
           </ul>
           {signedOut ? (
-            <p className="empty quiet">Sign in to edit weights.</p>
+            <p className="empty quiet">Sign in to edit scores.</p>
           ) : (
             <SettingsWeights
               settings={data?.settings ?? settings}
@@ -790,7 +790,7 @@ export function SettingsSection() {
               Current resurfacing mornings:{" "}
               <strong>P0 = {g.P0}</strong> · <strong>P1 = {g.P1}</strong> ·{" "}
               <strong>P2 = {g.P2}</strong> · <strong>P3 = {g.P3}</strong> ·{" "}
-              <strong>P4 = {g.P4}</strong>. Edit them under Score &amp; gratitude weights.
+              <strong>P4 = {g.P4}</strong>. Edit them under Scores &amp; gratitude duration.
             </li>
             <li>
               All saved gratitudes still in the <strong>cooling window</strong> appear on this page
@@ -810,7 +810,7 @@ export function SettingsSection() {
             <li>
               Current points: must-do <strong>{w.must_do}</strong> · P0 <strong>{w.P0}</strong> · P1{" "}
               <strong>{w.P1}</strong> · P2 <strong>{w.P2}</strong> · P3 <strong>{w.P3}</strong>. Edit
-              them under Score &amp; gratitude weights. Score is capped at 100.
+              them under Scores. Score is capped at 100.
             </li>
             <li>
               Theme bands: <strong>≤60 red</strong> · <strong>61–85 yellow</strong> ·{" "}
