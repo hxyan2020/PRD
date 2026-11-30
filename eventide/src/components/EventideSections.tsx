@@ -260,14 +260,17 @@ function BacklogBlock() {
                 <span className={severityClass(task.severity)}>{task.severity}</span>
                 <div>
                   <RichText html={task.title} className="task-title" as="div" />
-                  <p className="task-meta">
-                    <span className="category-inline">
-                      <CategoryIcon icon={categoryIcons[task.kind]} slug={task.kind} />
-                      {categoryLabels[task.kind] ?? task.kind}
-                    </span>{" "}
-                    · backlog · due {formatDueWhen(task.due_date, task.due_time)} · created{" "}
-                    {formatSgtTimestamp(task.created_at)} SGT
-                  </p>
+                  <ul className="task-meta">
+                    <li>
+                      <span className="category-inline">
+                        <CategoryIcon icon={categoryIcons[task.kind]} slug={task.kind} />
+                        {categoryLabels[task.kind] ?? task.kind}
+                      </span>
+                    </li>
+                    <li>backlog</li>
+                    <li>due {formatDueWhen(task.due_date, task.due_time)}</li>
+                    <li>created {formatSgtTimestamp(task.created_at)} SGT</li>
+                  </ul>
                 </div>
               </div>
             </li>
@@ -444,14 +447,16 @@ export function FinishedSection() {
                   <span className={severityClass(task.severity)}>DONE</span>
                   <div>
                     <RichText html={task.title} className="task-title" as="div" />
-                    <p className="task-meta">
-                      <span className="category-inline">
-                        <CategoryIcon icon={categoryIcons[task.kind]} slug={task.kind} />
-                        {categoryLabels[task.kind] ?? task.kind}
-                      </span>{" "}
-                      · created {formatSgtTimestamp(task.created_at)} SGT · finished{" "}
-                      {formatSgtTimestamp(task.finished_at)} SGT
-                    </p>
+                    <ul className="task-meta">
+                      <li>
+                        <span className="category-inline">
+                          <CategoryIcon icon={categoryIcons[task.kind]} slug={task.kind} />
+                          {categoryLabels[task.kind] ?? task.kind}
+                        </span>
+                      </li>
+                      <li>created {formatSgtTimestamp(task.created_at)} SGT</li>
+                      <li>finished {formatSgtTimestamp(task.finished_at)} SGT</li>
+                    </ul>
                   </div>
                 </div>
               </li>

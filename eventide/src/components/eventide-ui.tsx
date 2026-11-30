@@ -180,18 +180,23 @@ export function TaskList({
             </span>
             <div>
               <RichText html={task.title} className="task-title" as="div" />
-              <p className="task-meta">
-                <span className="category-inline">
-                  <CategoryIcon icon={icons?.[task.kind]} slug={task.kind} />
-                  {labels[task.kind] ?? task.kind}
-                </span>{" "}
-                · due {formatDueWhen(task.due_date, task.due_time)}
-                {task.before_work ? " · before work" : ""}
-                {task.recurrence && task.recurrence !== "none"
-                  ? ` · ${recurrenceLabel(task.recurrence, task.repeat_date)}`
-                  : ""}{" "}
-                · slips {task.postpone_count}/3 · created {formatSgtTimestamp(task.created_at)} SGT
-              </p>
+              <ul className="task-meta">
+                <li>
+                  <span className="category-inline">
+                    <CategoryIcon icon={icons?.[task.kind]} slug={task.kind} />
+                    {labels[task.kind] ?? task.kind}
+                  </span>
+                </li>
+                <li>due {formatDueWhen(task.due_date, task.due_time)}</li>
+                {task.before_work ? <li>before work</li> : null}
+                {task.recurrence && task.recurrence !== "none" ? (
+                  <li>{recurrenceLabel(task.recurrence, task.repeat_date)}</li>
+                ) : null}
+                <li>
+                  slips {task.postpone_count}/3
+                </li>
+                <li>created {formatSgtTimestamp(task.created_at)} SGT</li>
+              </ul>
               <AttachmentThumbnails items={attachmentsByTaskId?.[task.id] ?? []} />
             </div>
           </div>
