@@ -51,6 +51,9 @@ export async function POST(request: Request) {
 
   let body: {
     title?: string;
+    /** Optional notes when creating a worry (three-field form). */
+    canDo?: string;
+    outOfControl?: string;
     /** Add a note in the same request when creating a worry. */
     noteKind?: WorryNoteKind;
     noteBody?: string;
@@ -120,10 +123,30 @@ export async function POST(request: Request) {
     title,
   ]);
 
+  const canDo = sanitizeHtml(body.canDo ?? "");
+  const outOfControl = sanitizeHtml(body.outOfControl ?? "");
+  if (!isBlankHtml(canDo)) {
+    await sql(
+      `insert into worry_notes (id, owner_key, worry_id, kind, body) values ($1, $2, $3, $4, $5)`,
+      [crypto.randomUUID(), auth.owner, id, "can_do", canDo],
+    );
+  }
+  if (!isBlankHtml(outOfControl)) {
+    await sql(
+      `insert into worry_notes (id, owner_key, worry_id, kind, body) values ($1, $2, $3, $4, $5)`,
+      [crypto.randomUUID(), auth.owner, id, "out_of_control", outOfControl],
+    );
+  }
+
+  // Legacy single-note create payload.
   const noteBody = sanitizeHtml(body.noteBody ?? body.body ?? "");
   const noteKind: WorryNoteKind =
     (body.noteKind ?? body.kind) === "out_of_control" ? "out_of_control" : "can_do";
-  if (!isBlankHtml(noteBody)) {
+  if (
+    !isBlankHtml(noteBody) &&
+    isBlankHtml(canDo) &&
+    isBlankHtml(outOfControl)
+  ) {
     await sql(
       `insert into worry_notes (id, owner_key, worry_id, kind, body) values ($1, $2, $3, $4, $5)`,
       [crypto.randomUUID(), auth.owner, id, noteKind, noteBody],
@@ -145,10 +168,13 @@ export async function POST(request: Request) {
 export async function PATCH(request: Request) {
   const auth = await requireOwner(request);
   if (!auth.ok) return auth.response;
+  const owner = auth.owner;
 
   let body: {
     id?: string;
     title?: string;
+    canDo?: string;
+    outOfControl?: string;
     noteId?: string;
     kind?: WorryNoteKind;
     body?: string;
@@ -162,7 +188,7 @@ export async function PATCH(request: Request) {
   if (body.noteId) {
     const existing = await sql<WorryNote>(
       `select * from worry_notes where id = $1 and owner_key = $2`,
-      [body.noteId, auth.owner],
+      [body.noteId, owner],
     );
     if (!existing[0]) return privateJson({ error: "Note not found." }, 404);
     const current = normalizeWorryNote(existing[0]);
@@ -173,23 +199,24 @@ export async function PATCH(request: Request) {
       body.kind === "out_of_control" || body.kind === "can_do" ? body.kind : current.kind;
     await sql(
       `update worry_notes set body = $1, kind = $2, updated_at = now() where id = $3 and owner_key = $4`,
-      [noteBody, kind, current.id, auth.owner],
+      [noteBody, kind, current.id, owner],
     );
     await sql(`update worries set updated_at = now() where id = $1 and owner_key = $2`, [
       current.worry_id,
-      auth.owner,
+      owner,
     ]);
-    await logActivity(auth.owner, "worry.note_update", "Worry note updated.", {
+    await logActivity(owner, "worry.note_update", "Worry note updated.", {
       noteId: current.id,
       worryId: current.worry_id,
     });
-    return privateJson({ worries: await loadWorries(auth.owner), message: "Updated." });
+    return privateJson({ worries: await loadWorries(owner), message: "Updated." });
   }
 
   if (!body.id) return privateJson({ error: "id is required." }, 400);
+  const worryId = body.id;
   const existing = await sql<Worry>(
     `select * from worries where id = $1 and owner_key = $2`,
-    [body.id, auth.owner],
+    [worryId, owner],
   );
   if (!existing[0]) return privateJson({ error: "Worry not found." }, 404);
   const title =
@@ -199,15 +226,35 @@ export async function PATCH(request: Request) {
   if (isBlankHtml(title)) return privateJson({ error: "Write down the worry." }, 400);
   await sql(
     `update worries set title = $1, updated_at = now() where id = $2 and owner_key = $3`,
-    [title, body.id, auth.owner],
+    [title, worryId, owner],
   );
+
+  async function syncKind(kind: WorryNoteKind, raw: string | undefined) {
+    if (raw === undefined) return;
+    const nextBody = sanitizeHtml(raw);
+    await sql(`delete from worry_notes where owner_key = $1 and worry_id = $2 and kind = $3`, [
+      owner,
+      worryId,
+      kind,
+    ]);
+    if (!isBlankHtml(nextBody)) {
+      await sql(
+        `insert into worry_notes (id, owner_key, worry_id, kind, body) values ($1, $2, $3, $4, $5)`,
+        [crypto.randomUUID(), owner, worryId, kind, nextBody],
+      );
+    }
+  }
+
+  await syncKind("can_do", body.canDo);
+  await syncKind("out_of_control", body.outOfControl);
+
   await logActivity(
-    auth.owner,
+    owner,
     "worry.update",
     `Worry updated: ${plainTextFromHtml(title).slice(0, 80)}`,
-    { id: body.id },
+    { id: worryId },
   );
-  return privateJson({ worries: await loadWorries(auth.owner), message: "Updated." });
+  return privateJson({ worries: await loadWorries(owner), message: "Updated." });
 }
 
 export async function DELETE(request: Request) {

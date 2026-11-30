@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { formatSgtTimestamp } from "@/lib/format";
 import { isBlankHtml, sanitizeHtml } from "@/lib/rich-text";
-import type { Worry, WorryNote, WorryNoteKind } from "@/lib/worries";
+import type { Worry, WorryNote } from "@/lib/worries";
 import { NoteActions } from "./NoteActions";
 import { RichText } from "./RichText";
 import { RichTextEditor } from "./RichTextEditor";
@@ -15,21 +15,22 @@ type Props = {
   onToast: (msg: string) => void;
 };
 
-type NoteDrafts = { canDo: string; out: string };
+type WorryFields = {
+  title: string;
+  canDo: string;
+  out: string;
+};
 
-function NoteList({
-  notes,
-  empty,
-  busy,
-  canRemove,
-  onRemove,
-}: {
-  notes: WorryNote[];
-  empty: string;
-  busy: boolean;
-  canRemove: boolean;
-  onRemove: (id: string) => void;
-}) {
+const emptyFields: WorryFields = { title: "", canDo: "", out: "" };
+
+function joinNotes(notes: WorryNote[]): string {
+  return notes
+    .map((n) => sanitizeHtml(n.body).trim())
+    .filter((html) => !isBlankHtml(html))
+    .join("");
+}
+
+function NoteList({ notes, empty }: { notes: WorryNote[]; empty: string }) {
   if (notes.length === 0) {
     return <p className="empty quiet">{empty}</p>;
   }
@@ -38,25 +39,69 @@ function NoteList({
       {notes.map((n) => (
         <li key={n.id}>
           <RichText html={n.body} as="div" />
-          {canRemove ? (
-            <NoteActions
-              busy={busy}
-              removeLabel="Remove note"
-              onRemove={() => onRemove(n.id)}
-            />
-          ) : null}
         </li>
       ))}
     </ul>
   );
 }
 
+function WorryFieldsEditor({
+  fields,
+  busy,
+  onChange,
+  titlePlaceholder,
+  titleAria,
+}: {
+  fields: WorryFields;
+  busy: boolean;
+  onChange: (next: WorryFields) => void;
+  titlePlaceholder?: string;
+  titleAria: string;
+}) {
+  return (
+    <div className="worry-fields">
+      <div className="field">
+        <span>Worry</span>
+        <RichTextEditor
+          value={fields.title}
+          disabled={busy}
+          placeholder={titlePlaceholder}
+          ariaLabel={titleAria}
+          minHeight="4.5rem"
+          onChange={(html) => onChange({ ...fields, title: html })}
+        />
+      </div>
+      <div className="field">
+        <span>Things I can do</span>
+        <RichTextEditor
+          value={fields.canDo}
+          disabled={busy}
+          placeholder="One concrete step…"
+          ariaLabel="Things I can do"
+          minHeight="3.75rem"
+          onChange={(html) => onChange({ ...fields, canDo: html })}
+        />
+      </div>
+      <div className="field">
+        <span>Out of my control</span>
+        <RichTextEditor
+          value={fields.out}
+          disabled={busy}
+          placeholder="Name it so you can set it down…"
+          ariaLabel="Out of my control"
+          minHeight="3.75rem"
+          onChange={(html) => onChange({ ...fields, out: html })}
+        />
+      </div>
+    </div>
+  );
+}
+
 export function WorryCorner({ busy, onBusy, onError, onToast }: Props) {
   const [worries, setWorries] = useState<Worry[]>([]);
-  const [title, setTitle] = useState("");
-  const [drafts, setDrafts] = useState<Record<string, NoteDrafts>>({});
+  const [compose, setCompose] = useState<WorryFields>(emptyFields);
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [editTitle, setEditTitle] = useState("");
+  const [editFields, setEditFields] = useState<WorryFields>(emptyFields);
 
   const refresh = useCallback(async () => {
     const res = await fetch("/api/worries", { cache: "no-store" });
@@ -76,113 +121,78 @@ export function WorryCorner({ busy, onBusy, onError, onToast }: Props) {
     void refresh();
   }, [refresh]);
 
-  function draftFor(id: string): NoteDrafts {
-    return drafts[id] ?? { canDo: "", out: "" };
-  }
-
   function beginEdit(worry: Worry) {
+    const canDos = (worry.notes ?? []).filter((n) => n.kind === "can_do");
+    const outs = (worry.notes ?? []).filter((n) => n.kind === "out_of_control");
     setEditingId(worry.id);
-    setEditTitle(worry.title);
-    setDrafts((prev) => ({
-      ...prev,
-      [worry.id]: prev[worry.id] ?? { canDo: "", out: "" },
-    }));
+    setEditFields({
+      title: worry.title,
+      canDo: joinNotes(canDos),
+      out: joinNotes(outs),
+    });
   }
 
   function cancelEdit() {
-    if (editingId) {
-      setDrafts((prev) => {
-        const next = { ...prev };
-        delete next[editingId];
-        return next;
-      });
-    }
     setEditingId(null);
-    setEditTitle("");
+    setEditFields(emptyFields);
   }
 
   async function createWorry(e: React.FormEvent) {
     e.preventDefault();
-    const nextTitle = sanitizeHtml(title);
-    if (isBlankHtml(nextTitle)) return;
+    const title = sanitizeHtml(compose.title);
+    if (isBlankHtml(title)) return;
+    const canDo = sanitizeHtml(compose.canDo);
+    const out = sanitizeHtml(compose.out);
     onBusy(true);
     onError(null);
     try {
       const res = await fetch("/api/worries", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ title: nextTitle, action: "create_worry" }),
+        body: JSON.stringify({
+          action: "create_worry",
+          title,
+          canDo: isBlankHtml(canDo) ? undefined : canDo,
+          outOfControl: isBlankHtml(out) ? undefined : out,
+        }),
       });
       const json = await res.json();
       if (!res.ok) {
         onError(json.error || "Could not save worry.");
         return;
       }
-      setTitle("");
-      const nextWorries = (json.worries ?? []) as Worry[];
-      setWorries(nextWorries);
-      onToast(json.message || "Saved.");
-      const created = nextWorries[0];
-      if (created) beginEdit(created);
-    } finally {
-      onBusy(false);
-    }
-  }
-
-  async function addNote(worryId: string, kind: WorryNoteKind) {
-    const draft = draftFor(worryId);
-    const raw = kind === "can_do" ? draft.canDo : draft.out;
-    const noteBody = sanitizeHtml(raw);
-    if (isBlankHtml(noteBody)) return;
-    onBusy(true);
-    onError(null);
-    try {
-      const res = await fetch("/api/worries", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ action: "add_note", worryId, kind, body: noteBody }),
-      });
-      const json = await res.json();
-      if (!res.ok) {
-        onError(json.error || "Could not add note.");
-        return;
-      }
-      setDrafts((prev) => ({
-        ...prev,
-        [worryId]: {
-          canDo: kind === "can_do" ? "" : prev[worryId]?.canDo ?? "",
-          out: kind === "out_of_control" ? "" : prev[worryId]?.out ?? "",
-        },
-      }));
+      setCompose(emptyFields);
       setWorries(json.worries ?? []);
-      onToast(json.message || "Added.");
+      onToast(json.message || "Saved.");
     } finally {
       onBusy(false);
     }
   }
 
-  async function saveWorryTitle(id: string) {
-    const nextTitle = sanitizeHtml(editTitle);
-    if (isBlankHtml(nextTitle)) return;
+  async function saveEdit(id: string) {
+    const title = sanitizeHtml(editFields.title);
+    if (isBlankHtml(title)) return;
+    const canDo = sanitizeHtml(editFields.canDo);
+    const out = sanitizeHtml(editFields.out);
     onBusy(true);
     onError(null);
     try {
       const res = await fetch("/api/worries", {
         method: "PATCH",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ id, title: nextTitle }),
+        body: JSON.stringify({
+          id,
+          title,
+          canDo: isBlankHtml(canDo) ? "" : canDo,
+          outOfControl: isBlankHtml(out) ? "" : out,
+        }),
       });
       const json = await res.json();
       if (!res.ok) {
         onError(json.error || "Could not update.");
         return;
       }
-      setEditingId(null);
-      setDrafts((prev) => {
-        const next = { ...prev };
-        delete next[id];
-        return next;
-      });
+      cancelEdit();
       setWorries(json.worries ?? []);
       onToast(json.message || "Updated.");
     } finally {
@@ -213,45 +223,20 @@ export function WorryCorner({ busy, onBusy, onError, onToast }: Props) {
     }
   }
 
-  async function removeNote(noteId: string) {
-    onBusy(true);
-    onError(null);
-    try {
-      const res = await fetch("/api/worries", {
-        method: "DELETE",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ noteId }),
-      });
-      const json = await res.json();
-      if (!res.ok) {
-        onError(json.error || "Could not remove note.");
-        return;
-      }
-      setWorries(json.worries ?? []);
-      onToast(json.message || "Removed.");
-    } finally {
-      onBusy(false);
-    }
-  }
-
   return (
     <section className="section worry-corner" id="worry-corner">
       <h3>Worry corner</h3>
 
       <form className="compose-box worry-form" onSubmit={(e) => void createWorry(e)}>
         <h4>Write</h4>
-        <div className="field">
-          <span>What are you worrying about?</span>
-          <RichTextEditor
-            value={title}
-            disabled={busy}
-            placeholder="A conversation I’m dreading, money this month, waiting on an answer…"
-            ariaLabel="What are you worrying about"
-            minHeight="5.25rem"
-            onChange={setTitle}
-          />
-        </div>
-        <button type="submit" className="btn-primary" disabled={busy || isBlankHtml(title)}>
+        <WorryFieldsEditor
+          fields={compose}
+          busy={busy}
+          titlePlaceholder="A conversation I’m dreading, money this month, waiting on an answer…"
+          titleAria="What are you worrying about"
+          onChange={setCompose}
+        />
+        <button type="submit" className="btn-primary" disabled={busy || isBlankHtml(compose.title)}>
           {busy ? "Saving…" : "Add to Worry corner"}
         </button>
       </form>
@@ -265,102 +250,26 @@ export function WorryCorner({ busy, onBusy, onError, onToast }: Props) {
             {worries.map((worry) => {
               const canDos = (worry.notes ?? []).filter((n) => n.kind === "can_do");
               const outs = (worry.notes ?? []).filter((n) => n.kind === "out_of_control");
-              const draft = draftFor(worry.id);
               const editing = editingId === worry.id;
 
               return (
                 <li key={worry.id} className={`worry-card${editing ? " editing" : ""}`}>
                   {editing ? (
                     <div className="worry-edit">
-                      <div className="field">
-                        <span>Worry</span>
-                        <RichTextEditor
-                          value={editTitle}
-                          disabled={busy}
-                          ariaLabel="Edit worry"
-                          minHeight="4.5rem"
-                          onChange={setEditTitle}
-                        />
-                      </div>
-
-                      <div className="worry-columns">
-                        <div className="worry-col can-do">
-                          <h4>Things I can do</h4>
-                          <NoteList
-                            notes={canDos}
-                            empty="No actions yet."
-                            busy={busy}
-                            canRemove
-                            onRemove={(id) => void removeNote(id)}
-                          />
-                          <div className="field compact">
-                            <RichTextEditor
-                              value={draft.canDo}
-                              disabled={busy}
-                              placeholder="One concrete step…"
-                              ariaLabel="Add something you can do"
-                              minHeight="3.75rem"
-                              onChange={(html) =>
-                                setDrafts((prev) => ({
-                                  ...prev,
-                                  [worry.id]: { ...draftFor(worry.id), canDo: html },
-                                }))
-                              }
-                            />
-                          </div>
-                          <button
-                            type="button"
-                            className="btn-secondary"
-                            disabled={busy || isBlankHtml(draft.canDo)}
-                            onClick={() => void addNote(worry.id, "can_do")}
-                          >
-                            Add action
-                          </button>
-                        </div>
-
-                        <div className="worry-col out-of-control">
-                          <h4>Out of my control</h4>
-                          <NoteList
-                            notes={outs}
-                            empty="Nothing parked here yet."
-                            busy={busy}
-                            canRemove
-                            onRemove={(id) => void removeNote(id)}
-                          />
-                          <div className="field compact">
-                            <RichTextEditor
-                              value={draft.out}
-                              disabled={busy}
-                              placeholder="Name it so you can set it down…"
-                              ariaLabel="Add something out of your control"
-                              minHeight="3.75rem"
-                              onChange={(html) =>
-                                setDrafts((prev) => ({
-                                  ...prev,
-                                  [worry.id]: { ...draftFor(worry.id), out: html },
-                                }))
-                              }
-                            />
-                          </div>
-                          <button
-                            type="button"
-                            className="btn-secondary"
-                            disabled={busy || isBlankHtml(draft.out)}
-                            onClick={() => void addNote(worry.id, "out_of_control")}
-                          >
-                            Add out-of-control
-                          </button>
-                        </div>
-                      </div>
-
+                      <WorryFieldsEditor
+                        fields={editFields}
+                        busy={busy}
+                        titleAria="Edit worry"
+                        onChange={setEditFields}
+                      />
                       <div className="cta-row">
                         <button
                           type="button"
                           className="btn-primary quiet"
-                          disabled={busy || isBlankHtml(editTitle)}
-                          onClick={() => void saveWorryTitle(worry.id)}
+                          disabled={busy || isBlankHtml(editFields.title)}
+                          onClick={() => void saveEdit(worry.id)}
                         >
-                          Done
+                          Save
                         </button>
                         <button type="button" className="btn-ghost" disabled={busy} onClick={cancelEdit}>
                           Cancel
@@ -386,24 +295,11 @@ export function WorryCorner({ busy, onBusy, onError, onToast }: Props) {
                       <div className="worry-columns">
                         <div className="worry-col can-do">
                           <h4>Things I can do</h4>
-                          <NoteList
-                            notes={canDos}
-                            empty="No actions yet — tap edit to add."
-                            busy={busy}
-                            canRemove={false}
-                            onRemove={() => undefined}
-                          />
+                          <NoteList notes={canDos} empty="No actions yet." />
                         </div>
-
                         <div className="worry-col out-of-control">
                           <h4>Out of my control</h4>
-                          <NoteList
-                            notes={outs}
-                            empty="Nothing parked here yet — tap edit to add."
-                            busy={busy}
-                            canRemove={false}
-                            onRemove={() => undefined}
-                          />
+                          <NoteList notes={outs} empty="Nothing parked here yet." />
                         </div>
                       </div>
                     </>

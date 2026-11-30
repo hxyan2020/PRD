@@ -3115,6 +3115,11 @@ a {
   margin: 0;
 }
 
+.worry-fields {
+  display: grid;
+  gap: 0.75rem;
+}
+
 .notes-box .cheer-list,
 .notes-box .worry-list,
 .notes-box .gratitude-list {

@@ -795,8 +795,8 @@ export function SettingsSection() {
               gratitude). Return to it when the day feels heavy.
             </li>
             <li>
-              <strong>Worries</strong> — write each worry, then tap edit to add things you can do and
-              things out of your control together with the worry.
+              <strong>Worries</strong> — write the worry, things you can do, and what’s out of your
+              control as three fields; saved items show as notes with edit and remove.
             </li>
           </ul>
         </article>
