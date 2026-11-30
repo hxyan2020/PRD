@@ -1,4 +1,4 @@
-import { SettingsSection } from "@/components/EventideSections";
+import { SettingsSection } from "@/components/DusklineSections";
 
 export default function SettingsPage() {
   return <SettingsSection />;

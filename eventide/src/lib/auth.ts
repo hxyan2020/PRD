@@ -40,7 +40,7 @@ export async function requireOwner(
       ok: false,
       response: Response.json(
         {
-          error: "Sign in with email and password, or open Eventide through Cursor.",
+          error: "Sign in with email and password, or open Duskline through Cursor.",
           reason: "unauthorized",
         },
         { status: 401, headers: { "cache-control": "private, no-store" } },
@@ -51,7 +51,7 @@ export async function requireOwner(
     return {
       ok: false,
       response: Response.json(
-        { error: "API keys cannot use Eventide journal routes." },
+        { error: "API keys cannot use Duskline journal routes." },
         { status: 403, headers: { "cache-control": "private, no-store" } },
       ),
     };

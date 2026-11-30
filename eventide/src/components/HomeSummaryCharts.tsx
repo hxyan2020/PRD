@@ -12,7 +12,7 @@ import {
   type DayMetricKey,
   type SummaryDayPoint,
 } from "@/lib/home-summary";
-import { dateLabel } from "./eventide-ui";
+import { dateLabel } from "./duskline-ui";
 
 type Props = {
   range: "day" | "week";

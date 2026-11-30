@@ -13,9 +13,9 @@ const nunito = Nunito({
 });
 
 export const metadata: Metadata = {
-  title: "Eventide — work, wealth, gratitude",
+  title: "Duskline — work, wealth, gratitude",
   description:
-    "Start your Eventide ritual — open journals, check-in, and ranked gratitude timed to Singapore.",
+    "Start your Duskline ritual — open journals, check-in, and ranked gratitude timed to Singapore.",
   manifest: "/manifest.webmanifest",
   icons: {
     icon: [
@@ -32,7 +32,7 @@ export const metadata: Metadata = {
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
-    title: "Eventide",
+    title: "Duskline",
   },
   formatDetection: {
     telephone: false,

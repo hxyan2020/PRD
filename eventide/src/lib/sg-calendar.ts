@@ -1,5 +1,5 @@
 /**
- * Singapore rest days for Eventide prompts: Sat/Sun SGT + MOM gazetted public holidays.
+ * Singapore rest days for Duskline prompts: Sat/Sun SGT + MOM gazetted public holidays.
  * Sources: mom.gov.sg public holidays (2025–2027), including Sunday→Monday substitutes.
  */
 
@@ -89,7 +89,7 @@ export function singaporeHolidayName(dateStr: string): string | null {
   return SG_PUBLIC_HOLIDAYS[dateStr] ?? null;
 }
 
-/** True when Eventide should not nudge for evening/morning input. */
+/** True when Duskline should not nudge for evening/morning input. */
 export function isRestDay(dateStr: string): boolean {
   return isWeekend(dateStr) || singaporeHolidayName(dateStr) != null;
 }

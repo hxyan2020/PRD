@@ -111,7 +111,7 @@ export function newIntention(category: Category = "work_learn"): IntentionDraft 
   };
 }
 
-type EventideContextValue = {
+type DusklineContextValue = {
   me: Me | null;
   data: Dashboard | null;
   signedOut: boolean;
@@ -160,15 +160,15 @@ type EventideContextValue = {
   settings: OwnerSettings;
 };
 
-const EventideContext = createContext<EventideContextValue | null>(null);
+const DusklineContext = createContext<DusklineContextValue | null>(null);
 
-export function useEventide() {
-  const ctx = useContext(EventideContext);
-  if (!ctx) throw new Error("useEventide must be used within EventideProvider");
+export function useDuskline() {
+  const ctx = useContext(DusklineContext);
+  if (!ctx) throw new Error("useDuskline must be used within DusklineProvider");
   return ctx;
 }
 
-export function EventideProvider({ children }: { children: ReactNode }) {
+export function DusklineProvider({ children }: { children: ReactNode }) {
   const [me, setMe] = useState<Me | null>(null);
   const [data, setData] = useState<Dashboard | null>(null);
   const [signedOut, setSignedOut] = useState(false);
@@ -484,7 +484,7 @@ export function EventideProvider({ children }: { children: ReactNode }) {
   const categorySlugs = categories.map((c) => c.slug);
   const gratitudes = (data?.entries ?? []).filter((e) => !isBlankHtml(e.gratitude_text));
 
-  const value: EventideContextValue = {
+  const value: DusklineContextValue = {
     me,
     data,
     signedOut,
@@ -530,5 +530,5 @@ export function EventideProvider({ children }: { children: ReactNode }) {
     settings,
   };
 
-  return <EventideContext.Provider value={value}>{children}</EventideContext.Provider>;
+  return <DusklineContext.Provider value={value}>{children}</DusklineContext.Provider>;
 }

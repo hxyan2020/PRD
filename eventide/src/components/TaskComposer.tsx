@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { AttachmentsPanel, uploadAttachmentFile, type PendingFile } from "./AttachmentsPanel";
 import { CategoryPicker } from "./CategoryPicker";
-import { SeverityPicker } from "./eventide-ui";
+import { SeverityPicker } from "./duskline-ui";
 import { RichTextEditor } from "./RichTextEditor";
 import { isBlankHtml, sanitizeHtml } from "@/lib/rich-text";
 import { type Recurrence } from "@/lib/recurrence";

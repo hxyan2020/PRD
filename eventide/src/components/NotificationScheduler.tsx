@@ -5,9 +5,9 @@ import { plainTextFromHtml } from "@/lib/rich-text";
 import { isRestDay } from "@/lib/sg-calendar";
 import { isWeeklySummaryWindow } from "@/lib/weekly";
 
-const EVENING_KEY = "eventide:last-evening-notify";
-const MORNING_KEY = "eventide:last-morning-notify";
-const WEEKLY_KEY = "eventide:last-weekly-notify";
+const EVENING_KEY = "duskline:last-evening-notify";
+const MORNING_KEY = "duskline:last-morning-notify";
+const WEEKLY_KEY = "duskline:last-weekly-notify";
 
 function sgtParts(now = new Date()) {
   const parts = new Intl.DateTimeFormat("en-GB", {
@@ -58,14 +58,14 @@ async function fetchMorningGratitudes(): Promise<{ text: string; severity: strin
 async function fetchWeeklySummaryBody(): Promise<string> {
   try {
     const res = await fetch("/api/weekly-summary", { cache: "no-store" });
-    if (!res.ok) return "Could not load this week’s Eventide summary.";
+    if (!res.ok) return "Could not load this week’s Duskline summary.";
     const data = await res.json();
     return (
       data.notificationBody ||
       `${data.completedCount ?? 0} tasks completed. ${(data.gratitudes ?? []).length} gratitude entries.`
     );
   } catch {
-    return "Could not load this week’s Eventide summary.";
+    return "Could not load this week’s Duskline summary.";
   }
 }
 
@@ -90,9 +90,9 @@ export function NotificationScheduler() {
       if (!quietDay && mins >= 22 * 60 && mins < 22 * 60 + 20) {
         if (localStorage.getItem(EVENING_KEY) !== date) {
           localStorage.setItem(EVENING_KEY, date);
-          new Notification("Eventide · evening check-in", {
+          new Notification("Duskline · evening check-in", {
             body: "Write tonight’s journals on Start, and ranked gratitude on Gratitude.",
-            tag: "eventide-evening",
+            tag: "duskline-evening",
           });
         }
       }
@@ -108,9 +108,9 @@ export function NotificationScheduler() {
                   .map((i) => `[${i.severity}] ${i.text}`)
                   .join(" · ")}${items.length > 3 ? "…" : ""}`
               : "No active gratitudes this morning — rank one tonight to keep the queue warm.";
-          new Notification("Eventide · morning gratitude", {
+          new Notification("Duskline · morning gratitude", {
             body,
-            tag: "eventide-morning",
+            tag: "duskline-morning",
           });
         }
       }
@@ -119,9 +119,9 @@ export function NotificationScheduler() {
         if (localStorage.getItem(WEEKLY_KEY) !== date) {
           localStorage.setItem(WEEKLY_KEY, date);
           const body = await fetchWeeklySummaryBody();
-          new Notification("Eventide · Friday week review", {
+          new Notification("Duskline · Friday week review", {
             body,
-            tag: "eventide-weekly",
+            tag: "duskline-weekly",
           });
         }
       }
@@ -164,7 +164,7 @@ export function NotificationScheduler() {
     <div className="notify-banner">
       <p>
         Weekday reminders: 10:00&nbsp;pm · 7:15&nbsp;am · Fri 5:00&nbsp;pm SGT (quiet on weekends
-        &amp; PH). Keep Eventide open or pinned.
+        &amp; PH). Keep Duskline open or pinned.
       </p>
       <button type="button" className="btn-secondary" onClick={() => void enable()}>
         Enable

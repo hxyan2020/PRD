@@ -1,4 +1,4 @@
-import { WorkTimeSection } from "@/components/EventideSections";
+import { WorkTimeSection } from "@/components/DusklineSections";
 
 export default function WorkTimePage() {
   return <WorkTimeSection />;

@@ -14,8 +14,8 @@ import { ComposeExpand } from "./ComposeExpand";
 import { TaskComposer } from "./TaskComposer";
 import { WorkTimer } from "./WorkTimer";
 import { WorryCorner } from "./WorryCorner";
-import { useEventide } from "./EventideProvider";
-import { SeverityPicker } from "./eventide-ui";
+import { useDuskline } from "./DusklineProvider";
+import { SeverityPicker } from "./duskline-ui";
 import { TaskList } from "./TaskList";
 import { GRATITUDE_SEVERITIES, type ActiveGratitude } from "@/lib/gratitude";
 import { sgtDateString } from "@/lib/time";
@@ -44,7 +44,7 @@ function NeedSignIn({ area }: { area: string }) {
 }
 
 export function HomeSection() {
-  const { me, signedOut, data, finished, coolingGratitudes, categoryLabels } = useEventide();
+  const { me, signedOut, data, finished, coolingGratitudes, categoryLabels } = useDuskline();
 
   if (signedOut) {
     return (
@@ -112,7 +112,7 @@ function useTaskListProps() {
     categoryLabels,
     categoryIcons,
     taskAction,
-  } = useEventide();
+  } = useDuskline();
   return {
     busy,
     onAction: taskAction,
@@ -129,7 +129,7 @@ function useTaskListProps() {
 }
 
 function OpenIntentionsBlock() {
-  const { mustDos, beforeWork, dueToday, upcoming, openTasks } = useEventide();
+  const { mustDos, beforeWork, dueToday, upcoming, openTasks } = useDuskline();
   const listProps = useTaskListProps();
   return (
     <div className="start-open-intentions">
@@ -166,7 +166,7 @@ function OpenIntentionsBlock() {
 }
 
 function BacklogBlock() {
-  const { backlog } = useEventide();
+  const { backlog } = useDuskline();
   const listProps = useTaskListProps();
   return (
     <div className="start-backlog">
@@ -202,7 +202,7 @@ export function GratitudeSection() {
     saveGratitudeItem,
     allGratitudes,
     settings,
-  } = useEventide();
+  } = useDuskline();
   if (signedOut) return <NeedSignIn area="Gratitude" />;
   const today = data?.today ?? "";
   return (
@@ -312,19 +312,19 @@ export function GratitudeSection() {
 }
 
 export function CheerUpsSection() {
-  const { signedOut, busy, setBusy, setError, setToast } = useEventide();
+  const { signedOut, busy, setBusy, setError, setToast } = useDuskline();
   if (signedOut) return <NeedSignIn area="Cheer ups" />;
   return <CheerUps busy={busy} onBusy={setBusy} onError={setError} onToast={setToast} />;
 }
 
 export function WorriesSection() {
-  const { signedOut, busy, setBusy, setError, setToast } = useEventide();
+  const { signedOut, busy, setBusy, setError, setToast } = useDuskline();
   if (signedOut) return <NeedSignIn area="Worries" />;
   return <WorryCorner busy={busy} onBusy={setBusy} onError={setError} onToast={setToast} />;
 }
 
 export function WorkTimeSection() {
-  const { signedOut, busy, setBusy, setError, setToast } = useEventide();
+  const { signedOut, busy, setBusy, setError, setToast } = useDuskline();
   if (signedOut) return <NeedSignIn area="Work time" />;
   return <WorkTimer busy={busy} onBusy={setBusy} onError={setError} onToast={setToast} />;
 }
@@ -350,7 +350,7 @@ export function FinishedSection() {
     finished,
     expiredGratitudes,
     data,
-  } = useEventide();
+  } = useDuskline();
   const listProps = useTaskListProps();
   useScrollToTaskHash(!signedOut && Boolean(data));
   if (signedOut) return <NeedSignIn area="Finished" />;
@@ -417,7 +417,7 @@ function GratitudeNotesPreview({
   /** When set, the preview navigates here on tap (actions hidden). */
   href?: string;
 }) {
-  const { busy, setBusy, setError, setToast, refresh } = useEventide();
+  const { busy, setBusy, setError, setToast, refresh } = useDuskline();
   const recentFirst = useMemo(() => {
     const sorted = sortActiveByRecent(entries);
     return typeof limit === "number" ? sorted.slice(0, Math.max(0, limit)) : sorted;
@@ -463,7 +463,7 @@ function GratitudeNotesPreview({
 }
 
 function StartMorningGratitude() {
-  const { activeGratitudes, data } = useEventide();
+  const { activeGratitudes, data } = useDuskline();
   return (
     <GratitudeNotesPreview
       entries={activeGratitudes}
@@ -528,7 +528,7 @@ export function StartSection() {
     setToast,
     refresh,
     categories,
-  } = useEventide();
+  } = useDuskline();
   useScrollToTaskHash(!signedOut && Boolean(data));
   if (signedOut) return <NeedSignIn area="Start" />;
   const today = data?.today ?? me?.todaySgt ?? sgtDateString();
@@ -627,7 +627,7 @@ export function SettingsSection() {
     refresh,
     settings,
     data,
-  } = useEventide();
+  } = useDuskline();
 
   const w = settings.scoreWeights;
   const g = settings.gratitudeMorningDays;
@@ -705,7 +705,7 @@ export function SettingsSection() {
             <li>
               <strong>Friday 17:00 SGT</strong> — week review push (browser notification + live
               Home progress summary): completed-task count and gratitude lodged Mon–Fri
-              (keep Eventide open or pinned with notifications on).
+              (keep Duskline open or pinned with notifications on).
             </li>
           </ul>
         </article>

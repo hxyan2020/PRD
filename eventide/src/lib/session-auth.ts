@@ -2,7 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { sql } from "./db";
 import { hashPassword, isValidEmail, normalizeEmail, verifyPassword } from "./password";
 
-export const SESSION_COOKIE = "eventide_sid";
+export const SESSION_COOKIE = "duskline_sid";
 const SESSION_DAYS = 30;
 
 export type AuthUser = {

@@ -1,10 +1,10 @@
 import { AppChrome } from "@/components/AppChrome";
-import { EventideProvider } from "@/components/EventideProvider";
+import { DusklineProvider } from "@/components/DusklineProvider";
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   return (
-    <EventideProvider>
+    <DusklineProvider>
       <AppChrome>{children}</AppChrome>
-    </EventideProvider>
+    </DusklineProvider>
   );
 }

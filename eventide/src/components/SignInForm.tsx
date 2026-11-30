@@ -3,11 +3,11 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { useEventide } from "./EventideProvider";
+import { useDuskline } from "./DusklineProvider";
 
 export function SignInForm() {
   const router = useRouter();
-  const { refresh, setToast } = useEventide();
+  const { refresh, setToast } = useDuskline();
   const [mode, setMode] = useState<"login" | "signup">("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -46,7 +46,7 @@ export function SignInForm() {
     <section className="section signin-section">
       <h3 className="page-title">{mode === "login" ? "Sign in" : "Create account"}</h3>
       <p className="section-lede">
-        Use email and password to keep your Eventide journal private on Vercel or locally. Cursor
+        Use email and password to keep your Duskline journal private on Vercel or locally. Cursor
         sign-in still works when the app is opened through Cursor.
       </p>
       <form className="evening-form signin-form" onSubmit={(e) => void submit(e)}>

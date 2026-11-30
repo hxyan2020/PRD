@@ -10,7 +10,8 @@ import {
   type WorkTimerSnapshot,
 } from "./work-time";
 
-const STORAGE_KEY = "eventide.work-timer.v1";
+const STORAGE_KEY = "duskline.work-timer.v1";
+const LEGACY_STORAGE_KEY = "eventide.work-timer.v1";
 
 export type WorkTimerLocalCache = {
   timer: WorkTimerSnapshot;
@@ -26,7 +27,9 @@ function canUseStorage() {
 export function readWorkTimerCache(): WorkTimerLocalCache | null {
   if (!canUseStorage()) return null;
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
+    const raw =
+      window.localStorage.getItem(STORAGE_KEY) ??
+      window.localStorage.getItem(LEGACY_STORAGE_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as WorkTimerLocalCache;
     if (!parsed?.timer?.workDate) return null;
@@ -40,6 +43,7 @@ export function writeWorkTimerCache(cache: WorkTimerLocalCache) {
   if (!canUseStorage()) return;
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(cache));
+    window.localStorage.removeItem(LEGACY_STORAGE_KEY);
   } catch {
     // Quota / private mode — keep in-memory only.
   }

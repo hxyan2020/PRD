@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { dateLabel, severityClass } from "./eventide-ui";
+import { dateLabel, severityClass } from "./duskline-ui";
 import { HomeSummaryCharts } from "./HomeSummaryCharts";
 import { plainTextFromHtml } from "@/lib/rich-text";
 import {

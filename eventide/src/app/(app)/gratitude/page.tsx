@@ -1,4 +1,4 @@
-import { GratitudeSection } from "@/components/EventideSections";
+import { GratitudeSection } from "@/components/DusklineSections";
 
 export default function GratitudePage() {
   return <GratitudeSection />;

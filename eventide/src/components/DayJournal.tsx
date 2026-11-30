@@ -16,7 +16,7 @@ import {
   formatHoursCompact,
   type WorkTimeJournalEntry,
 } from "@/lib/work-time";
-import { dateLabel, DayMarkBadge, severityClass } from "./eventide-ui";
+import { dateLabel, DayMarkBadge, severityClass } from "./duskline-ui";
 import { RichText } from "./RichText";
 
 type Props = {

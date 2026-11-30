@@ -10,7 +10,7 @@ import {
 } from "@/lib/home-tasks";
 import { sgtDateString } from "@/lib/time";
 import type { CategoryRow, Task } from "@/lib/types";
-import { dateLabel } from "./eventide-ui";
+import { dateLabel } from "./duskline-ui";
 import { TaskList } from "./TaskList";
 
 type ListProps = {

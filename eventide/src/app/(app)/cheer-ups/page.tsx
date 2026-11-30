@@ -1,4 +1,4 @@
-import { CheerUpsSection } from "@/components/EventideSections";
+import { CheerUpsSection } from "@/components/DusklineSections";
 
 export default function CheerUpsPage() {
   return <CheerUpsSection />;

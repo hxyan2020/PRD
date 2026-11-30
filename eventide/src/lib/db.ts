@@ -36,7 +36,7 @@ async function startLocal(): Promise<PGlite> {
   // Prefer DATABASE_URL (Postgres) for durable published hosting.
   const onVercel = Boolean(process.env.VERCEL);
   const dataDir = onVercel
-    ? path.join("/tmp", "eventide-pglite")
+    ? path.join("/tmp", "duskline-pglite")
     : path.resolve(
         process.env.EVENTIDE_DATA_DIR?.trim() || path.join(process.cwd(), ".data", "pglite"),
       );

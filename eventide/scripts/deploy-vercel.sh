@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Permanent production deploy for Eventide (same pattern as lp-scanner / simulum).
+# Permanent production deploy for Duskline (same pattern as lp-scanner / simulum).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 

@@ -4,8 +4,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { NotificationScheduler } from "./NotificationScheduler";
-import { useEventide } from "./EventideProvider";
-import { dateLabel, DayMarkBadge } from "./eventide-ui";
+import { useDuskline } from "./DusklineProvider";
+import { dateLabel, DayMarkBadge } from "./duskline-ui";
 import { NAV_ITEMS } from "./nav";
 import { NavIcon } from "./NavIcon";
 
@@ -29,7 +29,7 @@ export function AppChrome({ children }: { children: ReactNode }) {
     liveScore,
     setError,
     signOut,
-  } = useEventide();
+  } = useDuskline();
   const dailyScore = liveScore;
 
   useEffect(() => {
@@ -83,7 +83,7 @@ export function AppChrome({ children }: { children: ReactNode }) {
                     alt=""
                     decoding="async"
                   />
-                  <h1 className="brand">Eventide</h1>
+                  <h1 className="brand">Duskline</h1>
                 </span>
               </Link>
             </div>

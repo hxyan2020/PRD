@@ -6,7 +6,7 @@ import { formatSgtTimestamp } from "@/lib/format";
 import { GRATITUDE_SEVERITIES, type ActiveGratitude } from "@/lib/gratitude";
 import { isBlankHtml, sanitizeHtml } from "@/lib/rich-text";
 import type { GratitudeSeverity } from "@/lib/types";
-import { AttachmentThumbnails, dateLabel, severityClass, SeverityPicker } from "./eventide-ui";
+import { AttachmentThumbnails, dateLabel, severityClass, SeverityPicker } from "./duskline-ui";
 import { NoteActions } from "./NoteActions";
 import { RichText } from "./RichText";
 import { RichTextEditor } from "./RichTextEditor";

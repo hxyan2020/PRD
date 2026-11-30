@@ -14,7 +14,7 @@ import {
   AttachmentThumbnails,
   severityClass,
   TaskCompleteToggle,
-} from "./eventide-ui";
+} from "./duskline-ui";
 
 export function TaskList({
   tasks,

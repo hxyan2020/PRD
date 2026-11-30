@@ -9,7 +9,7 @@ import {
   isImageMime,
   type AttachmentMeta,
 } from "@/lib/attachments";
-import { ImageLightbox } from "./eventide-ui";
+import { ImageLightbox } from "./duskline-ui";
 
 type Props = {
   journalEntryId?: string | null;

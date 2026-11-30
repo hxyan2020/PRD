@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { extractImagesFromHtml, sanitizeHtml } from "@/lib/rich-text";
-import { ImageLightbox } from "./eventide-ui";
+import { ImageLightbox } from "./duskline-ui";
 
 export function RichText({
   html,

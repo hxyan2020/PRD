@@ -1,4 +1,4 @@
-# Eventide
+# Duskline
 
 Evening ritual timed to Asia/Singapore — journals across five life categories, ranked gratitude, and postpone-to-backlog.
 
@@ -35,7 +35,7 @@ Evening ritual timed to Asia/Singapore — journals across five life categories,
 
 1. Postpone a scheduled journal (+1 day; severity climbs after 3 slips).
 2. Write backlog lines for that category.
-3. Eventide **recommends** other backlog items in the same category to mark as **today’s must**.
+3. Duskline **recommends** other backlog items in the same category to mark as **today’s must**.
 
 ## Things that cheer me up
 
@@ -52,7 +52,7 @@ Mark **before work** in the Start task composer when creating, so the task lands
 ## Deploy (Vercel)
 
 **Production:** https://eventide-red-iota.vercel.app  
-(`eventide.vercel.app` was already taken on Vercel; this project’s production alias is `eventide-red-iota`.)
+(Project folder and Vercel project id remain `eventide` / `eventide-red-iota`; the product name is **Duskline**.)
 
 ```bash
 cd eventide
@@ -66,7 +66,7 @@ npx vercel deploy --temporary --yes
 
 `vercel.json` lives in this folder. Local `.vercel/` is gitignored (claim tokens / project link).
 
-Production uses Neon Postgres via `DATABASE_URL` (connected as `eventide-db` on the Vercel project). Without `DATABASE_URL`, Eventide falls back to PGlite (ephemeral on Vercel `/tmp`).
+Production uses Neon Postgres via `DATABASE_URL` (connected as `eventide-db` on the Vercel project). Without `DATABASE_URL`, Duskline falls back to PGlite (ephemeral on Vercel `/tmp`).
 
 ## Local
 
