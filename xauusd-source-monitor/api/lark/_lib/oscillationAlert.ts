@@ -611,9 +611,21 @@ export async function evaluateOscillation(opts?: {
   }
 }
 
+/**
+ * Live fire requires **real price oscillation** (`vol_spike`).
+ * Funding / breaking news stay on the card as context but must not alone
+ * push a 震荡行情预警 — product rule: 出现真实震荡才实时报。
+ * Demo drills still fire on `demo` alone.
+ */
 export function shouldFireAlert(snap: OscillationSnapshot): boolean {
   if (snap.demo) return true
-  return snap.triggers.some((t) => t !== 'demo')
+  return snap.triggers.includes('vol_spike')
+}
+
+/** Group push kill-switch. Default OFF until UAT says resume (`LARK_OSC_GROUP_PUSH=1`). */
+export function oscGroupPushEnabled(): boolean {
+  const v = (process.env.LARK_OSC_GROUP_PUSH ?? '0').trim().toLowerCase()
+  return v === '1' || v === 'true' || v === 'on' || v === 'yes'
 }
 
 export function oscillationSources(
@@ -733,17 +745,17 @@ export function buildOscillationStatusCard(
   const body = hans
     ? [
         firing
-          ? '⚠️ **结论：当前满足预警条件**（与自动推送同一套规则）'
-          : '✅ **结论：当前没有震荡／杠杆／突发新闻预警**',
+          ? '⚠️ **结论：已出现真实振幅偏离**（与自动推送同一套规则）'
+          : '✅ **结论：当前没有真实振幅震荡**（仅新闻／资金费率命中不会推送）',
         '',
         `• ${venueLine(snap, 'zh-Hans')}`,
         snap.oi != null ? `• **持仓（OI）：** ${fmt(snap.oi, 0)}` : '',
         '',
-        '📌 **触发机制**（你发「震荡行情预警」会即时评估；cron 每 **15** 分钟自动跑同一套）',
-        '1. **振幅偏离** — 近 6 根 1H 振幅均值 ≥ 更早约 24 根均值的 **1.45×**（Binance 优先，OKX 备用）',
-        '2. **资金费率／杠杆代理** — |费率| ≥ **0.01%** 且 ≥ 历史 |费率| 均值的 **1.5×**',
-        '3. **突发新闻** — 与早报同源（Fed／CNBC／MarketWatch／Investing／FT／CoinDesk／Kitco 等）标题命中战争／制裁／央行／暴涨暴跌等重大冲击',
-        '命中任一项 → **仅推送群**（不私聊 Yan）。',
+        '📌 **触发机制**（你发「震荡行情预警」= 即时预览；cron 每 **10** 分钟评估）',
+        '1. **真实震荡（唯一推送条件）** — 近 6 根 1H 振幅均值 ≥ 更早约 24 根均值的 **1.45×**（Binance 优先，OKX 备用）',
+        '2. **资金费率／杠杆代理** — 仅作卡片上下文，**单独不推送**',
+        '3. **突发新闻** — 仅作卡片上下文，**单独不推送**',
+        '满足 1 → 才实时报（群推送现已暂停，需 `LARK_OSC_GROUP_PUSH=1` 恢复）。',
         '',
         '📊 **此刻读数**',
         `• ${volLine}`,
@@ -758,17 +770,17 @@ export function buildOscillationStatusCard(
     : hant
       ? [
           firing
-            ? '⚠️ **結論：當前滿足預警條件**（與自動推送同一套規則）'
-            : '✅ **結論：當前沒有震盪／槓桿／突發新聞預警**',
+            ? '⚠️ **結論：已出現真實振幅偏離**（與自動推送同一套規則）'
+            : '✅ **結論：當前沒有真實振幅震盪**（僅新聞／資金費率命中不會推送）',
           '',
           `• ${venueLine(snap, 'zh-Hant')}`,
           snap.oi != null ? `• **持倉（OI）：** ${fmt(snap.oi, 0)}` : '',
           '',
-          '📌 **觸發機制**（你發「震盪行情預警」會即時評估；cron 每 **15** 分鐘自動跑同一套）',
-          '1. **振幅偏離** — 近 6 根 1H 振幅均值 ≥ 更早約 24 根均值的 **1.45×**（Binance 優先，OKX 備用）',
-          '2. **資金費率／槓桿代理** — |費率| ≥ **0.01%** 且 ≥ 歷史 |費率| 均值的 **1.5×**',
-          '3. **突發新聞** — 與早報同源（Fed／CNBC／MarketWatch／Investing／FT／CoinDesk／Kitco 等）標題命中戰爭／制裁／央行／暴漲暴跌等重大衝擊',
-          '命中任一項 → **僅推送群**（不私聊 Yan）。',
+          '📌 **觸發機制**（你發「震盪行情預警」= 即時預覽；cron 每 **10** 分鐘評估）',
+          '1. **真實震盪（唯一推送條件）** — 近 6 根 1H 振幅均值 ≥ 更早約 24 根均值的 **1.45×**（Binance 優先，OKX 備用）',
+          '2. **資金費率／槓桿代理** — 僅作卡片上下文，**單獨不推送**',
+          '3. **突發新聞** — 僅作卡片上下文，**單獨不推送**',
+          '滿足 1 → 才實時報（群推送現已暫停，需 `LARK_OSC_GROUP_PUSH=1` 恢復）。',
           '',
           '📊 **此刻讀數**',
           `• ${volLine}`,
@@ -782,17 +794,17 @@ export function buildOscillationStatusCard(
           .join('\n')
       : [
           firing
-            ? '⚠️ **Verdict: alert conditions met** (same rules as the auto push)'
-            : '✅ **Verdict: no oscillation / leverage / breaking-news alert right now**',
+            ? '⚠️ **Verdict: real vol spike** (same rules as the auto push)'
+            : '✅ **Verdict: no real price oscillation** (news / funding alone do not fire)',
           '',
           `• ${venueLine(snap, 'en')}`,
           snap.oi != null ? `• **OI:** ${fmt(snap.oi, 0)}` : '',
           '',
-          '📌 **Trigger mechanism** (this command evaluates live; cron runs the same check every **15** minutes)',
-          '1. **Vol spike** — last-6×1H mean range ≥ **1.45×** the prior ~24-bar mean (Binance primary, OKX backup)',
-          '2. **Funding / leverage proxy** — |funding| ≥ **0.01%** and ≥ **1.5×** hist |funding| mean',
-          '3. **Breaking news** — same desks as the morning report (Fed / CNBC / MarketWatch / Investing / FT / CoinDesk / Kitco); headline matches war / sanctions / Fed / crash / surge shocks',
-          'Any hit → push to the risk group only (no Yan DM).',
+          '📌 **Trigger mechanism** (this command = live preview; cron evaluates every **10** minutes)',
+          '1. **Real oscillation (only fire condition)** — last-6×1H mean range ≥ **1.45×** prior ~24-bar mean (Binance primary, OKX backup)',
+          '2. **Funding / leverage proxy** — context only; **does not fire alone**',
+          '3. **Breaking news** — context only; **does not fire alone**',
+          'Condition 1 met → realtime alert (group push paused until `LARK_OSC_GROUP_PUSH=1`).',
           '',
           '📊 **Live readings**',
           `• ${volLine}`,

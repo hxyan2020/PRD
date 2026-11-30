@@ -2965,13 +2965,25 @@ async function main() {
     }
     const statusCard = buildOscillationStatusCard(idleSnap, 'zh-Hans')
     const statusBlob = JSON.stringify(statusCard)
+    const newsOnlySnap = {
+      ...idleSnap,
+      triggers: ['breaking_news' as const],
+      newsHeadline: 'Fed Powell speaks',
+      newsUrl: 'https://example.com',
+    }
+    const volSnap = {
+      ...idleSnap,
+      volRatio: 1.6,
+      triggers: ['vol_spike' as const],
+    }
     record(
       'osc.status_card_explains_mechanism',
       !shouldFireAlert(idleSnap) &&
-        statusBlob.includes('当前没有') &&
+        !shouldFireAlert(newsOnlySnap) &&
+        shouldFireAlert(volSnap) &&
+        statusBlob.includes('真实振幅') &&
         statusBlob.includes('触发机制') &&
-        statusBlob.includes('1.45') &&
-        statusBlob.includes('1.5'),
+        statusBlob.includes('1.45'),
       statusBlob.slice(0, 160),
     )
   }
@@ -3307,11 +3319,13 @@ async function main() {
     'cron.oscillation_group_or_yan_only',
     oscHandlerSrc.includes('async function pushToGroup') &&
       oscHandlerSrc.includes('allowGroup: true') &&
+      oscHandlerSrc.includes('group_push_paused') &&
+      oscHandlerSrc.includes('oscGroupPushEnabled') &&
       oscHandlerSrc.includes('sendCardToChat') &&
       !oscHandlerSrc.includes('isYanOnlyPushMode') &&
       !oscHandlerSrc.includes('async function dualPush') &&
       !oscHandlerSrc.includes('DEFAULT_OSC_DM_CHAT_ID'),
-    '震荡行情: always scheduled group (allowGroup), even under yan-only',
+    '震荡行情: vol_spike only; group push paused unless LARK_OSC_GROUP_PUSH=1',
   )
   record(
     'cron.oscillation_eval_budget',
