@@ -444,13 +444,15 @@ export function EveningSection() {
     setGratitudeSeverity,
     writeOnRestDay,
     setWriteOnRestDay,
-    pendingAttachments,
-    setPendingAttachments,
+    gratitudePending,
+    setGratitudePending,
+    savingKey,
     setBusy,
     setError,
     setToast,
     refresh,
-    submitEvening,
+    saveIntention,
+    saveGratitudeItem,
     categories,
     categoryLabels,
     categorySlugs,
@@ -463,8 +465,8 @@ export function EveningSection() {
         {me?.restDay
           ? me.restMessage || "Quiet day — no prompts. You can still write if you want."
           : me?.eveningDue
-            ? "It is after 10:00 pm SGT — write intentions and a ranked gratitude."
-            : "You can write anytime; weekday reminders fire near 10:00 pm SGT (skipped on weekends and Singapore public holidays)."}
+            ? "It is after 10:00 pm SGT — save each intention or gratitude on its own, with files embedded in the editor."
+            : "Save each intention or gratitude on its own. Attach files inside the editor — they save with that item."}
       </p>
 
       {me?.restDay && !writeOnRestDay ? (
@@ -474,16 +476,21 @@ export function EveningSection() {
           </button>
         </div>
       ) : (
-        <form className="evening-form" onSubmit={(e) => void submitEvening(e)}>
+        <div className="evening-form">
           {intentions.map((item, index) => (
-            <div className="field intention-row" key={item.key}>
+            <div className="field intention-row editor-card" key={item.key}>
               <div className="intention-head">
                 <span>Intention {index + 1}</span>
                 {intentions.length > 1 && (
                   <button
                     type="button"
                     className="linkish"
-                    onClick={() => setIntentions(intentions.filter((i) => i.key !== item.key))}
+                    onClick={() => {
+                      for (const p of item.pendingAttachments) {
+                        if (p.previewUrl) URL.revokeObjectURL(p.previewUrl);
+                      }
+                      setIntentions(intentions.filter((i) => i.key !== item.key));
+                    }}
                   >
                     Remove
                   </button>
@@ -522,6 +529,30 @@ export function EveningSection() {
                   )
                 }
               />
+              <AttachmentsPanel
+                embedded
+                compact
+                pending={item.pendingAttachments}
+                onPendingChange={(files) =>
+                  setIntentions(
+                    intentions.map((i) =>
+                      i.key === item.key ? { ...i, pendingAttachments: files } : i,
+                    ),
+                  )
+                }
+                busy={busy}
+                onBusy={setBusy}
+                onError={setError}
+                onToast={setToast}
+              />
+              <button
+                type="button"
+                className="btn-primary"
+                disabled={busy || !item.title.trim()}
+                onClick={() => void saveIntention(item.key)}
+              >
+                {savingKey === item.key ? "Saving…" : "Save this intention"}
+              </button>
             </div>
           ))}
 
@@ -532,11 +563,11 @@ export function EveningSection() {
               setIntentions([...intentions, newIntention(categorySlugs[0] ?? "work_learn")])
             }
           >
-            Add another category
+            Add another intention
           </button>
 
-          <label className="field">
-            <span>
+          <div className="field editor-card gratitude-editor">
+            <span className="editor-label">
               One thing I am grateful for · mornings {GRATITUDE_MORNING_DAYS[gratitudeSeverity]}
             </span>
             <textarea
@@ -544,7 +575,6 @@ export function EveningSection() {
               onChange={(e) => setGratitudeText(e.target.value)}
               rows={2}
               placeholder="A quiet dinner, a clear decision, someone’s patience…"
-              required
             />
             <SeverityPicker
               value={gratitudeSeverity}
@@ -552,27 +582,32 @@ export function EveningSection() {
               onChange={(s) => setGratitudeSeverity(s as GratitudeSeverity)}
               ariaLabel="Gratitude severity"
             />
-          </label>
-
-          <AttachmentsPanel
-            journalEntryId={data?.todayEntry?.id ?? null}
-            attachments={
-              data?.todayEntry?.id ? (data.attachmentsByJournalId?.[data.todayEntry.id] ?? []) : []
-            }
-            pending={pendingAttachments}
-            onPendingChange={setPendingAttachments}
-            immediate={Boolean(data?.todayEntry?.id)}
-            busy={busy}
-            onBusy={setBusy}
-            onError={setError}
-            onToast={setToast}
-            onChanged={() => void refresh()}
-          />
-
-          <button className="btn-primary" type="submit" disabled={busy}>
-            {busy ? "Saving…" : "Save tonight’s Eventide"}
-          </button>
-        </form>
+            <AttachmentsPanel
+              embedded
+              compact
+              journalEntryId={data?.todayEntry?.id ?? null}
+              attachments={
+                data?.todayEntry?.id ? (data.attachmentsByJournalId?.[data.todayEntry.id] ?? []) : []
+              }
+              pending={gratitudePending}
+              onPendingChange={setGratitudePending}
+              immediate={Boolean(data?.todayEntry?.id)}
+              busy={busy}
+              onBusy={setBusy}
+              onError={setError}
+              onToast={setToast}
+              onChanged={() => void refresh()}
+            />
+            <button
+              type="button"
+              className="btn-primary"
+              disabled={busy || !gratitudeText.trim()}
+              onClick={() => void saveGratitudeItem()}
+            >
+              {savingKey === "gratitude" ? "Saving…" : "Save this gratitude"}
+            </button>
+          </div>
+        </div>
       )}
     </section>
   );
@@ -722,12 +757,12 @@ export function GuideSection() {
           <h4>Attachments</h4>
           <ul>
             <li>
-              Attach images (JPEG, PNG, WebP, GIF) or files (PDF, plain text) to tonight’s check-in
-              and to tasks / gratitude in Manage.
+              Drop, paste, or pick images (JPEG, PNG, WebP, GIF) or files (PDF, plain text) inside
+              each intention or gratitude editor — they save with that item.
             </li>
             <li>
-              Limits: <strong>1.5 MB</strong> each · up to <strong>5</strong> per journal day or
-              task.
+              Limits: <strong>1.5 MB</strong> each · up to <strong>5</strong> per intention or
+              gratitude.
             </li>
           </ul>
         </article>

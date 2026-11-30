@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { AttachmentsPanel } from "./AttachmentsPanel";
+import { AttachmentsPanel, uploadAttachmentFile, type PendingFile } from "./AttachmentsPanel";
 import { CategoryIcon } from "./CategoryIcon";
 import { CategoryPicker } from "./CategoryPicker";
 import { IconKeyPicker } from "./IconKeyPicker";
@@ -64,6 +64,7 @@ export function ManagePanel({
     recurrence: "none" as Recurrence,
     repeatDate: today,
   });
+  const [taskPending, setTaskPending] = useState<PendingFile[]>([]);
   const [editingTask, setEditingTask] = useState<Task | null>(null);
 
   const [gratDraft, setGratDraft] = useState({
@@ -71,6 +72,7 @@ export function ManagePanel({
     severity: "P2" as GratitudeSeverity,
     entryDate: today,
   });
+  const [gratPending, setGratPending] = useState<PendingFile[]>([]);
   const [editingGrat, setEditingGrat] = useState<JournalEntry | null>(null);
 
   async function saveCategory() {
@@ -520,6 +522,7 @@ export function ManagePanel({
                       attachments={attachmentsByTaskId?.[editingTask.id] ?? []}
                       immediate
                       compact
+                      embedded
                       busy={busy}
                       onBusy={onBusy}
                       onError={onError}
@@ -645,6 +648,16 @@ export function ManagePanel({
               />
               Before work
             </label>
+            <AttachmentsPanel
+              embedded
+              compact
+              pending={taskPending}
+              onPendingChange={setTaskPending}
+              busy={busy}
+              onBusy={onBusy}
+              onError={onError}
+              onToast={onToast}
+            />
             <button
               type="button"
               className="btn-primary"
@@ -674,6 +687,18 @@ export function ManagePanel({
                     if (!res.ok) {
                       onError(json.error || "Task create failed.");
                       return;
+                    }
+                    const taskId = json.task?.id as string | undefined;
+                    if (taskId && taskPending.length > 0) {
+                      for (const item of taskPending) {
+                        const uploaded = await uploadAttachmentFile({ file: item.file, taskId });
+                        if (!uploaded.ok) {
+                          onError(uploaded.error);
+                          break;
+                        }
+                        if (item.previewUrl) URL.revokeObjectURL(item.previewUrl);
+                      }
+                      setTaskPending([]);
                     }
                     onToast(json.message || "Task added.");
                     setTaskDraft({
@@ -742,6 +767,7 @@ export function ManagePanel({
                       attachments={attachmentsByJournalId?.[editingGrat.id] ?? []}
                       immediate
                       compact
+                      embedded
                       busy={busy}
                       onBusy={onBusy}
                       onError={onError}
@@ -815,6 +841,16 @@ export function ManagePanel({
                 </button>
               ))}
             </div>
+            <AttachmentsPanel
+              embedded
+              compact
+              pending={gratPending}
+              onPendingChange={setGratPending}
+              busy={busy}
+              onBusy={onBusy}
+              onError={onError}
+              onToast={onToast}
+            />
             <button
               type="button"
               className="btn-primary"
@@ -837,6 +873,21 @@ export function ManagePanel({
                     if (!res.ok) {
                       onError(json.error || "Gratitude create failed.");
                       return;
+                    }
+                    const entryId = json.entry?.id as string | undefined;
+                    if (entryId && gratPending.length > 0) {
+                      for (const item of gratPending) {
+                        const uploaded = await uploadAttachmentFile({
+                          file: item.file,
+                          journalEntryId: entryId,
+                        });
+                        if (!uploaded.ok) {
+                          onError(uploaded.error);
+                          break;
+                        }
+                        if (item.previewUrl) URL.revokeObjectURL(item.previewUrl);
+                      }
+                      setGratPending([]);
                     }
                     onToast(json.message || "Gratitude added.");
                     setGratDraft({ text: "", severity: "P2", entryDate: today });

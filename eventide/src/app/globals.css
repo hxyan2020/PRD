@@ -770,6 +770,26 @@ a {
   gap: 1.25rem;
 }
 
+.editor-card {
+  padding: 1rem 1.05rem 1.1rem;
+  border-radius: 18px;
+  border: 1px solid var(--line);
+  background: linear-gradient(165deg, rgba(255, 255, 255, 0.82), rgba(255, 248, 238, 0.62));
+  display: grid;
+  gap: 0.75rem;
+}
+
+.editor-card .editor-label,
+.gratitude-editor > span:first-child {
+  color: var(--mist);
+  font-size: 0.92rem;
+  font-weight: 650;
+}
+
+.editor-card .btn-primary {
+  justify-self: start;
+}
+
 .postpone-panel {
   position: relative;
   z-index: 2;
@@ -1956,6 +1976,41 @@ a {
 
 .attachments-panel.compact {
   margin: 0.5rem 0;
+}
+
+.attachments-panel.embedded {
+  margin: 0.15rem 0 0;
+  padding: 0.7rem 0.75rem;
+  border-radius: 14px;
+  border: 1px dashed color-mix(in srgb, var(--sea) 35%, transparent);
+  background: rgba(255, 255, 255, 0.45);
+  transition: border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
+}
+
+.attachments-panel.embedded.dragging {
+  border-color: color-mix(in srgb, var(--sea) 70%, transparent);
+  background: color-mix(in srgb, var(--sea-bright) 12%, white);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--sea-bright) 18%, transparent);
+}
+
+.attachments-panel.embedded .attachment-grid {
+  grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
+}
+
+.attachments-panel.embedded .attachment-card img {
+  aspect-ratio: 4 / 3;
+}
+
+.attachment-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.attachment-hint {
+  color: var(--mist);
+  font-size: 0.82rem;
 }
 
 .attachments-lede {

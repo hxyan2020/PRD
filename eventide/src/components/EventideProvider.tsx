@@ -18,7 +18,7 @@ import type { ActiveGratitude } from "@/lib/gratitude";
 import { GRATITUDE_MORNING_DAYS } from "@/lib/gratitude";
 import type { ScoreJournalEntry } from "@/lib/score-history";
 import { computeDailyScore, type DailyScore } from "@/lib/score";
-import { sgtDateString } from "@/lib/time";
+import { addDays, sgtDateString } from "@/lib/time";
 import type {
   Category,
   CategoryRow,
@@ -91,6 +91,7 @@ export type IntentionDraft = {
   category: Category;
   title: string;
   severity: Severity;
+  pendingAttachments: PendingFile[];
 };
 
 export type PostponePanel = {
@@ -111,6 +112,7 @@ export function newIntention(category: Category = "work_learn"): IntentionDraft 
     category,
     title: "",
     severity: category === "freedom" ? "P2" : "P1",
+    pendingAttachments: [],
   };
 }
 
@@ -126,7 +128,8 @@ type EventideContextValue = {
   gratitudeText: string;
   gratitudeSeverity: GratitudeSeverity;
   writeOnRestDay: boolean;
-  pendingAttachments: PendingFile[];
+  gratitudePending: PendingFile[];
+  savingKey: string | null;
   liveScore: DailyScore;
   setError: (v: string | null) => void;
   setBusy: (v: boolean) => void;
@@ -136,10 +139,11 @@ type EventideContextValue = {
   setGratitudeText: (v: string) => void;
   setGratitudeSeverity: (v: GratitudeSeverity) => void;
   setWriteOnRestDay: (v: boolean) => void;
-  setPendingAttachments: (v: PendingFile[]) => void;
+  setGratitudePending: (v: PendingFile[]) => void;
   refresh: () => Promise<void>;
   signOut: () => Promise<void>;
-  submitEvening: (e: React.FormEvent) => Promise<void>;
+  saveIntention: (key: string) => Promise<void>;
+  saveGratitudeItem: () => Promise<void>;
   taskAction: (
     id: string,
     action: "postpone" | "complete" | "reopen" | "toggle_before_work",
@@ -183,7 +187,8 @@ export function EventideProvider({ children }: { children: ReactNode }) {
   const [gratitudeText, setGratitudeText] = useState("");
   const [gratitudeSeverity, setGratitudeSeverity] = useState<GratitudeSeverity>("P2");
   const [writeOnRestDay, setWriteOnRestDay] = useState(false);
-  const [pendingAttachments, setPendingAttachments] = useState<PendingFile[]>([]);
+  const [gratitudePending, setGratitudePending] = useState<PendingFile[]>([]);
+  const [savingKey, setSavingKey] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
     setError(null);
@@ -255,47 +260,120 @@ export function EventideProvider({ children }: { children: ReactNode }) {
     }
   }
 
-  async function submitEvening(e: React.FormEvent) {
-    e.preventDefault();
+  async function uploadPending(
+    files: PendingFile[],
+    target: { journalEntryId?: string; taskId?: string },
+  ) {
+    for (const item of files) {
+      const uploaded = await uploadAttachmentFile({
+        file: item.file,
+        journalEntryId: target.journalEntryId,
+        taskId: target.taskId,
+      });
+      if (!uploaded.ok) {
+        setError(uploaded.error);
+        return false;
+      }
+      if (item.previewUrl) URL.revokeObjectURL(item.previewUrl);
+    }
+    return true;
+  }
+
+  async function saveIntention(key: string) {
+    const item = intentions.find((i) => i.key === key);
+    if (!item) return;
+    const title = item.title.trim();
+    if (!title) {
+      setError("Write an intention before saving.");
+      return;
+    }
+    setSavingKey(key);
     setBusy(true);
     setError(null);
     try {
-      const res = await fetch("/api/journal", {
+      const today = data?.today ?? me?.todaySgt ?? sgtDateString();
+      const res = await fetch("/api/tasks", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
-          gratitudeText,
-          gratitudeSeverity,
-          intentions: intentions
-            .filter((i) => i.title.trim())
-            .map(({ category, title, severity }) => ({ category, title, severity })),
+          action: "create",
+          category: item.category,
+          title,
+          severity: item.severity,
+          dueDate: addDays(today, 1),
         }),
       });
       const json = await res.json();
       if (!res.ok) {
-        setError(json.error || "Could not save.");
+        setError(json.error || "Could not save intention.");
         return;
       }
-      const entryId = json.entry?.id as string | undefined;
-      if (entryId && pendingAttachments.length > 0) {
-        for (const item of pendingAttachments) {
-          const uploaded = await uploadAttachmentFile({
-            file: item.file,
-            journalEntryId: entryId,
-          });
-          if (!uploaded.ok) {
-            setError(uploaded.error);
-            break;
-          }
-          if (item.previewUrl) URL.revokeObjectURL(item.previewUrl);
-        }
-        setPendingAttachments([]);
+      const taskId = json.task?.id as string | undefined;
+      if (taskId && item.pendingAttachments.length > 0) {
+        const ok = await uploadPending(item.pendingAttachments, { taskId });
+        if (!ok) return;
       }
-      const days = json.gratitudeMornings ?? GRATITUDE_MORNING_DAYS[gratitudeSeverity];
-      setToast(`Saved. Gratitude will surface for ${days} morning${days === 1 ? "" : "s"}.`);
+      setIntentions(
+        intentions.map((i) =>
+          i.key === key
+            ? { ...newIntention(i.category), key: i.key, severity: i.severity }
+            : i,
+        ),
+      );
+      const n = item.pendingAttachments.length;
+      setToast(
+        n > 0
+          ? `Intention saved with ${n} attachment${n === 1 ? "" : "s"}.`
+          : "Intention saved.",
+      );
       await refresh();
     } finally {
       setBusy(false);
+      setSavingKey(null);
+    }
+  }
+
+  async function saveGratitudeItem() {
+    const text = gratitudeText.trim();
+    if (!text) {
+      setError("Write a gratitude before saving.");
+      return;
+    }
+    setSavingKey("gratitude");
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/gratitude", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          gratitudeText: text,
+          gratitudeSeverity,
+          entryDate: data?.today ?? me?.todaySgt,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        setError(json.error || "Could not save gratitude.");
+        return;
+      }
+      const entryId = json.entry?.id as string | undefined;
+      const pendingCount = gratitudePending.length;
+      if (entryId && pendingCount > 0) {
+        const ok = await uploadPending(gratitudePending, { journalEntryId: entryId });
+        if (!ok) return;
+        setGratitudePending([]);
+      }
+      const days = GRATITUDE_MORNING_DAYS[gratitudeSeverity];
+      setToast(
+        pendingCount > 0
+          ? `Gratitude saved with ${pendingCount} attachment${pendingCount === 1 ? "" : "s"} · ${days} morning${days === 1 ? "" : "s"}.`
+          : `Gratitude saved · surfaces for ${days} morning${days === 1 ? "" : "s"}.`,
+      );
+      await refresh();
+    } finally {
+      setBusy(false);
+      setSavingKey(null);
     }
   }
 
@@ -427,7 +505,8 @@ export function EventideProvider({ children }: { children: ReactNode }) {
     gratitudeText,
     gratitudeSeverity,
     writeOnRestDay,
-    pendingAttachments,
+    gratitudePending,
+    savingKey,
     liveScore,
     setError,
     setBusy,
@@ -437,10 +516,11 @@ export function EventideProvider({ children }: { children: ReactNode }) {
     setGratitudeText,
     setGratitudeSeverity,
     setWriteOnRestDay,
-    setPendingAttachments,
+    setGratitudePending,
     refresh,
     signOut,
-    submitEvening,
+    saveIntention,
+    saveGratitudeItem,
     taskAction,
     submitPostponePanel,
     openTasks,

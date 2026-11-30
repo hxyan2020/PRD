@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type DragEvent, type ClipboardEvent } from "react";
 import {
   ATTACHMENT_MAX_BYTES,
   ATTACHMENT_MAX_PER_PARENT,
@@ -26,6 +26,8 @@ type Props = {
   onToast?: (msg: string) => void;
   onChanged?: () => void;
   compact?: boolean;
+  /** Sit inside an editor card; larger previews + drop/paste hints. */
+  embedded?: boolean;
 };
 
 export type PendingFile = {
@@ -97,9 +99,11 @@ export function AttachmentsPanel({
   onToast,
   onChanged,
   compact = false,
+  embedded = false,
 }: Props) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [localList, setLocalList] = useState<AttachmentMeta[]>(attachments);
+  const [dragging, setDragging] = useState(false);
 
   useEffect(() => {
     setLocalList(attachments);
@@ -120,10 +124,11 @@ export function AttachmentsPanel({
     setLocalList(json.attachments ?? []);
   }
 
-  async function onPick(files: FileList | null) {
-    if (!files?.length || !canAttach) return;
+  async function ingestFiles(files: FileList | File[] | null) {
+    if (!files || !canAttach) return;
     onError?.(null);
-    const incoming = Array.from(files).slice(0, Math.max(0, slotsLeft));
+    const list = Array.from(files);
+    const incoming = list.slice(0, Math.max(0, slotsLeft));
     if (incoming.length === 0) {
       onError?.(`At most ${ATTACHMENT_MAX_PER_PARENT} attachments.`);
       return;
@@ -188,9 +193,49 @@ export function AttachmentsPanel({
     onPendingChange(pending.filter((p) => p.key !== key));
   }
 
+  function onDragOver(e: DragEvent) {
+    if (!canAttach || slotsLeft <= 0) return;
+    e.preventDefault();
+    setDragging(true);
+  }
+
+  function onDragLeave(e: DragEvent) {
+    e.preventDefault();
+    setDragging(false);
+  }
+
+  function onDrop(e: DragEvent) {
+    e.preventDefault();
+    setDragging(false);
+    void ingestFiles(e.dataTransfer.files);
+  }
+
+  function onPaste(e: ClipboardEvent) {
+    if (!canAttach || slotsLeft <= 0) return;
+    const items = e.clipboardData?.files;
+    if (!items?.length) return;
+    e.preventDefault();
+    void ingestFiles(items);
+  }
+
+  const classes = [
+    "attachments-panel",
+    compact ? "compact" : "",
+    embedded ? "embedded" : "",
+    dragging ? "dragging" : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+
   return (
-    <div className={`attachments-panel${compact ? " compact" : ""}`}>
-      {!compact && (
+    <div
+      className={classes}
+      onDragOver={onDragOver}
+      onDragLeave={onDragLeave}
+      onDrop={onDrop}
+      onPaste={onPaste}
+    >
+      {!compact && !embedded && (
         <p className="attachments-lede">
           Attach photos or files (JPEG, PNG, WebP, GIF, PDF, text · max{" "}
           {Math.floor(ATTACHMENT_MAX_BYTES / 1024)} KB each · up to {ATTACHMENT_MAX_PER_PARENT}).
@@ -247,7 +292,7 @@ export function AttachmentsPanel({
       )}
 
       {canAttach && slotsLeft > 0 && (
-        <div className="cta-row">
+        <div className="attachment-actions">
           <button
             type="button"
             className="btn-secondary"
@@ -256,13 +301,16 @@ export function AttachmentsPanel({
           >
             {immediate ? "Add file or image" : "Attach file or image"}
           </button>
+          {embedded && (
+            <span className="attachment-hint">Drop, paste, or pick · saved with this item</span>
+          )}
           <input
             ref={inputRef}
             type="file"
             accept="image/jpeg,image/png,image/webp,image/gif,application/pdf,text/plain"
             multiple
             hidden
-            onChange={(e) => void onPick(e.target.files)}
+            onChange={(e) => void ingestFiles(e.target.files)}
           />
         </div>
       )}
