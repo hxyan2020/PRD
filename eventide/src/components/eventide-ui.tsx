@@ -2,12 +2,6 @@
 
 import { useEffect, useState } from "react";
 import type { AttachmentMeta } from "@/lib/attachments";
-import { formatDueWhen, formatSgtTimestamp } from "@/lib/format";
-import { plainTextFromHtml } from "@/lib/rich-text";
-import { recurrenceLabel } from "@/lib/recurrence";
-import type { Task } from "@/lib/types";
-import { CategoryIcon } from "./CategoryIcon";
-import { RichText } from "./RichText";
 
 const COMPLETE_FLASH_MS = 320;
 
@@ -158,91 +152,6 @@ export function AttachmentThumbnails({ items }: { items: AttachmentMeta[] }) {
               {item.filename}
             </a>
           )}
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-export function TaskList({
-  tasks,
-  busy,
-  onAction,
-  labels,
-  icons,
-  attachmentsByTaskId,
-}: {
-  tasks: Task[];
-  busy: boolean;
-  onAction: (
-    id: string,
-    action: "postpone" | "complete" | "reopen" | "toggle_before_work",
-  ) => void | boolean | Promise<void | boolean>;
-  labels: Record<string, string>;
-  icons?: Record<string, string>;
-  attachmentsByTaskId?: Record<string, AttachmentMeta[]>;
-}) {
-  return (
-    <ul className="task-list">
-      {tasks.map((task) => (
-        <li
-          key={task.id}
-          className={
-            task.must_do ? "task must-do" : task.before_work ? "task before-work" : "task"
-          }
-        >
-          <div className="task-main">
-            <TaskCompleteToggle
-              checked={false}
-              disabled={busy}
-              label={`Mark ${plainTextFromHtml(task.title)} complete`}
-              onToggle={() => onAction(task.id, "complete")}
-            />
-            <span
-              className={
-                task.must_do
-                  ? severityClass(task.severity, true)
-                  : task.before_work
-                    ? "sev before"
-                    : severityClass(task.severity)
-              }
-            >
-              {task.must_do ? "MUST" : task.before_work ? "BEFORE" : task.severity}
-            </span>
-            <div>
-              <RichText html={task.title} className="task-title" as="div" />
-              <ul className="task-meta">
-                <li>
-                  <span className="category-inline">
-                    <CategoryIcon icon={icons?.[task.kind]} slug={task.kind} />
-                    {labels[task.kind] ?? task.kind}
-                  </span>
-                </li>
-                <li>due {formatDueWhen(task.due_date, task.due_time)}</li>
-                {task.before_work ? <li>before work</li> : null}
-                {task.recurrence && task.recurrence !== "none" ? (
-                  <li>{recurrenceLabel(task.recurrence, task.repeat_date)}</li>
-                ) : null}
-                <li>
-                  slips {task.postpone_count}/3
-                </li>
-                <li>created {formatSgtTimestamp(task.created_at)} SGT</li>
-              </ul>
-              <AttachmentThumbnails items={attachmentsByTaskId?.[task.id] ?? []} />
-            </div>
-          </div>
-          {!task.must_do ? (
-            <div className="task-actions">
-              <button
-                type="button"
-                className="btn-secondary"
-                disabled={busy}
-                onClick={() => onAction(task.id, "postpone")}
-              >
-                Postpone
-              </button>
-            </div>
-          ) : null}
         </li>
       ))}
     </ul>

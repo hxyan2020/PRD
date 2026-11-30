@@ -7,7 +7,8 @@ import { SeverityPicker } from "./eventide-ui";
 import { RichTextEditor } from "./RichTextEditor";
 import { isBlankHtml, sanitizeHtml } from "@/lib/rich-text";
 import { type Recurrence } from "@/lib/recurrence";
-import type { CategoryRow, Severity } from "@/lib/types";
+import type { AttachmentMeta } from "@/lib/attachments";
+import type { CategoryRow, Severity, Task } from "@/lib/types";
 
 const TASK_SEVERITIES: Severity[] = ["P0", "P1", "P2", "P3"];
 
@@ -40,6 +41,10 @@ type Props = {
   onCreated: () => Promise<void>;
   heading?: string;
   submitLabel?: string;
+  /** When set, composer updates this task instead of creating. */
+  task?: Task | null;
+  attachments?: AttachmentMeta[];
+  onCancel?: () => void;
 };
 
 function emptyDraft(categories: CategoryRow[], today: string): Draft {
@@ -56,6 +61,23 @@ function emptyDraft(categories: CategoryRow[], today: string): Draft {
   };
 }
 
+function draftFromTask(task: Task, categories: CategoryRow[], today: string): Draft {
+  const recurrence = (task.recurrence as Recurrence) || "none";
+  return {
+    title: task.title,
+    category: categories.some((c) => c.slug === task.kind)
+      ? task.kind
+      : (categories[0]?.slug ?? task.kind),
+    severity: task.severity,
+    dueDate: String(task.due_date).slice(0, 10) || today,
+    dueTime: task.due_time ? String(task.due_time).slice(0, 5) : "",
+    isBacklog: Boolean(task.is_backlog),
+    beforeWork: Boolean(task.before_work),
+    recurrence,
+    repeatDate: task.repeat_date ? String(task.repeat_date).slice(0, 10) : today,
+  };
+}
+
 export function TaskComposer({
   categories,
   today,
@@ -66,47 +88,64 @@ export function TaskComposer({
   onCreated,
   heading = "Tasks",
   submitLabel = "Add task",
+  task = null,
+  attachments = [],
+  onCancel,
 }: Props) {
-  const [draft, setDraft] = useState<Draft>(() => emptyDraft(categories, today));
+  const editing = Boolean(task);
+  const [draft, setDraft] = useState<Draft>(() =>
+    task ? draftFromTask(task, categories, today) : emptyDraft(categories, today),
+  );
   const [pending, setPending] = useState<PendingFile[]>([]);
 
   useEffect(() => {
+    if (task) {
+      setDraft(draftFromTask(task, categories, today));
+      setPending([]);
+      return;
+    }
     setDraft((prev) => {
       if (categories.some((c) => c.slug === prev.category)) return prev;
       return { ...prev, category: categories[0]?.slug ?? prev.category };
     });
-  }, [categories]);
+  }, [task, categories, today]);
 
   useEffect(() => {
+    if (task) return;
     setDraft((prev) => (prev.dueDate ? prev : { ...prev, dueDate: today, repeatDate: today }));
-  }, [today]);
+  }, [today, task]);
 
-  async function createTask() {
+  async function saveTask() {
     onBusy(true);
     onError(null);
     try {
+      const payload = {
+        title: sanitizeHtml(draft.title),
+        category: draft.category,
+        severity: draft.severity,
+        dueDate: draft.dueDate,
+        dueTime: draft.dueTime || null,
+        isBacklog: draft.isBacklog,
+        beforeWork: draft.beforeWork,
+        recurrence: draft.recurrence,
+        repeatDate: draft.recurrence === "none" ? undefined : draft.repeatDate,
+      };
+
       const res = await fetch("/api/tasks", {
-        method: "POST",
+        method: editing ? "PATCH" : "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          action: "create",
-          title: sanitizeHtml(draft.title),
-          category: draft.category,
-          severity: draft.severity,
-          dueDate: draft.dueDate,
-          dueTime: draft.dueTime || null,
-          isBacklog: draft.isBacklog,
-          beforeWork: draft.beforeWork,
-          recurrence: draft.recurrence,
-          repeatDate: draft.recurrence === "none" ? undefined : draft.repeatDate,
-        }),
+        body: JSON.stringify(
+          editing
+            ? { action: "update", id: task!.id, ...payload }
+            : { action: "create", ...payload },
+        ),
       });
       const json = await res.json();
       if (!res.ok) {
-        onError(json.error || "Task create failed.");
+        onError(json.error || (editing ? "Task update failed." : "Task create failed."));
         return;
       }
-      const taskId = json.task?.id as string | undefined;
+      const taskId = (json.task?.id as string | undefined) ?? task?.id;
       if (taskId && pending.length > 0) {
         for (const item of pending) {
           const uploaded = await uploadAttachmentFile({ file: item.file, taskId });
@@ -118,8 +157,8 @@ export function TaskComposer({
         }
         setPending([]);
       }
-      onToast(json.message || "Task added.");
-      setDraft(emptyDraft(categories, today));
+      onToast(json.message || (editing ? "Task updated." : "Task added."));
+      if (!editing) setDraft(emptyDraft(categories, today));
       await onCreated();
     } finally {
       onBusy(false);
@@ -133,7 +172,7 @@ export function TaskComposer({
         value={draft.title}
         disabled={busy}
         placeholder="New task title"
-        ariaLabel="New task"
+        ariaLabel={editing ? "Edit task" : "New task"}
         onChange={(html) => setDraft({ ...draft, title: html })}
       />
       <CategoryPicker
@@ -228,21 +267,32 @@ export function TaskComposer({
       <AttachmentsPanel
         embedded
         compact
+        taskId={task?.id ?? null}
+        attachments={attachments}
         pending={pending}
         onPendingChange={setPending}
+        immediate={Boolean(task?.id)}
         busy={busy}
         onBusy={onBusy}
         onError={onError}
         onToast={onToast}
+        onChanged={() => void onCreated()}
       />
-      <button
-        type="button"
-        className="btn-primary"
-        disabled={busy || isBlankHtml(draft.title)}
-        onClick={() => void createTask()}
-      >
-        {busy ? "Saving…" : submitLabel}
-      </button>
+      <div className="cta-row">
+        <button
+          type="button"
+          className="btn-primary"
+          disabled={busy || isBlankHtml(draft.title)}
+          onClick={() => void saveTask()}
+        >
+          {busy ? "Saving…" : editing ? "Save changes" : submitLabel}
+        </button>
+        {editing && onCancel ? (
+          <button type="button" className="btn-ghost" disabled={busy} onClick={onCancel}>
+            Cancel
+          </button>
+        ) : null}
+      </div>
     </div>
   );
 }

@@ -4,26 +4,17 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { isBlankHtml, plainTextFromHtml } from "@/lib/rich-text";
 import { AttachmentsPanel, EMPTY_ATTACHMENTS } from "./AttachmentsPanel";
-import { CategoryIcon } from "./CategoryIcon";
 import { CategoryManager } from "./CategoryManager";
 import { CheerUps } from "./CheerUps";
 import { DayJournal } from "./DayJournal";
-import { RichText } from "./RichText";
+import { GratitudeNoteList } from "./GratitudeNoteList";
 import { RichTextEditor } from "./RichTextEditor";
 import { TaskComposer } from "./TaskComposer";
 import { WorkTimer } from "./WorkTimer";
 import { WorryCorner } from "./WorryCorner";
 import { useEventide } from "./EventideProvider";
-import {
-  AttachmentThumbnails,
-  dateLabel,
-  severityClass,
-  SeverityPicker,
-  TaskCompleteToggle,
-  TaskList,
-} from "./eventide-ui";
-import type { AttachmentMeta } from "@/lib/attachments";
-import { formatDueWhen, formatSgtTimestamp } from "@/lib/format";
+import { dateLabel, severityClass, SeverityPicker } from "./eventide-ui";
+import { TaskList } from "./TaskList";
 import { GRATITUDE_SEVERITIES, type ActiveGratitude } from "@/lib/gratitude";
 import { partitionTodayTomorrow } from "@/lib/home-tasks";
 import { sgtDateString } from "@/lib/time";
@@ -52,17 +43,7 @@ function NeedSignIn({ area }: { area: string }) {
 }
 
 export function HomeSection() {
-  const {
-    me,
-    signedOut,
-    busy,
-    data,
-    taskAction,
-    categoryLabels,
-    categoryIcons,
-    finished,
-    coolingGratitudes,
-  } = useEventide();
+  const { me, signedOut, data, finished, coolingGratitudes } = useEventide();
 
   if (signedOut) {
     return (
@@ -124,35 +105,7 @@ export function HomeSection() {
         attachmentsByJournalId={data?.attachmentsByJournalId}
       />
 
-      <div className="home-agenda notes-box">
-        <h4>Today</h4>
-        {todayTasks.length === 0 ? (
-          <p className="empty">Nothing due today.</p>
-        ) : (
-          <TaskList
-            tasks={todayTasks}
-            busy={busy}
-            onAction={taskAction}
-            labels={categoryLabels}
-            icons={categoryIcons}
-            attachmentsByTaskId={data?.attachmentsByTaskId}
-          />
-        )}
-
-        <h4>Tomorrow</h4>
-        {tomorrowTasks.length === 0 ? (
-          <p className="empty">Nothing due tomorrow.</p>
-        ) : (
-          <TaskList
-            tasks={tomorrowTasks}
-            busy={busy}
-            onAction={taskAction}
-            labels={categoryLabels}
-            icons={categoryIcons}
-            attachmentsByTaskId={data?.attachmentsByTaskId}
-          />
-        )}
-      </div>
+      <HomeAgendaTasks todayTasks={todayTasks} tomorrowTasks={tomorrowTasks} />
 
       <DayJournal
         embedded
@@ -164,72 +117,62 @@ export function HomeSection() {
   );
 }
 
-function OpenIntentionsBlock() {
+function useTaskListProps() {
   const {
     busy,
-    mustDos,
-    beforeWork,
-    dueToday,
-    upcoming,
-    openTasks,
-    taskAction,
+    setBusy,
+    setError,
+    setToast,
+    refresh,
+    categories,
+    data,
     categoryLabels,
     categoryIcons,
-    data,
+    taskAction,
   } = useEventide();
+  return {
+    busy,
+    onAction: taskAction,
+    labels: categoryLabels,
+    icons: categoryIcons,
+    attachmentsByTaskId: data?.attachmentsByTaskId,
+    categories,
+    today: data?.today ?? sgtDateString(),
+    onBusy: setBusy,
+    onError: setError,
+    onToast: setToast,
+    onChanged: refresh,
+  };
+}
+
+function OpenIntentionsBlock() {
+  const { mustDos, beforeWork, dueToday, upcoming, openTasks } = useEventide();
+  const listProps = useTaskListProps();
   return (
     <div className="start-open-intentions">
       <h4>Open journals</h4>
       {mustDos.length > 0 && (
         <div className="task-group">
           <h4>Must do</h4>
-          <TaskList
-            tasks={mustDos}
-            busy={busy}
-            onAction={taskAction}
-            labels={categoryLabels}
-            icons={categoryIcons}
-            attachmentsByTaskId={data?.attachmentsByTaskId}
-          />
+          <TaskList tasks={mustDos} {...listProps} />
         </div>
       )}
       {beforeWork.length > 0 && (
         <div className="task-group">
           <h4>Before work</h4>
-          <TaskList
-            tasks={beforeWork}
-            busy={busy}
-            onAction={taskAction}
-            labels={categoryLabels}
-            icons={categoryIcons}
-            attachmentsByTaskId={data?.attachmentsByTaskId}
-          />
+          <TaskList tasks={beforeWork} {...listProps} />
         </div>
       )}
       {dueToday.length > 0 && (
         <div className="task-group">
           <h4>Due today</h4>
-          <TaskList
-            tasks={dueToday}
-            busy={busy}
-            onAction={taskAction}
-            labels={categoryLabels}
-            icons={categoryIcons}
-            attachmentsByTaskId={data?.attachmentsByTaskId}
-          />
+          <TaskList tasks={dueToday} {...listProps} />
         </div>
       )}
       {upcoming.length > 0 && (
         <div className="task-group">
           <h4>Upcoming</h4>
-          <TaskList
-            tasks={upcoming}
-            busy={busy}
-            onAction={taskAction}
-            labels={categoryLabels}
-            icons={categoryIcons}
-            attachmentsByTaskId={data?.attachmentsByTaskId}
-          />
+          <TaskList tasks={upcoming} {...listProps} />
         </div>
       )}
       {openTasks.length === 0 && (
@@ -240,42 +183,15 @@ function OpenIntentionsBlock() {
 }
 
 function BacklogBlock() {
-  const { busy, backlog, taskAction, categoryLabels, categoryIcons } = useEventide();
+  const { backlog } = useEventide();
+  const listProps = useTaskListProps();
   return (
     <div className="start-backlog">
       <h4>Backlog</h4>
       {backlog.length === 0 ? (
         <p className="empty">Backlog is empty.</p>
       ) : (
-        <ul className="task-list">
-          {backlog.map((task) => (
-            <li key={task.id} className="task">
-              <div className="task-main">
-                <TaskCompleteToggle
-                  checked={false}
-                  disabled={busy}
-                  label={`Mark ${plainTextFromHtml(task.title)} complete`}
-                  onToggle={() => taskAction(task.id, "complete")}
-                />
-                <span className={severityClass(task.severity)}>{task.severity}</span>
-                <div>
-                  <RichText html={task.title} className="task-title" as="div" />
-                  <ul className="task-meta">
-                    <li>
-                      <span className="category-inline">
-                        <CategoryIcon icon={categoryIcons[task.kind]} slug={task.kind} />
-                        {categoryLabels[task.kind] ?? task.kind}
-                      </span>
-                    </li>
-                    <li>backlog</li>
-                    <li>due {formatDueWhen(task.due_date, task.due_time)}</li>
-                    <li>created {formatSgtTimestamp(task.created_at)} SGT</li>
-                  </ul>
-                </div>
-              </div>
-            </li>
-          ))}
-        </ul>
+        <TaskList tasks={backlog} {...listProps} />
       )}
     </div>
   );
@@ -372,14 +288,47 @@ export function GratitudeSection() {
         {coolingGratitudes.length === 0 ? (
           <p className="empty">No saved gratitudes in the cooling window yet.</p>
         ) : (
-          <ActiveGratitudeItems
+          <GratitudeNoteList
             entries={sortActiveByRecent(coolingGratitudes)}
             attachmentsByJournalId={data?.attachmentsByJournalId}
             today={today}
+            busy={busy}
+            onBusy={setBusy}
+            onError={setError}
+            onToast={setToast}
+            onChanged={refresh}
+            mode="cooling"
           />
         )}
       </div>
     </section>
+  );
+}
+
+function HomeAgendaTasks({
+  todayTasks,
+  tomorrowTasks,
+}: {
+  todayTasks: ReturnType<typeof partitionTodayTomorrow>["todayTasks"];
+  tomorrowTasks: ReturnType<typeof partitionTodayTomorrow>["tomorrowTasks"];
+}) {
+  const listProps = useTaskListProps();
+  return (
+    <div className="home-agenda notes-box">
+      <h4>Today</h4>
+      {todayTasks.length === 0 ? (
+        <p className="empty">Nothing due today.</p>
+      ) : (
+        <TaskList tasks={todayTasks} {...listProps} />
+      )}
+
+      <h4>Tomorrow</h4>
+      {tomorrowTasks.length === 0 ? (
+        <p className="empty">Nothing due tomorrow.</p>
+      ) : (
+        <TaskList tasks={tomorrowTasks} {...listProps} />
+      )}
+    </div>
   );
 }
 
@@ -415,13 +364,15 @@ export function FinishedSection() {
   const {
     signedOut,
     busy,
+    setBusy,
+    setError,
+    setToast,
+    refresh,
     finished,
     expiredGratitudes,
-    taskAction,
-    categoryLabels,
-    categoryIcons,
     data,
   } = useEventide();
+  const listProps = useTaskListProps();
   if (signedOut) return <NeedSignIn area="Finished" />;
   const emptyTasks = finished.length === 0;
   const emptyGratitudes = expiredGratitudes.length === 0;
@@ -434,34 +385,7 @@ export function FinishedSection() {
         {emptyTasks ? (
           <p className="empty">Nothing finished yet — check a task to stamp the finish time.</p>
         ) : (
-          <ul className="task-list">
-            {finished.map((task) => (
-              <li key={task.id} className="task finished-task">
-                <div className="task-main">
-                  <TaskCompleteToggle
-                    checked
-                    disabled={busy}
-                    label={`Reopen ${plainTextFromHtml(task.title)}`}
-                    onToggle={() => taskAction(task.id, "reopen")}
-                  />
-                  <span className={severityClass(task.severity)}>DONE</span>
-                  <div>
-                    <RichText html={task.title} className="task-title" as="div" />
-                    <ul className="task-meta">
-                      <li>
-                        <span className="category-inline">
-                          <CategoryIcon icon={categoryIcons[task.kind]} slug={task.kind} />
-                          {categoryLabels[task.kind] ?? task.kind}
-                        </span>
-                      </li>
-                      <li>created {formatSgtTimestamp(task.created_at)} SGT</li>
-                      <li>finished {formatSgtTimestamp(task.finished_at)} SGT</li>
-                    </ul>
-                  </div>
-                </div>
-              </li>
-            ))}
-          </ul>
+          <TaskList tasks={finished} {...listProps} finished />
         )}
       </div>
 
@@ -470,27 +394,16 @@ export function FinishedSection() {
         {emptyGratitudes ? (
           <p className="empty">No gratitudes have left the cooling window yet.</p>
         ) : (
-          <ul className="gratitude-list">
-            {expiredGratitudes.map((entry) => (
-              <li key={entry.id}>
-                <div className="gratitude-meta">
-                  <span className={severityClass(entry.gratitude_severity)}>
-                    {entry.gratitude_severity}
-                  </span>
-                  <time dateTime={String(entry.entry_date).slice(0, 10)}>
-                    {dateLabel(entry.entry_date)}
-                  </time>
-                  <span className="gratitude-window">
-                    Cooled through {dateLabel(entry.expires_on)}
-                  </span>
-                </div>
-                <RichText html={entry.gratitude_text} />
-                <AttachmentThumbnails
-                  items={data?.attachmentsByJournalId?.[entry.id] ?? []}
-                />
-              </li>
-            ))}
-          </ul>
+          <GratitudeNoteList
+            entries={expiredGratitudes}
+            attachmentsByJournalId={data?.attachmentsByJournalId}
+            busy={busy}
+            onBusy={setBusy}
+            onError={setError}
+            onToast={setToast}
+            onChanged={refresh}
+            mode="expired"
+          />
         )}
       </div>
     </section>
@@ -503,44 +416,6 @@ function sortActiveByRecent(entries: ActiveGratitude[]): ActiveGratitude[] {
     if (byDate !== 0) return byDate;
     return String(b.created_at ?? "").localeCompare(String(a.created_at ?? ""));
   });
-}
-
-function ActiveGratitudeItems({
-  entries,
-  attachmentsByJournalId,
-  today = "",
-}: {
-  entries: ActiveGratitude[];
-  attachmentsByJournalId?: Record<string, AttachmentMeta[]>;
-  today?: string;
-}) {
-  return (
-    <ul className="gratitude-list">
-      {entries.map((entry) => {
-        const isTonight = today && String(entry.entry_date).slice(0, 10) === today;
-        return (
-          <li key={entry.id}>
-            <div className="gratitude-meta">
-              <span className={severityClass(entry.gratitude_severity)}>
-                {entry.gratitude_severity}
-              </span>
-              <time dateTime={String(entry.entry_date).slice(0, 10)}>
-                {dateLabel(entry.entry_date)}
-                {isTonight ? " · tonight" : ""}
-              </time>
-              <span className="gratitude-window">
-                {isTonight
-                  ? `Starts tomorrow · ${entry.mornings_remaining} morning${entry.mornings_remaining === 1 ? "" : "s"}`
-                  : `${entry.mornings_remaining} morning${entry.mornings_remaining === 1 ? "" : "s"} left · through ${dateLabel(entry.expires_on)}`}
-              </span>
-            </div>
-            <RichText html={entry.gratitude_text} />
-            <AttachmentThumbnails items={attachmentsByJournalId?.[entry.id] ?? []} />
-          </li>
-        );
-      })}
-    </ul>
-  );
 }
 
 function CollapsibleGratitudePreview({
@@ -563,9 +438,10 @@ function CollapsibleGratitudePreview({
   morePlural: string;
   openHint: string;
   today?: string;
-  attachmentsByJournalId?: Record<string, AttachmentMeta[]>;
+  attachmentsByJournalId?: Record<string, import("@/lib/attachments").AttachmentMeta[]>;
   className?: string;
 }) {
+  const { busy, setBusy, setError, setToast, refresh } = useEventide();
   const [expanded, setExpanded] = useState(false);
   const recentFirst = useMemo(() => sortActiveByRecent(entries), [entries]);
   const latest = recentFirst[0];
@@ -617,10 +493,16 @@ function CollapsibleGratitudePreview({
               Collapse
             </button>
           </div>
-          <ActiveGratitudeItems
+          <GratitudeNoteList
             entries={recentFirst}
             attachmentsByJournalId={attachmentsByJournalId}
             today={today}
+            busy={busy}
+            onBusy={setBusy}
+            onError={setError}
+            onToast={setToast}
+            onChanged={refresh}
+            mode="cooling"
           />
         </div>
       )}
@@ -833,6 +715,7 @@ export function SettingsSection() {
             </li>
             <li>
               Check the box to complete (finished timestamp); uncheck finished rows to reopen.
+              Pencil and trash edit or delete any open, backlog, or finished journal.
             </li>
             <li>
               <strong>Recurring</strong>: daily / weekly / monthly from a date you pick. Completing
@@ -857,6 +740,10 @@ export function SettingsSection() {
             <li>
               All saved gratitudes still in the <strong>cooling window</strong> appear on this page
               (including tonight). After the window ends they move to <strong>Finished</strong>.
+            </li>
+            <li>
+              Use the pencil and trash on each gratitude note to edit or delete it (same on Finished
+              past cooling).
             </li>
           </ul>
         </article>
@@ -914,10 +801,11 @@ export function SettingsSection() {
           <ul>
             <li>
               <strong>Finished tasks</strong> lists completed journals with created and finished SGT
-              timestamps. Uncheck a row to reopen it.
+              timestamps. Uncheck a row to reopen it; edit or delete with the pencil and trash.
             </li>
             <li>
-              <strong>Past cooling window</strong> lists gratitudes whose morning window has ended.
+              <strong>Past cooling window</strong> lists gratitudes whose morning window has ended —
+              edit or delete those notes too.
             </li>
           </ul>
         </article>
