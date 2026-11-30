@@ -1,14 +1,27 @@
 import { requireOwner, privateJson } from "@/lib/auth";
 import { sql } from "@/lib/db";
 import { asDateString } from "@/lib/format";
+import {
+  filterActiveGratitudes,
+  gratitudeLookbackStart,
+  gratitudeMorningDays,
+  type ActiveGratitude,
+} from "@/lib/gratitude";
 import { addDays, sgtDateString } from "@/lib/time";
-import type { JournalEntry, Severity, Task } from "@/lib/types";
+import type { GratitudeSeverity, JournalEntry, Severity, Task } from "@/lib/types";
 import { applyDueDayEscalation } from "@/lib/escalation";
 
 export const dynamic = "force-dynamic";
 
+const GRATITUDE_SEVS = new Set<GratitudeSeverity>(["P0", "P1", "P2", "P3", "P4"]);
+
 function normalizeEntry(row: JournalEntry): JournalEntry {
-  return { ...row, entry_date: asDateString(row.entry_date) };
+  const severity = (row.gratitude_severity as GratitudeSeverity) || "P2";
+  return {
+    ...row,
+    entry_date: asDateString(row.entry_date),
+    gratitude_severity: GRATITUDE_SEVS.has(severity) ? severity : "P2",
+  };
 }
 
 function normalizeTask(row: Task): Task {
@@ -16,10 +29,12 @@ function normalizeTask(row: Task): Task {
 }
 
 async function escalateDueTasks(owner: string, today: string) {
-  const open = (await sql<Task>(
-    `select * from tasks where owner_key = $1 and status = 'open' and due_date <= $2 and must_do = false`,
-    [owner, today],
-  )).map(normalizeTask);
+  const open = (
+    await sql<Task>(
+      `select * from tasks where owner_key = $1 and status = 'open' and due_date <= $2 and must_do = false`,
+      [owner, today],
+    )
+  ).map(normalizeTask);
   for (const task of open) {
     const result = applyDueDayEscalation({
       severity: task.severity,
@@ -44,6 +59,20 @@ async function escalateDueTasks(owner: string, today: string) {
   }
 }
 
+async function loadActiveGratitudes(owner: string, today: string): Promise<ActiveGratitude[]> {
+  const start = gratitudeLookbackStart(today);
+  const rows = (
+    await sql<JournalEntry>(
+      `select * from journal_entries
+       where owner_key = $1 and entry_date >= $2 and entry_date < $3
+         and gratitude_text <> ''
+       order by entry_date desc`,
+      [owner, start, today],
+    )
+  ).map(normalizeEntry);
+  return filterActiveGratitudes(rows, today);
+}
+
 export async function GET(request: Request) {
   const auth = await requireOwner(request);
   if (!auth.ok) return auth.response;
@@ -52,25 +81,16 @@ export async function GET(request: Request) {
   await escalateDueTasks(auth.owner, today);
 
   const url = new URL(request.url);
-  const week = url.searchParams.get("gratitudeWeek") === "1";
+  const morning = url.searchParams.get("morningGratitude") === "1";
 
-  if (week) {
-    const start = addDays(today, -6);
-    const entries = (
-      await sql<JournalEntry>(
-        `select * from journal_entries
-       where owner_key = $1 and entry_date >= $2 and entry_date <= $3
-         and gratitude_text <> ''
-       order by entry_date desc`,
-        [auth.owner, start, today],
-      )
-    ).map(normalizeEntry);
+  if (morning) {
+    const entries = await loadActiveGratitudes(auth.owner, today);
     return privateJson({ today, entries });
   }
 
   const entries = (
     await sql<JournalEntry>(
-      `select * from journal_entries where owner_key = $1 order by entry_date desc limit 30`,
+      `select * from journal_entries where owner_key = $1 order by entry_date desc limit 40`,
       [auth.owner],
     )
   ).map(normalizeEntry);
@@ -81,12 +101,17 @@ export async function GET(request: Request) {
     )
   ).map(normalizeTask);
   const todayEntry = entries.find((e) => e.entry_date === today) ?? null;
+  const activeGratitudes = filterActiveGratitudes(
+    entries.filter((e) => e.entry_date < today),
+    today,
+  );
 
   return privateJson({
     today,
     todayEntry,
     entries,
     tasks,
+    activeGratitudes,
   });
 }
 
@@ -101,6 +126,7 @@ export async function POST(request: Request) {
     gratitudeText?: string;
     workSeverity?: Severity;
     financeSeverity?: Severity;
+    gratitudeSeverity?: GratitudeSeverity;
     entryDate?: string;
   };
   try {
@@ -123,6 +149,10 @@ export async function POST(request: Request) {
   const entryDate = body.entryDate && /^\d{4}-\d{2}-\d{2}$/.test(body.entryDate) ? body.entryDate : today;
   const workSeverity: Severity = body.workSeverity ?? "P1";
   const financeSeverity: Severity = body.financeSeverity ?? "P2";
+  const gratitudeSeverity: GratitudeSeverity =
+    body.gratitudeSeverity && GRATITUDE_SEVS.has(body.gratitudeSeverity)
+      ? body.gratitudeSeverity
+      : "P2";
   const tomorrow = addDays(entryDate, 1);
   const id = crypto.randomUUID();
 
@@ -136,15 +166,15 @@ export async function POST(request: Request) {
     entryId = existing[0].id;
     await sql(
       `update journal_entries
-       set work_text = $1, finance_text = $2, gratitude_text = $3, updated_at = now()
-       where id = $4 and owner_key = $5`,
-      [work, finance, gratitude, entryId, owner],
+       set work_text = $1, finance_text = $2, gratitude_text = $3, gratitude_severity = $4, updated_at = now()
+       where id = $5 and owner_key = $6`,
+      [work, finance, gratitude, gratitudeSeverity, entryId, owner],
     );
   } else {
     await sql(
-      `insert into journal_entries (id, owner_key, entry_date, work_text, finance_text, gratitude_text)
-       values ($1, $2, $3, $4, $5, $6)`,
-      [id, owner, entryDate, work, finance, gratitude],
+      `insert into journal_entries (id, owner_key, entry_date, work_text, finance_text, gratitude_text, gratitude_severity)
+       values ($1, $2, $3, $4, $5, $6, $7)`,
+      [id, owner, entryDate, work, finance, gratitude, gratitudeSeverity],
     );
   }
 
@@ -182,5 +212,13 @@ export async function POST(request: Request) {
   if (finance) await upsertTask("finance", finance, financeSeverity);
 
   const entryRows = await sql<JournalEntry>(`select * from journal_entries where id = $1`, [entryId]);
-  return privateJson({ entry: normalizeEntry(entryRows[0]), tasks: createdTasks }, 201);
+  const entry = normalizeEntry(entryRows[0]);
+  return privateJson(
+    {
+      entry,
+      tasks: createdTasks,
+      gratitudeMornings: gratitudeMorningDays(entry.gratitude_severity),
+    },
+    201,
+  );
 }

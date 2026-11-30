@@ -2,13 +2,16 @@
 
 import { useCallback, useEffect, useState, startTransition } from "react";
 import { NotificationScheduler } from "./NotificationScheduler";
-import type { JournalEntry, Severity, Task } from "@/lib/types";
+import { GRATITUDE_MORNING_DAYS, GRATITUDE_SEVERITIES } from "@/lib/gratitude";
+import type { ActiveGratitude } from "@/lib/gratitude";
+import type { GratitudeSeverity, JournalEntry, Severity, Task } from "@/lib/types";
 
 type Dashboard = {
   today: string;
   todayEntry: JournalEntry | null;
   entries: JournalEntry[];
   tasks: Task[];
+  activeGratitudes: ActiveGratitude[];
 };
 
 type Me = {
@@ -19,7 +22,7 @@ type Me = {
   schedules: { eveningPrompt: string; morningGratitude: string };
 };
 
-const SEVERITIES: Severity[] = ["P0", "P1", "P2", "P3"];
+const TASK_SEVERITIES: Severity[] = ["P0", "P1", "P2", "P3"];
 
 function dateLabel(value: string | Date) {
   const iso = String(value).slice(0, 10);
@@ -32,7 +35,7 @@ function dateLabel(value: string | Date) {
   });
 }
 
-function severityClass(s: Severity, mustDo: boolean) {
+function severityClass(s: string, mustDo = false) {
   if (mustDo) return "sev must";
   return `sev ${s.toLowerCase()}`;
 }
@@ -40,7 +43,6 @@ function severityClass(s: Severity, mustDo: boolean) {
 export function EventideApp() {
   const [me, setMe] = useState<Me | null>(null);
   const [data, setData] = useState<Dashboard | null>(null);
-  const [weekGratitude, setWeekGratitude] = useState<JournalEntry[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
@@ -50,13 +52,13 @@ export function EventideApp() {
   const [gratitudeText, setGratitudeText] = useState("");
   const [workSeverity, setWorkSeverity] = useState<Severity>("P1");
   const [financeSeverity, setFinanceSeverity] = useState<Severity>("P2");
+  const [gratitudeSeverity, setGratitudeSeverity] = useState<GratitudeSeverity>("P2");
 
   const refresh = useCallback(async () => {
     setError(null);
-    const [meRes, dashRes, weekRes] = await Promise.all([
+    const [meRes, dashRes] = await Promise.all([
       fetch("/api/me", { cache: "no-store" }),
       fetch("/api/journal", { cache: "no-store" }),
-      fetch("/api/journal?gratitudeWeek=1", { cache: "no-store" }),
     ]);
     if (meRes.status === 401 || dashRes.status === 401) {
       setError("Sign in through Cursor to open your private Eventide.");
@@ -68,15 +70,16 @@ export function EventideApp() {
     }
     const meJson = (await meRes.json()) as Me;
     const dashJson = (await dashRes.json()) as Dashboard;
-    const weekJson = await weekRes.json();
     startTransition(() => {
       setMe(meJson);
       setData(dashJson);
-      setWeekGratitude(weekJson.entries ?? []);
       if (dashJson.todayEntry) {
         setWorkText(dashJson.todayEntry.work_text || "");
         setFinanceText(dashJson.todayEntry.finance_text || "");
         setGratitudeText(dashJson.todayEntry.gratitude_text || "");
+        if (dashJson.todayEntry.gratitude_severity) {
+          setGratitudeSeverity(dashJson.todayEntry.gratitude_severity);
+        }
       }
     });
   }, []);
@@ -105,6 +108,7 @@ export function EventideApp() {
           gratitudeText,
           workSeverity,
           financeSeverity,
+          gratitudeSeverity,
         }),
       });
       const json = await res.json();
@@ -112,7 +116,8 @@ export function EventideApp() {
         setError(json.error || "Could not save.");
         return;
       }
-      setToast("Evening check-in saved. Tasks land on tomorrow.");
+      const days = json.gratitudeMornings ?? GRATITUDE_MORNING_DAYS[gratitudeSeverity];
+      setToast(`Saved. This gratitude will surface for ${days} morning${days === 1 ? "" : "s"}.`);
       await refresh();
     } finally {
       setBusy(false);
@@ -147,6 +152,7 @@ export function EventideApp() {
   const upcoming = openTasks.filter(
     (t) => !t.must_do && String(t.due_date).slice(0, 10) > (data?.today ?? ""),
   );
+  const activeGratitudes = data?.activeGratitudes ?? [];
 
   return (
     <div className="shell">
@@ -171,42 +177,52 @@ export function EventideApp() {
         <section className="hero">
           <h2 className="hero-title">Close the day. Aim tomorrow. Keep what mattered.</h2>
           <p className="hero-lede">
-            At {me?.schedules.eveningPrompt ?? "22:00 SGT"}, capture one work finish, one step toward
-            financial freedom, and one gratitude. At{" "}
-            {me?.schedules.morningGratitude ?? "07:15 SGT"}, revisit a week of thanks.
+            At {me?.schedules.eveningPrompt ?? "22:00 SGT"}, capture work, financial freedom, and a
+            ranked gratitude. At {me?.schedules.morningGratitude ?? "07:15 SGT"}, Eventide resurfaces
+            active gratitudes — P0 for 28 mornings, down to P4 for one.
           </p>
           <div className="cta-row">
             <a className="btn-primary" href="#evening">
               Evening check-in
             </a>
-            <a className="btn-ghost" href="#gratitude-week">
-              Week of gratitude
+            <a className="btn-ghost" href="#morning-gratitude">
+              Morning gratitude
             </a>
           </div>
         </section>
 
-        {(me?.morningWindow || weekGratitude.length > 0) && (
-          <section id="gratitude-week" className="section">
-            <h3>Morning light · past week</h3>
-            <p className="section-lede">
-              Gratitude you wrote over the last seven days — your soft start around 7:15&nbsp;am SGT.
+        <section id="morning-gratitude" className="section">
+          <h3>Morning light · active gratitude</h3>
+          <p className="section-lede">
+            Ranked thanks return each morning for their window: P0 · 28 days · P1 · 21 · P2 · 14 · P3
+            · 7 · P4 · 1.
+          </p>
+          {activeGratitudes.length === 0 ? (
+            <p className="empty">
+              No gratitudes in an active morning window. Rank one tonight to seed tomorrow&apos;s
+              light.
             </p>
-            {weekGratitude.length === 0 ? (
-              <p className="empty">No gratitudes yet this week. Tonight&apos;s entry begins the trail.</p>
-            ) : (
-              <ul className="gratitude-list">
-                {weekGratitude.map((entry) => (
-                  <li key={entry.id}>
+          ) : (
+            <ul className="gratitude-list">
+              {activeGratitudes.map((entry) => (
+                <li key={entry.id}>
+                  <div className="gratitude-meta">
+                    <span className={severityClass(entry.gratitude_severity)}>{entry.gratitude_severity}</span>
                     <time dateTime={String(entry.entry_date).slice(0, 10)}>
                       {dateLabel(entry.entry_date)}
                     </time>
-                    <p>{entry.gratitude_text}</p>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
-        )}
+                    <span className="gratitude-window">
+                      {entry.mornings_remaining} morning
+                      {entry.mornings_remaining === 1 ? "" : "s"} left · through{" "}
+                      {dateLabel(entry.expires_on)}
+                    </span>
+                  </div>
+                  <p>{entry.gratitude_text}</p>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
 
         <section className="section" id="tasks">
           <h3>Open intentions</h3>
@@ -234,7 +250,9 @@ export function EventideApp() {
             </div>
           )}
           {openTasks.length === 0 && (
-            <p className="empty">No open tasks. Your evening check-in will create tomorrow&apos;s work and finance aims.</p>
+            <p className="empty">
+              No open tasks. Your evening check-in will create tomorrow&apos;s work and finance aims.
+            </p>
           )}
         </section>
 
@@ -254,9 +272,12 @@ export function EventideApp() {
                 onChange={(e) => setWorkText(e.target.value)}
                 rows={2}
                 placeholder="Ship the reconciliation patch…"
-                required={false}
               />
-              <SeverityPicker value={workSeverity} onChange={setWorkSeverity} />
+              <SeverityPicker
+                value={workSeverity}
+                options={TASK_SEVERITIES}
+                onChange={(s) => setWorkSeverity(s as Severity)}
+              />
             </label>
 
             <label className="field">
@@ -267,17 +288,30 @@ export function EventideApp() {
                 rows={2}
                 placeholder="Review index allocation / cut one subscription…"
               />
-              <SeverityPicker value={financeSeverity} onChange={setFinanceSeverity} />
+              <SeverityPicker
+                value={financeSeverity}
+                options={TASK_SEVERITIES}
+                onChange={(s) => setFinanceSeverity(s as Severity)}
+              />
             </label>
 
             <label className="field">
-              <span>One thing I am grateful for</span>
+              <span>
+                One thing I am grateful for · mornings{" "}
+                {GRATITUDE_MORNING_DAYS[gratitudeSeverity]}
+              </span>
               <textarea
                 value={gratitudeText}
                 onChange={(e) => setGratitudeText(e.target.value)}
                 rows={2}
                 placeholder="A quiet dinner, a clear decision, someone’s patience…"
                 required
+              />
+              <SeverityPicker
+                value={gratitudeSeverity}
+                options={GRATITUDE_SEVERITIES}
+                onChange={(s) => setGratitudeSeverity(s as GratitudeSeverity)}
+                ariaLabel="Gratitude severity"
               />
             </label>
 
@@ -288,11 +322,14 @@ export function EventideApp() {
         </section>
 
         <section className="section rules">
-          <h3>How severity climbs</h3>
+          <h3>How ranking works</h3>
           <ol>
-            <li>Each postpone moves the due date by one day (max three slips at the current level).</li>
+            <li>
+              Gratitude P0 returns for 28 mornings, P1 for 21, P2 for 14, P3 for 7, P4 for 1 —
+              starting the morning after you write it.
+            </li>
+            <li>Work/finance postpone moves due date by one day (max three slips at the current level).</li>
             <li>On the fourth day after three postpones: P3→P2, P2→P1, P1→P0, P0→must do.</li>
-            <li>Must-do tasks stay locked until you complete them.</li>
           </ol>
         </section>
       </main>
@@ -303,13 +340,17 @@ export function EventideApp() {
 function SeverityPicker({
   value,
   onChange,
+  options,
+  ariaLabel = "Severity",
 }: {
-  value: Severity;
-  onChange: (s: Severity) => void;
+  value: string;
+  options: readonly string[];
+  onChange: (s: string) => void;
+  ariaLabel?: string;
 }) {
   return (
-    <div className="sev-picker" role="group" aria-label="Severity">
-      {SEVERITIES.map((s) => (
+    <div className="sev-picker" role="group" aria-label={ariaLabel}>
+      {options.map((s) => (
         <button
           key={s}
           type="button"

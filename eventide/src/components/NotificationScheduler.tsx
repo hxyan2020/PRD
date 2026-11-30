@@ -23,15 +23,17 @@ function sgtParts(now = new Date()) {
   };
 }
 
-async function fetchWeekGratitude(): Promise<string[]> {
+async function fetchMorningGratitudes(): Promise<{ text: string; severity: string }[]> {
   try {
-    const res = await fetch("/api/journal?gratitudeWeek=1", { cache: "no-store" });
+    const res = await fetch("/api/journal?morningGratitude=1", { cache: "no-store" });
     if (!res.ok) return [];
     const data = await res.json();
     return (data.entries ?? [])
-      .map((e: { gratitude_text: string }) => e.gratitude_text)
-      .filter(Boolean)
-      .slice(0, 7);
+      .map((e: { gratitude_text: string; gratitude_severity: string }) => ({
+        text: e.gratitude_text,
+        severity: e.gratitude_severity,
+      }))
+      .filter((e: { text: string }) => Boolean(e.text));
   } catch {
     return [];
   }
@@ -53,27 +55,28 @@ export function NotificationScheduler() {
       const { date, hour, minute } = sgtParts();
       const mins = hour * 60 + minute;
 
-      // Evening prompt ~22:00 SGT (window 22:00–22:20)
       if (mins >= 22 * 60 && mins < 22 * 60 + 20) {
         if (localStorage.getItem(EVENING_KEY) !== date) {
           localStorage.setItem(EVENING_KEY, date);
           new Notification("Eventide · evening check-in", {
-            body: "Write one work finish, one finance step, and one gratitude for tonight.",
+            body: "Write one work finish, one finance step, and one ranked gratitude for tonight.",
             tag: "eventide-evening",
           });
         }
       }
 
-      // Morning gratitude ~07:15 SGT (window 07:15–07:35)
       if (mins >= 7 * 60 + 15 && mins < 7 * 60 + 35) {
         if (localStorage.getItem(MORNING_KEY) !== date) {
           localStorage.setItem(MORNING_KEY, date);
-          const items = await fetchWeekGratitude();
+          const items = await fetchMorningGratitudes();
           const body =
             items.length > 0
-              ? `This week you were grateful for: ${items.slice(0, 3).join(" · ")}${items.length > 3 ? "…" : ""}`
-              : "Open Eventide to revisit the gratitudes you wrote this week.";
-          new Notification("Eventide · week of gratitude", {
+              ? `Today’s gratitude queue: ${items
+                  .slice(0, 3)
+                  .map((i) => `[${i.severity}] ${i.text}`)
+                  .join(" · ")}${items.length > 3 ? "…" : ""}`
+              : "No active gratitudes this morning — rank one tonight to keep the queue warm.";
+          new Notification("Eventide · morning gratitude", {
             body,
             tag: "eventide-morning",
           });
@@ -101,8 +104,8 @@ export function NotificationScheduler() {
   return (
     <div className="notify-banner">
       <p>
-        Enable notifications for 10:00&nbsp;pm SGT evening prompts and 7:15&nbsp;am gratitude reviews.
-        Keep Eventide open or pinned for reminders to fire.
+        Enable notifications for 10:00&nbsp;pm SGT evening prompts and 7:15&nbsp;am gratitude
+        (P0–P4 morning windows). Keep Eventide open or pinned for reminders to fire.
       </p>
       <button type="button" className="btn-secondary" onClick={() => void enable()}>
         Enable reminders

@@ -315,6 +315,13 @@ a {
   color: #9fe3db;
 }
 
+.sev-chip.active.p4,
+.sev.p4 {
+  background: rgba(93, 122, 120, 0.2);
+  border-color: rgba(93, 122, 120, 0.5);
+  color: #b7cbc8;
+}
+
 .sev.must {
   background: rgba(196, 92, 72, 0.35);
   border-color: var(--coral);
@@ -407,13 +414,24 @@ a {
 .gratitude-list li:nth-child(4) { animation-delay: 0.18s; }
 .gratitude-list li:nth-child(5) { animation-delay: 0.24s; }
 
+.gratitude-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem;
+  margin-bottom: 0.35rem;
+}
+
 .gratitude-list time {
-  display: block;
   font-size: 0.78rem;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--gold);
-  margin-bottom: 0.3rem;
+}
+
+.gratitude-window {
+  font-size: 0.82rem;
+  color: var(--slate);
 }
 
 .gratitude-list p {

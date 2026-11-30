@@ -1,4 +1,5 @@
 export type Severity = "P0" | "P1" | "P2" | "P3";
+export type GratitudeSeverity = "P0" | "P1" | "P2" | "P3" | "P4";
 export type TaskKind = "work" | "finance";
 export type TaskStatus = "open" | "done";
 
@@ -9,6 +10,7 @@ export type JournalEntry = {
   work_text: string;
   finance_text: string;
   gratitude_text: string;
+  gratitude_severity: GratitudeSeverity;
   created_at: string;
   updated_at: string;
 };

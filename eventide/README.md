@@ -4,10 +4,22 @@ Evening ritual for **work**, **financial freedom**, and **gratitude** — timed 
 
 ## Daily rhythm
 
-- **22:00 SGT** — write one work finish for tomorrow, one finance step, one gratitude
-- **07:15 SGT** — revisit gratitudes from the past week (browser notification when Eventide is open)
+- **22:00 SGT** — write one work finish for tomorrow, one finance step, one ranked gratitude
+- **07:15 SGT** — morning queue of active gratitudes (browser notification when Eventide is open)
 
-## Severity & postpone
+## Gratitude ranking (replaces “past week”)
+
+| Rank | Mornings it resurfaces |
+|------|-------------------------|
+| P0   | 28                      |
+| P1   | 21                      |
+| P2   | 14                      |
+| P3   | 7                       |
+| P4   | 1                       |
+
+Windows start the morning after you write the entry.
+
+## Severity & postpone (work / finance)
 
 Each postpone slides a task by one day. After **three** slips, the fourth day escalates:
 

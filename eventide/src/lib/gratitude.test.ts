@@ -1,0 +1,53 @@
+import {
+  filterActiveGratitudes,
+  gratitudeExpiresOn,
+  isGratitudeActiveOn,
+  morningsRemaining,
+} from "./gratitude";
+import type { JournalEntry } from "./types";
+
+function entry(partial: Partial<JournalEntry> & Pick<JournalEntry, "entry_date" | "gratitude_severity" | "gratitude_text">): JournalEntry {
+  return {
+    id: partial.id ?? "1",
+    owner_key: "production:user:dev",
+    work_text: "",
+    finance_text: "",
+    created_at: "",
+    updated_at: "",
+    ...partial,
+  };
+}
+
+describe("gratitude morning windows", () => {
+  it("P0 is active for 28 mornings starting the day after writing", () => {
+    expect(isGratitudeActiveOn("2026-11-30", "P0", "2026-11-30")).toBe(false);
+    expect(isGratitudeActiveOn("2026-11-30", "P0", "2026-12-01")).toBe(true);
+    expect(isGratitudeActiveOn("2026-11-30", "P0", "2026-12-28")).toBe(true);
+    expect(isGratitudeActiveOn("2026-11-30", "P0", "2026-12-29")).toBe(false);
+    expect(gratitudeExpiresOn("2026-11-30", "P0")).toBe("2026-12-28");
+  });
+
+  it("scales P1/P2/P3/P4 to 21/14/7/1 mornings", () => {
+    expect(isGratitudeActiveOn("2026-11-30", "P1", "2026-12-21")).toBe(true);
+    expect(isGratitudeActiveOn("2026-11-30", "P1", "2026-12-22")).toBe(false);
+    expect(isGratitudeActiveOn("2026-11-30", "P2", "2026-12-14")).toBe(true);
+    expect(isGratitudeActiveOn("2026-11-30", "P3", "2026-12-07")).toBe(true);
+    expect(isGratitudeActiveOn("2026-11-30", "P4", "2026-12-01")).toBe(true);
+    expect(isGratitudeActiveOn("2026-11-30", "P4", "2026-12-02")).toBe(false);
+  });
+
+  it("filters and ranks active morning gratitudes by severity", () => {
+    const today = "2026-12-05";
+    const active = filterActiveGratitudes(
+      [
+        entry({ id: "a", entry_date: "2026-11-30", gratitude_severity: "P4", gratitude_text: "gone" }),
+        entry({ id: "b", entry_date: "2026-12-01", gratitude_severity: "P0", gratitude_text: "deep" }),
+        entry({ id: "c", entry_date: "2026-12-02", gratitude_severity: "P2", gratitude_text: "steady" }),
+        entry({ id: "d", entry_date: "2026-12-04", gratitude_severity: "P1", gratitude_text: "warm" }),
+      ],
+      today,
+    );
+    expect(active.map((e) => e.id)).toEqual(["b", "d", "c"]);
+    expect(morningsRemaining("2026-12-01", "P0", today)).toBe(25);
+  });
+});
