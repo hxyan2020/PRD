@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { isRestDay } from "@/lib/sg-calendar";
 import { isWeeklySummaryWindow } from "@/lib/weekly";
 
 const EVENING_KEY = "eventide:last-evening-notify";
@@ -82,8 +83,10 @@ export function NotificationScheduler() {
       if (Notification.permission !== "granted") return;
       const { date, hour, minute, weekday } = sgtParts();
       const mins = hour * 60 + minute;
+      const quietDay = isRestDay(date);
 
-      if (mins >= 22 * 60 && mins < 22 * 60 + 20) {
+      // Weekends + Singapore public holidays: no evening/morning “key this in” nudges.
+      if (!quietDay && mins >= 22 * 60 && mins < 22 * 60 + 20) {
         if (localStorage.getItem(EVENING_KEY) !== date) {
           localStorage.setItem(EVENING_KEY, date);
           new Notification("Eventide · evening check-in", {
@@ -93,7 +96,7 @@ export function NotificationScheduler() {
         }
       }
 
-      if (mins >= 7 * 60 + 15 && mins < 7 * 60 + 35) {
+      if (!quietDay && mins >= 7 * 60 + 15 && mins < 7 * 60 + 35) {
         if (localStorage.getItem(MORNING_KEY) !== date) {
           localStorage.setItem(MORNING_KEY, date);
           const items = await fetchMorningGratitudes();
@@ -159,9 +162,9 @@ export function NotificationScheduler() {
   return (
     <div className="notify-banner">
       <p>
-        Enable notifications for 10:00&nbsp;pm SGT evening prompts, 7:15&nbsp;am gratitude, and
-        Friday 5:00&nbsp;pm SGT week review (completed tasks + gratitude lodged). Keep Eventide
-        open or pinned for reminders to fire.
+        Enable notifications for weekday 10:00&nbsp;pm SGT evening prompts, 7:15&nbsp;am gratitude,
+        and Friday 5:00&nbsp;pm SGT week review. Weekends and Singapore public holidays stay quiet.
+        Keep Eventide open or pinned for reminders to fire.
       </p>
       <button type="button" className="btn-secondary" onClick={() => void enable()}>
         Enable reminders

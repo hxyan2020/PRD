@@ -1,6 +1,7 @@
 import { loadActivity, logActivity, touchProfile } from "@/lib/activity";
 import { requireOwner, privateJson } from "@/lib/auth";
 import { persistenceMode } from "@/lib/db";
+import { restDayInfo, restDayMessage } from "@/lib/sg-calendar";
 import {
   sgtDateString,
   sgtMinutesSinceMidnight,
@@ -40,6 +41,14 @@ export async function GET(request: Request) {
   const activity = await loadActivity(auth.owner, 40);
   const now = new Date();
   const mins = sgtMinutesSinceMidnight(now);
+  // Local/smoke only: pretend a calendar day to verify rest-day UX.
+  const forced = process.env.EVENTIDE_FORCE_DATE?.trim() ?? "";
+  const allowForce =
+    process.env.EVENTIDE_ALLOW_SEED === "1" || persistenceMode() === "local-file";
+  const today =
+    allowForce && /^\d{4}-\d{2}-\d{2}$/.test(forced) ? forced : sgtDateString(now);
+  const rest = restDayInfo(today);
+  const promptsActive = !rest.restDay;
 
   return privateJson({
     name: auth.name,
@@ -53,15 +62,25 @@ export async function GET(request: Request) {
       visitCount: profile.visit_count,
     },
     activity,
-    todaySgt: sgtDateString(now),
+    todaySgt: today,
     minutesSgt: mins,
-    eveningDue: mins >= EVENING_PROMPT_MINUTES,
-    morningWindow: mins >= MORNING_GRATITUDE_MINUTES && mins < MORNING_GRATITUDE_MINUTES + 90,
+    restDay: rest.restDay,
+    restReason: rest.reason,
+    restLabel: rest.label,
+    restMessage: restDayMessage(rest),
+    promptsActive,
+    // Never nudge for input on weekends / Singapore public holidays.
+    eveningDue: promptsActive && mins >= EVENING_PROMPT_MINUTES,
+    morningWindow:
+      promptsActive &&
+      mins >= MORNING_GRATITUDE_MINUTES &&
+      mins < MORNING_GRATITUDE_MINUTES + 90,
     schedules: {
-      eveningPrompt: "22:00 SGT",
-      morningGratitude: "07:15 SGT",
+      eveningPrompt: "22:00 SGT weekdays",
+      morningGratitude: "07:15 SGT weekdays",
       weeklyReview: "Friday 17:00 SGT",
       weeklyReviewMinutes: WEEKLY_SUMMARY_MINUTES,
+      skipPromptsOn: "Weekends and Singapore public holidays",
     },
   });
 }

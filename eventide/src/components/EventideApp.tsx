@@ -51,9 +51,19 @@ type Me = {
   };
   activity?: ActivityRow[];
   todaySgt: string;
+  restDay?: boolean;
+  restReason?: "weekend" | "public_holiday" | null;
+  restLabel?: string | null;
+  restMessage?: string;
+  promptsActive?: boolean;
   eveningDue: boolean;
   morningWindow: boolean;
-  schedules: { eveningPrompt: string; morningGratitude: string; weeklyReview?: string };
+  schedules: {
+    eveningPrompt: string;
+    morningGratitude: string;
+    weeklyReview?: string;
+    skipPromptsOn?: string;
+  };
 };
 
 type IntentionDraft = { key: string; category: Category; title: string; severity: Severity };
@@ -109,6 +119,7 @@ export function EventideApp() {
   ]);
   const [gratitudeText, setGratitudeText] = useState("");
   const [gratitudeSeverity, setGratitudeSeverity] = useState<GratitudeSeverity>("P2");
+  const [writeOnRestDay, setWriteOnRestDay] = useState(false);
 
   const refresh = useCallback(async () => {
     setError(null);
@@ -326,6 +337,11 @@ export function EventideApp() {
 
       {toast && <div className="toast" role="status">{toast}</div>}
       {error && <div className="error-banner" role="alert">{error}</div>}
+      {me?.restDay && me.restMessage && (
+        <div className="rest-banner" role="status">
+          <p>{me.restMessage}</p>
+        </div>
+      )}
 
       {panel && (
         <section className="postpone-panel" aria-label="Backlog after postpone">
@@ -397,13 +413,20 @@ export function EventideApp() {
         <section className="hero">
           <h2 className="hero-title">Close the day. Aim tomorrow. Keep what mattered.</h2>
           <p className="hero-lede">
-            Evening intentions across Freedom, Work &amp; learn, Relationship, Health, and Experience —
-            plus ranked gratitude. Postpone opens backlog for that category and recommends today’s musts.
+            {me?.restDay
+              ? "Today is a quiet day in Singapore — no check-in prompts. Open evening only if you want to write."
+              : "Evening intentions across Freedom, Work & learn, Relationship, Health, and Experience — plus ranked gratitude. Postpone opens backlog for that category and recommends today’s musts."}
           </p>
           <div className="cta-row">
-            <a className="btn-primary" href="#evening">
-              Evening check-in
-            </a>
+            {me?.restDay ? (
+              <a className="btn-ghost" href="#evening">
+                Write anyway
+              </a>
+            ) : (
+              <a className="btn-primary" href="#evening">
+                Evening check-in
+              </a>
+            )}
             <a className="btn-ghost" href="#backlog">
               Backlog
             </a>
@@ -673,11 +696,25 @@ export function EventideApp() {
         <section className="section evening" id="evening">
           <h3>Evening check-in</h3>
           <p className="section-lede">
-            {me?.eveningDue
-              ? "It is after 10:00 pm SGT — write intentions and a ranked gratitude."
-              : "You can write anytime; reminders fire near 10:00 pm SGT."}
+            {me?.restDay
+              ? me.restMessage ||
+                "Quiet day — no prompts. You can still write if you want."
+              : me?.eveningDue
+                ? "It is after 10:00 pm SGT — write intentions and a ranked gratitude."
+                : "You can write anytime; weekday reminders fire near 10:00 pm SGT (skipped on weekends and Singapore public holidays)."}
           </p>
 
+          {me?.restDay && !writeOnRestDay ? (
+            <div className="cta-row">
+              <button
+                type="button"
+                className="btn-secondary"
+                onClick={() => setWriteOnRestDay(true)}
+              >
+                Write anyway
+              </button>
+            </div>
+          ) : (
           <form className="evening-form" onSubmit={(e) => void submitEvening(e)}>
             {intentions.map((item, index) => (
               <div className="field intention-row" key={item.key}>
@@ -769,6 +806,7 @@ export function EventideApp() {
               {busy ? "Saving…" : "Save tonight’s Eventide"}
             </button>
           </form>
+          )}
         </section>
 
         <section className="section rules">
@@ -790,6 +828,10 @@ export function EventideApp() {
             <li>
               Daily score weights must-do / P0–P3 as you check tasks off. Theme shifts red (≤60),
               yellow (61–85), or green (86–100). Each day is journaled and kept in Score history.
+            </li>
+            <li>
+              Weekends and Singapore public holidays: no evening or morning prompts — write only if
+              you want to.
             </li>
           </ol>
         </section>

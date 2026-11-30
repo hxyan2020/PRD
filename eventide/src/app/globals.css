@@ -208,6 +208,20 @@ a {
   border-radius: 0.35rem;
 }
 
+.rest-banner {
+  margin: 0.75rem 1.1rem 0;
+  padding: 0.85rem 1.1rem;
+  border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent);
+  background: color-mix(in srgb, var(--panel) 88%, var(--accent));
+  border-radius: 0.55rem;
+}
+
+.rest-banner p {
+  margin: 0;
+  font-size: 0.95rem;
+  line-height: 1.45;
+}
+
 .session-meta {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
