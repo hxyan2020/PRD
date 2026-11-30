@@ -65,7 +65,7 @@ npx vercel deploy --temporary --yes
 
 `vercel.json` lives in this folder. Local `.vercel/` is gitignored (claim tokens / project link).
 
-For durable data on Vercel, set `DATABASE_URL` (Postgres) in the project env. Without it, Eventide falls back to ephemeral PGlite under `/tmp`.
+Production uses Neon Postgres via `DATABASE_URL` (connected as `eventide-db` on the Vercel project). Without `DATABASE_URL`, Eventide falls back to PGlite (ephemeral on Vercel `/tmp`).
 
 ## Local
 

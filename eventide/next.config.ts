@@ -3,6 +3,10 @@ import path from "node:path";
 
 const nextConfig: NextConfig = {
   serverExternalPackages: ["@electric-sql/pglite"],
+  // Keep SQL migrations inside serverless function traces (PGlite fallback path).
+  outputFileTracingIncludes: {
+    "/api/**/*": ["./migrations/**/*"],
+  },
   // identity.ts imports ./identity.dev.js; resolve to the .ts sibling locally.
   turbopack: {
     resolveAlias: {

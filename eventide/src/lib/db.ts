@@ -3,20 +3,25 @@ import path from "node:path";
 import { PGlite } from "@electric-sql/pglite";
 import pg from "pg";
 
-const databaseUrl = process.env.DATABASE_URL?.trim() ?? "";
 let pool: pg.Pool | undefined;
 let local: Promise<PGlite> | undefined;
 
+function databaseUrl(): string {
+  // Read at call time so newly linked Vercel/Neon env vars apply without a stale module cache.
+  return process.env.DATABASE_URL?.trim() ?? "";
+}
+
 export function persistenceMode(): "postgres" | "local-file" {
-  return databaseUrl !== "" ? "postgres" : "local-file";
+  return databaseUrl() !== "" ? "postgres" : "local-file";
 }
 
 export async function sql<T = Record<string, unknown>>(
   text: string,
   params: unknown[] = [],
 ): Promise<T[]> {
-  if (databaseUrl !== "") {
-    pool ??= new pg.Pool({ connectionString: databaseUrl, max: 5 });
+  const url = databaseUrl();
+  if (url !== "") {
+    pool ??= new pg.Pool({ connectionString: url, max: 5 });
     return (await pool.query(text, params)).rows as T[];
   }
   local ??= startLocal().catch((error: unknown) => {
@@ -38,7 +43,8 @@ async function startLocal(): Promise<PGlite> {
   await mkdir(dataDir, { recursive: true });
   // File-backed PGlite keeps local journal/task/score/activity across restarts.
   const db = new PGlite(dataDir);
-  const files = (await readdir("migrations").catch(() => []))
+  const migrationsDir = path.join(process.cwd(), "migrations");
+  const files = (await readdir(migrationsDir).catch(() => []))
     .filter((f) => f.endsWith(".sql"))
     .sort();
   await db.exec(`
@@ -52,7 +58,7 @@ async function startLocal(): Promise<PGlite> {
   );
   for (const file of files) {
     if (done.has(file)) continue;
-    await db.exec(await readFile(`migrations/${file}`, "utf8"));
+    await db.exec(await readFile(path.join(migrationsDir, file), "utf8"));
     await db.query(`insert into schema_migrations (name) values ($1)`, [file]);
   }
   return db;
