@@ -332,65 +332,6 @@ export function FinishedSection() {
   );
 }
 
-export function ActivitySection() {
-  const { signedOut, me } = useEventide();
-  if (signedOut) return <NeedSignIn />;
-  return (
-    <section className="section">
-      <h3>Session &amp; activity log</h3>
-      <p className="section-lede">
-        Stay signed in with email and password, or through Cursor. Every input, completion, and edit
-        is stored under your account
-        {me?.persistence === "postgres"
-          ? " in durable Postgres"
-          : " in a local durable database"}
-        .
-      </p>
-      {me?.profile ? (
-        <dl className="session-meta">
-          <div>
-            <dt>Visits</dt>
-            <dd>{me.profile.visitCount}</dd>
-          </div>
-          <div>
-            <dt>First seen</dt>
-            <dd>{formatSgtTimestamp(me.profile.firstSeenAt)} SGT</dd>
-          </div>
-          <div>
-            <dt>Last seen</dt>
-            <dd>{formatSgtTimestamp(me.profile.lastSeenAt)} SGT</dd>
-          </div>
-          <div>
-            <dt>Storage</dt>
-            <dd>{me.persistence === "postgres" ? "Postgres (published)" : "Local file store"}</dd>
-          </div>
-          {me.email ? (
-            <div>
-              <dt>Signed in as</dt>
-              <dd>{me.email}</dd>
-            </div>
-          ) : null}
-        </dl>
-      ) : null}
-      {(me?.activity ?? []).length === 0 ? (
-        <p className="empty">No interactions logged yet — save a check-in or toggle a task.</p>
-      ) : (
-        <ul className="activity-list">
-          {(me?.activity ?? []).map((row) => (
-            <li key={row.id} className="activity-row">
-              <code className="activity-action">{row.action}</code>
-              <p className="activity-summary">{row.summary}</p>
-              <time className="task-meta" dateTime={row.created_at}>
-                {formatSgtTimestamp(row.created_at)} SGT
-              </time>
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
-  );
-}
-
 export function ManageSection() {
   const {
     signedOut,
@@ -790,7 +731,7 @@ export function GuideSection() {
             </li>
             <li>
               Menu pages: Home · Start · Gratitude · Cheer ups · Worries · Work time · Scores ·
-              Finished · Activity · Manage · Guide.
+              Finished · Manage · Guide.
             </li>
             <li>On phones, open the hamburger to jump between pages.</li>
           </ul>

@@ -1,5 +1,5 @@
-import { ActivitySection } from "@/components/EventideSections";
+import { redirect } from "next/navigation";
 
 export default function ActivityPage() {
-  return <ActivitySection />;
+  redirect("/start");
 }

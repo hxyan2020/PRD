@@ -17,7 +17,7 @@ Evening ritual timed to Asia/Singapore — intentions across five life categorie
 - **Friday 17:00 SGT** — week review push: completed task count + gratitude lodged Mon–Fri
 - **Daily score** — starts at **0**; severity-weighted completion (must-do / P0–P3); theme red ≤60, yellow 61–85, green 86–100
 - **Score journal** — each SGT day is upserted into `daily_score_journal` and kept as full history
-- **Pages + menu bar** — Home, Start (open intentions + backlog + check-in), Gratitude, Cheer ups, Worries, Work time, Scores, Finished, Activity, Manage, Guide (hamburger drawer on mobile). `/evening`, `/intentions`, and `/backlog` redirect to `/start`.
+- **Pages + menu bar** — Home, Start (open intentions + backlog + check-in), Gratitude, Cheer ups, Worries, Work time, Scores, Finished, Manage, Guide (hamburger drawer on mobile). `/evening`, `/intentions`, `/backlog`, and `/activity` redirect to `/start`.
 - **Sign in** — email + password (cookie session), or Cursor identity when opened as a private Cursor app
 
 ## Gratitude ranking

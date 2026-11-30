@@ -7,7 +7,6 @@ export const NAV_ITEMS = [
   { href: "/work-time", label: "Work time" },
   { href: "/scores", label: "Scores" },
   { href: "/finished", label: "Finished" },
-  { href: "/activity", label: "Activity" },
   { href: "/manage", label: "Manage" },
   { href: "/guide", label: "Guide" },
 ];
