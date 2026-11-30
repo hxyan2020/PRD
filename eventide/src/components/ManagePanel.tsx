@@ -1,32 +1,13 @@
 "use client";
 
-import { useState } from "react";
-import {
-  AttachmentsPanel,
-  EMPTY_ATTACHMENTS,
-  uploadAttachmentFile,
-  type PendingFile,
-} from "./AttachmentsPanel";
 import { CategoryIcon } from "./CategoryIcon";
-import { CategoryPicker } from "./CategoryPicker";
-import { IconKeyPicker } from "./IconKeyPicker";
 import { NoteActions } from "./NoteActions";
 import { RichText } from "./RichText";
-import { RichTextEditor } from "./RichTextEditor";
 import type { AttachmentMeta } from "@/lib/attachments";
 import { formatSgtTimestamp } from "@/lib/format";
-import { GRATITUDE_MORNING_DAYS, GRATITUDE_SEVERITIES } from "@/lib/gratitude";
-import { isBlankHtml, sanitizeHtml } from "@/lib/rich-text";
-import { recurrenceLabel, type Recurrence } from "@/lib/recurrence";
-import type { CategoryRow, GratitudeSeverity, JournalEntry, Severity, Task } from "@/lib/types";
-
-const TASK_SEVERITIES: Severity[] = ["P0", "P1", "P2", "P3"];
-const RECURRENCE_OPTIONS: { value: Recurrence; label: string }[] = [
-  { value: "none", label: "Does not repeat" },
-  { value: "daily", label: "Daily" },
-  { value: "weekly", label: "Weekly" },
-  { value: "monthly", label: "Monthly" },
-];
+import { GRATITUDE_MORNING_DAYS } from "@/lib/gratitude";
+import { recurrenceLabel } from "@/lib/recurrence";
+import type { CategoryRow, JournalEntry, Task } from "@/lib/types";
 
 type Props = {
   categories: CategoryRow[];
@@ -48,7 +29,6 @@ export function ManagePanel({
   tasks,
   finished,
   gratitudes,
-  today,
   attachmentsByJournalId,
   attachmentsByTaskId,
   busy,
@@ -59,51 +39,6 @@ export function ManagePanel({
 }: Props) {
   const labels = Object.fromEntries(categories.map((c) => [c.slug, c.label]));
   const allTasks = [...tasks, ...finished];
-
-  const [catLabel, setCatLabel] = useState("");
-  const [editingCat, setEditingCat] = useState<CategoryRow | null>(null);
-
-  const [editingTask, setEditingTask] = useState<Task | null>(null);
-
-  const [gratDraft, setGratDraft] = useState({
-    text: "",
-    severity: "P2" as GratitudeSeverity,
-    entryDate: today,
-  });
-  const [gratPending, setGratPending] = useState<PendingFile[]>([]);
-  const [editingGrat, setEditingGrat] = useState<JournalEntry | null>(null);
-
-  async function saveCategory() {
-    onBusy(true);
-    onError(null);
-    try {
-      const res = await fetch("/api/categories", {
-        method: editingCat ? "PATCH" : "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify(
-          editingCat
-            ? {
-                id: editingCat.id,
-                label: editingCat.label,
-                slug: editingCat.slug,
-                icon: editingCat.icon,
-              }
-            : { label: catLabel },
-        ),
-      });
-      const json = await res.json();
-      if (!res.ok) {
-        onError(json.error || "Category save failed.");
-        return;
-      }
-      onToast(editingCat ? "Category updated." : "Category added.");
-      setCatLabel("");
-      setEditingCat(null);
-      await onRefresh();
-    } finally {
-      onBusy(false);
-    }
-  }
 
   async function deleteCategory(id: string) {
     if (!window.confirm("Delete this category? Open tasks will move to another category.")) return;
@@ -127,45 +62,6 @@ export function ManagePanel({
     }
   }
 
-  async function saveTask() {
-    if (!editingTask) return;
-    onBusy(true);
-    onError(null);
-    try {
-      const res = await fetch("/api/tasks", {
-        method: "PATCH",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          action: "update",
-          id: editingTask.id,
-          title: sanitizeHtml(editingTask.title),
-          category: editingTask.kind,
-          severity: editingTask.severity,
-          dueDate: editingTask.due_date,
-          isBacklog: editingTask.is_backlog,
-          mustDo: editingTask.must_do,
-          beforeWork: editingTask.before_work,
-          status: editingTask.status,
-          recurrence: editingTask.recurrence ?? "none",
-          repeatDate:
-            (editingTask.recurrence ?? "none") === "none"
-              ? null
-              : editingTask.repeat_date || today,
-        }),
-      });
-      const json = await res.json();
-      if (!res.ok) {
-        onError(json.error || "Task update failed.");
-        return;
-      }
-      onToast(json.message || "Task updated.");
-      setEditingTask(null);
-      await onRefresh();
-    } finally {
-      onBusy(false);
-    }
-  }
-
   async function deleteTask(id: string) {
     if (!window.confirm("Delete this task permanently?")) return;
     onBusy(true);
@@ -182,53 +78,6 @@ export function ManagePanel({
         return;
       }
       onToast("Task deleted.");
-      if (editingTask?.id === id) setEditingTask(null);
-      await onRefresh();
-    } finally {
-      onBusy(false);
-    }
-  }
-
-  async function saveGratitude() {
-    onBusy(true);
-    onError(null);
-    try {
-      if (editingGrat) {
-        const res = await fetch("/api/gratitude", {
-          method: "PATCH",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({
-            id: editingGrat.id,
-            gratitudeText: sanitizeHtml(editingGrat.gratitude_text),
-            gratitudeSeverity: editingGrat.gratitude_severity,
-            entryDate: editingGrat.entry_date,
-          }),
-        });
-        const json = await res.json();
-        if (!res.ok) {
-          onError(json.error || "Gratitude update failed.");
-          return;
-        }
-        onToast("Gratitude updated.");
-        setEditingGrat(null);
-      } else {
-        const res = await fetch("/api/gratitude", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({
-            gratitudeText: gratDraft.text,
-            gratitudeSeverity: gratDraft.severity,
-            entryDate: gratDraft.entryDate,
-          }),
-        });
-        const json = await res.json();
-        if (!res.ok) {
-          onError(json.error || "Gratitude create failed.");
-          return;
-        }
-        onToast(json.message || "Gratitude added.");
-        setGratDraft({ text: "", severity: "P2", entryDate: today });
-      }
       await onRefresh();
     } finally {
       onBusy(false);
@@ -251,7 +100,6 @@ export function ManagePanel({
         return;
       }
       onToast("Gratitude deleted.");
-      if (editingGrat?.id === id) setEditingGrat(null);
       await onRefresh();
     } finally {
       onBusy(false);
@@ -268,89 +116,26 @@ export function ManagePanel({
           <ul className="manage-list">
             {categories.map((c) => (
               <li key={c.id}>
-                {editingCat?.id === c.id ? (
-                  <div className="manage-edit">
-                    <input
-                      value={editingCat.label}
-                      onChange={(e) => setEditingCat({ ...editingCat, label: e.target.value })}
-                    />
-                    <input
-                      value={editingCat.slug}
-                      onChange={(e) => setEditingCat({ ...editingCat, slug: e.target.value })}
-                    />
-                    <IconKeyPicker
-                      value={editingCat.icon}
-                      disabled={busy}
-                      onChange={(icon) => setEditingCat({ ...editingCat, icon })}
-                    />
-                    <div className="cta-row">
-                      <button type="button" className="btn-primary quiet" disabled={busy} onClick={() => void saveCategory()}>
-                        Save
-                      </button>
-                      <button type="button" className="btn-ghost" onClick={() => setEditingCat(null)}>
-                        Cancel
-                      </button>
-                    </div>
+                <div className="manage-row">
+                  <div>
+                    <p className="task-title category-inline">
+                      <CategoryIcon icon={c.icon} slug={c.slug} />
+                      {c.label}
+                    </p>
+                    <p className="task-meta">{c.slug}</p>
                   </div>
-                ) : (
-                  <div className="manage-row">
-                    <div>
-                      <p className="task-title category-inline">
-                        <CategoryIcon icon={c.icon} slug={c.slug} />
-                        {c.label}
-                      </p>
-                      <p className="task-meta">{c.slug}</p>
-                    </div>
-                    <NoteActions
-                      busy={busy}
-                      editLabel="Edit category"
-                      removeLabel="Delete category"
-                      onEdit={() => setEditingCat(c)}
-                      onRemove={() => void deleteCategory(c.id)}
-                    />
-                  </div>
-                )}
+                  <NoteActions
+                    busy={busy}
+                    removeLabel="Delete category"
+                    onRemove={() => void deleteCategory(c.id)}
+                  />
+                </div>
               </li>
             ))}
           </ul>
-          <div className="manage-edit">
-            <input
-              value={catLabel}
-              onChange={(e) => setCatLabel(e.target.value)}
-              placeholder="New category label"
-            />
-            <button
-              type="button"
-              className="btn-primary"
-              disabled={busy || !catLabel.trim()}
-              onClick={() => {
-                setEditingCat(null);
-                void (async () => {
-                  onBusy(true);
-                  onError(null);
-                  try {
-                    const res = await fetch("/api/categories", {
-                      method: "POST",
-                      headers: { "content-type": "application/json" },
-                      body: JSON.stringify({ label: catLabel }),
-                    });
-                    const json = await res.json();
-                    if (!res.ok) {
-                      onError(json.error || "Category save failed.");
-                      return;
-                    }
-                    onToast("Category added.");
-                    setCatLabel("");
-                    await onRefresh();
-                  } finally {
-                    onBusy(false);
-                  }
-                })();
-              }}
-            >
-              Add category
-            </button>
-          </div>
+          {categories.length === 0 ? (
+            <p className="empty quiet">No categories yet.</p>
+          ) : null}
         </div>
 
         <div className="manage-card">
@@ -358,184 +143,42 @@ export function ManagePanel({
           <ul className="manage-list">
             {allTasks.slice(0, 40).map((t) => (
               <li key={t.id}>
-                {editingTask?.id === t.id ? (
-                  <div className="manage-edit">
-                    <RichTextEditor
-                      value={editingTask.title}
-                      disabled={busy}
-                      ariaLabel="Task"
-                      onChange={(html) => setEditingTask({ ...editingTask, title: html })}
-                    />
-                    <CategoryPicker
-                      categories={categories}
-                      value={editingTask.kind}
-                      disabled={busy}
-                      onChange={(slug) => setEditingTask({ ...editingTask, kind: slug })}
-                    />
-                    <label className="field">
-                      <span>Due date</span>
-                      <input
-                        type="date"
-                        value={editingTask.due_date}
-                        onChange={(e) => setEditingTask({ ...editingTask, due_date: e.target.value })}
-                      />
-                    </label>
-                    <label className="field">
-                      <span>Repeats</span>
-                      <select
-                        value={editingTask.recurrence ?? "none"}
-                        onChange={(e) =>
-                          setEditingTask({
-                            ...editingTask,
-                            recurrence: e.target.value as Recurrence,
-                            repeat_date:
-                              e.target.value === "none"
-                                ? null
-                                : editingTask.repeat_date || editingTask.due_date || today,
-                          })
-                        }
-                      >
-                        {RECURRENCE_OPTIONS.map((o) => (
-                          <option key={o.value} value={o.value}>
-                            {o.label}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                    {(editingTask.recurrence ?? "none") !== "none" && (
-                      <label className="field">
-                        <span>
-                          {editingTask.recurrence === "daily"
-                            ? "Start / repeating date"
-                            : editingTask.recurrence === "weekly"
-                              ? "Repeating date (weekday)"
-                              : "Repeating date (day of month)"}
-                        </span>
-                        <input
-                          type="date"
-                          value={editingTask.repeat_date || today}
-                          onChange={(e) =>
-                            setEditingTask({ ...editingTask, repeat_date: e.target.value })
-                          }
+                <div className="manage-row">
+                  <div>
+                    <RichText html={t.title} className="task-title" as="div" />
+                    <p className="task-meta">
+                      <span className="category-inline">
+                        <CategoryIcon
+                          icon={categories.find((c) => c.slug === t.kind)?.icon}
+                          slug={t.kind}
                         />
-                      </label>
-                    )}
-                    <div className="sev-picker" role="group">
-                      {TASK_SEVERITIES.map((s) => (
-                        <button
-                          key={s}
-                          type="button"
-                          className={
-                            editingTask.severity === s
-                              ? `sev-chip active ${s.toLowerCase()}`
-                              : `sev-chip ${s.toLowerCase()}`
-                          }
-                          onClick={() => setEditingTask({ ...editingTask, severity: s })}
-                        >
-                          {s}
-                        </button>
-                      ))}
-                    </div>
-                    <label className="check-row">
-                      <input
-                        type="checkbox"
-                        checked={editingTask.is_backlog}
-                        onChange={(e) =>
-                          setEditingTask({ ...editingTask, is_backlog: e.target.checked })
-                        }
-                      />
-                      Backlog
-                    </label>
-                    <label className="check-row">
-                      <input
-                        type="checkbox"
-                        checked={editingTask.must_do}
-                        onChange={(e) =>
-                          setEditingTask({ ...editingTask, must_do: e.target.checked })
-                        }
-                      />
-                      Must do
-                    </label>
-                    <label className="check-row">
-                      <input
-                        type="checkbox"
-                        checked={editingTask.before_work}
-                        onChange={(e) =>
-                          setEditingTask({ ...editingTask, before_work: e.target.checked })
-                        }
-                      />
-                      Before work
-                    </label>
-                    <select
-                      value={editingTask.status}
-                      onChange={(e) =>
-                        setEditingTask({
-                          ...editingTask,
-                          status: e.target.value as Task["status"],
-                        })
-                      }
-                    >
-                      <option value="open">Open</option>
-                      <option value="done">Done</option>
-                    </select>
-                    <AttachmentsPanel
-                      taskId={editingTask.id}
-                      attachments={attachmentsByTaskId?.[editingTask.id] ?? EMPTY_ATTACHMENTS}
-                      immediate
-                      compact
-                      embedded
-                      busy={busy}
-                      onBusy={onBusy}
-                      onError={onError}
-                      onToast={onToast}
-                      onChanged={() => void onRefresh()}
-                    />
-                    <div className="cta-row">
-                      <button type="button" className="btn-primary quiet" disabled={busy} onClick={() => void saveTask()}>
-                        Save
-                      </button>
-                      <button type="button" className="btn-ghost" onClick={() => setEditingTask(null)}>
-                        Cancel
-                      </button>
-                    </div>
+                        {labels[t.kind] ?? t.kind}
+                      </span>{" "}
+                      · {t.status}
+                      {t.is_backlog ? " · backlog" : ""}
+                      {t.must_do ? " · must" : ""}
+                      {t.before_work ? " · before work" : ""}
+                      {t.recurrence && t.recurrence !== "none"
+                        ? ` · ${recurrenceLabel(t.recurrence, t.repeat_date)}`
+                        : ""}{" "}
+                      · due {t.due_date} · created {formatSgtTimestamp(t.created_at)}
+                      {t.finished_at ? ` · finished ${formatSgtTimestamp(t.finished_at)}` : ""}
+                      {(attachmentsByTaskId?.[t.id]?.length ?? 0) > 0
+                        ? ` · ${attachmentsByTaskId?.[t.id]?.length} file${(attachmentsByTaskId?.[t.id]?.length ?? 0) === 1 ? "" : "s"}`
+                        : ""}
+                    </p>
                   </div>
-                ) : (
-                  <div className="manage-row">
-                    <div>
-                      <RichText html={t.title} className="task-title" as="div" />
-                      <p className="task-meta">
-                        <span className="category-inline">
-                          <CategoryIcon icon={categories.find((c) => c.slug === t.kind)?.icon} slug={t.kind} />
-                          {labels[t.kind] ?? t.kind}
-                        </span>{" "}
-                        · {t.status}
-                        {t.is_backlog ? " · backlog" : ""}
-                        {t.must_do ? " · must" : ""}
-                        {t.before_work ? " · before work" : ""}
-                        {t.recurrence && t.recurrence !== "none"
-                          ? ` · ${recurrenceLabel(t.recurrence, t.repeat_date)}`
-                          : ""}{" "}
-                        · due {t.due_date} · created {formatSgtTimestamp(t.created_at)}
-                        {t.finished_at ? ` · finished ${formatSgtTimestamp(t.finished_at)}` : ""}
-                        {(attachmentsByTaskId?.[t.id]?.length ?? 0) > 0
-                          ? ` · ${attachmentsByTaskId?.[t.id]?.length} file${(attachmentsByTaskId?.[t.id]?.length ?? 0) === 1 ? "" : "s"}`
-                          : ""}
-                      </p>
-                    </div>
-                    <NoteActions
-                      busy={busy}
-                      editLabel="Edit task"
-                      removeLabel="Delete task"
-                      onEdit={() => setEditingTask(t)}
-                      onRemove={() => void deleteTask(t.id)}
-                    />
-                  </div>
-                )}
+                  <NoteActions
+                    busy={busy}
+                    removeLabel="Delete task"
+                    onRemove={() => void deleteTask(t.id)}
+                  />
+                </div>
               </li>
             ))}
           </ul>
           <p className="empty quiet manage-task-hint">
-            Add new tasks on <a href="/start">Start</a>. Edit or delete them here.
+            Add new tasks on <a href="/start">Start</a>.
           </p>
         </div>
 
@@ -544,175 +187,29 @@ export function ManagePanel({
           <ul className="manage-list">
             {gratitudes.map((g) => (
               <li key={g.id}>
-                {editingGrat?.id === g.id ? (
-                  <div className="manage-edit">
-                    <RichTextEditor
-                      value={editingGrat.gratitude_text}
-                      disabled={busy}
-                      ariaLabel="Gratitude"
-                      onChange={(html) =>
-                        setEditingGrat({ ...editingGrat, gratitude_text: html })
-                      }
-                    />
-                    <input
-                      type="date"
-                      value={editingGrat.entry_date}
-                      onChange={(e) =>
-                        setEditingGrat({ ...editingGrat, entry_date: e.target.value })
-                      }
-                    />
-                    <div className="sev-picker" role="group">
-                      {GRATITUDE_SEVERITIES.map((s) => (
-                        <button
-                          key={s}
-                          type="button"
-                          className={
-                            editingGrat.gratitude_severity === s
-                              ? `sev-chip active ${s.toLowerCase()}`
-                              : `sev-chip ${s.toLowerCase()}`
-                          }
-                          onClick={() =>
-                            setEditingGrat({ ...editingGrat, gratitude_severity: s })
-                          }
-                        >
-                          {s}
-                        </button>
-                      ))}
-                    </div>
-                    <AttachmentsPanel
-                      journalEntryId={editingGrat.id}
-                      attachments={attachmentsByJournalId?.[editingGrat.id] ?? EMPTY_ATTACHMENTS}
-                      immediate
-                      compact
-                      embedded
-                      busy={busy}
-                      onBusy={onBusy}
-                      onError={onError}
-                      onToast={onToast}
-                      onChanged={() => void onRefresh()}
-                    />
-                    <div className="cta-row">
-                      <button type="button" className="btn-primary quiet" disabled={busy} onClick={() => void saveGratitude()}>
-                        Save
-                      </button>
-                      <button type="button" className="btn-ghost" onClick={() => setEditingGrat(null)}>
-                        Cancel
-                      </button>
-                    </div>
+                <div className="manage-row">
+                  <div>
+                    <RichText html={g.gratitude_text} className="task-title" as="div" />
+                    <p className="task-meta">
+                      {g.gratitude_severity} · {g.entry_date} ·{" "}
+                      {GRATITUDE_MORNING_DAYS[g.gratitude_severity]} mornings
+                      {(attachmentsByJournalId?.[g.id]?.length ?? 0) > 0
+                        ? ` · ${attachmentsByJournalId?.[g.id]?.length} file${(attachmentsByJournalId?.[g.id]?.length ?? 0) === 1 ? "" : "s"}`
+                        : ""}
+                    </p>
                   </div>
-                ) : (
-                  <div className="manage-row">
-                    <div>
-                      <RichText html={g.gratitude_text} className="task-title" as="div" />
-                      <p className="task-meta">
-                        {g.gratitude_severity} · {g.entry_date} · {GRATITUDE_MORNING_DAYS[g.gratitude_severity]}{" "}
-                        mornings
-                        {(attachmentsByJournalId?.[g.id]?.length ?? 0) > 0
-                          ? ` · ${attachmentsByJournalId?.[g.id]?.length} file${(attachmentsByJournalId?.[g.id]?.length ?? 0) === 1 ? "" : "s"}`
-                          : ""}
-                      </p>
-                    </div>
-                    <NoteActions
-                      busy={busy}
-                      editLabel="Edit gratitude"
-                      removeLabel="Delete gratitude"
-                      onEdit={() => setEditingGrat(g)}
-                      onRemove={() => void deleteGratitude(g.id)}
-                    />
-                  </div>
-                )}
+                  <NoteActions
+                    busy={busy}
+                    removeLabel="Delete gratitude"
+                    onRemove={() => void deleteGratitude(g.id)}
+                  />
+                </div>
               </li>
             ))}
           </ul>
-          <div className="manage-edit">
-            <RichTextEditor
-              value={gratDraft.text}
-              disabled={busy}
-              placeholder="New gratitude"
-              ariaLabel="New gratitude"
-              onChange={(html) => setGratDraft({ ...gratDraft, text: html })}
-            />
-            <input
-              type="date"
-              value={gratDraft.entryDate}
-              onChange={(e) => setGratDraft({ ...gratDraft, entryDate: e.target.value })}
-            />
-            <div className="sev-picker" role="group">
-              {GRATITUDE_SEVERITIES.map((s) => (
-                <button
-                  key={s}
-                  type="button"
-                  className={
-                    gratDraft.severity === s
-                      ? `sev-chip active ${s.toLowerCase()}`
-                      : `sev-chip ${s.toLowerCase()}`
-                  }
-                  onClick={() => setGratDraft({ ...gratDraft, severity: s })}
-                >
-                  {s}
-                </button>
-              ))}
-            </div>
-            <AttachmentsPanel
-              embedded
-              compact
-              pending={gratPending}
-              onPendingChange={setGratPending}
-              busy={busy}
-              onBusy={onBusy}
-              onError={onError}
-              onToast={onToast}
-            />
-            <button
-              type="button"
-              className="btn-primary"
-              disabled={busy || isBlankHtml(gratDraft.text)}
-              onClick={() => {
-                void (async () => {
-                  onBusy(true);
-                  onError(null);
-                  try {
-                    const res = await fetch("/api/gratitude", {
-                      method: "POST",
-                      headers: { "content-type": "application/json" },
-                      body: JSON.stringify({
-                        gratitudeText: sanitizeHtml(gratDraft.text),
-                        gratitudeSeverity: gratDraft.severity,
-                        entryDate: gratDraft.entryDate,
-                      }),
-                    });
-                    const json = await res.json();
-                    if (!res.ok) {
-                      onError(json.error || "Gratitude create failed.");
-                      return;
-                    }
-                    const entryId = json.entry?.id as string | undefined;
-                    if (entryId && gratPending.length > 0) {
-                      for (const item of gratPending) {
-                        const uploaded = await uploadAttachmentFile({
-                          file: item.file,
-                          journalEntryId: entryId,
-                        });
-                        if (!uploaded.ok) {
-                          onError(uploaded.error);
-                          break;
-                        }
-                        if (item.previewUrl) URL.revokeObjectURL(item.previewUrl);
-                      }
-                      setGratPending([]);
-                    }
-                    onToast(json.message || "Gratitude added.");
-                    setGratDraft({ text: "", severity: "P2", entryDate: today });
-                    await onRefresh();
-                  } finally {
-                    onBusy(false);
-                  }
-                })();
-              }}
-            >
-              Add gratitude
-            </button>
-          </div>
+          <p className="empty quiet manage-task-hint">
+            Add new gratitude on <a href="/gratitude">Gratitude</a>.
+          </p>
         </div>
       </div>
     </section>

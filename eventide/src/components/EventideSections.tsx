@@ -513,8 +513,8 @@ export function GuideSection() {
               its own icon.
             </li>
             <li>
-              In <strong>Manage</strong>, edit / delete categories, tasks, and gratitude anytime.
-              Add new tasks from <strong>Start</strong> (due date, repeats, backlog, before work).
+              <strong>Manage</strong> lists categories, tasks, and gratitude for delete.
+              Add tasks on <strong>Start</strong>; add gratitude on <strong>Gratitude</strong>.
             </li>
             <li>Deleting a category moves its tasks to another category you pick.</li>
           </ul>
