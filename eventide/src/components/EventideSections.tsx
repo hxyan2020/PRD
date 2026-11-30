@@ -44,7 +44,7 @@ function NeedSignIn({ area }: { area: string }) {
 }
 
 export function HomeSection() {
-  const { me, signedOut, data, finished, coolingGratitudes } = useEventide();
+  const { me, signedOut, data, finished, coolingGratitudes, categoryLabels } = useEventide();
 
   if (signedOut) {
     return (
@@ -85,7 +85,12 @@ export function HomeSection() {
         </div>
       </div>
 
-      <HomeWeeklyReport finished={finished} today={today} />
+      <HomeWeeklyReport
+        finished={finished}
+        today={today}
+        scoreHistory={data?.scoreHistory ?? []}
+        categoryLabels={categoryLabels}
+      />
 
       <CollapsibleGratitudePreview
         className="home-gratitude-preview"
