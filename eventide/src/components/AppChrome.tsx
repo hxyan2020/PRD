@@ -71,18 +71,6 @@ export function AppChrome({ children }: { children: ReactNode }) {
       <header className="topbar">
         <div className="topbar-row">
           <div className="topbar-leading">
-            <button
-              type="button"
-              className={`hamburger${menuOpen ? " open" : ""}`}
-              aria-label={menuOpen ? "Close menu" : "Open menu"}
-              aria-expanded={menuOpen}
-              aria-controls={menuId}
-              onClick={() => setMenuOpen((v) => !v)}
-            >
-              <span aria-hidden />
-              <span aria-hidden />
-              <span aria-hidden />
-            </button>
             <Link href="/" className="brand-link" onClick={() => setMenuOpen(false)}>
               <span className="brand-kicker">SGT ritual</span>
               <span className="brand-lockup">
@@ -110,23 +98,35 @@ export function AppChrome({ children }: { children: ReactNode }) {
               <strong className="score-chip-value">{dailyScore.score}</strong>
             </div>
             {signedOut ? (
-              <Link className="btn-secondary top-auth-btn" href="/signin">
+              <Link className="btn-secondary top-auth-btn top-auth-desktop" href="/signin">
                 Sign in
               </Link>
             ) : (
               <button
                 type="button"
-                className="btn-ghost top-auth-btn"
+                className="btn-ghost top-auth-btn top-auth-desktop"
                 disabled={busy}
                 onClick={() => void signOut()}
               >
                 Sign out
               </button>
             )}
+            <button
+              type="button"
+              className={`hamburger${menuOpen ? " open" : ""}`}
+              aria-label={menuOpen ? "Close menu" : "Open menu"}
+              aria-expanded={menuOpen}
+              aria-controls={menuId}
+              onClick={() => setMenuOpen((v) => !v)}
+            >
+              <span aria-hidden />
+              <span aria-hidden />
+              <span aria-hidden />
+            </button>
           </div>
         </div>
 
-        <div className="topbar-sub">
+        <div className="topbar-sub topbar-sub-desktop">
           <span className="topbar-who">
             {signedOut ? "Guest" : (me?.name ?? "…")}
             {!signedOut && sessionLabel ? (
@@ -183,7 +183,7 @@ export function AppChrome({ children }: { children: ReactNode }) {
         inert={!menuOpen ? true : undefined}
       >
         <div className="menu-drawer-head">
-          <p className="menu-drawer-title">Navigate</p>
+          <p className="menu-drawer-title">Menu</p>
           <button
             type="button"
             className="menu-drawer-close"
@@ -193,6 +193,50 @@ export function AppChrome({ children }: { children: ReactNode }) {
           >
             Close
           </button>
+        </div>
+        <div className="menu-drawer-identity">
+          <span className="topbar-who">
+            {signedOut ? "Guest" : (me?.name ?? "…")}
+            {!signedOut && sessionLabel ? (
+              <span
+                className="session-pill"
+                title={
+                  me?.authMethod === "password"
+                    ? "Signed in with email and password"
+                    : "Your Cursor identity keeps this journal attached across visits"
+                }
+              >
+                {sessionLabel}
+              </span>
+            ) : null}
+          </span>
+          <span className="today-date-block">
+            <span>{me ? dateLabel(me.todaySgt) : ""}</span>
+            {me?.dayMark ? <DayMarkBadge mark={me.dayMark} /> : null}
+          </span>
+          {signedOut ? (
+            <Link
+              className="btn-secondary menu-drawer-auth"
+              href="/signin"
+              onClick={() => setMenuOpen(false)}
+              tabIndex={menuOpen ? 0 : -1}
+            >
+              Sign in
+            </Link>
+          ) : (
+            <button
+              type="button"
+              className="btn-ghost menu-drawer-auth"
+              disabled={busy}
+              tabIndex={menuOpen ? 0 : -1}
+              onClick={() => {
+                setMenuOpen(false);
+                void signOut();
+              }}
+            >
+              Sign out
+            </button>
+          )}
         </div>
         <ul className="menu-drawer-list">
           {NAV_ITEMS.map((item) => {

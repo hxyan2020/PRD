@@ -960,7 +960,10 @@ export function SettingsSection() {
               Menu pages: Home · Start · Gratitude · Cheer ups · Worries · Work time · Finished ·
               Settings.
             </li>
-            <li>On phones, open the hamburger to jump between pages.</li>
+            <li>
+              On phones, the hamburger sits on the right — open it for your login info, sign
+              in/out, and page links.
+            </li>
           </ul>
         </article>
       </div>
