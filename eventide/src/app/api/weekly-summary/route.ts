@@ -1,10 +1,12 @@
 import { requireOwner, privateJson } from "@/lib/auth";
 import { sql } from "@/lib/db";
 import { asDateString, asTimestamp } from "@/lib/format";
-import { sgtDateString } from "@/lib/time";
+import { sgtDateString, sgtMinutesSinceMidnight } from "@/lib/time";
 import {
+  activeWeeklyReportFriday,
   formatWeeklyNotificationBody,
   weekRangeEndingFriday,
+  weekRangeForFriday,
   type WeeklyGratitude,
   type WeeklySummary,
 } from "@/lib/weekly";
@@ -28,7 +30,11 @@ export async function GET(request: Request) {
   if (!auth.ok) return auth.response;
 
   const today = sgtDateString();
-  const { start, end } = weekRangeEndingFriday(today);
+  const url = new URL(request.url);
+  const forHome = url.searchParams.get("mode") === "home";
+  const { start, end } = forHome
+    ? weekRangeForFriday(activeWeeklyReportFriday(today, sgtMinutesSinceMidnight()))
+    : weekRangeEndingFriday(today);
 
   const finished = await sql<Task>(
     `select * from tasks

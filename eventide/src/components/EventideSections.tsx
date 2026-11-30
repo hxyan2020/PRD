@@ -28,6 +28,7 @@ import { GRATITUDE_SEVERITIES, type ActiveGratitude } from "@/lib/gratitude";
 import { partitionTodayTomorrow } from "@/lib/home-tasks";
 import { sgtDateString } from "@/lib/time";
 import type { GratitudeSeverity } from "@/lib/types";
+import { HomeWeeklyReport } from "./HomeWeeklyReport";
 import { SettingsWeights } from "./SettingsWeights";
 
 function NeedSignIn({ area }: { area: string }) {
@@ -107,6 +108,8 @@ export function HomeSection() {
           </Link>
         </div>
       </div>
+
+      <HomeWeeklyReport />
 
       <CollapsibleGratitudePreview
         className="home-gratitude-preview"
@@ -781,8 +784,9 @@ export function SettingsSection() {
               their resurfacing window.
             </li>
             <li>
-              <strong>Friday 17:00 SGT</strong> — week review push: completed-task count and
-              gratitude lodged Mon–Fri (keep Eventide open or pinned with notifications on).
+              <strong>Friday 17:00 SGT</strong> — week review push (browser notification + Home
+              card you can dismiss with ×): completed-task count and gratitude lodged Mon–Fri
+              (keep Eventide open or pinned with notifications on).
             </li>
           </ul>
         </article>
@@ -873,9 +877,10 @@ export function SettingsSection() {
               you complete or reopen tasks.
             </li>
             <li>
-              Home opens with the most recent gratitude still cooling (tap to expand the full cooling
-              window), then today’s and tomorrow’s tasks, then the calendar — tap a date for that
-              day’s score, work time, and tasks.
+              Home opens with the Friday <strong>week review</strong> (dismiss with ×), then the most
+              recent gratitude still cooling (tap to expand the full cooling window), then today’s
+              and tomorrow’s tasks, then the calendar — tap a date for that day’s score, work time,
+              and tasks.
             </li>
           </ul>
         </article>

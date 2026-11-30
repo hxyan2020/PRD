@@ -432,6 +432,98 @@ a {
   margin-top: 0;
 }
 
+.home-weekly-report {
+  position: relative;
+  display: grid;
+  gap: 0.65rem;
+  padding: 1rem 1.1rem 1.05rem;
+  border-radius: 18px;
+  border: 1px solid color-mix(in srgb, #c9844a 28%, var(--line));
+  background: linear-gradient(
+    165deg,
+    color-mix(in srgb, #fff 72%, #f7e4c8) 0%,
+    color-mix(in srgb, #fff9f2 80%, #e7f1f4) 100%
+  );
+  box-shadow: 0 10px 24px rgba(29, 58, 74, 0.05);
+}
+
+.home-weekly-report-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.home-weekly-report-head h4 {
+  margin: 0.1rem 0 0;
+  font-family: var(--font-display);
+  font-weight: 550;
+  font-size: 1.15rem;
+}
+
+.home-weekly-kicker {
+  margin: 0;
+  font-size: 0.78rem;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: #8a5a2b;
+}
+
+.home-weekly-dismiss {
+  flex: none;
+  width: 2.1rem;
+  height: 2.1rem;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: color-mix(in srgb, #fff 86%, #f3e7d4);
+  color: var(--ink);
+  font-size: 1.35rem;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.home-weekly-dismiss:hover,
+.home-weekly-dismiss:focus-visible {
+  border-color: color-mix(in srgb, var(--coral) 45%, var(--line));
+  outline: none;
+}
+
+.home-weekly-tasks,
+.home-weekly-gratitude-label {
+  margin: 0;
+  color: var(--ink);
+  font-size: 0.98rem;
+}
+
+.home-weekly-task-list,
+.home-weekly-gratitude-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.4rem;
+}
+
+.home-weekly-task-list li,
+.home-weekly-gratitude-list li {
+  color: var(--slate);
+  font-size: 0.9rem;
+}
+
+.home-weekly-gratitude-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.45rem 0.55rem;
+}
+
+.home-weekly-more {
+  font-style: italic;
+}
+
 .day-journal {
   display: grid;
   gap: 1.25rem;

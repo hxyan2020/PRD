@@ -21,6 +21,30 @@ export function weekRangeEndingFriday(todaySgt: string): { start: string; end: s
   return { start, end };
 }
 
+/** Monday–Friday range whose Friday is `fridaySgt`. */
+export function weekRangeForFriday(fridaySgt: string): { start: string; end: string } {
+  return { start: addDays(fridaySgt, -4), end: fridaySgt };
+}
+
+/**
+ * Friday (YYYY-MM-DD) for the week-review report that should surface on Home /
+ * after the Friday 17:00 push: the most recent Friday whose 17:00 SGT has passed.
+ */
+export function activeWeeklyReportFriday(
+  todaySgt: string,
+  minutesSinceMidnight: number,
+): string {
+  const monday = mondayOfWeek(todaySgt);
+  const friday = addDays(monday, 4);
+  if (todaySgt > friday) return friday;
+  if (todaySgt === friday && minutesSinceMidnight >= WEEKLY_SUMMARY_MINUTES) return friday;
+  return addDays(friday, -7);
+}
+
+export function homeWeeklyDismissKey(fridaySgt: string): string {
+  return `eventide:home-weekly-dismissed:${fridaySgt}`;
+}
+
 export type WeeklyGratitude = {
   entry_date: string;
   gratitude_text: string;

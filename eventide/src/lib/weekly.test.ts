@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
+  activeWeeklyReportFriday,
   formatWeeklyNotificationBody,
+  homeWeeklyDismissKey,
   isWeeklySummaryWindow,
   mondayOfWeek,
   weekRangeEndingFriday,
+  weekRangeForFriday,
   WEEKLY_SUMMARY_MINUTES,
 } from "./weekly";
 
@@ -41,6 +44,33 @@ describe("isWeeklySummaryWindow", () => {
     expect(isWeeklySummaryWindow(5, WEEKLY_SUMMARY_MINUTES + 20)).toBe(false);
     expect(isWeeklySummaryWindow(5, WEEKLY_SUMMARY_MINUTES - 1)).toBe(false);
     expect(isWeeklySummaryWindow(4, WEEKLY_SUMMARY_MINUTES)).toBe(false);
+  });
+});
+
+describe("activeWeeklyReportFriday", () => {
+  it("uses previous Friday before this week’s 17:00 push", () => {
+    expect(activeWeeklyReportFriday("2026-11-30", 12 * 60)).toBe("2026-11-27"); // Mon
+    expect(activeWeeklyReportFriday("2026-12-04", WEEKLY_SUMMARY_MINUTES - 1)).toBe("2026-11-27");
+  });
+
+  it("switches to this Friday at 17:00 and keeps it through the weekend", () => {
+    expect(activeWeeklyReportFriday("2026-12-04", WEEKLY_SUMMARY_MINUTES)).toBe("2026-12-04");
+    expect(activeWeeklyReportFriday("2026-12-06", 9 * 60)).toBe("2026-12-04");
+  });
+});
+
+describe("weekRangeForFriday", () => {
+  it("returns Mon–Fri for that Friday", () => {
+    expect(weekRangeForFriday("2026-12-04")).toEqual({
+      start: "2026-11-30",
+      end: "2026-12-04",
+    });
+  });
+});
+
+describe("homeWeeklyDismissKey", () => {
+  it("keys dismiss by Friday date", () => {
+    expect(homeWeeklyDismissKey("2026-11-27")).toBe("eventide:home-weekly-dismissed:2026-11-27");
   });
 });
 
