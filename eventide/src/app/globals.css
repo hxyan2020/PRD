@@ -2407,8 +2407,7 @@ h3.page-title {
 .compose-box .task-composer > h4,
 .notes-box > h4,
 .start-page > h4,
-.start-open-intentions > h4,
-.start-backlog > h4,
+.start-task-box-head > h4,
 .start-check-in > h4,
 .gratitude-compose > h4,
 .gratitude-morning > h4 {
@@ -2421,17 +2420,141 @@ h3.page-title {
   color: var(--gold);
 }
 
-.start-open-intentions,
-.start-backlog,
 .start-check-in {
   display: grid;
   gap: 0.7rem;
 }
 
-.notes-box .start-open-intentions {
-  padding-bottom: 0.85rem;
-  border-bottom: 1px solid var(--line);
-  margin-bottom: 0.15rem;
+.start-task-boxes {
+  display: grid;
+  gap: 0.85rem;
+  margin-top: 0.85rem;
+}
+
+.start-task-boxes-grid {
+  display: grid;
+  gap: 0.85rem;
+  grid-template-columns: 1fr;
+}
+
+.start-task-box {
+  display: grid;
+  gap: 0.55rem;
+  width: 100%;
+  padding: clamp(0.75rem, 1.4vw, 1.05rem) clamp(0.8rem, 1.6vw, 1.15rem)
+    clamp(0.8rem, 1.4vw, 1.05rem);
+  border-radius: clamp(14px, 1.5vw, 18px);
+  border: 1px solid var(--line);
+  background: linear-gradient(
+    168deg,
+    color-mix(in srgb, #fff 88%, #e8f3f8) 0%,
+    color-mix(in srgb, #fff8f1 78%, #fff) 100%
+  );
+  box-shadow: 0 10px 24px rgba(29, 58, 74, 0.045);
+  box-sizing: border-box;
+  min-width: 0;
+}
+
+.start-task-box-must {
+  background: linear-gradient(
+    168deg,
+    color-mix(in srgb, #fff 70%, rgba(255, 107, 87, 0.22)) 0%,
+    color-mix(in srgb, #fff8f1 82%, #fff) 100%
+  );
+  border-color: color-mix(in srgb, var(--coral) 28%, var(--line));
+}
+
+.start-task-box-before {
+  background: linear-gradient(
+    168deg,
+    color-mix(in srgb, #fff 72%, rgba(61, 125, 110, 0.18)) 0%,
+    color-mix(in srgb, #fff8f1 84%, #fff) 100%
+  );
+  border-color: color-mix(in srgb, #3d7d6e 22%, var(--line));
+}
+
+.start-task-box-today {
+  background: linear-gradient(
+    168deg,
+    color-mix(in srgb, #fff 72%, rgba(240, 162, 2, 0.16)) 0%,
+    color-mix(in srgb, #fff8f1 84%, #fff) 100%
+  );
+  border-color: color-mix(in srgb, var(--gold) 26%, var(--line));
+}
+
+.start-task-box-upcoming {
+  background: linear-gradient(
+    168deg,
+    color-mix(in srgb, #fff 72%, rgba(15, 159, 154, 0.14)) 0%,
+    color-mix(in srgb, #fff8f1 84%, #fff) 100%
+  );
+  border-color: color-mix(in srgb, var(--sea) 22%, var(--line));
+}
+
+.start-task-box-backlog {
+  background: linear-gradient(
+    168deg,
+    color-mix(in srgb, #fff 78%, rgba(90, 117, 131, 0.14)) 0%,
+    color-mix(in srgb, #fff8f1 86%, #fff) 100%
+  );
+  border-color: color-mix(in srgb, var(--slate) 24%, var(--line));
+}
+
+.start-task-box-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.65rem;
+}
+
+.start-task-box-count {
+  flex-shrink: 0;
+  min-width: 1.35rem;
+  text-align: center;
+  font-family: var(--font-body);
+  font-size: 0.78rem;
+  font-weight: 750;
+  letter-spacing: 0.04em;
+  color: var(--mist);
+  padding: 0.12rem 0.45rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, #fff 55%, transparent);
+  border: 1px solid color-mix(in srgb, var(--line) 80%, transparent);
+}
+
+.start-task-box .task-list {
+  gap: 0.55rem;
+}
+
+.start-task-box .task {
+  padding: 0.7rem 0;
+}
+
+.start-task-box .task:first-child {
+  border-top: 0;
+  padding-top: 0.2rem;
+}
+
+.start-task-box .task:last-child {
+  border-bottom: 0;
+  padding-bottom: 0.15rem;
+}
+
+.start-task-box .empty.quiet {
+  margin: 0.15rem 0 0.1rem;
+  font-size: 0.9rem;
+}
+
+@media (min-width: 900px) {
+  .start-task-boxes-grid {
+    grid-template-columns: 1fr 1fr;
+    gap: 1rem;
+    align-items: start;
+  }
+
+  .start-task-box {
+    box-shadow: 0 12px 28px rgba(29, 58, 74, 0.05);
+  }
 }
 
 .gratitude-compose,
@@ -3840,8 +3963,7 @@ a.home-gratitude-link .notes-box .gratitude-list time {
   .compose-box .task-composer > h4,
   .notes-box > h4,
   .start-page > h4,
-  .start-open-intentions > h4,
-  .start-backlog > h4,
+  .start-task-box-head > h4,
   .start-check-in > h4,
   .gratitude-compose > h4,
   .gratitude-morning > h4 {

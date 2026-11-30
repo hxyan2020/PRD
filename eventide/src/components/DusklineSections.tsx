@@ -19,7 +19,7 @@ import { SeverityPicker } from "./duskline-ui";
 import { TaskList } from "./TaskList";
 import { GRATITUDE_SEVERITIES, type ActiveGratitude } from "@/lib/gratitude";
 import { sgtDateString } from "@/lib/time";
-import type { GratitudeSeverity } from "@/lib/types";
+import type { GratitudeSeverity, Task } from "@/lib/types";
 import { HomeWeeklyReport } from "./HomeWeeklyReport";
 import { LandingPage } from "./LandingPage";
 import { SettingsWeights } from "./SettingsWeights";
@@ -118,54 +118,87 @@ function useTaskListProps() {
   };
 }
 
-function OpenIntentionsBlock() {
-  const { mustDos, beforeWork, dueToday, upcoming, openTasks } = useDuskline();
-  const listProps = useTaskListProps();
+function StartTaskBox({
+  title,
+  count,
+  empty,
+  tasks,
+  listProps,
+  tone,
+}: {
+  title: string;
+  count: number;
+  empty: string;
+  tasks: Task[];
+  listProps: ReturnType<typeof useTaskListProps>;
+  tone?: "must" | "before" | "today" | "upcoming" | "backlog";
+}) {
   return (
-    <div className="start-open-intentions">
-      <h4>Open journals</h4>
-      {mustDos.length > 0 && (
-        <div className="task-group">
-          <h4>Must do</h4>
-          <TaskList tasks={mustDos} {...listProps} />
-        </div>
-      )}
-      {beforeWork.length > 0 && (
-        <div className="task-group">
-          <h4>Before work</h4>
-          <TaskList tasks={beforeWork} {...listProps} />
-        </div>
-      )}
-      {dueToday.length > 0 && (
-        <div className="task-group">
-          <h4>Due today</h4>
-          <TaskList tasks={dueToday} {...listProps} />
-        </div>
-      )}
-      {upcoming.length > 0 && (
-        <div className="task-group">
-          <h4>Upcoming</h4>
-          <TaskList tasks={upcoming} {...listProps} />
-        </div>
-      )}
-      {openTasks.length === 0 && (
-        <p className="empty">No scheduled journals yet.</p>
+    <div className={`start-task-box${tone ? ` start-task-box-${tone}` : ""}`}>
+      <div className="start-task-box-head">
+        <h4>{title}</h4>
+        <span className="start-task-box-count" aria-label={`${count} tasks`}>
+          {count}
+        </span>
+      </div>
+      {tasks.length === 0 ? (
+        <p className="empty quiet">{empty}</p>
+      ) : (
+        <TaskList tasks={tasks} {...listProps} />
       )}
     </div>
   );
 }
 
-function BacklogBlock() {
-  const { backlog } = useDuskline();
+function StartTaskBoxes() {
+  const { mustDos, beforeWork, dueToday, upcoming, backlog } = useDuskline();
   const listProps = useTaskListProps();
   return (
-    <div className="start-backlog">
-      <h4>Backlog</h4>
-      {backlog.length === 0 ? (
-        <p className="empty">Backlog is empty.</p>
-      ) : (
-        <TaskList tasks={backlog} {...listProps} />
-      )}
+    <div className="start-task-boxes">
+      {mustDos.length > 0 ? (
+        <StartTaskBox
+          title="Must do"
+          count={mustDos.length}
+          empty="No must-do journals."
+          tasks={mustDos}
+          listProps={listProps}
+          tone="must"
+        />
+      ) : null}
+      <div className="start-task-boxes-grid">
+        <StartTaskBox
+          title="Before work"
+          count={beforeWork.length}
+          empty="Nothing before work."
+          tasks={beforeWork}
+          listProps={listProps}
+          tone="before"
+        />
+        <StartTaskBox
+          title="Due today"
+          count={dueToday.length}
+          empty="Nothing due today."
+          tasks={dueToday}
+          listProps={listProps}
+          tone="today"
+        />
+        <StartTaskBox
+          title="Upcoming"
+          count={upcoming.length}
+          empty="Nothing upcoming."
+          tasks={upcoming}
+          listProps={listProps}
+          tone="upcoming"
+        />
+        <StartTaskBox
+          title="Backlog"
+          count={backlog.length}
+          empty="Backlog is empty."
+          tasks={backlog}
+          listProps={listProps}
+          tone="backlog"
+        />
+      </div>
     </div>
   );
 }
@@ -572,10 +605,7 @@ export function StartSection() {
         }
       </ComposeExpand>
 
-      <div className="notes-box">
-        <OpenIntentionsBlock />
-        <BacklogBlock />
-      </div>
+      <StartTaskBoxes />
     </section>
   );
 }
@@ -723,8 +753,9 @@ export function SettingsSection() {
               here.
             </li>
             <li>
-              Open journals group as <strong>Must do</strong>, <strong>Before work</strong>,{" "}
-              <strong>Due today</strong>, then <strong>Upcoming</strong>.
+              Start shows four boxes — <strong>Before work</strong>, <strong>Due today</strong>,{" "}
+              <strong>Upcoming</strong>, and <strong>Backlog</strong> — plus <strong>Must do</strong>{" "}
+              when any exist.
             </li>
             <li>
               <strong>Before work</strong> — set it in the task composer when creating; marked tasks
