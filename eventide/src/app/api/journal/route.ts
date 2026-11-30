@@ -1,4 +1,9 @@
 import { logActivity } from "@/lib/activity";
+import type { AttachmentMeta } from "@/lib/attachments";
+import {
+  listAttachmentsForJournals,
+  listAttachmentsForTasks,
+} from "@/lib/attachments-store";
 import { requireOwner, privateJson } from "@/lib/auth";
 import { ensureCategories, ownerHasCategory } from "@/lib/categories";
 import { sql } from "@/lib/db";
@@ -21,6 +26,19 @@ import type {
   Task,
 } from "@/lib/types";
 import { applyDueDayEscalation } from "@/lib/escalation";
+
+function groupAttachments(
+  rows: AttachmentMeta[],
+  key: "journal_entry_id" | "task_id",
+): Record<string, AttachmentMeta[]> {
+  const out: Record<string, AttachmentMeta[]> = {};
+  for (const row of rows) {
+    const id = row[key];
+    if (!id) continue;
+    (out[id] ??= []).push(row);
+  }
+  return out;
+}
 
 export const dynamic = "force-dynamic";
 
@@ -127,6 +145,19 @@ export async function GET(request: Request) {
   const backlog = tasks.filter((t) => t.is_backlog && !t.must_do);
   const scored = await recordTodayScore(auth.owner, today);
 
+  const journalIds = Array.from(
+    new Set(
+      [...entries.map((e) => e.id), ...activeGratitudes.map((e) => e.id)].filter(Boolean),
+    ),
+  );
+  const taskIds = Array.from(
+    new Set([...tasks, ...finished].map((t) => t.id).filter(Boolean)),
+  );
+  const [journalAttachments, taskAttachments] = await Promise.all([
+    listAttachmentsForJournals(auth.owner, journalIds),
+    listAttachmentsForTasks(auth.owner, taskIds),
+  ]);
+
   return privateJson({
     today,
     todayEntry,
@@ -138,6 +169,8 @@ export async function GET(request: Request) {
     categories,
     dailyScore: scored.dailyScore,
     scoreHistory: scored.scoreHistory,
+    attachmentsByJournalId: groupAttachments(journalAttachments, "journal_entry_id"),
+    attachmentsByTaskId: groupAttachments(taskAttachments, "task_id"),
   });
 }
 

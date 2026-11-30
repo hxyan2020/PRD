@@ -1,9 +1,15 @@
 "use client";
 
 import { useCallback, useEffect, useState, startTransition } from "react";
+import {
+  AttachmentsPanel,
+  uploadAttachmentFile,
+  type PendingFile,
+} from "./AttachmentsPanel";
 import { ManagePanel } from "./ManagePanel";
 import { NotificationScheduler } from "./NotificationScheduler";
 import { WorkTimer } from "./WorkTimer";
+import type { AttachmentMeta } from "@/lib/attachments";
 import { formatSgtTimestamp } from "@/lib/format";
 import { GRATITUDE_MORNING_DAYS, GRATITUDE_SEVERITIES } from "@/lib/gratitude";
 import type { ActiveGratitude } from "@/lib/gratitude";
@@ -32,6 +38,8 @@ type Dashboard = {
   categories: CategoryRow[];
   dailyScore?: DailyScore;
   scoreHistory?: ScoreJournalEntry[];
+  attachmentsByJournalId?: Record<string, AttachmentMeta[]>;
+  attachmentsByTaskId?: Record<string, AttachmentMeta[]>;
 };
 
 type ActivityRow = {
@@ -130,6 +138,7 @@ export function EventideApp() {
   const [gratitudeText, setGratitudeText] = useState("");
   const [gratitudeSeverity, setGratitudeSeverity] = useState<GratitudeSeverity>("P2");
   const [writeOnRestDay, setWriteOnRestDay] = useState(false);
+  const [pendingAttachments, setPendingAttachments] = useState<PendingFile[]>([]);
 
   const refresh = useCallback(async () => {
     setError(null);
@@ -205,6 +214,21 @@ export function EventideApp() {
       if (!res.ok) {
         setError(json.error || "Could not save.");
         return;
+      }
+      const entryId = json.entry?.id as string | undefined;
+      if (entryId && pendingAttachments.length > 0) {
+        for (const item of pendingAttachments) {
+          const uploaded = await uploadAttachmentFile({
+            file: item.file,
+            journalEntryId: entryId,
+          });
+          if (!uploaded.ok) {
+            setError(uploaded.error);
+            break;
+          }
+          if (item.previewUrl) URL.revokeObjectURL(item.previewUrl);
+        }
+        setPendingAttachments([]);
       }
       const days = json.gratitudeMornings ?? GRATITUDE_MORNING_DAYS[gratitudeSeverity];
       setToast(`Saved. Gratitude will surface for ${days} morning${days === 1 ? "" : "s"}.`);
@@ -480,6 +504,7 @@ export function EventideApp() {
                     </span>
                   </div>
                   <p>{entry.gratitude_text}</p>
+                  <AttachmentThumbnails items={data?.attachmentsByJournalId?.[entry.id] ?? []} />
                 </li>
               ))}
             </ul>
@@ -496,19 +521,37 @@ export function EventideApp() {
           {mustDos.length > 0 && (
             <div className="task-group">
               <h4>Must do</h4>
-              <TaskList tasks={mustDos} busy={busy} onAction={taskAction} labels={categoryLabels} />
+              <TaskList
+                tasks={mustDos}
+                busy={busy}
+                onAction={taskAction}
+                labels={categoryLabels}
+                attachmentsByTaskId={data?.attachmentsByTaskId}
+              />
             </div>
           )}
           {dueToday.length > 0 && (
             <div className="task-group">
               <h4>Due today</h4>
-              <TaskList tasks={dueToday} busy={busy} onAction={taskAction} labels={categoryLabels} />
+              <TaskList
+                tasks={dueToday}
+                busy={busy}
+                onAction={taskAction}
+                labels={categoryLabels}
+                attachmentsByTaskId={data?.attachmentsByTaskId}
+              />
             </div>
           )}
           {upcoming.length > 0 && (
             <div className="task-group">
               <h4>Upcoming</h4>
-              <TaskList tasks={upcoming} busy={busy} onAction={taskAction} labels={categoryLabels} />
+              <TaskList
+                tasks={upcoming}
+                busy={busy}
+                onAction={taskAction}
+                labels={categoryLabels}
+                attachmentsByTaskId={data?.attachmentsByTaskId}
+              />
             </div>
           )}
           {openTasks.length === 0 && (
@@ -706,6 +749,8 @@ export function EventideApp() {
           finished={finished}
           gratitudes={gratitudes}
           today={data?.today ?? me?.todaySgt ?? ""}
+          attachmentsByJournalId={data?.attachmentsByJournalId}
+          attachmentsByTaskId={data?.attachmentsByTaskId}
           busy={busy}
           onBusy={setBusy}
           onError={setError}
@@ -822,6 +867,23 @@ export function EventideApp() {
               />
             </label>
 
+            <AttachmentsPanel
+              journalEntryId={data?.todayEntry?.id ?? null}
+              attachments={
+                data?.todayEntry?.id
+                  ? (data.attachmentsByJournalId?.[data.todayEntry.id] ?? [])
+                  : []
+              }
+              pending={pendingAttachments}
+              onPendingChange={setPendingAttachments}
+              immediate={Boolean(data?.todayEntry?.id)}
+              busy={busy}
+              onBusy={setBusy}
+              onError={setError}
+              onToast={setToast}
+              onChanged={() => void refresh()}
+            />
+
             <button className="btn-primary" type="submit" disabled={busy}>
               {busy ? "Saving…" : "Save tonight’s Eventide"}
             </button>
@@ -860,6 +922,9 @@ export function EventideApp() {
             <li>
               Work timer: start / pause / resume through the day. Totals journal by SGT day — green
               within 4 hours, yellow past 4, red past 6.
+            </li>
+            <li>
+              Attach photos or files (images, PDF, text) to tonight’s check-in and to tasks in Manage.
             </li>
           </ol>
         </section>
@@ -950,16 +1015,45 @@ function TaskCompleteToggle({
   );
 }
 
+function AttachmentThumbnails({ items }: { items: AttachmentMeta[] }) {
+  if (!items.length) return null;
+  return (
+    <ul className="attachment-thumbs">
+      {items.map((item) => (
+        <li key={item.id}>
+          {item.mime_type.startsWith("image/") ? (
+            <a href={`/api/attachments/${item.id}`} target="_blank" rel="noreferrer">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={`/api/attachments/${item.id}`} alt={item.filename} />
+            </a>
+          ) : (
+            <a
+              className="attachment-file-chip"
+              href={`/api/attachments/${item.id}?download=1`}
+              target="_blank"
+              rel="noreferrer"
+            >
+              {item.filename}
+            </a>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function TaskList({
   tasks,
   busy,
   onAction,
   labels,
+  attachmentsByTaskId,
 }: {
   tasks: Task[];
   busy: boolean;
   onAction: (id: string, action: "postpone" | "complete" | "reopen") => void;
   labels: Record<string, string>;
+  attachmentsByTaskId?: Record<string, AttachmentMeta[]>;
 }) {
   return (
     <ul className="task-list">
@@ -984,6 +1078,7 @@ function TaskList({
                   : ""}{" "}
                 · slips {task.postpone_count}/3 · created {formatSgtTimestamp(task.created_at)} SGT
               </p>
+              <AttachmentThumbnails items={attachmentsByTaskId?.[task.id] ?? []} />
             </div>
           </div>
           <div className="task-actions">

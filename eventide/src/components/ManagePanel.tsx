@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { AttachmentsPanel } from "./AttachmentsPanel";
+import type { AttachmentMeta } from "@/lib/attachments";
 import { formatSgtTimestamp } from "@/lib/format";
 import { GRATITUDE_MORNING_DAYS, GRATITUDE_SEVERITIES } from "@/lib/gratitude";
 import { recurrenceLabel, type Recurrence } from "@/lib/recurrence";
@@ -20,6 +22,8 @@ type Props = {
   finished: Task[];
   gratitudes: JournalEntry[];
   today: string;
+  attachmentsByJournalId?: Record<string, AttachmentMeta[]>;
+  attachmentsByTaskId?: Record<string, AttachmentMeta[]>;
   busy: boolean;
   onBusy: (v: boolean) => void;
   onError: (msg: string | null) => void;
@@ -33,6 +37,8 @@ export function ManagePanel({
   finished,
   gratitudes,
   today,
+  attachmentsByJournalId,
+  attachmentsByTaskId,
   busy,
   onBusy,
   onError,
@@ -483,6 +489,17 @@ export function ManagePanel({
                       <option value="open">Open</option>
                       <option value="done">Done</option>
                     </select>
+                    <AttachmentsPanel
+                      taskId={editingTask.id}
+                      attachments={attachmentsByTaskId?.[editingTask.id] ?? []}
+                      immediate
+                      compact
+                      busy={busy}
+                      onBusy={onBusy}
+                      onError={onError}
+                      onToast={onToast}
+                      onChanged={() => void onRefresh()}
+                    />
                     <div className="cta-row">
                       <button type="button" className="btn-primary quiet" disabled={busy} onClick={() => void saveTask()}>
                         Save
@@ -505,6 +522,9 @@ export function ManagePanel({
                           : ""}{" "}
                         · due {t.due_date} · created {formatSgtTimestamp(t.created_at)}
                         {t.finished_at ? ` · finished ${formatSgtTimestamp(t.finished_at)}` : ""}
+                        {(attachmentsByTaskId?.[t.id]?.length ?? 0) > 0
+                          ? ` · ${attachmentsByTaskId?.[t.id]?.length} file${(attachmentsByTaskId?.[t.id]?.length ?? 0) === 1 ? "" : "s"}`
+                          : ""}
                       </p>
                     </div>
                     <div className="task-actions">
@@ -679,6 +699,17 @@ export function ManagePanel({
                         </button>
                       ))}
                     </div>
+                    <AttachmentsPanel
+                      journalEntryId={editingGrat.id}
+                      attachments={attachmentsByJournalId?.[editingGrat.id] ?? []}
+                      immediate
+                      compact
+                      busy={busy}
+                      onBusy={onBusy}
+                      onError={onError}
+                      onToast={onToast}
+                      onChanged={() => void onRefresh()}
+                    />
                     <div className="cta-row">
                       <button type="button" className="btn-primary quiet" disabled={busy} onClick={() => void saveGratitude()}>
                         Save
@@ -695,6 +726,9 @@ export function ManagePanel({
                       <p className="task-meta">
                         {g.gratitude_severity} · {g.entry_date} · {GRATITUDE_MORNING_DAYS[g.gratitude_severity]}{" "}
                         mornings
+                        {(attachmentsByJournalId?.[g.id]?.length ?? 0) > 0
+                          ? ` · ${attachmentsByJournalId?.[g.id]?.length} file${(attachmentsByJournalId?.[g.id]?.length ?? 0) === 1 ? "" : "s"}`
+                          : ""}
                       </p>
                     </div>
                     <div className="task-actions">
