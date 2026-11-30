@@ -101,7 +101,7 @@ export async function PATCH(request: Request) {
   let body: {
     id?: string;
     ids?: string[];
-    action?: "postpone" | "complete" | "promote_must" | "update";
+    action?: "postpone" | "complete" | "reopen" | "promote_must" | "update";
     backlogTitles?: string[];
     backlogSeverity?: Severity;
     title?: string;
@@ -210,6 +210,9 @@ export async function PATCH(request: Request) {
   }
 
   if (body.action === "complete") {
+    if (task.status === "done") {
+      return privateJson({ task, message: "Already complete." });
+    }
     await sql(
       `update tasks
        set status = 'done', finished_at = coalesce(finished_at, now()), updated_at = now()
@@ -218,6 +221,20 @@ export async function PATCH(request: Request) {
     );
     const updated = await sql<Task>(`select * from tasks where id = $1`, [task.id]);
     return privateJson({ task: normalizeTask(updated[0]), message: "Marked complete." });
+  }
+
+  if (body.action === "reopen") {
+    if (task.status !== "done") {
+      return privateJson({ task, message: "Already open." });
+    }
+    await sql(
+      `update tasks
+       set status = 'open', finished_at = null, updated_at = now()
+       where id = $1 and owner_key = $2`,
+      [task.id, owner],
+    );
+    const updated = await sql<Task>(`select * from tasks where id = $1`, [task.id]);
+    return privateJson({ task: normalizeTask(updated[0]), message: "Reopened." });
   }
 
   if (body.action === "postpone") {

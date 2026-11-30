@@ -488,6 +488,74 @@ a {
   min-width: 220px;
 }
 
+.task-check {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+  width: 1.35rem;
+  height: 1.35rem;
+  margin-top: 0.15rem;
+  cursor: pointer;
+}
+
+.task-check input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  margin: 0;
+  cursor: pointer;
+}
+
+.task-check-box {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 6px;
+  border: 1.5px solid rgba(214, 201, 176, 0.55);
+  background: rgba(14, 24, 28, 0.55);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+}
+
+.task-check:hover .task-check-box {
+  border-color: rgba(232, 196, 120, 0.85);
+}
+
+.task-check input:focus-visible + .task-check-box {
+  outline: 2px solid rgba(232, 196, 120, 0.7);
+  outline-offset: 2px;
+}
+
+.task-check input:checked + .task-check-box {
+  border-color: rgba(126, 176, 140, 0.95);
+  background:
+    linear-gradient(135deg, rgba(126, 176, 140, 0.95), rgba(74, 130, 104, 0.95));
+  box-shadow: none;
+}
+
+.task-check input:checked + .task-check-box::after {
+  content: "";
+  position: absolute;
+  left: 0.38rem;
+  top: 0.16rem;
+  width: 0.34rem;
+  height: 0.62rem;
+  border: solid #0b1418;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+.task-check input:disabled + .task-check-box {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.finished-task .task-title {
+  text-decoration: line-through;
+  opacity: 0.78;
+}
+
 .sev {
   display: inline-flex;
   align-items: center;

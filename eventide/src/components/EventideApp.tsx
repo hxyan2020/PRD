@@ -155,7 +155,7 @@ export function EventideApp() {
     }
   }
 
-  async function taskAction(id: string, action: "postpone" | "complete") {
+  async function taskAction(id: string, action: "postpone" | "complete" | "reopen") {
     setBusy(true);
     try {
       const res = await fetch("/api/tasks", {
@@ -182,7 +182,7 @@ export function EventideApp() {
         });
         setToast(json.message);
       } else {
-        setToast(json.message || "Done.");
+        setToast(json.message || (action === "reopen" ? "Reopened." : "Done."));
       }
       await refresh();
     } finally {
@@ -435,6 +435,12 @@ export function EventideApp() {
               {backlog.map((task) => (
                 <li key={task.id} className="task">
                   <div className="task-main">
+                    <TaskCompleteToggle
+                      checked={false}
+                      disabled={busy}
+                      label={`Mark ${task.title} complete`}
+                      onToggle={() => void taskAction(task.id, "complete")}
+                    />
                     <span className={severityClass(task.severity)}>{task.severity}</span>
                     <div>
                       <p className="task-title">{task.title}</p>
@@ -473,14 +479,6 @@ export function EventideApp() {
                     >
                       Make today’s must
                     </button>
-                    <button
-                      type="button"
-                      className="btn-primary quiet"
-                      disabled={busy}
-                      onClick={() => void taskAction(task.id, "complete")}
-                    >
-                      Done
-                    </button>
                   </div>
                 </li>
               ))}
@@ -494,12 +492,18 @@ export function EventideApp() {
             Each task keeps the SGT timestamp when you created it and when you marked it done.
           </p>
           {finished.length === 0 ? (
-            <p className="empty">Nothing finished yet — Done stamps the finish time.</p>
+            <p className="empty">Nothing finished yet — check a task to stamp the finish time.</p>
           ) : (
             <ul className="task-list">
               {finished.map((task) => (
                 <li key={task.id} className="task finished-task">
                   <div className="task-main">
+                    <TaskCompleteToggle
+                      checked
+                      disabled={busy}
+                      label={`Reopen ${task.title}`}
+                      onToggle={() => void taskAction(task.id, "reopen")}
+                    />
                     <span className={severityClass(task.severity)}>DONE</span>
                     <div>
                       <p className="task-title">{task.title}</p>
@@ -676,6 +680,31 @@ function SeverityPicker({
   );
 }
 
+function TaskCompleteToggle({
+  checked,
+  disabled,
+  label,
+  onToggle,
+}: {
+  checked: boolean;
+  disabled: boolean;
+  label: string;
+  onToggle: () => void;
+}) {
+  return (
+    <label className="task-check">
+      <input
+        type="checkbox"
+        checked={checked}
+        disabled={disabled}
+        aria-label={label}
+        onChange={() => onToggle()}
+      />
+      <span className="task-check-box" aria-hidden="true" />
+    </label>
+  );
+}
+
 function TaskList({
   tasks,
   busy,
@@ -684,7 +713,7 @@ function TaskList({
 }: {
   tasks: Task[];
   busy: boolean;
-  onAction: (id: string, action: "postpone" | "complete") => void;
+  onAction: (id: string, action: "postpone" | "complete" | "reopen") => void;
   labels: Record<string, string>;
 }) {
   return (
@@ -692,6 +721,12 @@ function TaskList({
       {tasks.map((task) => (
         <li key={task.id} className={task.must_do ? "task must-do" : "task"}>
           <div className="task-main">
+            <TaskCompleteToggle
+              checked={false}
+              disabled={busy}
+              label={`Mark ${task.title} complete`}
+              onToggle={() => onAction(task.id, "complete")}
+            />
             <span className={severityClass(task.severity, task.must_do)}>
               {task.must_do ? "MUST" : task.severity}
             </span>
@@ -714,14 +749,6 @@ function TaskList({
                 Postpone +1 day
               </button>
             )}
-            <button
-              type="button"
-              className="btn-primary quiet"
-              disabled={busy}
-              onClick={() => onAction(task.id, "complete")}
-            >
-              Done
-            </button>
           </div>
         </li>
       ))}
