@@ -91,7 +91,7 @@ export function NotificationScheduler() {
         if (localStorage.getItem(EVENING_KEY) !== date) {
           localStorage.setItem(EVENING_KEY, date);
           new Notification("Eventide · evening check-in", {
-            body: "Write tonight’s journals and one ranked gratitude.",
+            body: "Write tonight’s journals on Start, and ranked gratitude on Gratitude.",
             tag: "eventide-evening",
           });
         }

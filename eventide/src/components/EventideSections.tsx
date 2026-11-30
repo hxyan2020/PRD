@@ -56,7 +56,7 @@ export function HomeSection() {
       <p className="hero-lede">
         {me?.restDay
           ? "Today is a quiet day in Singapore — no check-in prompts. Open Start only if you want to write."
-          : "Start gathers open journals and tonight’s check-in — Freedom, Work & learn, Relationship, Health, Experience, plus ranked gratitude."}
+          : "Start gathers open journals and tonight’s check-in — Freedom, Work & learn, Relationship, Health, Experience. Ranked gratitude lives on Gratitude."}
       </p>
       <p className="section-lede">
         Today’s score starts at <strong>0</strong> and rises as you complete weighted journals
@@ -202,37 +202,126 @@ function BacklogBlock() {
 }
 
 export function GratitudeSection() {
-  const { signedOut, activeGratitudes, data } = useEventide();
+  const {
+    signedOut,
+    me,
+    data,
+    busy,
+    gratitudeText,
+    setGratitudeText,
+    gratitudeSeverity,
+    setGratitudeSeverity,
+    writeOnRestDay,
+    setWriteOnRestDay,
+    gratitudePending,
+    setGratitudePending,
+    savingKey,
+    setBusy,
+    setError,
+    setToast,
+    refresh,
+    saveGratitudeItem,
+    activeGratitudes,
+  } = useEventide();
   if (signedOut) return <NeedSignIn />;
   return (
-    <section className="section">
-      <h3>Morning light · active gratitude</h3>
+    <section className="section gratitude-page">
+      <h3>Gratitude</h3>
       <p className="section-lede">
-        P0 · 28 mornings · P1 · 21 · P2 · 14 · P3 · 7 · P4 · 1 — starting the morning after you write.
+        Write one ranked gratitude here. Active items resurface in the morning light window below
+        (P0 · 28 · P1 · 21 · P2 · 14 · P3 · 7 · P4 · 1).
       </p>
-      {activeGratitudes.length === 0 ? (
-        <p className="empty">No gratitudes in an active morning window yet.</p>
-      ) : (
-        <ul className="gratitude-list">
-          {activeGratitudes.map((entry) => (
-            <li key={entry.id}>
-              <div className="gratitude-meta">
-                <span className={severityClass(entry.gratitude_severity)}>{entry.gratitude_severity}</span>
-                <time dateTime={String(entry.entry_date).slice(0, 10)}>
-                  {dateLabel(entry.entry_date)}
-                </time>
-                <span className="gratitude-window">
-                  {entry.mornings_remaining} morning
-                  {entry.mornings_remaining === 1 ? "" : "s"} left · through{" "}
-                  {dateLabel(entry.expires_on)}
-                </span>
-              </div>
-              <RichText html={entry.gratitude_text} />
-              <AttachmentThumbnails items={data?.attachmentsByJournalId?.[entry.id] ?? []} />
-            </li>
-          ))}
-        </ul>
-      )}
+
+      <div className="gratitude-compose">
+        <h4>Write tonight</h4>
+        <p className="section-lede">
+          Pick a rank — higher ranks stay in morning light longer. Attachments save with this item.
+        </p>
+        {me?.restDay && !writeOnRestDay ? (
+          <div className="cta-row">
+            <button type="button" className="btn-secondary" onClick={() => setWriteOnRestDay(true)}>
+              Write anyway
+            </button>
+          </div>
+        ) : (
+          <div className="field editor-card gratitude-editor">
+            <span className="editor-label">
+              One thing I am grateful for · mornings {GRATITUDE_MORNING_DAYS[gratitudeSeverity]}
+            </span>
+            <RichTextEditor
+              value={gratitudeText}
+              disabled={busy}
+              placeholder="A quiet dinner, a clear decision, someone’s patience…"
+              ariaLabel="Gratitude"
+              onChange={setGratitudeText}
+            />
+            <SeverityPicker
+              value={gratitudeSeverity}
+              options={GRATITUDE_SEVERITIES}
+              onChange={(s) => setGratitudeSeverity(s as GratitudeSeverity)}
+              ariaLabel="Gratitude severity"
+            />
+            <AttachmentsPanel
+              embedded
+              compact
+              journalEntryId={data?.todayEntry?.id ?? null}
+              attachments={
+                data?.todayEntry?.id
+                  ? (data.attachmentsByJournalId?.[data.todayEntry.id] ?? [])
+                  : []
+              }
+              pending={gratitudePending}
+              onPendingChange={setGratitudePending}
+              immediate={Boolean(data?.todayEntry?.id)}
+              busy={busy}
+              onBusy={setBusy}
+              onError={setError}
+              onToast={setToast}
+              onChanged={() => void refresh()}
+            />
+            <button
+              type="button"
+              className="btn-primary"
+              disabled={busy || isBlankHtml(gratitudeText)}
+              onClick={() => void saveGratitudeItem()}
+            >
+              {savingKey === "gratitude" ? "Saving…" : "Save this gratitude"}
+            </button>
+          </div>
+        )}
+      </div>
+
+      <div className="gratitude-morning">
+        <h4>Morning light · active</h4>
+        <p className="section-lede">
+          Starting the morning after you write — until each rank window ends.
+        </p>
+        {activeGratitudes.length === 0 ? (
+          <p className="empty">No gratitudes in an active morning window yet.</p>
+        ) : (
+          <ul className="gratitude-list">
+            {activeGratitudes.map((entry) => (
+              <li key={entry.id}>
+                <div className="gratitude-meta">
+                  <span className={severityClass(entry.gratitude_severity)}>
+                    {entry.gratitude_severity}
+                  </span>
+                  <time dateTime={String(entry.entry_date).slice(0, 10)}>
+                    {dateLabel(entry.entry_date)}
+                  </time>
+                  <span className="gratitude-window">
+                    {entry.mornings_remaining} morning
+                    {entry.mornings_remaining === 1 ? "" : "s"} left · through{" "}
+                    {dateLabel(entry.expires_on)}
+                  </span>
+                </div>
+                <RichText html={entry.gratitude_text} />
+                <AttachmentThumbnails items={data?.attachmentsByJournalId?.[entry.id] ?? []} />
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
     </section>
   );
 }
@@ -372,25 +461,16 @@ export function StartSection() {
   const {
     signedOut,
     me,
-    data,
     busy,
     intentions,
     setIntentions,
-    gratitudeText,
-    setGratitudeText,
-    gratitudeSeverity,
-    setGratitudeSeverity,
     writeOnRestDay,
     setWriteOnRestDay,
-    gratitudePending,
-    setGratitudePending,
     savingKey,
     setBusy,
     setError,
     setToast,
-    refresh,
     saveIntention,
-    saveGratitudeItem,
     categories,
     categoryLabels,
     categorySlugs,
@@ -403,8 +483,8 @@ export function StartSection() {
         {me?.restDay
           ? me.restMessage || "Quiet day — no prompts. You can still write if you want."
           : me?.eveningDue
-            ? "It is after 10:00 pm SGT — review open journals, then save each new journal or gratitude on its own."
-            : "Review open journals and backlog, then add new ones or gratitude below. Attach files inside each editor — they save with that item."}
+            ? "It is after 10:00 pm SGT — review open journals, then save each new journal on its own. Ranked gratitude is on Gratitude."
+            : "Review open journals and backlog, then add new ones below. Ranked gratitude lives on the Gratitude page."}
       </p>
 
       <OpenIntentionsBlock />
@@ -413,7 +493,8 @@ export function StartSection() {
       <div className="start-check-in">
         <h4>Check-in</h4>
         <p className="section-lede">
-          Write tonight&apos;s journals and one ranked gratitude. Each card saves on its own.
+          Write tonight&apos;s journals. Each card saves on its own. For gratitude, open{" "}
+          <Link href="/gratitude">Gratitude</Link>.
         </p>
 
         {me?.restDay && !writeOnRestDay ? (
@@ -517,51 +598,6 @@ export function StartSection() {
             >
               Add another journal
             </button>
-
-            <div className="field editor-card gratitude-editor">
-              <span className="editor-label">
-                One thing I am grateful for · mornings {GRATITUDE_MORNING_DAYS[gratitudeSeverity]}
-              </span>
-              <RichTextEditor
-                value={gratitudeText}
-                disabled={busy}
-                placeholder="A quiet dinner, a clear decision, someone’s patience…"
-                ariaLabel="Gratitude"
-                onChange={setGratitudeText}
-              />
-              <SeverityPicker
-                value={gratitudeSeverity}
-                options={GRATITUDE_SEVERITIES}
-                onChange={(s) => setGratitudeSeverity(s as GratitudeSeverity)}
-                ariaLabel="Gratitude severity"
-              />
-              <AttachmentsPanel
-                embedded
-                compact
-                journalEntryId={data?.todayEntry?.id ?? null}
-                attachments={
-                  data?.todayEntry?.id
-                    ? (data.attachmentsByJournalId?.[data.todayEntry.id] ?? [])
-                    : []
-                }
-                pending={gratitudePending}
-                onPendingChange={setGratitudePending}
-                immediate={Boolean(data?.todayEntry?.id)}
-                busy={busy}
-                onBusy={setBusy}
-                onError={setError}
-                onToast={setToast}
-                onChanged={() => void refresh()}
-              />
-              <button
-                type="button"
-                className="btn-primary"
-                disabled={busy || isBlankHtml(gratitudeText)}
-                onClick={() => void saveGratitudeItem()}
-              >
-                {savingKey === "gratitude" ? "Saving…" : "Save this gratitude"}
-              </button>
-            </div>
           </div>
         )}
       </div>
@@ -583,8 +619,8 @@ export function GuideSection() {
           <h4>Daily rhythm</h4>
           <ul>
             <li>
-              <strong>22:00 SGT weekdays</strong> — Start check-in: journals + one ranked
-              gratitude (open journals live on the same page).
+              <strong>22:00 SGT weekdays</strong> — Start check-in for journals; write ranked
+              gratitude on the <strong>Gratitude</strong> page.
             </li>
             <li>
               <strong>07:15 SGT weekdays</strong> — morning light shows active gratitudes still in
@@ -657,13 +693,18 @@ export function GuideSection() {
         <article className="guide-block">
           <h4>Gratitude ranking</h4>
           <ul>
-            <li>Write one gratitude in the evening check-in and pick a rank.</li>
+            <li>
+              Write one gratitude on the <strong>Gratitude</strong> page and pick a rank.
+            </li>
             <li>
               Resurfacing mornings after you write:{" "}
               <strong>P0 = 28</strong> · <strong>P1 = 21</strong> · <strong>P2 = 14</strong> ·{" "}
               <strong>P3 = 7</strong> · <strong>P4 = 1</strong>.
             </li>
-            <li>Active items appear under Gratitude (morning light) until the window ends.</li>
+            <li>
+              Active items appear on the same page under <strong>Morning light</strong> until the
+              window ends.
+            </li>
           </ul>
         </article>
 

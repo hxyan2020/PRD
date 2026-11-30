@@ -12,13 +12,13 @@ Evening ritual timed to Asia/Singapore — journals across five life categories,
 
 ## Daily rhythm
 
-- **22:00 SGT** — journals (any categories) + ranked gratitude
+- **22:00 SGT** — journals on Start (any categories); ranked gratitude on the Gratitude page
 - **07:15 SGT** — active gratitude queue by rank window
 - **Friday 17:00 SGT** — week review push: completed task count + gratitude lodged Mon–Fri
 - **Daily score** — starts at **0**; severity-weighted completion (must-do / P0–P3); theme red ≤60, yellow 61–85, green 86–100
 - **Score journal** — each SGT day is upserted into `daily_score_journal` and kept as full history
 - **Rich journal editor** — OwnLab-notes-style toolbar on Start/Manage (bold, italic, underline, lists, nest/un-nest, font size, text color, highlight, clear, picture, table, code).
-- **Pages + menu bar** — Home, Start (open journals + backlog + check-in), Gratitude, Cheer ups, Worries, Work time, Scores, Finished, Manage, Guide — each with a line icon in the desktop bar and mobile drawer. `/evening`, `/intentions`, `/backlog`, and `/activity` redirect to `/start`.
+- **Pages + menu bar** — Home, Start (open journals + backlog + check-in), Gratitude (write + morning light), Cheer ups, Worries, Work time, Scores, Finished, Manage, Guide — each with a line icon in the desktop bar and mobile drawer. `/evening`, `/intentions`, `/backlog`, and `/activity` redirect to `/start`.
 - **Sign in** — email + password (cookie session), or Cursor identity when opened as a private Cursor app
 
 ## Gratitude ranking
