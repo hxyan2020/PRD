@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import type { ReactNode } from "react";
+import { useEffect, useId, useState, type ReactNode } from "react";
 import { NotificationScheduler } from "./NotificationScheduler";
 import { useEventide } from "./EventideProvider";
 import { dateLabel, DayMarkBadge, SeverityPicker } from "./eventide-ui";
@@ -11,8 +11,16 @@ import { TASK_SEVERITIES } from "./EventideProvider";
 import type { Severity } from "@/lib/types";
 import { severityClass } from "./eventide-ui";
 
+function navActive(pathname: string, href: string) {
+  return href === "/"
+    ? pathname === "/"
+    : pathname === href || pathname.startsWith(`${href}/`);
+}
+
 export function AppChrome({ children }: { children: ReactNode }) {
   const pathname = usePathname();
+  const menuId = useId();
+  const [menuOpen, setMenuOpen] = useState(false);
   const {
     me,
     signedOut,
@@ -28,15 +36,47 @@ export function AppChrome({ children }: { children: ReactNode }) {
   } = useEventide();
   const dailyScore = liveScore;
 
+  useEffect(() => {
+    setMenuOpen(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMenuOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.body.style.overflow = prev;
+    };
+  }, [menuOpen]);
+
   return (
     <div className={`shell band-${dailyScore.band}`} data-score-band={dailyScore.band}>
       <div className="atmosphere" aria-hidden />
       <header className="topbar">
-        <div>
-          <p className="eyebrow">Asia/Singapore · daily ritual</p>
-          <Link href="/" className="brand-link">
-            <h1 className="brand">Eventide</h1>
-          </Link>
+        <div className="topbar-brand-row">
+          <button
+            type="button"
+            className={`hamburger${menuOpen ? " open" : ""}`}
+            aria-label={menuOpen ? "Close menu" : "Open menu"}
+            aria-expanded={menuOpen}
+            aria-controls={menuId}
+            onClick={() => setMenuOpen((v) => !v)}
+          >
+            <span aria-hidden />
+            <span aria-hidden />
+            <span aria-hidden />
+          </button>
+          <div>
+            <p className="eyebrow">Asia/Singapore · daily ritual</p>
+            <Link href="/" className="brand-link" onClick={() => setMenuOpen(false)}>
+              <h1 className="brand">Eventide</h1>
+            </Link>
+          </div>
         </div>
         <div className="top-meta">
           <span>{signedOut ? "Guest" : (me?.name ?? "…")}</span>
@@ -81,12 +121,9 @@ export function AppChrome({ children }: { children: ReactNode }) {
         </div>
       </header>
 
-      <nav className="menubar" aria-label="Primary">
+      <nav className="menubar menubar-desktop" aria-label="Primary">
         {NAV_ITEMS.map((item) => {
-          const active =
-            item.href === "/"
-              ? pathname === "/"
-              : pathname === item.href || pathname.startsWith(`${item.href}/`);
+          const active = navActive(pathname, item.href);
           return (
             <Link
               key={item.href}
@@ -98,6 +135,38 @@ export function AppChrome({ children }: { children: ReactNode }) {
             </Link>
           );
         })}
+      </nav>
+
+      <div
+        className={`menu-drawer-backdrop${menuOpen ? " open" : ""}`}
+        aria-hidden={!menuOpen}
+        onClick={() => setMenuOpen(false)}
+      />
+      <nav
+        id={menuId}
+        className={`menu-drawer${menuOpen ? " open" : ""}`}
+        aria-label="Primary mobile"
+        aria-hidden={!menuOpen}
+      >
+        <p className="menu-drawer-title">Navigate</p>
+        <ul className="menu-drawer-list">
+          {NAV_ITEMS.map((item) => {
+            const active = navActive(pathname, item.href);
+            return (
+              <li key={item.href}>
+                <Link
+                  href={item.href}
+                  className={active ? "menu-drawer-link active" : "menu-drawer-link"}
+                  aria-current={active ? "page" : undefined}
+                  onClick={() => setMenuOpen(false)}
+                  tabIndex={menuOpen ? 0 : -1}
+                >
+                  {item.label}
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
       </nav>
 
       {!signedOut && <NotificationScheduler />}
