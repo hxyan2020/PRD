@@ -548,6 +548,24 @@ a {
   min-width: 0;
 }
 
+.brand-lockup {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-width: 0;
+}
+
+.brand-mark {
+  width: 2.55rem;
+  height: 2.55rem;
+  border-radius: 0.72rem;
+  object-fit: cover;
+  flex-shrink: 0;
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.55),
+    0 6px 16px rgba(255, 122, 89, 0.18);
+}
+
 .brand-kicker {
   font-size: 0.62rem;
   letter-spacing: 0.14em;
@@ -1799,6 +1817,16 @@ a {
   .brand-kicker {
     font-size: 0.58rem;
     letter-spacing: 0.12em;
+  }
+
+  .brand-lockup {
+    gap: 0.4rem;
+  }
+
+  .brand-mark {
+    width: 2.15rem;
+    height: 2.15rem;
+    border-radius: 0.62rem;
   }
 
   .brand {

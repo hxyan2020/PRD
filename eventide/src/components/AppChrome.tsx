@@ -91,7 +91,18 @@ export function AppChrome({ children }: { children: ReactNode }) {
             </button>
             <Link href="/" className="brand-link" onClick={() => setMenuOpen(false)}>
               <span className="brand-kicker">SGT ritual</span>
-              <h1 className="brand">Eventide</h1>
+              <span className="brand-lockup">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  className="brand-mark"
+                  src="/logo.png"
+                  width={44}
+                  height={44}
+                  alt=""
+                  decoding="async"
+                />
+                <h1 className="brand">Eventide</h1>
+              </span>
             </Link>
           </div>
 
