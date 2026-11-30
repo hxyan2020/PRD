@@ -138,7 +138,7 @@ export async function GET(request: Request) {
       `select * from tasks
        where owner_key = $1 and status = 'done'
        order by finished_at desc nulls last, updated_at desc
-       limit 20`,
+       limit 400`,
       [auth.owner],
     )
   ).map(normalizeTask);

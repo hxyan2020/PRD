@@ -1,5 +1,64 @@
 import type { Task } from "./types";
 import { addDays, sgtDateString } from "./time";
+import { mondayOfWeek, weekRangeEndingFriday } from "./weekly";
+
+export type FinishedRange = "day" | "week" | "all";
+
+/** SGT calendar day a task was finished, or null if unfinished. */
+export function finishedSgtDate(task: Task): string | null {
+  if (!task.finished_at) return null;
+  const ms = Date.parse(String(task.finished_at));
+  if (Number.isNaN(ms)) return null;
+  return sgtDateString(new Date(ms));
+}
+
+/** Inclusive start/end for Day / Week / All finished filters. */
+export function finishedRangeBounds(
+  range: FinishedRange,
+  today = sgtDateString(),
+): { start: string | null; end: string | null } {
+  if (range === "day") return { start: today, end: today };
+  if (range === "week") {
+    const { start, end } = weekRangeEndingFriday(today);
+    return { start, end };
+  }
+  return { start: null, end: null };
+}
+
+export function filterFinishedByRange(
+  finished: Task[],
+  range: FinishedRange,
+  today = sgtDateString(),
+): Task[] {
+  const { start, end } = finishedRangeBounds(range, today);
+  return finished.filter((task) => {
+    const day = finishedSgtDate(task);
+    if (!day) return false;
+    if (start && day < start) return false;
+    if (end && day > end) return false;
+    return true;
+  });
+}
+
+/** Newest finished day first; within a day, newest finish time first. */
+export function finishedGroupsByDate(
+  finished: Task[],
+): { date: string; tasks: Task[] }[] {
+  const map = groupFinishedByDate(finished);
+  return [...map.entries()]
+    .sort((a, b) => b[0].localeCompare(a[0]))
+    .map(([date, tasks]) => ({
+      date,
+      tasks: [...tasks].sort((a, b) =>
+        String(b.finished_at ?? "").localeCompare(String(a.finished_at ?? "")),
+      ),
+    }));
+}
+
+/** Monday of the current SGT week (for labels). */
+export function currentWeekMonday(today = sgtDateString()): string {
+  return mondayOfWeek(today);
+}
 
 function dueKey(task: Task): string {
   return String(task.due_date).slice(0, 10);
@@ -63,8 +122,8 @@ export function groupOpenTasksByDueDate(openTasks: Task[]): Map<string, Task[]> 
 export function groupFinishedByDate(finished: Task[]): Map<string, Task[]> {
   const map = new Map<string, Task[]>();
   for (const task of finished) {
-    if (!task.finished_at) continue;
-    const date = sgtDateString(new Date(task.finished_at));
+    const date = finishedSgtDate(task);
+    if (!date) continue;
     const list = map.get(date) ?? [];
     list.push(task);
     map.set(date, list);

@@ -7,6 +7,7 @@ import { AttachmentsPanel, EMPTY_ATTACHMENTS } from "./AttachmentsPanel";
 import { CategoryManager } from "./CategoryManager";
 import { CheerUps } from "./CheerUps";
 import { DayJournal } from "./DayJournal";
+import { FinishedHistory } from "./FinishedHistory";
 import { GratitudeNoteList } from "./GratitudeNoteList";
 import { RichTextEditor } from "./RichTextEditor";
 import { TaskComposer } from "./TaskComposer";
@@ -90,7 +91,7 @@ export function HomeSection() {
         </div>
       </div>
 
-      <HomeWeeklyReport />
+      <HomeWeeklyReport finished={finished} today={today} />
 
       <CollapsibleGratitudePreview
         className="home-gratitude-preview"
@@ -374,19 +375,19 @@ export function FinishedSection() {
   } = useEventide();
   const listProps = useTaskListProps();
   if (signedOut) return <NeedSignIn area="Finished" />;
-  const emptyTasks = finished.length === 0;
   const emptyGratitudes = expiredGratitudes.length === 0;
   return (
     <section className="section">
       <h3>Finished</h3>
 
       <div className="notes-box">
-        <h4>Finished tasks</h4>
-        {emptyTasks ? (
-          <p className="empty">Nothing finished yet — check a task to stamp the finish time.</p>
-        ) : (
-          <TaskList tasks={finished} {...listProps} finished />
-        )}
+        <FinishedHistory
+          finished={finished}
+          listProps={listProps}
+          ranges={["day", "week", "all"]}
+          defaultRange="week"
+          heading="Finished tasks"
+        />
       </div>
 
       <div className="notes-box">
@@ -770,10 +771,9 @@ export function SettingsSection() {
               you complete or reopen tasks.
             </li>
             <li>
-              Home opens with the Friday <strong>week review</strong> (dismiss with ×), then the most
-              recent gratitude still cooling (tap to expand the full cooling window), then today’s
-              and tomorrow’s tasks, then the calendar — tap a date for that day’s score, work time,
-              and tasks.
+              Home opens with live <strong>Day / Week</strong> finished progress (no wait for Friday
+              to end) and a <strong>View all history</strong> button, then the most recent gratitude
+              still cooling, then today’s and tomorrow’s tasks, then the calendar.
             </li>
           </ul>
         </article>
@@ -800,8 +800,10 @@ export function SettingsSection() {
           <h4>Finished</h4>
           <ul>
             <li>
-              <strong>Finished tasks</strong> lists completed journals with created and finished SGT
-              timestamps. Uncheck a row to reopen it; edit or delete with the pencil and trash.
+              <strong>Finished tasks</strong> group by finished date with <strong>Day</strong> /{" "}
+              <strong>Week</strong> / <strong>All</strong> tabs. Uncheck to reopen; edit or delete
+              with pencil and trash. Home shows the same Day/Week progress live, with a button to
+              view all history.
             </li>
             <li>
               <strong>Past cooling window</strong> lists gratitudes whose morning window has ended —

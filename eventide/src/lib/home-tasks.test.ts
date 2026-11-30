@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  filterFinishedByRange,
+  finishedGroupsByDate,
   groupOpenTasksByDueDate,
   partitionTodayTomorrow,
   sortTasksChronological,
@@ -63,5 +65,41 @@ describe("home-tasks", () => {
     ]);
     expect(map.get("2026-11-30")?.map((t) => t.id)).toEqual(["2", "1"]);
     expect(map.get("2026-12-01")?.map((t) => t.id)).toEqual(["3"]);
+  });
+
+  it("filters and groups finished tasks by SGT day / week", () => {
+    // 2026-12-02 is Wednesday; week window is Mon 30 Nov → Wed 2 Dec.
+    const rows = [
+      task({
+        id: "today",
+        due_date: "2026-12-02",
+        status: "done",
+        finished_at: "2026-12-02T04:00:00.000Z", // 12:00 SGT Wed
+      }),
+      task({
+        id: "monday",
+        due_date: "2026-11-30",
+        status: "done",
+        finished_at: "2026-11-30T10:00:00.000Z", // 18:00 SGT Mon
+      }),
+      task({
+        id: "last-week",
+        due_date: "2026-11-20",
+        status: "done",
+        finished_at: "2026-11-20T04:00:00.000Z",
+      }),
+    ];
+    expect(filterFinishedByRange(rows, "day", "2026-12-02").map((t) => t.id)).toEqual(["today"]);
+    expect(filterFinishedByRange(rows, "week", "2026-12-02").map((t) => t.id)).toEqual([
+      "today",
+      "monday",
+    ]);
+    expect(filterFinishedByRange(rows, "all", "2026-12-02").map((t) => t.id)).toEqual([
+      "today",
+      "monday",
+      "last-week",
+    ]);
+    const groups = finishedGroupsByDate(rows);
+    expect(groups.map((g) => g.date)).toEqual(["2026-12-02", "2026-11-30", "2026-11-20"]);
   });
 });

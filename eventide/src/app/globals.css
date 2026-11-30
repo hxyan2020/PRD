@@ -550,6 +550,114 @@ a {
   gap: 0.45rem 0.55rem;
 }
 
+.range-tabs {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.28rem;
+  padding: 0.18rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--sea) 8%, #fff);
+  border: 1px solid color-mix(in srgb, var(--sea) 16%, var(--line));
+}
+
+.range-tab {
+  margin: 0;
+  border: 0;
+  background: transparent;
+  color: var(--slate);
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding: 0.35rem 0.7rem;
+  border-radius: 999px;
+  cursor: pointer;
+  min-height: 1.9rem;
+}
+
+.range-tab.active {
+  background: #111;
+  color: #fff;
+}
+
+.finished-history-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem 1rem;
+  margin-bottom: 0.75rem;
+}
+
+.finished-history-head h4 {
+  margin: 0;
+}
+
+.finished-date-groups {
+  display: grid;
+  gap: 1.1rem;
+}
+
+.finished-date-group .task-list {
+  margin: 0;
+}
+
+.finished-date-label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.35rem 0.75rem;
+  margin: 0 0 0.15rem;
+  font-size: 0.78rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--gold);
+  font-weight: 700;
+}
+
+.finished-date-count {
+  letter-spacing: 0.02em;
+  text-transform: none;
+  color: var(--slate);
+  font-weight: 600;
+  font-size: 0.82rem;
+}
+
+.finished-history-cta {
+  margin-top: 0.85rem;
+}
+
+.home-finished-groups {
+  display: grid;
+  gap: 0.7rem;
+  margin: 0.35rem 0 0.55rem;
+}
+
+.home-finished-date {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin: 0 0 0.25rem;
+  font-size: 0.78rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--gold);
+  font-weight: 700;
+}
+
+.home-finished-date span {
+  color: var(--slate);
+  letter-spacing: 0.02em;
+  text-transform: none;
+  font-weight: 600;
+}
+
+.home-weekly-report-head .range-tabs {
+  flex-shrink: 0;
+}
+
 .home-weekly-more {
   font-style: italic;
 }
