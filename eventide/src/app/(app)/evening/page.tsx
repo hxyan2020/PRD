@@ -1,5 +1,5 @@
-import { EveningSection } from "@/components/EventideSections";
+import { redirect } from "next/navigation";
 
 export default function EveningPage() {
-  return <EveningSection />;
+  redirect("/start");
 }

@@ -52,8 +52,8 @@ export function HomeSection() {
       <h2 className="hero-title">Close the day bright. Aim tomorrow lighter. Keep what made you smile.</h2>
       <p className="hero-lede">
         {me?.restDay
-          ? "Today is a quiet day in Singapore — no check-in prompts. Open evening only if you want to write."
-          : "Evening intentions across Freedom, Work & learn, Relationship, Health, and Experience — plus ranked gratitude. Postpone opens backlog for that category and recommends today’s musts."}
+          ? "Today is a quiet day in Singapore — no check-in prompts. Open Start only if you want to write."
+          : "Start gathers open intentions and tonight’s check-in — Freedom, Work & learn, Relationship, Health, Experience, plus ranked gratitude."}
       </p>
       <p className="section-lede">
         Today’s score starts at <strong>0</strong> and rises as you complete weighted intentions
@@ -61,17 +61,14 @@ export function HomeSection() {
       </p>
       <div className="cta-row">
         {me?.restDay ? (
-          <Link className="btn-ghost" href="/evening">
+          <Link className="btn-ghost" href="/start">
             Write anyway
           </Link>
         ) : (
-          <Link className="btn-primary" href="/evening">
-            Evening check-in
+          <Link className="btn-primary" href="/start">
+            Start
           </Link>
         )}
-        <Link className="btn-ghost" href="/intentions">
-          Intentions
-        </Link>
         <Link className="btn-ghost" href="/manage">
           Manage
         </Link>
@@ -80,9 +77,8 @@ export function HomeSection() {
   );
 }
 
-export function IntentionsSection() {
+function OpenIntentionsBlock() {
   const {
-    signedOut,
     busy,
     mustDos,
     beforeWork,
@@ -94,10 +90,9 @@ export function IntentionsSection() {
     categoryIcons,
     data,
   } = useEventide();
-  if (signedOut) return <NeedSignIn />;
   return (
-    <section className="section">
-      <h3>Open intentions</h3>
+    <div className="start-open-intentions">
+      <h4>Open intentions</h4>
       <p className="section-lede">
         Postpone slides one day and opens backlog capture for that category. After three slips,
         severity climbs — then must do.
@@ -155,9 +150,9 @@ export function IntentionsSection() {
         </div>
       )}
       {openTasks.length === 0 && (
-        <p className="empty">No scheduled intentions yet — add them in tonight&apos;s check-in.</p>
+        <p className="empty">No scheduled intentions yet — add them in the check-in below.</p>
       )}
-    </section>
+    </div>
   );
 }
 
@@ -430,7 +425,7 @@ export function ManageSection() {
   );
 }
 
-export function EveningSection() {
+export function StartSection() {
   const {
     signedOut,
     me,
@@ -459,156 +454,171 @@ export function EveningSection() {
   } = useEventide();
   if (signedOut) return <NeedSignIn />;
   return (
-    <section className="section evening">
-      <h3>Evening check-in</h3>
+    <section className="section evening start-page">
+      <h3>Start</h3>
       <p className="section-lede">
         {me?.restDay
           ? me.restMessage || "Quiet day — no prompts. You can still write if you want."
           : me?.eveningDue
-            ? "It is after 10:00 pm SGT — save each intention or gratitude on its own, with files embedded in the editor."
-            : "Save each intention or gratitude on its own. Attach files inside the editor — they save with that item."}
+            ? "It is after 10:00 pm SGT — review open intentions, then save each new intention or gratitude on its own."
+            : "Review open intentions, then add new ones or gratitude below. Attach files inside each editor — they save with that item."}
       </p>
 
-      {me?.restDay && !writeOnRestDay ? (
-        <div className="cta-row">
-          <button type="button" className="btn-secondary" onClick={() => setWriteOnRestDay(true)}>
-            Write anyway
-          </button>
-        </div>
-      ) : (
-        <div className="evening-form">
-          {intentions.map((item, index) => (
-            <div className="field intention-row editor-card" key={item.key}>
-              <div className="intention-head">
-                <span>Intention {index + 1}</span>
-                {intentions.length > 1 && (
-                  <button
-                    type="button"
-                    className="linkish"
-                    onClick={() => {
-                      for (const p of item.pendingAttachments) {
-                        if (p.previewUrl) URL.revokeObjectURL(p.previewUrl);
-                      }
-                      setIntentions(intentions.filter((i) => i.key !== item.key));
-                    }}
-                  >
-                    Remove
-                  </button>
-                )}
+      <OpenIntentionsBlock />
+
+      <div className="start-check-in">
+        <h4>Check-in</h4>
+        <p className="section-lede">
+          Write tonight&apos;s intentions and one ranked gratitude. Each card saves on its own.
+        </p>
+
+        {me?.restDay && !writeOnRestDay ? (
+          <div className="cta-row">
+            <button type="button" className="btn-secondary" onClick={() => setWriteOnRestDay(true)}>
+              Write anyway
+            </button>
+          </div>
+        ) : (
+          <div className="evening-form">
+            {intentions.map((item, index) => (
+              <div className="field intention-row editor-card" key={item.key}>
+                <div className="intention-head">
+                  <span>Intention {index + 1}</span>
+                  {intentions.length > 1 && (
+                    <button
+                      type="button"
+                      className="linkish"
+                      onClick={() => {
+                        for (const p of item.pendingAttachments) {
+                          if (p.previewUrl) URL.revokeObjectURL(p.previewUrl);
+                        }
+                        setIntentions(intentions.filter((i) => i.key !== item.key));
+                      }}
+                    >
+                      Remove
+                    </button>
+                  )}
+                </div>
+                <CategoryPicker
+                  categories={categories}
+                  value={
+                    categorySlugs.includes(item.category) ? item.category : categorySlugs[0] ?? ""
+                  }
+                  disabled={busy}
+                  onChange={(slug) =>
+                    setIntentions(
+                      intentions.map((i) =>
+                        i.key === item.key ? { ...i, category: slug as typeof i.category } : i,
+                      ),
+                    )
+                  }
+                />
+                <textarea
+                  value={item.title}
+                  onChange={(e) =>
+                    setIntentions(
+                      intentions.map((i) =>
+                        i.key === item.key ? { ...i, title: e.target.value } : i,
+                      ),
+                    )
+                  }
+                  rows={2}
+                  placeholder={`One thing for ${(categoryLabels[item.category] ?? item.category).toLowerCase()}…`}
+                />
+                <SeverityPicker
+                  value={item.severity}
+                  options={TASK_SEVERITIES}
+                  onChange={(s) =>
+                    setIntentions(
+                      intentions.map((i) =>
+                        i.key === item.key ? { ...i, severity: s as Severity } : i,
+                      ),
+                    )
+                  }
+                />
+                <AttachmentsPanel
+                  embedded
+                  compact
+                  pending={item.pendingAttachments}
+                  onPendingChange={(files) =>
+                    setIntentions(
+                      intentions.map((i) =>
+                        i.key === item.key ? { ...i, pendingAttachments: files } : i,
+                      ),
+                    )
+                  }
+                  busy={busy}
+                  onBusy={setBusy}
+                  onError={setError}
+                  onToast={setToast}
+                />
+                <button
+                  type="button"
+                  className="btn-primary"
+                  disabled={busy || !item.title.trim()}
+                  onClick={() => void saveIntention(item.key)}
+                >
+                  {savingKey === item.key ? "Saving…" : "Save this intention"}
+                </button>
               </div>
-              <CategoryPicker
-                categories={categories}
-                value={categorySlugs.includes(item.category) ? item.category : categorySlugs[0] ?? ""}
-                disabled={busy}
-                onChange={(slug) =>
-                  setIntentions(
-                    intentions.map((i) =>
-                      i.key === item.key ? { ...i, category: slug as typeof i.category } : i,
-                    ),
-                  )
-                }
-              />
+            ))}
+
+            <button
+              type="button"
+              className="btn-secondary"
+              onClick={() =>
+                setIntentions([...intentions, newIntention(categorySlugs[0] ?? "work_learn")])
+              }
+            >
+              Add another intention
+            </button>
+
+            <div className="field editor-card gratitude-editor">
+              <span className="editor-label">
+                One thing I am grateful for · mornings {GRATITUDE_MORNING_DAYS[gratitudeSeverity]}
+              </span>
               <textarea
-                value={item.title}
-                onChange={(e) =>
-                  setIntentions(
-                    intentions.map((i) => (i.key === item.key ? { ...i, title: e.target.value } : i)),
-                  )
-                }
+                value={gratitudeText}
+                onChange={(e) => setGratitudeText(e.target.value)}
                 rows={2}
-                placeholder={`One thing for ${(categoryLabels[item.category] ?? item.category).toLowerCase()}…`}
+                placeholder="A quiet dinner, a clear decision, someone’s patience…"
               />
               <SeverityPicker
-                value={item.severity}
-                options={TASK_SEVERITIES}
-                onChange={(s) =>
-                  setIntentions(
-                    intentions.map((i) =>
-                      i.key === item.key ? { ...i, severity: s as Severity } : i,
-                    ),
-                  )
-                }
+                value={gratitudeSeverity}
+                options={GRATITUDE_SEVERITIES}
+                onChange={(s) => setGratitudeSeverity(s as GratitudeSeverity)}
+                ariaLabel="Gratitude severity"
               />
               <AttachmentsPanel
                 embedded
                 compact
-                pending={item.pendingAttachments}
-                onPendingChange={(files) =>
-                  setIntentions(
-                    intentions.map((i) =>
-                      i.key === item.key ? { ...i, pendingAttachments: files } : i,
-                    ),
-                  )
+                journalEntryId={data?.todayEntry?.id ?? null}
+                attachments={
+                  data?.todayEntry?.id
+                    ? (data.attachmentsByJournalId?.[data.todayEntry.id] ?? [])
+                    : []
                 }
+                pending={gratitudePending}
+                onPendingChange={setGratitudePending}
+                immediate={Boolean(data?.todayEntry?.id)}
                 busy={busy}
                 onBusy={setBusy}
                 onError={setError}
                 onToast={setToast}
+                onChanged={() => void refresh()}
               />
               <button
                 type="button"
                 className="btn-primary"
-                disabled={busy || !item.title.trim()}
-                onClick={() => void saveIntention(item.key)}
+                disabled={busy || !gratitudeText.trim()}
+                onClick={() => void saveGratitudeItem()}
               >
-                {savingKey === item.key ? "Saving…" : "Save this intention"}
+                {savingKey === "gratitude" ? "Saving…" : "Save this gratitude"}
               </button>
             </div>
-          ))}
-
-          <button
-            type="button"
-            className="btn-secondary"
-            onClick={() =>
-              setIntentions([...intentions, newIntention(categorySlugs[0] ?? "work_learn")])
-            }
-          >
-            Add another intention
-          </button>
-
-          <div className="field editor-card gratitude-editor">
-            <span className="editor-label">
-              One thing I am grateful for · mornings {GRATITUDE_MORNING_DAYS[gratitudeSeverity]}
-            </span>
-            <textarea
-              value={gratitudeText}
-              onChange={(e) => setGratitudeText(e.target.value)}
-              rows={2}
-              placeholder="A quiet dinner, a clear decision, someone’s patience…"
-            />
-            <SeverityPicker
-              value={gratitudeSeverity}
-              options={GRATITUDE_SEVERITIES}
-              onChange={(s) => setGratitudeSeverity(s as GratitudeSeverity)}
-              ariaLabel="Gratitude severity"
-            />
-            <AttachmentsPanel
-              embedded
-              compact
-              journalEntryId={data?.todayEntry?.id ?? null}
-              attachments={
-                data?.todayEntry?.id ? (data.attachmentsByJournalId?.[data.todayEntry.id] ?? []) : []
-              }
-              pending={gratitudePending}
-              onPendingChange={setGratitudePending}
-              immediate={Boolean(data?.todayEntry?.id)}
-              busy={busy}
-              onBusy={setBusy}
-              onError={setError}
-              onToast={setToast}
-              onChanged={() => void refresh()}
-            />
-            <button
-              type="button"
-              className="btn-primary"
-              disabled={busy || !gratitudeText.trim()}
-              onClick={() => void saveGratitudeItem()}
-            >
-              {savingKey === "gratitude" ? "Saving…" : "Save this gratitude"}
-            </button>
           </div>
-        </div>
-      )}
+        )}
+      </div>
     </section>
   );
 }
@@ -627,8 +637,8 @@ export function GuideSection() {
           <h4>Daily rhythm</h4>
           <ul>
             <li>
-              <strong>22:00 SGT weekdays</strong> — evening check-in: intentions + one ranked
-              gratitude.
+              <strong>22:00 SGT weekdays</strong> — Start check-in: intentions + one ranked
+              gratitude (open intentions live on the same page).
             </li>
             <li>
               <strong>07:15 SGT weekdays</strong> — morning light shows active gratitudes still in
@@ -648,7 +658,7 @@ export function GuideSection() {
               <strong>Weekends</strong> and <strong>Singapore public holidays</strong> pause evening
               and morning prompts.
             </li>
-            <li>You can still write — open Evening and tap Write anyway.</li>
+            <li>You can still write — open Start and tap Write anyway.</li>
             <li>The top bar marks Weekend or Singapore public holiday; Score journal shows chips.</li>
           </ul>
         </article>
@@ -668,8 +678,12 @@ export function GuideSection() {
         </article>
 
         <article className="guide-block">
-          <h4>Intentions (tasks)</h4>
+          <h4>Intentions on Start</h4>
           <ul>
+            <li>
+              Open intentions and tonight&apos;s check-in share the <strong>Start</strong> page (old
+              Evening / Intentions links redirect here).
+            </li>
             <li>
               Open intentions group as <strong>Must do</strong>, <strong>Before work</strong>,{" "}
               <strong>Due today</strong>, then <strong>Upcoming</strong>.
@@ -775,8 +789,8 @@ export function GuideSection() {
               published as a private app.
             </li>
             <li>
-              Menu pages: Home · Evening · Intentions · Backlog · Gratitude · Cheer ups · Worries ·
-              Work time · Scores · Finished · Activity · Manage · Guide.
+              Menu pages: Home · Start · Backlog · Gratitude · Cheer ups · Worries · Work time ·
+              Scores · Finished · Activity · Manage · Guide.
             </li>
             <li>On phones, open the hamburger to jump between pages.</li>
           </ul>

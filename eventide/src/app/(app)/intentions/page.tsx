@@ -1,5 +1,5 @@
-import { IntentionsSection } from "@/components/EventideSections";
+import { redirect } from "next/navigation";
 
 export default function IntentionsPage() {
-  return <IntentionsSection />;
+  redirect("/start");
 }
