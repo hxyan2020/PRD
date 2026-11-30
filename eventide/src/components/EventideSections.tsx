@@ -708,6 +708,9 @@ export function SettingsSection() {
           <ul>
             <li>Start / pause / resume / stop through the day (SGT calendar day).</li>
             <li>
+              Add hours or minutes to today’s total — after you add, the timer keeps counting.
+            </li>
+            <li>
               Band by total hours: <strong>≤4h green</strong> · <strong>&gt;4h yellow</strong> ·{" "}
               <strong>&gt;6h red</strong>.
             </li>

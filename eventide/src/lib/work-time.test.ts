@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
+  addTimeToTimer,
   applyTimerAction,
   formatDuration,
   liveTotalMs,
+  parseAddDurationMs,
   rollTimerToDate,
   workTimeBand,
+  WORK_ADD_MAX_MS,
   WORK_GREEN_MS,
   WORK_YELLOW_MS,
 } from "./work-time";
@@ -102,5 +105,58 @@ describe("rollTimerToDate", () => {
     expect(timer.accruedMs).toBe(0);
     expect(closedDay?.workDate).toBe("2026-11-30");
     expect(closedDay?.totalMs).toBeGreaterThan(3_600_000);
+  });
+});
+
+describe("addTimeToTimer", () => {
+  it("adds duration and keeps the timer running", () => {
+    const t0 = new Date("2026-11-30T01:00:00.000Z");
+    const running = applyTimerAction(
+      {
+        workDate: "2026-11-30",
+        status: "stopped",
+        accruedMs: 0,
+        segmentStartedAt: null,
+        totalMs: 0,
+        band: "green",
+      },
+      "start",
+      "2026-11-30",
+      t0,
+    );
+    const t1 = new Date("2026-11-30T01:05:00.000Z");
+    const added = addTimeToTimer(running, 30 * 60 * 1000, "2026-11-30", t1);
+    expect(added.status).toBe("running");
+    expect(added.accruedMs).toBe(5 * 60 * 1000 + 30 * 60 * 1000);
+    expect(added.segmentStartedAt).toBe(t1.toISOString());
+    const t2 = new Date("2026-11-30T01:06:00.000Z");
+    expect(
+      liveTotalMs({
+        accruedMs: added.accruedMs,
+        status: added.status,
+        segmentStartedAt: added.segmentStartedAt,
+        now: t2,
+      }),
+    ).toBe(5 * 60 * 1000 + 30 * 60 * 1000 + 60_000);
+  });
+
+  it("caps a single add at 12 hours", () => {
+    expect(parseAddDurationMs(20, 0)).toBe(WORK_ADD_MAX_MS);
+    const now = new Date("2026-11-30T01:00:00.000Z");
+    const added = addTimeToTimer(
+      {
+        workDate: "2026-11-30",
+        status: "stopped",
+        accruedMs: 0,
+        segmentStartedAt: null,
+        totalMs: 0,
+        band: "green",
+      },
+      20 * 60 * 60 * 1000,
+      "2026-11-30",
+      now,
+    );
+    expect(added.accruedMs).toBe(WORK_ADD_MAX_MS);
+    expect(added.status).toBe("running");
   });
 });

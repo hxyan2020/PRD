@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { sgtDateString } from "@/lib/time";
 import {
+  applyLocalAddTime,
   applyLocalTimerAction,
   clearWorkTimerPendingFlag,
   hydrateWorkTimerCache,
@@ -15,6 +16,7 @@ import {
   formatDuration,
   formatHoursCompact,
   liveTotalMs,
+  parseAddDurationMs,
   withLiveTotals,
   workTimeBand,
   type WorkTimeJournalEntry,
@@ -29,12 +31,20 @@ type Props = {
   onToast: (msg: string) => void;
 };
 
+const ADD_PRESETS = [
+  { label: "+15m", hours: 0, minutes: 15 },
+  { label: "+30m", hours: 0, minutes: 30 },
+  { label: "+1h", hours: 1, minutes: 0 },
+] as const;
+
 export function WorkTimer({ busy, onBusy, onError, onToast }: Props) {
   const [timer, setTimer] = useState<WorkTimerSnapshot | null>(null);
   const [history, setHistory] = useState<WorkTimeJournalEntry[]>([]);
   const [tick, setTick] = useState(0);
   const [offline, setOffline] = useState(false);
   const [pendingSync, setPendingSync] = useState(false);
+  const [addHours, setAddHours] = useState("0");
+  const [addMinutes, setAddMinutes] = useState("30");
   const timerRef = useRef<WorkTimerSnapshot | null>(null);
 
   useEffect(() => {
@@ -172,10 +182,8 @@ export function WorkTimer({ busy, onBusy, onError, onToast }: Props) {
     return () => window.clearInterval(id);
   }, [timer?.status]);
 
-  async function act(action: WorkTimerAction) {
-    onBusy(true);
-    onError(null);
-    const base =
+  function baseTimer(): WorkTimerSnapshot {
+    return (
       timer ??
       hydrateWorkTimerCache()?.timer ??
       withLiveTotals({
@@ -185,8 +193,14 @@ export function WorkTimer({ busy, onBusy, onError, onToast }: Props) {
         segmentStartedAt: null,
         totalMs: 0,
         band: "green",
-      });
-    const localNext = applyLocalTimerAction(base, action);
+      })
+    );
+  }
+
+  async function act(action: WorkTimerAction) {
+    onBusy(true);
+    onError(null);
+    const localNext = applyLocalTimerAction(baseTimer(), action);
     applyPayload({ timer: localNext, history }, { pendingSync: true });
 
     if (isBrowserOffline()) {
@@ -222,6 +236,53 @@ export function WorkTimer({ busy, onBusy, onError, onToast }: Props) {
       setOffline(true);
       setPendingSync(true);
       onToast("Saved on this device — will sync when online.");
+    } finally {
+      onBusy(false);
+    }
+  }
+
+  async function addTime(hours: number, minutes: number) {
+    const addMs = parseAddDurationMs(hours, minutes);
+    if (addMs < 60_000) {
+      onError("Add at least 1 minute.");
+      return;
+    }
+    onBusy(true);
+    onError(null);
+    const localNext = applyLocalAddTime(baseTimer(), addMs);
+    applyPayload({ timer: localNext, history }, { pendingSync: true });
+
+    if (isBrowserOffline()) {
+      setOffline(true);
+      onToast("Added offline — timer keeps counting on this device.");
+      onBusy(false);
+      return;
+    }
+
+    try {
+      const res = await fetch("/api/work-time", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          action: "add",
+          addHours: Math.max(0, Math.floor(hours) || 0),
+          addMinutes: Math.max(0, Math.floor(minutes) || 0),
+          addMs,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        setPendingSync(true);
+        onError(json.error || "Could not add time — kept local total.");
+        return;
+      }
+      applyPayload(json, { pendingSync: false });
+      onToast(json.message || "Time added — timer running.");
+      setOffline(false);
+    } catch {
+      setOffline(true);
+      setPendingSync(true);
+      onToast("Added on this device — will sync when online.");
     } finally {
       onBusy(false);
     }
@@ -284,6 +345,65 @@ export function WorkTimer({ busy, onBusy, onError, onToast }: Props) {
             Stop
           </button>
         </div>
+
+        <form
+          className="work-timer-add"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void addTime(Number(addHours), Number(addMinutes));
+          }}
+        >
+          <p className="work-timer-add-label">Add time</p>
+          <p className="work-timer-add-hint">Adds to today’s total, then keeps counting.</p>
+          <div className="work-timer-add-row">
+            <label className="work-timer-add-field">
+              <span>Hours</span>
+              <input
+                type="number"
+                inputMode="numeric"
+                min={0}
+                max={12}
+                step={1}
+                value={addHours}
+                disabled={busy}
+                onChange={(e) => setAddHours(e.target.value)}
+              />
+            </label>
+            <label className="work-timer-add-field">
+              <span>Minutes</span>
+              <input
+                type="number"
+                inputMode="numeric"
+                min={0}
+                max={59}
+                step={1}
+                value={addMinutes}
+                disabled={busy}
+                onChange={(e) => setAddMinutes(e.target.value)}
+              />
+            </label>
+            <button type="submit" className="btn-secondary" disabled={busy}>
+              Add
+            </button>
+          </div>
+          <div className="work-timer-add-presets" role="group" aria-label="Quick add">
+            {ADD_PRESETS.map((preset) => (
+              <button
+                key={preset.label}
+                type="button"
+                className="btn-ghost"
+                disabled={busy}
+                onClick={() => {
+                  setAddHours(String(preset.hours));
+                  setAddMinutes(String(preset.minutes));
+                  void addTime(preset.hours, preset.minutes);
+                }}
+              >
+                {preset.label}
+              </button>
+            ))}
+          </div>
+        </form>
       </div>
 
       <p className="work-journal-link">

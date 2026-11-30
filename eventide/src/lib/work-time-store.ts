@@ -2,7 +2,9 @@ import { sql } from "./db";
 import { asDateString, asTimestamp } from "./format";
 import { sgtDateString } from "./time";
 import {
+  addTimeToTimer,
   liveTotalMs,
+  WORK_ADD_MAX_MS,
   workTimeBand,
   type WorkTimeBand,
   type WorkTimeJournalEntry,
@@ -219,6 +221,34 @@ export async function stopWorkTimer(owner: string): Promise<{
     status: "stopped",
     segmentStartedAt: null,
     accruedMs: current.totalMs,
+  });
+  return syncWorkTimer(owner, now);
+}
+
+/** Fold live time, add a manual duration, and leave the timer running. */
+export async function addTimeWorkTimer(
+  owner: string,
+  addMs: number,
+): Promise<{
+  timer: WorkTimerSnapshot;
+  history: WorkTimeJournalEntry[];
+}> {
+  const now = new Date();
+  await syncWorkTimer(owner, now);
+  const today = sgtDateString(now);
+  const row = await readState(owner);
+  const current = snapshotFromState(row, today, now);
+  const next = addTimeToTimer(
+    current,
+    Math.max(0, Math.min(WORK_ADD_MAX_MS, Math.floor(Number(addMs) || 0))),
+    today,
+    now,
+  );
+  await writeState(owner, {
+    workDate: today,
+    status: "running",
+    segmentStartedAt: next.segmentStartedAt,
+    accruedMs: next.accruedMs,
   });
   return syncWorkTimer(owner, now);
 }

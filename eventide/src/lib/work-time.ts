@@ -6,6 +6,9 @@ export type WorkTimeBand = "green" | "yellow" | "red";
 export type WorkTimerStatus = "stopped" | "running" | "paused";
 export type WorkTimerAction = "start" | "resume" | "pause" | "stop";
 
+/** Max duration that can be added in one step (12 hours). */
+export const WORK_ADD_MAX_MS = 12 * 60 * 60 * 1000;
+
 export type WorkTimerSnapshot = {
   workDate: string;
   status: WorkTimerStatus;
@@ -133,6 +136,39 @@ export function applyTimerAction(
     totalMs: live.totalMs,
     band: workTimeBand(live.totalMs),
   };
+}
+
+/**
+ * Add wall-clock time to today’s total, then keep the timer running so it
+ * continues to count from the new total.
+ */
+export function addTimeToTimer(
+  timer: WorkTimerSnapshot,
+  addMs: number,
+  today: string,
+  now = new Date(),
+): WorkTimerSnapshot {
+  const delta = Math.max(0, Math.min(WORK_ADD_MAX_MS, Math.floor(Number(addMs) || 0)));
+  const { timer: rolled } = rollTimerToDate(timer, today, now);
+  const live = withLiveTotals(rolled, now);
+  const accruedMs = live.totalMs + delta;
+  return withLiveTotals(
+    {
+      workDate: today,
+      status: "running",
+      accruedMs,
+      segmentStartedAt: now.toISOString(),
+      totalMs: accruedMs,
+      band: workTimeBand(accruedMs),
+    },
+    now,
+  );
+}
+
+export function parseAddDurationMs(hours: number, minutes: number): number {
+  const h = Math.max(0, Math.floor(Number(hours) || 0));
+  const m = Math.max(0, Math.floor(Number(minutes) || 0));
+  return Math.min(WORK_ADD_MAX_MS, h * 60 * 60 * 1000 + m * 60 * 1000);
 }
 
 export function formatDuration(ms: number): string {

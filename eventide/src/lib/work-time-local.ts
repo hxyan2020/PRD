@@ -1,5 +1,6 @@
 import { sgtDateString } from "./time";
 import {
+  addTimeToTimer,
   applyTimerAction,
   emptyWorkTimer,
   rollTimerToDate,
@@ -112,6 +113,14 @@ export function applyLocalTimerAction(
   now = new Date(),
 ): WorkTimerSnapshot {
   return applyTimerAction(timer, action, sgtDateString(now), now);
+}
+
+export function applyLocalAddTime(
+  timer: WorkTimerSnapshot,
+  addMs: number,
+  now = new Date(),
+): WorkTimerSnapshot {
+  return addTimeToTimer(timer, addMs, sgtDateString(now), now);
 }
 
 export function isBrowserOffline() {

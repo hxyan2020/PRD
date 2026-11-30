@@ -275,6 +275,72 @@ a {
   letter-spacing: 0.03em;
 }
 
+.work-timer-add {
+  display: grid;
+  gap: 0.55rem;
+  margin: 0;
+  padding-top: 0.85rem;
+  border-top: 1px solid color-mix(in srgb, var(--work-band, var(--sea)) 22%, transparent);
+}
+
+.work-timer-add-label {
+  margin: 0;
+  font-size: 0.78rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--slate);
+  font-weight: 700;
+}
+
+.work-timer-add-hint {
+  margin: 0;
+  color: var(--mist);
+  font-size: 0.88rem;
+}
+
+.work-timer-add-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+  align-items: end;
+}
+
+.work-timer-add-field {
+  display: grid;
+  gap: 0.28rem;
+  min-width: 5.5rem;
+}
+
+.work-timer-add-field span {
+  font-size: 0.78rem;
+  color: var(--mist);
+  font-weight: 650;
+}
+
+.work-timer-add-field input {
+  width: 5.5rem;
+  min-height: 2.5rem;
+  padding: 0.45rem 0.65rem;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 1rem;
+}
+
+.work-timer-add-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.work-timer-add-presets .btn-ghost {
+  min-height: 2.25rem;
+  padding: 0.35rem 0.75rem;
+  font-size: 0.85rem;
+}
+
 .work-band-pill {
   display: inline-flex;
   align-items: center;
@@ -2816,8 +2882,18 @@ a {
   .manage-edit input,
   .manage-edit select,
   .manage-card textarea,
-  .manage-card input {
+  .manage-card input,
+  .work-timer-add-field input {
     font-size: 16px; /* avoid iOS focus zoom */
+    min-height: 2.75rem;
+  }
+
+  .work-timer-add-row {
+    align-items: stretch;
+  }
+
+  .work-timer-add-row > .btn-secondary {
+    flex: 1 1 100%;
     min-height: 2.75rem;
   }
 
