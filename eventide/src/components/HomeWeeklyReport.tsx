@@ -180,15 +180,12 @@ export function HomeWeeklyReport({
           </p>
           {gratitudePreviews.length > 0 ? (
             <ul className="home-weekly-gratitude-list">
-              {gratitudePreviews.slice(0, 4).map((g) => (
-                <li key={`${g.entry_date}-${g.gratitude_severity}`}>
+              {gratitudePreviews.map((g) => (
+                <li key={`${g.entry_date}-${g.gratitude_severity}-${g.preview.slice(0, 24)}`}>
                   <span className={severityClass(g.gratitude_severity)}>{g.gratitude_severity}</span>
-                  <span>{g.preview.length > 90 ? `${g.preview.slice(0, 87)}…` : g.preview}</span>
+                  <span>{g.preview}</span>
                 </li>
               ))}
-              {gratitudePreviews.length > 4 ? (
-                <li className="home-weekly-more">+{gratitudePreviews.length - 4} more</li>
-              ) : null}
             </ul>
           ) : null}
         </>

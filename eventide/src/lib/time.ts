@@ -40,6 +40,23 @@ export function daysBetween(from: string, to: string): number {
 export const EVENING_PROMPT_MINUTES = 22 * 60; // 22:00 SGT
 export const MORNING_GRATITUDE_MINUTES = 7 * 60 + 15; // 07:15 SGT
 
+/** Milliseconds until the next SGT calendar day (00:00 SGT = end of prior day 23:59). */
+export function msUntilNextSgtMidnight(date = new Date()): number {
+  const sgt = nowSgt(date);
+  const next = Date.UTC(
+    sgt.getUTCFullYear(),
+    sgt.getUTCMonth(),
+    sgt.getUTCDate() + 1,
+    0,
+    0,
+    0,
+    0,
+  );
+  // `next` is expressed in the shifted SGT clock; convert back to real UTC instant.
+  const nextUtc = next - SGT_OFFSET_MS;
+  return Math.max(0, nextUtc - date.getTime());
+}
+
 export function isEveningWindow(date = new Date()): boolean {
   return sgtMinutesSinceMidnight(date) >= EVENING_PROMPT_MINUTES;
 }

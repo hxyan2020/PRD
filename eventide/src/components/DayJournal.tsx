@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { formatSgtTimestamp } from "@/lib/format";
 import {
@@ -120,28 +121,34 @@ function TaskMiniList({
   }
   return (
     <ul className="day-detail-tasks">
-      {tasks.map((task) => (
-        <li key={task.id} className={task.must_do ? "must-do" : undefined}>
-          <span
-            className={
-              task.must_do
-                ? severityClass(task.severity, true)
-                : task.before_work
-                  ? "sev before"
-                  : severityClass(task.severity)
-            }
-          >
-            {task.must_do ? "Must" : task.before_work ? "Before" : task.severity}
-          </span>
-          <RichText html={task.title} className="day-detail-task-title" as="div" />
-          {task.created_at ? (
-            <span className="task-meta">Created {formatSgtTimestamp(task.created_at)} SGT</span>
-          ) : null}
-          {mode === "done" && task.finished_at ? (
-            <span className="task-meta">Finished {formatSgtTimestamp(task.finished_at)} SGT</span>
-          ) : null}
-        </li>
-      ))}
+      {tasks.map((task) => {
+        const href =
+          mode === "open" ? `/start#task-${task.id}` : `/finished#task-${task.id}`;
+        return (
+          <li key={task.id} className={task.must_do ? "must-do" : undefined}>
+            <span
+              className={
+                task.must_do
+                  ? severityClass(task.severity, true)
+                  : task.before_work
+                    ? "sev before"
+                    : severityClass(task.severity)
+              }
+            >
+              {task.must_do ? "Must" : task.before_work ? "Before" : task.severity}
+            </span>
+            <Link href={href} className="day-detail-task-link">
+              <RichText html={task.title} className="day-detail-task-title" as="div" />
+            </Link>
+            {task.created_at ? (
+              <span className="task-meta">Created {formatSgtTimestamp(task.created_at)} SGT</span>
+            ) : null}
+            {mode === "done" && task.finished_at ? (
+              <span className="task-meta">Finished {formatSgtTimestamp(task.finished_at)} SGT</span>
+            ) : null}
+          </li>
+        );
+      })}
     </ul>
   );
 }
@@ -205,7 +212,7 @@ export function DayJournal({
 
   return (
     <section className={`section day-journal${embedded ? " embedded" : ""}`} id="day-journal">
-      {embedded ? <h4>Day journal</h4> : <h3 className="page-title">Day journal</h3>}
+      {embedded ? null : <h3 className="page-title">Day journal</h3>}
       {loadError ? <p className="empty">{loadError}</p> : null}
 
       <div className="day-journal-board">

@@ -1,9 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
-import { formatSgtTimestamp } from "@/lib/format";
-import { isBlankHtml, plainTextFromHtml } from "@/lib/rich-text";
+import { useEffect, useMemo } from "react";
+import { isBlankHtml } from "@/lib/rich-text";
 import { AttachmentsPanel, EMPTY_ATTACHMENTS } from "./AttachmentsPanel";
 import { CategoryManager } from "./CategoryManager";
 import { CheerUps } from "./CheerUps";
@@ -16,7 +15,7 @@ import { TaskComposer } from "./TaskComposer";
 import { WorkTimer } from "./WorkTimer";
 import { WorryCorner } from "./WorryCorner";
 import { useEventide } from "./EventideProvider";
-import { dateLabel, severityClass, SeverityPicker } from "./eventide-ui";
+import { SeverityPicker } from "./eventide-ui";
 import { TaskList } from "./TaskList";
 import { GRATITUDE_SEVERITIES, type ActiveGratitude } from "@/lib/gratitude";
 import { sgtDateString } from "@/lib/time";
@@ -74,15 +73,10 @@ export function HomeSection() {
         ) : null}
       </div>
 
-      <CollapsibleGratitudePreview
+      <GratitudeNotesPreview
         className="home-gratitude-preview"
         entries={coolingGratitudes}
-        kicker="Gratitude"
-        expandedTitle="Cooling window"
-        emptyPreview="A gratitude still in the cooling window"
-        moreSingular="more still cooling"
-        morePlural="more still cooling"
-        openHint="Tap to see all gratitudes in the cooling window"
+        title="Gratitude · cooling"
         today={today}
         attachmentsByJournalId={data?.attachmentsByJournalId}
       />
@@ -356,6 +350,7 @@ export function FinishedSection() {
     data,
   } = useEventide();
   const listProps = useTaskListProps();
+  useScrollToTaskHash(!signedOut && Boolean(data));
   if (signedOut) return <NeedSignIn area="Finished" />;
   const emptyGratitudes = expiredGratitudes.length === 0;
   return (
@@ -401,99 +396,41 @@ function sortActiveByRecent(entries: ActiveGratitude[]): ActiveGratitude[] {
   });
 }
 
-function CollapsibleGratitudePreview({
+function GratitudeNotesPreview({
   entries,
-  kicker,
-  expandedTitle,
-  emptyPreview,
-  moreSingular,
-  morePlural,
-  openHint,
+  title,
   today = "",
   attachmentsByJournalId,
   className = "",
 }: {
   entries: ActiveGratitude[];
-  kicker: string;
-  expandedTitle: string;
-  emptyPreview: string;
-  moreSingular: string;
-  morePlural: string;
-  openHint: string;
+  title: string;
   today?: string;
   attachmentsByJournalId?: Record<string, import("@/lib/attachments").AttachmentMeta[]>;
   className?: string;
 }) {
   const { busy, setBusy, setError, setToast, refresh } = useEventide();
-  const [expanded, setExpanded] = useState(false);
   const recentFirst = useMemo(() => sortActiveByRecent(entries), [entries]);
-  const latest = recentFirst[0];
-  if (!latest) return null;
-
-  const preview = plainTextFromHtml(latest.gratitude_text).trim();
-  const moreCount = Math.max(0, recentFirst.length - 1);
+  if (recentFirst.length === 0) return null;
 
   return (
-    <div
-      className={`start-morning-gratitude ${className} ${expanded ? "expanded" : "collapsed"}`.trim()}
-    >
-      {!expanded ? (
-        <button
-          type="button"
-          className="start-morning-preview"
-          aria-expanded={false}
-          onClick={() => setExpanded(true)}
-        >
-          <div className="start-morning-preview-head">
-            <span className="start-morning-kicker">{kicker}</span>
-            <span className={severityClass(latest.gratitude_severity)}>{latest.gratitude_severity}</span>
-            <time dateTime={String(latest.entry_date).slice(0, 10)}>
-              {dateLabel(latest.entry_date)}
-            </time>
-            <span className="start-morning-expand-hint" aria-hidden="true">
-              Expand
-            </span>
-          </div>
-          <p className="start-morning-preview-text">{preview || emptyPreview}</p>
-          {latest.created_at ? (
-            <p className="task-meta">
-              Created {formatSgtTimestamp(latest.created_at)} SGT
-            </p>
-          ) : null}
-          {moreCount > 0 ? (
-            <p className="start-morning-more">
-              +{moreCount} {moreCount === 1 ? moreSingular : morePlural}
-            </p>
-          ) : (
-            <p className="start-morning-more">{openHint}</p>
-          )}
-        </button>
-      ) : (
-        <div className="start-morning-panel notes-box">
-          <div className="start-morning-panel-head">
-            <h4>{expandedTitle}</h4>
-            <button
-              type="button"
-              className="btn-ghost start-morning-collapse"
-              aria-expanded={true}
-              onClick={() => setExpanded(false)}
-            >
-              Collapse
-            </button>
-          </div>
-          <GratitudeNoteList
-            entries={recentFirst}
-            attachmentsByJournalId={attachmentsByJournalId}
-            today={today}
-            busy={busy}
-            onBusy={setBusy}
-            onError={setError}
-            onToast={setToast}
-            onChanged={refresh}
-            mode="cooling"
-          />
+    <div className={`start-morning-gratitude expanded ${className}`.trim()}>
+      <div className="start-morning-panel notes-box">
+        <div className="start-morning-panel-head">
+          <h4>{title}</h4>
         </div>
-      )}
+        <GratitudeNoteList
+          entries={recentFirst}
+          attachmentsByJournalId={attachmentsByJournalId}
+          today={today}
+          busy={busy}
+          onBusy={setBusy}
+          onError={setError}
+          onToast={setToast}
+          onChanged={refresh}
+          mode="cooling"
+        />
+      </div>
     </div>
   );
 }
@@ -501,17 +438,29 @@ function CollapsibleGratitudePreview({
 function StartMorningGratitude() {
   const { activeGratitudes, data } = useEventide();
   return (
-    <CollapsibleGratitudePreview
+    <GratitudeNotesPreview
       entries={activeGratitudes}
-      kicker="Morning light"
-      expandedTitle="Morning light · active"
-      emptyPreview="A gratitude still in morning light"
-      moreSingular="more still relevant"
-      morePlural="more still relevant"
-      openHint="Tap to open the active gratitude journal"
+      title="Morning light · active"
       attachmentsByJournalId={data?.attachmentsByJournalId}
     />
   );
+}
+
+function useScrollToTaskHash(ready: boolean) {
+  useEffect(() => {
+    if (!ready || typeof window === "undefined") return;
+    const hash = window.location.hash;
+    if (!hash.startsWith("#task-")) return;
+    const id = hash.slice(1);
+    const frame = window.requestAnimationFrame(() => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.scrollIntoView({ behavior: "smooth", block: "center" });
+      el.classList.add("task-anchor-flash");
+      window.setTimeout(() => el.classList.remove("task-anchor-flash"), 1600);
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [ready]);
 }
 
 export function StartSection() {
@@ -528,6 +477,7 @@ export function StartSection() {
     refresh,
     categories,
   } = useEventide();
+  useScrollToTaskHash(!signedOut && Boolean(data));
   if (signedOut) return <NeedSignIn area="Start" />;
   const today = data?.today ?? me?.todaySgt ?? sgtDateString();
   return (

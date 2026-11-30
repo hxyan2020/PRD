@@ -1,7 +1,7 @@
 "use client";
 
-import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { formatSgtTimestamp } from "@/lib/format";
 import { sgtDateString } from "@/lib/time";
 import {
   applyLocalAddTime,
@@ -23,6 +23,17 @@ import {
   type WorkTimerAction,
   type WorkTimerSnapshot,
 } from "@/lib/work-time";
+
+function dateLabel(value: string) {
+  const iso = String(value).slice(0, 10);
+  const [y, m, d] = iso.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString("en-SG", {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+    timeZone: "UTC",
+  });
+}
 
 type Props = {
   busy: boolean;
@@ -299,6 +310,13 @@ export function WorkTimer({ busy, onBusy, onError, onToast }: Props) {
   void tick;
   const band = workTimeBand(displayMs);
   const status = timer?.status ?? "stopped";
+  const historyChrono = useMemo(
+    () =>
+      [...history].sort((a, b) =>
+        String(a.work_date).slice(0, 10).localeCompare(String(b.work_date).slice(0, 10)),
+      ),
+    [history],
+  );
 
   return (
     <section className="section" id="work-timer">
@@ -406,11 +424,27 @@ export function WorkTimer({ busy, onBusy, onError, onToast }: Props) {
         </form>
       </div>
 
-      <p className="work-journal-link">
-        <Link className="btn-ghost" href="/#day-journal">
-          Home — scores, work time &amp; tasks
-        </Link>
-      </p>
+      <h4 className="work-journal-heading">Work time history</h4>
+      {historyChrono.length === 0 ? (
+        <p className="empty">No work time recorded yet — start the timer to stamp today.</p>
+      ) : (
+        <ul className="work-history">
+          {historyChrono.map((row) => (
+            <li key={row.id} className={`work-history-row work-band-${row.band}`}>
+              <div className="work-history-main">
+                <time dateTime={String(row.work_date).slice(0, 10)}>
+                  {dateLabel(row.work_date)}
+                </time>
+                <span className={`work-band-pill work-band-${row.band}`}>{row.band}</span>
+              </div>
+              <strong className="work-history-value">{formatDuration(row.total_ms)}</strong>
+              <p className="task-meta">
+                {formatHoursCompact(row.total_ms)} · updated {formatSgtTimestamp(row.updated_at)} SGT
+              </p>
+            </li>
+          ))}
+        </ul>
+      )}
     </section>
   );
 }

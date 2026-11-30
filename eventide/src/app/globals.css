@@ -1220,6 +1220,27 @@ a {
   background: color-mix(in srgb, var(--sea) 6%, #fff);
 }
 
+.day-detail-task-link {
+  color: inherit;
+  text-decoration: none;
+  min-width: 0;
+}
+
+.day-detail-task-link:hover .day-detail-task-title,
+.day-detail-task-link:focus-visible .day-detail-task-title {
+  color: var(--sea);
+}
+
+.task-list .task {
+  scroll-margin-top: 7.5rem;
+}
+
+.task-list .task.task-anchor-flash {
+  outline: 2px solid color-mix(in srgb, var(--sea) 55%, transparent);
+  outline-offset: 3px;
+  transition: outline-color 1.2s ease;
+}
+
 .day-detail-task-title {
   margin: 0;
   font-size: 0.95rem;
@@ -2866,10 +2887,7 @@ p.task-meta {
   font-weight: 450;
   line-height: 1.35;
   color: var(--ink);
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
+  white-space: normal;
 }
 
 .start-morning-more {

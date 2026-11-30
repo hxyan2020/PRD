@@ -81,6 +81,7 @@ export function TaskList({
         const editing = editingId === task.id;
         return (
           <li
+            id={`task-${task.id}`}
             key={task.id}
             className={
               finished

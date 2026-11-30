@@ -19,7 +19,7 @@ import type { ScoreJournalEntry } from "@/lib/score-history";
 import { computeDailyScore, type DailyScore } from "@/lib/score";
 import { DEFAULT_OWNER_SETTINGS, type OwnerSettings } from "@/lib/settings";
 import { isBlankHtml, sanitizeHtml } from "@/lib/rich-text";
-import { addDays, sgtDateString } from "@/lib/time";
+import { addDays, msUntilNextSgtMidnight, sgtDateString } from "@/lib/time";
 import type {
   Category,
   CategoryRow,
@@ -214,6 +214,38 @@ export function EventideProvider({ children }: { children: ReactNode }) {
     void refresh();
   }, [refresh]);
 
+  // Daily score is per SGT calendar day — refresh at 00:00 SGT (end of prior day 23:59).
+  useEffect(() => {
+    if (signedOut) return;
+    let cancelled = false;
+    let timeoutId = 0;
+    let intervalId = 0;
+
+    const armMidnight = () => {
+      window.clearTimeout(timeoutId);
+      const wait = msUntilNextSgtMidnight() + 250;
+      timeoutId = window.setTimeout(() => {
+        if (cancelled) return;
+        void refresh();
+        armMidnight();
+      }, wait);
+    };
+
+    armMidnight();
+    // Catch a tab that slept through the midnight timeout.
+    intervalId = window.setInterval(() => {
+      const liveToday = sgtDateString();
+      const known = data?.today ?? me?.todaySgt ?? "";
+      if (known && known !== liveToday) void refresh();
+    }, 60_000);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timeoutId);
+      window.clearInterval(intervalId);
+    };
+  }, [signedOut, refresh, data?.today, me?.todaySgt]);
+
   useEffect(() => {
     if (!toast) return;
     const t = window.setTimeout(() => setToast(null), 4200);
@@ -221,7 +253,7 @@ export function EventideProvider({ children }: { children: ReactNode }) {
   }, [toast]);
 
   const settings = data?.settings ?? DEFAULT_OWNER_SETTINGS;
-  const todayForScore = data?.today ?? me?.todaySgt ?? "";
+  const todayForScore = data?.today ?? me?.todaySgt ?? sgtDateString();
   const liveScore = computeDailyScore(
     [...(data?.tasks ?? []), ...(data?.finished ?? [])],
     todayForScore,
