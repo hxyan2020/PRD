@@ -53,7 +53,7 @@ import {
   suggestRiskVerdict,
   syncReportBodyWithVerdict,
 } from './riskVerdict.js'
-import { chatComplete, describeImage } from './llm.js'
+import { chatComplete, consumeRealLlmTurnFlag, describeImage } from './llm.js'
 import {
   extractWikiQuery,
   fetchChatHistory,
@@ -916,10 +916,10 @@ async function buildProceedInvestigationReport(args: {
     return syncReportBodyWithVerdict(llm, lockedVerdict, args.lang)
   }
 
-  // Deterministic fallback when LLM unavailable
+  // Deterministic fallback when LLM unavailable — label clearly (not an AI draft).
   const fallback = hans
     ? [
-        '📋 **排查过程报告**（基于本会话互动记录）',
+        '📋 **排查过程报告**（规则底稿 · LLM 不可用）',
         '',
         `🟠 **当前严重度：** **${severity}**`,
         `⚖️ **最终判定：** **${verdictLine}**`,
@@ -938,7 +938,7 @@ async function buildProceedInvestigationReport(args: {
       ].join('\n')
     : hant
       ? [
-          '📋 **排查過程報告**（基於本會話互動記錄）',
+          '📋 **排查過程報告**（規則底稿 · LLM 不可用）',
           '',
           `🟠 **當前嚴重度：** **${severity}**`,
           `⚖️ **最終判定：** **${verdictLine}**`,
@@ -954,7 +954,7 @@ async function buildProceedInvestigationReport(args: {
           stepBlock,
         ].join('\n')
       : [
-          '📋 **Proceed-based investigation report** (from this case’s interaction log)',
+          '📋 **Proceed-based investigation report** (rules draft · LLM unavailable)',
           '',
           `🟠 **Severity:** **${severity}**`,
           `⚖️ **Final verdict:** **${verdictLine}**`,
@@ -1150,22 +1150,30 @@ async function reviseReportDraft(args: {
       : lang === 'en'
         ? 'Unset'
         : '未判定'
+  const llmRevised = await enrichWithLlm({
+    lang,
+    question:
+      lang === 'zh-Hans'
+        ? '按用户修改意见改写排查报告全文。保留原有结构与事实，勿编造未出现的菜单／字段。最终判定必须与 RISK_VERDICT 完全一致（除非用户明确要求改判定）。输出完整报告 markdown。'
+        : lang === 'zh-Hant'
+          ? '按用戶修改意見改寫排查報告全文。保留結構與事實，勿編造。最終判定必須與 RISK_VERDICT 完全一致（除非用戶明確要求改判定）。輸出完整報告 markdown。'
+          : 'Revise the full investigation report per the user instruction. Keep structure and facts; do not invent. Final verdict MUST match RISK_VERDICT unless the user explicitly changes it. Output the full report markdown.',
+    context: [
+      `RISK_VERDICT=${verdictLock}`,
+      `CURRENT_REPORT:\n${current.slice(0, 8000)}`,
+      `USER_EDIT:\n${args.instruction.slice(0, 1500)}`,
+    ].join('\n\n'),
+    temperature: 0.2,
+  })
   const revisedRaw =
-    (await enrichWithLlm({
-      lang,
-      question:
-        lang === 'zh-Hans'
-          ? '按用户修改意见改写排查报告全文。保留原有结构与事实，勿编造未出现的菜单／字段。最终判定必须与 RISK_VERDICT 完全一致（除非用户明确要求改判定）。输出完整报告 markdown。'
-          : lang === 'zh-Hant'
-            ? '按用戶修改意見改寫排查報告全文。保留結構與事實，勿編造。最終判定必須與 RISK_VERDICT 完全一致（除非用戶明確要求改判定）。輸出完整報告 markdown。'
-            : 'Revise the full investigation report per the user instruction. Keep structure and facts; do not invent. Final verdict MUST match RISK_VERDICT unless the user explicitly changes it. Output the full report markdown.',
-      context: [
-        `RISK_VERDICT=${verdictLock}`,
-        `CURRENT_REPORT:\n${current.slice(0, 8000)}`,
-        `USER_EDIT:\n${args.instruction.slice(0, 1500)}`,
-      ].join('\n\n'),
-      temperature: 0.2,
-    })) || `${current}\n\n---\n\n✏️ **${lang === 'en' ? 'Edit note' : '修改说明'}：** ${args.instruction.slice(0, 500)}`
+    llmRevised ||
+    `${current}\n\n---\n\n✏️ **${
+      lang === 'en'
+        ? 'Edit note (LLM unavailable — appended only)'
+        : lang === 'zh-Hant'
+          ? '修改說明（LLM 不可用 · 僅追加）'
+          : '修改说明（LLM 不可用 · 仅追加）'
+    }：** ${args.instruction.slice(0, 500)}`
   // If the user explicitly asked to change the verdict, update durable ruling first.
   const askedVerdict = normalizeRiskVerdict(
     args.instruction.match(
@@ -2589,12 +2597,15 @@ export async function handleCardAction(args: {
   chatType?: string
 }): Promise<BotReply> {
   const reply = await handleCardActionCore(args)
-  const { recordAgentTurnUsage } = await import('./tokenUsage.js')
-  await recordAgentTurnUsage({
-    inboundText: `card:${String(args.value?.action || 'action')}`,
-    reply,
-    source: 'rules',
-  })
+  // Real OpenAI spend is already metered inside llm.ts — skip estimated double-count.
+  if (!consumeRealLlmTurnFlag()) {
+    const { recordAgentTurnUsage } = await import('./tokenUsage.js')
+    await recordAgentTurnUsage({
+      inboundText: `card:${String(args.value?.action || 'action')}`,
+      reply,
+      source: 'rules',
+    })
+  }
   return reply
 }
 
@@ -3655,12 +3666,17 @@ async function handleCardActionCore(args: {
 export async function handleMessage(msg: IncomingMessage): Promise<BotReply | null> {
   const reply = await handleMessageCore(msg)
   if (reply) {
-    const { recordAgentTurnUsage } = await import('./tokenUsage.js')
-    await recordAgentTurnUsage({
-      inboundText: msg.text || msg.rawContent || '',
-      reply,
-      source: 'rules',
-    })
+    // Real OpenAI spend is already metered inside llm.ts — skip estimated double-count.
+    if (!consumeRealLlmTurnFlag()) {
+      const { recordAgentTurnUsage } = await import('./tokenUsage.js')
+      await recordAgentTurnUsage({
+        inboundText: msg.text || msg.rawContent || '',
+        reply,
+        source: 'rules',
+      })
+    }
+  } else {
+    consumeRealLlmTurnFlag()
   }
   return reply
 }
@@ -4218,6 +4234,13 @@ async function handleMessageCore(msg: IncomingMessage): Promise<BotReply | null>
           question: workingText,
           context: base,
         })
+    const bareNote = bareMarket
+      ? marketLang === 'zh-Hans'
+        ? '_小时规则扫报 · 非 AI 早报。要 LLM 信源摘要请发 **每日早报**。_'
+        : marketLang === 'zh-Hant'
+          ? '_小時規則掃報 · 非 AI 早報。要 LLM 信源摘要請發 **每日早報**。_'
+          : '_Hourly rules scan · not the AI morning brief. Send **daily 24h** for LLM source summary._'
+      : ''
     return {
       card: await buildMarketCard({
         title: hourlyMarketTitle(marketLang),
@@ -4225,7 +4248,7 @@ async function handleMessageCore(msg: IncomingMessage): Promise<BotReply | null>
         lang: marketLang,
         question: workingText,
         mode: 'hourly',
-        appendix: llm ? `---\n${llm}` : '',
+        appendix: llm ? `---\n${llm}` : bareNote ? `---\n${bareNote}` : '',
         template: 'wathet',
       }),
     }
@@ -4427,13 +4450,28 @@ async function handleMessageCore(msg: IncomingMessage): Promise<BotReply | null>
     const sentMap =
       (await readDurableJson<Record<string, number>>('market-daily-sent.json')) || {}
     const alreadySent = Boolean(sentMap[dayKey])
+    const baseSnap = await fetchMarketSnapshot()
+    const { snap, aiUsed, reason: aiReason } = await enrichDailyMarketWithAi(baseSnap, lang)
+    const aiStatus =
+      lang === 'zh-Hans'
+        ? aiUsed
+          ? '• **信源摘要：** OpenAI 已改写 TL;DR／机会／风险（真实 LLM）'
+          : `• **信源摘要：** 规则底稿（LLM 未用${aiReason ? ` · ${aiReason}` : ''}）`
+        : lang === 'zh-Hant'
+          ? aiUsed
+            ? '• **信源摘要：** OpenAI 已改寫 TL;DR／機會／風險（真實 LLM）'
+            : `• **信源摘要：** 規則底稿（LLM 未用${aiReason ? ` · ${aiReason}` : ''}）`
+          : aiUsed
+            ? '• **Source summary:** OpenAI rewrote TL;DR / Opportunity / Risk (real LLM)'
+            : `• **Source summary:** rules draft (LLM unused${aiReason ? ` · ${aiReason}` : ''})`
     const statusBits =
       lang === 'zh-Hans'
         ? [
             '📌 **触发机制**',
             '• 东八区每天 **09:00**（UTC 01:00）cron 自动推送到指定群',
-            '• 内容：过去 **24 小时** 行情摘要（**AI 总结信源** + 规则引擎底稿）',
+            '• 内容：过去 **24 小时** 行情摘要（优先 **真实 LLM** 总结信源；失败则规则底稿）',
             '• 你发「每日 24h 早报」= **即时预览**（不会因此再推群；会计量 Token）',
+            aiStatus,
             '',
             `• **今日 ${dayKey} · 东八区 ${hm}**`,
             alreadySent
@@ -4447,8 +4485,9 @@ async function handleMessageCore(msg: IncomingMessage): Promise<BotReply | null>
           ? [
               '📌 **觸發機制**',
               '• 東八區每天 **09:00**（UTC 01:00）cron 自動推送到指定群',
-              '• 內容：過去 **24 小時** 行情摘要（**AI 總結信源** + 規則引擎底稿）',
+              '• 內容：過去 **24 小時** 行情摘要（優先 **真實 LLM** 總結信源；失敗則規則底稿）',
               '• 你發「每日 24h 早報」= **即時預覽**（不會因此再推群；會計量 Token）',
+              aiStatus,
               '',
               `• **今日 ${dayKey} · 東八區 ${hm}**`,
               alreadySent
@@ -4461,8 +4500,9 @@ async function handleMessageCore(msg: IncomingMessage): Promise<BotReply | null>
           : [
               '📌 **Trigger mechanism**',
               '• Cron pushes the group daily at **09:00 Asia/Shanghai** (01:00 UTC)',
-              '• Content: past-**24h** market digest (**AI source summary** + rule draft)',
+              '• Content: past-**24h** digest (prefer **real LLM** source summary; rules draft on failure)',
               '• This command = **live preview** (does not re-push the group; meters tokens)',
+              aiStatus,
               '',
               `• **Today ${dayKey} · Asia/Shanghai ${hm}**`,
               alreadySent
@@ -4472,8 +4512,6 @@ async function handleMessageCore(msg: IncomingMessage): Promise<BotReply | null>
                   : '• **Today’s push:** not marked sent yet',
               '',
             ].join('\n')
-    const baseSnap = await fetchMarketSnapshot()
-    const { snap } = await enrichDailyMarketWithAi(baseSnap, lang)
     return {
       card: await buildMarketCard({
         title: dailyMarketTitle(lang),

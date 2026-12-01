@@ -179,7 +179,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       snap,
       lang: marketLang,
       mode: 'daily',
-      intro: dailyMarketIntro(marketLang, dayKey, at),
+      intro: dailyMarketIntro(marketLang, dayKey, at, {
+        aiUsed,
+        aiReason,
+      }),
       template: 'wathet',
     })
   } catch (e) {
