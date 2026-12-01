@@ -48,6 +48,46 @@ export function riskVerdictEmoji(v: RiskVerdict | null | undefined): string {
   return '⚪'
 }
 
+/**
+ * Force report markdown verdict lines to match the durable incident ruling.
+ * Stops LLM rewrites from saying「尚不明确／Undetermined」while the draft tip
+ * already shows 🟢 无风险 / No risk (or the reverse).
+ */
+export function syncReportBodyWithVerdict(
+  body: string,
+  verdict: RiskVerdict | null | undefined,
+  lang: Lang,
+): string {
+  if (!verdict) return body
+  const label = `${riskVerdictEmoji(verdict)} **${riskVerdictLabel(verdict, lang)}**`
+  const lines = String(body || '').split('\n')
+  let touched = false
+  const next = lines.map((line) => {
+    if (
+      !/(最终判定|最終判定|Final\s*(?:verdict|determination)|Current\s*verdict|当前判定|當前判定|助手推荐判定|助手推薦判定|Assistant recommends)/i.test(
+        line,
+      )
+    ) {
+      return line
+    }
+    touched = true
+    // Keep leading bullets / emoji section labels; replace the value after ：/:
+    if (/[：:]/.test(line)) {
+      return line.replace(/([：:]\s*)(.*)$/, `$1${label}`)
+    }
+    return `${line.replace(/\s*$/, '')}：${label}`
+  })
+  if (touched) return next.join('\n')
+  // No verdict line present — append a canonical one under the header area.
+  const insert =
+    lang === 'zh-Hans'
+      ? `⚖️ **最终判定：** ${label}`
+      : lang === 'zh-Hant'
+        ? `⚖️ **最終判定：** ${label}`
+        : `⚖️ **Final verdict:** ${label}`
+  return `${insert}\n\n${body}`.trim()
+}
+
 export function countRiskVerdicts(incidents: IncidentRecord[]): RiskVerdictCounts {
   const out: RiskVerdictCounts = { at_risk: 0, no_risk: 0, unclear: 0, unset: 0 }
   for (const inc of incidents) {

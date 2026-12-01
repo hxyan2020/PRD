@@ -50,6 +50,7 @@ import {
   riskVerdictLabel,
   hasOperatorStepEvidence,
   suggestRiskVerdict,
+  syncReportBodyWithVerdict,
 } from './riskVerdict.js'
 import { chatComplete, describeImage } from './llm.js'
 import {
@@ -122,6 +123,7 @@ import {
   looksLikeInvestigationQuestion,
   looksLikeNowTimeQuestion,
   looksLikePureChat,
+  looksLikeReportEditInstruction,
   looksLikeTimezoneQuestion,
   needsInaccessibleAccess,
   nowTimeReply,
@@ -879,15 +881,23 @@ async function buildProceedInvestigationReport(args: {
       ? '（尚未标记完成步骤）'
       : '(no steps marked done)'
 
+  const lockedVerdict = args.incident?.riskVerdict
+  const verdictLine =
+    lockedVerdict != null
+      ? `${riskVerdictEmoji(lockedVerdict)} ${riskVerdictLabel(lockedVerdict, args.lang)}`
+      : hans || hant
+        ? '⚪ 未判定（请在排查卡点「有风险／无风险」）'
+        : '⚪ Unset (tap At risk / No risk on the investigation card)'
   const llm = await enrichWithLlm({
     lang: args.lang,
     question: hans
-      ? '根据完整互动日志写一份「排查过程报告」。必须含：1) 时间线摘要 2) 摄入告警／证据 3) 已完成步骤 4) 当前判断与未决问题 5) 建议下一步。只依据给定日志，勿编造未出现的菜单／字段／结论。用简体中文，emoji 小标题。'
+      ? '根据完整互动日志写一份「排查过程报告」。必须含：1) 时间线摘要 2) 摄入告警／证据 3) 已完成步骤 4) 当前判断与未决问题 5) 建议下一步。只依据给定日志，勿编造未出现的菜单／字段／结论。最终判定必须与 RISK_VERDICT 完全一致，禁止另写尚不明确／未判定。用简体中文，emoji 小标题。'
       : hant
-        ? '根據完整互動日誌寫一份「排查過程報告」。必須含：時間線摘要、攝入告警／證據、已完成步驟、當前判斷與未決問題、建議下一步。只依據日誌，勿編造。用繁體中文。'
-        : 'Write a proceed-based investigation report from the interaction log. Include: timeline, alerts/evidence, completed steps, current judgment & open questions, recommended next steps. Use only the log — do not invent. English, emoji section headers.',
+        ? '根據完整互動日誌寫一份「排查過程報告」。必須含：時間線摘要、攝入告警／證據、已完成步驟、當前判斷與未決問題、建議下一步。只依據日誌，勿編造。最終判定必須與 RISK_VERDICT 完全一致。用繁體中文。'
+        : 'Write a proceed-based investigation report from the interaction log. Include: timeline, alerts/evidence, completed steps, current judgment & open questions, recommended next steps. Use only the log — do not invent. Final verdict MUST match RISK_VERDICT exactly (do not invent Unclear/Undetermined). English, emoji section headers.',
     context: [
       `SEVERITY=${severity}`,
+      `RISK_VERDICT=${verdictLine}`,
       `SKILLS=${skills}`,
       `FACTS:\n${factBlock || '(none)'}`,
       `CHECKED_STEPS:\n${stepBlock}`,
@@ -896,69 +906,64 @@ async function buildProceedInvestigationReport(args: {
     temperature: 0.2,
   })
 
-  if (llm) return llm
+  if (llm) {
+    return syncReportBodyWithVerdict(llm, lockedVerdict, args.lang)
+  }
 
   // Deterministic fallback when LLM unavailable
-  const verdict =
-    args.incident?.riskVerdict != null
-      ? `${riskVerdictEmoji(args.incident.riskVerdict)} ${riskVerdictLabel(args.incident.riskVerdict, args.lang)}`
-      : hans || hant
-        ? '⚪ 未判定（请在排查卡点「有风险／无风险」）'
-        : '⚪ Unset (tap At risk / No risk on the investigation card)'
-  if (hans) {
-    return [
-      '📋 **排查过程报告**（基于本会话互动记录）',
-      '',
-      `🟠 **当前严重度：** **${severity}**`,
-      `⚖️ **最终判定：** **${verdict}**`,
-      `• **命中 Skills：** ${skills}`,
-      '',
-      '🕒 **互动时间线**',
-      log,
-      '',
-      '📥 **摄入告警／证据**',
-      factBlock || '（无）',
-      '',
-      '✅ **已完成步骤**',
-      stepBlock,
-      '',
-      '🧭 **说明：** 完整过程已按上方日志归档；继续贴告警或发 **step done** 可刷新排查卡。归档前请完成最终判定，计入复盘与周报。',
-    ].join('\n')
-  }
-  if (hant) {
-    return [
-      '📋 **排查過程報告**（基於本會話互動記錄）',
-      '',
-      `🟠 **當前嚴重度：** **${severity}**`,
-      `⚖️ **最終判定：** **${verdict}**`,
-      `• **命中 Skills：** ${skills}`,
-      '',
-      '🕒 **互動時間線**',
-      log,
-      '',
-      '📥 **攝入告警／證據**',
-      factBlock || '（無）',
-      '',
-      '✅ **已完成步驟**',
-      stepBlock,
-    ].join('\n')
-  }
-  return [
-    '📋 **Proceed-based investigation report** (from this case’s interaction log)',
-    '',
-    `🟠 **Severity:** **${severity}**`,
-    `⚖️ **Final verdict:** **${verdict}**`,
-    `• **Skills:** ${skills}`,
-    '',
-    '🕒 **Interaction timeline**',
-    log,
-    '',
-    '📥 **Alerts / evidence**',
-    factBlock || '(none)',
-    '',
-    '✅ **Completed steps**',
-    stepBlock,
-  ].join('\n')
+  const fallback = hans
+    ? [
+        '📋 **排查过程报告**（基于本会话互动记录）',
+        '',
+        `🟠 **当前严重度：** **${severity}**`,
+        `⚖️ **最终判定：** **${verdictLine}**`,
+        `• **命中 Skills：** ${skills}`,
+        '',
+        '🕒 **互动时间线**',
+        log,
+        '',
+        '📥 **摄入告警／证据**',
+        factBlock || '（无）',
+        '',
+        '✅ **已完成步骤**',
+        stepBlock,
+        '',
+        '🧭 **说明：** 完整过程已按上方日志归档；继续贴告警或发 **step done** 可刷新排查卡。归档前请完成最终判定，计入复盘与周报。',
+      ].join('\n')
+    : hant
+      ? [
+          '📋 **排查過程報告**（基於本會話互動記錄）',
+          '',
+          `🟠 **當前嚴重度：** **${severity}**`,
+          `⚖️ **最終判定：** **${verdictLine}**`,
+          `• **命中 Skills：** ${skills}`,
+          '',
+          '🕒 **互動時間線**',
+          log,
+          '',
+          '📥 **攝入告警／證據**',
+          factBlock || '（無）',
+          '',
+          '✅ **已完成步驟**',
+          stepBlock,
+        ].join('\n')
+      : [
+          '📋 **Proceed-based investigation report** (from this case’s interaction log)',
+          '',
+          `🟠 **Severity:** **${severity}**`,
+          `⚖️ **Final verdict:** **${verdictLine}**`,
+          `• **Skills:** ${skills}`,
+          '',
+          '🕒 **Interaction timeline**',
+          log,
+          '',
+          '📥 **Alerts / evidence**',
+          factBlock || '(none)',
+          '',
+          '✅ **Completed steps**',
+          stepBlock,
+        ].join('\n')
+  return syncReportBodyWithVerdict(fallback, lockedVerdict, args.lang)
 }
 
 async function replyProceedInvestigationReport(args: {
@@ -1131,20 +1136,56 @@ async function reviseReportDraft(args: {
     text: args.instruction.slice(0, 800),
     messageId: args.messageId,
   })
-  const revised =
+  const incEarly = session.lastReportId ? await getIncidentDurable(session.lastReportId) : undefined
+  const lockedVerdict = incEarly?.riskVerdict
+  const verdictLock =
+    lockedVerdict != null
+      ? `${riskVerdictEmoji(lockedVerdict)} ${riskVerdictLabel(lockedVerdict, lang)}`
+      : lang === 'en'
+        ? 'Unset'
+        : '未判定'
+  const revisedRaw =
     (await enrichWithLlm({
       lang,
       question:
         lang === 'zh-Hans'
-          ? '按用户修改意见改写排查报告全文。保留原有结构与事实，勿编造未出现的菜单／字段。输出完整报告 markdown。'
+          ? '按用户修改意见改写排查报告全文。保留原有结构与事实，勿编造未出现的菜单／字段。最终判定必须与 RISK_VERDICT 完全一致（除非用户明确要求改判定）。输出完整报告 markdown。'
           : lang === 'zh-Hant'
-            ? '按用戶修改意見改寫排查報告全文。保留結構與事實，勿編造。輸出完整報告 markdown。'
-            : 'Revise the full investigation report per the user instruction. Keep structure and facts; do not invent. Output the full report markdown.',
-      context: [`CURRENT_REPORT:\n${current.slice(0, 8000)}`, `USER_EDIT:\n${args.instruction.slice(0, 1500)}`].join(
-        '\n\n',
-      ),
+            ? '按用戶修改意見改寫排查報告全文。保留結構與事實，勿編造。最終判定必須與 RISK_VERDICT 完全一致（除非用戶明確要求改判定）。輸出完整報告 markdown。'
+            : 'Revise the full investigation report per the user instruction. Keep structure and facts; do not invent. Final verdict MUST match RISK_VERDICT unless the user explicitly changes it. Output the full report markdown.',
+      context: [
+        `RISK_VERDICT=${verdictLock}`,
+        `CURRENT_REPORT:\n${current.slice(0, 8000)}`,
+        `USER_EDIT:\n${args.instruction.slice(0, 1500)}`,
+      ].join('\n\n'),
       temperature: 0.2,
     })) || `${current}\n\n---\n\n✏️ **${lang === 'en' ? 'Edit note' : '修改说明'}：** ${args.instruction.slice(0, 500)}`
+  // If the user explicitly asked to change the verdict, update durable ruling first.
+  const askedVerdict = normalizeRiskVerdict(
+    args.instruction.match(
+      /(有风险|有風險|无风险|無風險|尚不明确|尚不明確|at\s*risk|no\s*risk|unclear|undetermined)/i,
+    )?.[1] || '',
+  )
+  const wantsVerdictChange =
+    askedVerdict &&
+    /(判定|结论|結論|改成|改为|改為|换成|換成|verdict|conclusion|change.*risk|mark.*risk)/i.test(
+      args.instruction,
+    )
+  if (wantsVerdictChange && askedVerdict && session.lastReportId) {
+    const incSet = await getIncidentDurable(session.lastReportId)
+    if (incSet) {
+      incSet.riskVerdict = askedVerdict
+      incSet.riskVerdictAt = Date.now()
+      incSet.riskVerdictBy = args.openId || 'operator'
+      await upsertIncidentDurable(incSet)
+    }
+  }
+  const inc = session.lastReportId ? await getIncidentDurable(session.lastReportId) : undefined
+  const revised = syncReportBodyWithVerdict(
+    revisedRaw,
+    inc?.riskVerdict ?? lockedVerdict,
+    lang,
+  )
   session.lastReportMarkdown = revised
   session.mode = 'report_draft'
   pushInteraction(session, {
@@ -1153,14 +1194,11 @@ async function reviseReportDraft(args: {
     text: revised.slice(0, 2000),
     messageId: args.messageId,
   })
-  if (session.lastReportId) {
-    const inc = await getIncidentDurable(session.lastReportId)
-    if (inc) {
-      inc.summary = revised.slice(0, 1200)
-      inc.interactions = ensureSessionInteractions(session).interactions.slice(-80)
-      inc.updatedAt = Date.now()
-      await upsertIncidentDurable(inc)
-    }
+  if (session.lastReportId && inc) {
+    inc.summary = revised.slice(0, 1200)
+    inc.interactions = ensureSessionInteractions(session).interactions.slice(-80)
+    inc.updatedAt = Date.now()
+    await upsertIncidentDurable(inc)
   }
   await saveSessionDurable(args.chatId, args.openId, session)
   const title =
@@ -1169,7 +1207,6 @@ async function reviseReportDraft(args: {
       : lang === 'zh-Hant'
         ? '排查過程報告（已按你的意見更新）'
         : 'Investigation report (updated)'
-  const inc = session.lastReportId ? await getIncidentDurable(session.lastReportId) : undefined
   return {
     card: investigationReportDraftCard({
       lang,
@@ -2900,6 +2937,14 @@ async function handleCardActionCore(args: {
         incidentId: id,
       })
     }
+    if (session.mode === 'report_draft' && session.lastReportMarkdown) {
+      session.lastReportMarkdown = syncReportBodyWithVerdict(
+        session.lastReportMarkdown,
+        inc.riskVerdict,
+        lang,
+      )
+      inc.summary = session.lastReportMarkdown.slice(0, 1200)
+    }
     await upsertIncidentDurable(inc)
     await saveSessionDurable(chatId || args.chatId, sessionUser, session)
     if (session.mode === 'report_draft' && session.lastReportMarkdown) {
@@ -3822,10 +3867,11 @@ async function handleMessageCore(msg: IncomingMessage): Promise<BotReply | null>
       intent === 'skills' ||
       intent === 'knowledge' ||
       intent === 'alert_optimize' ||
-      intent === 'safety'
+      intent === 'safety' ||
+      intent === 'offtopic'
     ) {
-      // fall through to normal handlers
-    } else if (workingText.trim()) {
+      // fall through to normal handlers (do not treat as report edits)
+    } else if (workingText.trim() && looksLikeReportEditInstruction(workingText)) {
       return reviseReportDraft({
         session,
         lang,
@@ -3834,6 +3880,30 @@ async function handleMessageCore(msg: IncomingMessage): Promise<BotReply | null>
         messageId: inbound.messageId,
         instruction: workingText.trim(),
       })
+    } else if (workingText.trim()) {
+      // Short noise / greetings while a draft is open — keep the draft, soft tip.
+      const tip =
+        lang === 'zh-Hans'
+          ? '当前仍在 **排查报告草稿**。若要改报告，请直接说修改意见（例如「把结论改成无风险」）；确认后点 **归档并完成复盘**。打招呼不会改写报告。'
+          : lang === 'zh-Hant'
+            ? '目前仍在 **排查報告草稿**。若要改報告，請直接說修改意見；確認後點 **歸檔並完成複盤**。打招呼不會改寫報告。'
+            : 'Still on an **investigation report draft**. Send a real edit (e.g. “change conclusion to no risk”); tap **Archive & finish review** when done. Greetings do not rewrite the report.'
+      return {
+        card: investigationReportDraftCard({
+          lang,
+          title:
+            lang === 'zh-Hans'
+              ? '排查报告草稿'
+              : lang === 'zh-Hant'
+                ? '排查報告草稿'
+                : 'Investigation report draft',
+          body: `${tip}\n\n---\n\n${(session.lastReportMarkdown || '').slice(0, 9000)}`,
+          incidentId: session.lastReportId || '',
+          riskVerdict: session.lastReportId
+            ? (await getIncidentDurable(session.lastReportId))?.riskVerdict
+            : undefined,
+        }),
+      }
     }
   }
 
