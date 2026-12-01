@@ -11,6 +11,7 @@ import {
   looksLikeInvestigationQuestion,
   looksLikePureChat,
   looksLikeReportEditInstruction,
+  looksLikeSemanticQuestion,
   SOFT_ACK_RE,
 } from '../api/lark/_lib/scope.ts'
 import { shouldRespond } from '../api/lark/_lib/parse.ts'
@@ -104,6 +105,7 @@ assert(
 assert(looksLikeInvestigationQuestion('为什么要看后管？'), '#1 investigation question detector')
 assert(looksLikeClearMarketAsk('黄金行情怎么样'), '#14 clear market ask')
 assert(looksLikePureChat('晚上吃啥') || isCasualChat('晚上吃啥'), 'colloquial food chat detector')
+assert(looksLikeSemanticQuestion('新加坡在哪'), 'geo factoid semantic question')
 assert(
   classifyIntent('黄金行情怎么样', {
     inInvestigateSession: true,
@@ -177,13 +179,20 @@ seedInvestigate()
   assert(Boolean(r?.card), '#1 returns a card')
 }
 
-// —— Life chat mid-inv / gather must not dump「开始排查」(UAT: 晚上吃啥) ——
+// —— Life / general Q mid-inv must not dump「开始排查」(UAT: 晚上吃啥 / 新加坡在哪) ——
 seedInvestigate()
 {
   const r = await handleMessage(msg('晚上吃啥', 'dinner_inv'))
   const blob = JSON.stringify(r?.card || {})
   assert(!/开始排查|Start investigation|请先说明要排查/i.test(blob), 'mid-inv dinner chat ≠ start tip')
   assert(/聊聊|Chat|风险助手|麻辣烫|晚饭|dinner|eat/i.test(blob), 'mid-inv dinner chat answers')
+}
+seedInvestigate()
+{
+  const r = await handleMessage(msg('新加坡在哪', 'sg_inv'))
+  const blob = JSON.stringify(r?.card || {})
+  assert(!/开始排查|Start investigation|请先说明要排查/i.test(blob), 'mid-inv geo Q ≠ start tip')
+  assert(/聊聊|Chat|风险助手|新加坡|Singapore|东南|Southeast/i.test(blob), 'mid-inv geo Q answers')
 }
 clearSession(chat, user)
 {

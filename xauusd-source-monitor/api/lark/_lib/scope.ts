@@ -403,9 +403,18 @@ export function looksLikeSemanticQuestion(text: string): boolean {
     /^(怎么|如何|怎样|怎麼|什么是|什麼是|啥是|是什么|是什麼|是什么意思|是什麼意思|为什么|為什麼|为何|為何)/.test(
       t,
     ) ||
-    /^(how\s+(do|to|can|does|should|would)|what\s+(is|are|does|do)|why\s+|tell\s+me\s+about|explain)\b/i.test(
+    /^(how\s+(do|to|can|does|should|would)|what\s+(is|are|does|do)|why\s+|where\s+(is|are)|where'?s\b|tell\s+me\s+about|explain)\b/i.test(
       t,
     )
+  ) {
+    return true
+  }
+  // Geo / factoids without trailing 吗 (e.g.「新加坡在哪」「1+1等于几」)
+  if (
+    t.length <= 48 &&
+    /(在哪|在哪里|在哪裡|在哪儿|在哪兒|等于几|等於幾|是多少|几号|幾號|哪个国家|哪個國家)/.test(t) &&
+    !MARKET_RE.test(t) &&
+    !INVESTIGATE_RE.test(t)
   ) {
     return true
   }

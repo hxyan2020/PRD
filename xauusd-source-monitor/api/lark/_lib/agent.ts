@@ -5831,35 +5831,8 @@ async function handleMessageCore(msg: IncomingMessage): Promise<BotReply | null>
     }
     if (!fact) {
       const qText = (ownClean || workingText || '').trim()
-      // Mid-investigate questions → questionMode inside runInvestigation (was dead path).
-      if (
-        session.mode === 'investigate' &&
-        looksLikeInvestigationQuestion(qText) &&
-        !looksLikeIncidentEvidence(qText)
-      ) {
-        return runInvestigation({
-          msg: inbound,
-          lang,
-          newFact: qText,
-        })
-      }
-      // Mid-investigate life chat (晚上吃啥 / 好无聊) → answer, never「开始排查」.
-      // classifyIntent forces followup while inInvestigateSession, so escape here.
-      if (
-        session.mode === 'investigate' &&
-        qText &&
-        (looksLikePureChat(qText) || isCasualChat(qText)) &&
-        !looksLikeIncidentEvidence(qText) &&
-        !isGatherInstructionOnly(qText)
-      ) {
-        intent = 'general_risk'
-      }
       // Soft ack mid-investigate → tip, do not show「开始排查」.
-      if (
-        intent !== 'general_risk' &&
-        session.mode === 'investigate' &&
-        SOFT_ACK_RE.test(qText)
-      ) {
+      if (session.mode === 'investigate' && SOFT_ACK_RE.test(qText)) {
         return {
           card: simpleCard(
             lang === 'zh-Hans' || lang === 'zh-Hant' ? '收到' : 'Got it',
@@ -5874,7 +5847,6 @@ async function handleMessageCore(msg: IncomingMessage): Promise<BotReply | null>
       }
       // Bare @ / empty mid-investigate → re-show current step (not「开始排查」).
       if (
-        intent !== 'general_risk' &&
         session.mode === 'investigate' &&
         (isGatherInstructionOnly(qText) || !qText) &&
         (session.pathSteps?.length || 0) > 0
@@ -5902,7 +5874,35 @@ async function handleMessageCore(msg: IncomingMessage): Promise<BotReply | null>
           }
         }
       }
-      // Gather: real questions / life chat → answer; soft/empty → refresh gather card.
+      // Desk / step confusion → investigation questionMode (even if trailing？hits pure-chat).
+      // Life / geo / general knowledge (晚上吃啥 / 新加坡在哪) → normal chat below.
+      const hasDeskStepCue =
+        /(后管|盤口|盘口|深度|告警|排查|步骤|步驟|这一步|這一步|skill|index|mark|bps|阈值|閾值|强平|強平|价差|價差|为什么要|為什麼要|为何要|為何要|怎么查|怎麼查|哪里看|哪裡看|看不懂|不懂)/i.test(
+          qText,
+        )
+      if (
+        session.mode === 'investigate' &&
+        hasDeskStepCue &&
+        looksLikeInvestigationQuestion(qText) &&
+        !looksLikeIncidentEvidence(qText)
+      ) {
+        return runInvestigation({
+          msg: inbound,
+          lang,
+          newFact: qText,
+        })
+      }
+      // Open investigate case: any other non-evidence free text → chat/LLM.
+      // Never dump idle「开始排查」while a path is open.
+      if (
+        session.mode === 'investigate' &&
+        qText &&
+        !looksLikeIncidentEvidence(qText) &&
+        !isGatherInstructionOnly(qText)
+      ) {
+        intent = 'general_risk'
+      }
+      // Gather: questions / life chat / general Q → answer; soft/empty → refresh gather card.
       if (
         intent !== 'general_risk' &&
         session.mode === 'gather_alerts' &&
@@ -5929,7 +5929,8 @@ async function handleMessageCore(msg: IncomingMessage): Promise<BotReply | null>
           }
         }
       }
-      if (intent !== 'general_risk') {
+      // Idle / no-open-case only —「开始排查」prompt when investigate intent has no fact.
+      if (intent !== 'general_risk' && session.mode !== 'investigate') {
         const title =
           lang === 'zh-Hans' ? '开始排查' : lang === 'zh-Hant' ? '開始排查' : 'Start investigation'
         const body =
