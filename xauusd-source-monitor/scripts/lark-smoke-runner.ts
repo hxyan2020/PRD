@@ -2827,7 +2827,10 @@ async function main() {
   const kbFaq = deskFaqReply('zh-Hans', kbEditQ) || botMetaReply('zh-Hans', kbEditQ) || ''
   record(
     'faq.kb_edit_answer',
-    kbFaq.includes('Admin') && kbFaq.includes('Yan Haixiang') && /不能编辑|仅 Admin|Admin 可写/i.test(kbFaq),
+    kbFaq.includes('Admin') &&
+      kbFaq.includes('Yan Haixiang') &&
+      kbFaq.includes('ops@hytechc.com') &&
+      /直接写入|最终写入/i.test(kbFaq),
     kbFaq.slice(0, 160),
   )
   clearSession('smoke_chat', 'smoke_user')

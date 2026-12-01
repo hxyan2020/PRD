@@ -1,3 +1,4 @@
+import { canDirectWriteKnowledgeSkills } from '../auth/users'
 import {
   DEFAULT_KB,
   SKILLS_34,
@@ -67,13 +68,13 @@ function writeJson(key: string, value: unknown) {
   localStorage.setItem(key, JSON.stringify(value))
 }
 
-/** Skills / RAG knowledge / memory writes — admin session only. */
+/** Skills / RAG knowledge / memory writes — admin or allowlisted desk editors. */
 export function canAdminWriteMemory(): boolean {
   try {
     const raw = localStorage.getItem(AUTH_SESSION_KEY)
     if (!raw) return false
-    const session = JSON.parse(raw) as { role?: string }
-    return session?.role === 'admin'
+    const session = JSON.parse(raw) as { role?: string; email?: string }
+    return canDirectWriteKnowledgeSkills(session?.email, session?.role)
   } catch {
     return false
   }
@@ -82,7 +83,7 @@ export function canAdminWriteMemory(): boolean {
 function requireAdminWrite(): boolean {
   if (canAdminWriteMemory()) return true
   if (typeof console !== 'undefined') {
-    console.warn('[vex] blocked non-admin write to skills/RAG/memory')
+    console.warn('[vex] blocked non-editor write to skills/RAG/memory')
   }
   return false
 }

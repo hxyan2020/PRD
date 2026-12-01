@@ -22,13 +22,14 @@ https://hxyan2020.github.io/PRD/xauusd-source-monitor/#/investigate
 5. **Alerts & Reports** — past alerts / RCA board
 6. **Realtime Statistics** — auto-ingest every triggered RCA
 
-**Access:** only `admin` may change Skills, RAG knowledge (memory), and skill overrides. Ops/Analyst can Investigate and view.
+**Access:** `admin` and `ops@hytechc.com` may change Skills, RAG knowledge (memory), and skill overrides. Other Ops/Analyst can Investigate, view, and propose edits.
 
 ## Demo login (Hytech email)
 
 | Email | Password | Role |
 | --- | --- | --- |
 | `ops@hytech.com` | `OpsDemo2026!` | risk_ops |
+| `ops@hytechc.com` | `OpsDemo2026!` | risk_ops (KB/Skills write) |
 | `risk.ops@hytech.com` | `RiskDemo2026!` | risk_ops |
 | `analyst@hytech.com` | `RiskDemo2026!` | analyst |
 | `admin@hytech.com` | `AdminDemo2026!` | admin |

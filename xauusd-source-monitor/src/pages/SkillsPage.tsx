@@ -31,8 +31,8 @@ function severityClass(sev: string) {
 
 export function SkillsPage() {
   const { t, lang } = useLocale()
-  const { isAdmin, user } = useAuth()
-  const canWrite = isAdmin
+  const { canWriteKnowledgeSkills, user } = useAuth()
+  const canWrite = canWriteKnowledgeSkills
   const [skills, setSkills] = useState<SkillRecord[]>(() => loadSkills())
   const [q, setQ] = useState('')
   const [levelFilter, setLevelFilter] = useState<'all' | SkillLevel>('all')

@@ -7,12 +7,24 @@ export interface DemoUser {
   role: UserRole
 }
 
+/**
+ * Non-admin emails allowed to direct-write Knowledge / Skills on the web desk.
+ * Admin role always can; keep this list tight.
+ */
+export const KNOWLEDGE_SKILLS_WRITE_EMAILS = ['ops@hytechc.com'] as const
+
 /** Seeded demo accounts for GitHub Pages (no backend). */
 export const DEMO_USERS: DemoUser[] = [
   {
     email: 'ops@hytech.com',
     password: 'OpsDemo2026!',
     name: 'Risk Ops',
+    role: 'risk_ops',
+  },
+  {
+    email: 'ops@hytechc.com',
+    password: 'OpsDemo2026!',
+    name: 'Risk Ops (hytechc)',
     role: 'risk_ops',
   },
   {
@@ -39,6 +51,19 @@ export const DEMO_USERS: DemoUser[] = [
 export function isHytechEmail(email: string): boolean {
   const e = email.trim().toLowerCase()
   return /@(hytech\.com|hytechc\.com|hytechpro\.com)$/i.test(e)
+}
+
+/** Direct write to Knowledge / Skills on the web desk. */
+export function canDirectWriteKnowledgeSkills(
+  email: string | null | undefined,
+  role: UserRole | string | null | undefined,
+): boolean {
+  if (role === 'admin') return true
+  const e = String(email || '')
+    .trim()
+    .toLowerCase()
+  if (!e) return false
+  return (KNOWLEDGE_SKILLS_WRITE_EMAILS as readonly string[]).includes(e)
 }
 
 export function authenticate(email: string, password: string): DemoUser | null {
