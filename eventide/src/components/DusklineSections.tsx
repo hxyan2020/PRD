@@ -486,17 +486,6 @@ function GratitudeNotesPreview({
   );
 }
 
-function StartMorningGratitude() {
-  const { activeGratitudes, data } = useDuskline();
-  return (
-    <GratitudeNotesPreview
-      entries={activeGratitudes}
-      title="Morning light · active"
-      attachmentsByJournalId={data?.attachmentsByJournalId}
-    />
-  );
-}
-
 function useScrollToTaskHash(ready: boolean) {
   useEffect(() => {
     if (!ready || typeof window === "undefined") return;
@@ -564,8 +553,6 @@ export function StartSection() {
       ) : me?.eveningDue ? (
         <p className="quiet-status">After 10:00 pm SGT</p>
       ) : null}
-
-      <StartMorningGratitude />
 
       <ComposeExpand
         className="start-check-in start-task-composer"
