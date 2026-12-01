@@ -28,6 +28,13 @@ export function looksLikeReportEditInstruction(text: string): boolean {
   const t = String(text || '').trim()
   if (t.length < 2) return false
   if (GREETING_RE.test(t) || SOFT_ACK_RE.test(t)) return false
+  // Skills / knowledge node IDs (L1-21, ve-doc-checklist, …) are opens, not edits
+  if (
+    t.length <= 64 &&
+    /^(L[12]-\d{1,2}|L2-[A-F]|[A-Za-z][A-Za-z0-9_-]{1,48})$/i.test(t)
+  ) {
+    return false
+  }
   // Explicit edit / verdict / structure asks
   if (
     /(改|修改|更新|重写|重寫|补上|補上|删|刪|加上|换成|換成|改成|改为|改為|结论|結論|判定|严重度|嚴重度|风险|風險|timeline|verdict|severity|revise|rewrite|update|change|replace|remove|add\b|fix\s+(the\s+)?(report|verdict|conclusion|severity|risk))/i.test(

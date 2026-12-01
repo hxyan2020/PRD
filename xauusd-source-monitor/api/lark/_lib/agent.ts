@@ -3799,6 +3799,22 @@ async function handleMessageCore(msg: IncomingMessage): Promise<BotReply | null>
 
   // Report draft: free chat revises the full report; archive finishes review.
   if (session.mode === 'report_draft') {
+    // Skills / knowledge catalogue IDs (L1-21, ve-doc-checklist, …) open the
+    // node page immediately — never revise the draft or show the soft tip.
+    if (looksLikeNodeIdReply(workingText)) {
+      const node = resolveNodeById(workingText)
+      if (node) {
+        return {
+          card: nodeDetailCard({
+            lang,
+            kind: node.kind,
+            id: node.id,
+            title: node.title,
+            body: node.body,
+          }),
+        }
+      }
+    }
     if (intent === 'archive') {
       return handleCardAction({
         openId: msg.openId,
