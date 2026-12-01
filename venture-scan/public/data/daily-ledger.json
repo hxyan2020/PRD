@@ -1,65 +1,86 @@
 {
-  "day": "2026-11-30",
-  "scannedAt": "2026-11-30T03:51:24.087Z",
+  "day": "2026-12-01",
+  "scannedAt": "2026-12-01T11:21:16.649Z",
   "timezone": "Asia/Shanghai",
   "todaySlugs": [
-    "runway-ml",
     "ramp-spend",
     "elevenlabs-voice",
-    "neon-serverless-postgres",
-    "magicschool-ai",
-    "fjord-battery-secondlife",
-    "iron-dome-devsecops",
-    "farmstack-coldchain",
-    "harbor-legal-ops",
-    "chipper-cash",
-    "hanok-energy-retrofit",
-    "synthesis-school",
-    "atelier-carbon-ledger",
+    "abridge-clinical",
     "carbonfact-fashion",
-    "reef-credit-exchange",
-    "perplexity-answer",
+    "piggyvest-savings",
+    "cuecraft-ads",
+    "fi-money",
+    "motherduck-analytics",
+    "tabby-bnpl-gcc",
+    "brex-finance",
+    "runway-ml",
+    "harbor-legal-ops",
+    "playpane-classroom",
+    "sideshift-care",
+    "magicschool-ai",
+    "heaptrace-observability",
     "resend-email-api",
-    "spore-kitchen",
-    "nightshift-nursing-ai",
-    "bushfire-mesh-sensors"
+    "batterysmart-swap",
+    "iron-dome-devsecops",
+    "chipper-cash",
+    "cursor-coding",
+    "fjord-battery-secondlife",
+    "cognition-devin",
+    "swan-baas",
+    "meshpay-remit"
   ],
   "headlineCount": 40,
   "feedsOk": 5,
   "feedsTotal": 8,
-  "matchedIdeaCount": 3,
+  "matchedIdeaCount": 2,
   "headlines": [
     {
       "id": "techcrunch-0",
       "sourceId": "techcrunch",
-      "title": "India&#8217;s Astrobase raises $75M to build SpaceX-style reusable rockets",
-      "url": "https://techcrunch.com/2026/11/29/indias-astrobase-raises-75m-to-build-spacex-style-reusable-rockets/",
-      "excerpt": "The Bengaluru-based startup is targeting its first orbital launch in 2029 with a rocket powered by an engine using the same combustion cycle as SpaceX's Raptor.",
-      "publishedAt": "Mon, 30 Nov 2026 00:00:00 +0000",
+      "title": "India leads Soket&#8217;s $27M round after VCs balked at its AI model ambitions",
+      "url": "https://techcrunch.com/2026/12/01/india-leads-sokets-27m-round-after-vcs-doubted-its-ai-model-ambitions/",
+      "excerpt": "Soket AI is already in talks to raise more than $200 million as it aims to develop a trillion-parameter AI model in 2027.",
+      "publishedAt": "Tue, 01 Dec 2026 08:30:00 +0000",
       "matchedSlugs": []
     },
     {
       "id": "techcrunch-1",
       "sourceId": "techcrunch",
-      "title": "Whatever you do with AI, don’t use it to secretly record your dates",
-      "url": "https://techcrunch.com/2026/11/29/whatever-you-do-with-ai-dont-use-it-to-secretly-record-your-dates/",
-      "excerpt": "A hedge fund manager was so obsessed with optimizing his pursuit of romance that he secretly recorded his dates.",
-      "publishedAt": "Sun, 29 Nov 2026 21:29:31 +0000",
+      "title": "AI rollup startup Aries Global lands $500M in non-dilutive funding from General Catalyst",
+      "url": "https://techcrunch.com/2026/12/01/ai-rollup-startup-aries-global-lands-500m-in-non-dilutive-funding-from-general-catalyst/",
+      "excerpt": "Aries, which buys established software companies and overhauls them with AI, plans to use the fresh capital to pursue much larger deals.",
+      "publishedAt": "Tue, 01 Dec 2026 08:00:00 +0000",
       "matchedSlugs": []
     },
     {
       "id": "techcrunch-2",
       "sourceId": "techcrunch",
-      "title": "Rocket, an Indian rival to Lovable and Replit, is shutting down",
-      "url": "https://techcrunch.com/2026/11/29/rocket-an-indian-rival-to-lovable-and-replit-is-shutting-down/",
-      "excerpt": "Backed by Accel and Salesforce Ventures, Rocket says it was left with just months of runway after investors canceled a planned funding round.",
-      "publishedAt": "Sun, 29 Nov 2026 15:36:00 +0000",
-      "matchedSlugs": [
-        "runway-ml"
-      ]
+      "title": "Africa&#8217;s Loftyinc Capital closes $60M fund to back early-stage startups",
+      "url": "https://techcrunch.com/2026/11/30/africas-loftyinc-capital-announces-60m-fund-to-back-companies-across-the-continent/",
+      "excerpt": "Loftyinc Capital announced Tuesday the close of a $60 million fund called “Alpha.”",
+      "publishedAt": "Tue, 01 Dec 2026 06:00:00 +0000",
+      "matchedSlugs": []
     },
     {
-      "id": "crunchbase-news-3",
+      "id": "techcrunch-3",
+      "sourceId": "techcrunch",
+      "title": "Automattic&#8217;s troubles continue with more layoffs, sources say",
+      "url": "https://techcrunch.com/2026/11/30/automattics-troubles-continue-with-more-layoffs-sources-say/",
+      "excerpt": "Sources tell TechCrunch that Automattic let go of north of 30 employees in November, following an earlier round of cuts in October.",
+      "publishedAt": "Mon, 30 Nov 2026 19:14:57 +0000",
+      "matchedSlugs": []
+    },
+    {
+      "id": "crunchbase-news-4",
+      "sourceId": "crunchbase-news",
+      "title": "A Venture Investor On What It Takes For AI To Earn More Enterprise Spending",
+      "url": "https://news.crunchbase.com/ai/enterprise-ai-roi-pilots-spending-predictions-madrona-matt-mcilwain/",
+      "excerpt": "When venture firm Madrona asked 150 senior executives about their companies’ AI budgets, 74% said they expected to spend more over the next year. Yet 83% said their companies had put fewer than half of their AI pilots into everyday use over the previous year. Those findings, from",
+      "publishedAt": "Mon, 30 Nov 2026 12:00:05 +0000",
+      "matchedSlugs": []
+    },
+    {
+      "id": "crunchbase-news-5",
       "sourceId": "crunchbase-news",
       "title": "The Art of The Terrible Startup Name",
       "url": "https://news.crunchbase.com/startups/bad-startup-name-examples-advice-grok/",
@@ -68,7 +89,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "crunchbase-news-4",
+      "id": "crunchbase-news-6",
       "sourceId": "crunchbase-news",
       "title": "Your AI Startup’s Exit Is Being Shaped By The Deals You Sign Today",
       "url": "https://news.crunchbase.com/ma/your-ai-startups-exit-is-being-shaped-by-the-deals-you-sign-today/",
@@ -77,7 +98,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "crunchbase-news-5",
+      "id": "crunchbase-news-7",
       "sourceId": "crunchbase-news",
       "title": "Startups Are Picking Names That Can Work Even If The Original Business Model Doesn’t",
       "url": "https://news.crunchbase.com/startups/startup-name-trends-2026-ai/",
@@ -86,7 +107,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "crunchbase-news-6",
+      "id": "crunchbase-news-8",
       "sourceId": "crunchbase-news",
       "title": "Most Unicorns Are Worth More Than Their Last Funding-Round Valuations, Crunchbase Estimates",
       "url": "https://news.crunchbase.com/venture/unicorn-startup-current-valuations-thinking-machines-sierra-crunchbase/",
@@ -95,7 +116,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "crunchbase-news-7",
+      "id": "crunchbase-news-9",
       "sourceId": "crunchbase-news",
       "title": "The Week’s 10 Biggest Funding Rounds: $400M For Neurotech Leads, Followed By Big Deals For AI, Fintech, Biotech And More",
       "url": "https://news.crunchbase.com/venture/biggest-startup-rounds-science-neurotech-model-ml-galvanize-therapeutics/",
@@ -104,7 +125,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "crunchbase-news-8",
+      "id": "crunchbase-news-10",
       "sourceId": "crunchbase-news",
       "title": "5 Interesting Startup Deals You May Have Missed: Reflecting Sunlight From Space, Better Breathing And Smarter Garbage Trucks",
       "url": "https://news.crunchbase.com/venture/interesting-startup-deals-ai-solar-healthcare-space-tech/",
@@ -113,7 +134,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "crunchbase-news-9",
+      "id": "crunchbase-news-11",
       "sourceId": "crunchbase-news",
       "title": "The Blue Economy: The World’s Quietest Economic Engine And Its Smartest Cities",
       "url": "https://news.crunchbase.com/startups/blue-economy-technology-defense-energy-onetti-mind-the-bridge/",
@@ -122,16 +143,43 @@
       "matchedSlugs": []
     },
     {
-      "id": "crunchbase-news-10",
-      "sourceId": "crunchbase-news",
-      "title": "What’s Next For Recruiting, Job Hunting And HR? More AI, Of Course",
-      "url": "https://news.crunchbase.com/venture/data-recruiting-job-hunting-hr-ai-startups-mercor/",
-      "excerpt": "So far this year, venture backers have poured close to $4 billion into an assortment of global companies focused on recruiting, finding jobs and streamlining processes associated with HR and payroll management, Crunchbase data shows. Not surprisingly, the vast majority are also i",
-      "publishedAt": "Thu, 19 Nov 2026 12:00:23 +0000",
+      "id": "sifted-12",
+      "sourceId": "sifted",
+      "title": "Reonic raises €40m Series B to supercharge green energy rollout with AI",
+      "url": "https://sifted.eu/articles/exclusive-reonic-raises-40-million-in-series-b-backed-by-lazard-elaia-capital-and-acton-capital/",
+      "excerpt": "",
+      "publishedAt": "Tue, 01 Dec 2026 05:01:46 GMT",
       "matchedSlugs": []
     },
     {
-      "id": "sifted-11",
+      "id": "sifted-13",
+      "sourceId": "sifted",
+      "title": "Exclusive: Atomico, Plural, Thomas Wolf back Sunrise Robotics in $40m round",
+      "url": "https://sifted.eu/articles/atomico-thomas-wolf-sunrise-robotics/",
+      "excerpt": "",
+      "publishedAt": "Tue, 01 Dec 2026 05:00:31 GMT",
+      "matchedSlugs": []
+    },
+    {
+      "id": "sifted-14",
+      "sourceId": "sifted",
+      "title": "The ‘weird’ vanishing of UK seed investors",
+      "url": "https://sifted.eu/articles/the-weird-vanishing-of-uk-seed-investors/",
+      "excerpt": "",
+      "publishedAt": "Tue, 01 Dec 2026 05:00:02 GMT",
+      "matchedSlugs": []
+    },
+    {
+      "id": "sifted-15",
+      "sourceId": "sifted",
+      "title": "Nvidia and AMD back quantum startup Riverlane in $140m Series D",
+      "url": "https://sifted.eu/articles/riverlane-series-d-nvidia-amd/",
+      "excerpt": "",
+      "publishedAt": "Mon, 30 Nov 2026 09:00:15 GMT",
+      "matchedSlugs": []
+    },
+    {
+      "id": "sifted-16",
       "sourceId": "sifted",
       "title": "Welcome to venture feudalism",
       "url": "https://sifted.eu/articles/welcome-to-venture-feudalism/",
@@ -140,7 +188,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "sifted-12",
+      "id": "sifted-17",
       "sourceId": "sifted",
       "title": "'Never say never': US fintech giant Ramp on more European acquisitions",
       "url": "https://sifted.eu/articles/ramp-europe-expansion-interview/",
@@ -151,7 +199,7 @@
       ]
     },
     {
-      "id": "sifted-13",
+      "id": "sifted-18",
       "sourceId": "sifted",
       "title": "ElevenLabs in talks to raise funding at $33bn valuation, reports say",
       "url": "https://sifted.eu/articles/elevenlabs-funding-round-raise-33-bn-latest/",
@@ -162,7 +210,7 @@
       ]
     },
     {
-      "id": "sifted-14",
+      "id": "sifted-19",
       "sourceId": "sifted",
       "title": "Exclusive: Starforge raises €6.6m to build nuclear fusion reactors at scale",
       "url": "https://sifted.eu/articles/exclusive-starforge-fundraise-nuclear-fusion-reactors/",
@@ -171,7 +219,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "sifted-15",
+      "id": "sifted-20",
       "sourceId": "sifted",
       "title": "PolyAI’s ex-machine learning chief raises $20m for new robotics startup",
       "url": "https://sifted.eu/articles/polyais-ex-machine-learning-chief-raises-20m-for-new-robotics-startup/",
@@ -180,7 +228,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "sifted-16",
+      "id": "sifted-21",
       "sourceId": "sifted",
       "title": "EU unveils Quantum Act with ‘plans for €50bn fund’ to boost sovereign tech",
       "url": "https://sifted.eu/articles/au-quantum-act-sovereign-tech-fund/",
@@ -189,7 +237,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "sifted-17",
+      "id": "sifted-22",
       "sourceId": "sifted",
       "title": "How to build an AI-native VC fund",
       "url": "https://sifted.eu/articles/how-to-build-an-ai-native-vc-fund/",
@@ -198,201 +246,156 @@
       "matchedSlugs": []
     },
     {
-      "id": "sifted-18",
-      "sourceId": "sifted",
-      "title": "Defence startup Agon raises $70m backed by Northzone and Lakestar",
-      "url": "https://sifted.eu/articles/agon-raise-northzone-lakestar-defence/",
-      "excerpt": "",
-      "publishedAt": "Mon, 23 Nov 2026 13:56:34 GMT",
+      "id": "techinasia-23",
+      "sourceId": "techinasia",
+      "title": "Pandu Sjahrir resigns from Danantara",
+      "url": "https://www.techinasia.com/news/danantaras-pandu-sjahrir-steps-investment-role",
+      "excerpt": "Chief executive Rosan Perkasa Roeslani will directly lead Danantara Investment Management.",
+      "publishedAt": "Tue, 01 Dec 2026 07:32:53 +0000",
       "matchedSlugs": []
     },
     {
-      "id": "sifted-19",
-      "sourceId": "sifted",
-      "title": "Plural’s Sten Tamkivi on its €1bn fund, defence tech and why Europe didn’t miss the AI wave",
-      "url": "https://sifted.eu/articles/plural-fund-ai-podcast/",
-      "excerpt": "",
-      "publishedAt": "Mon, 23 Nov 2026 10:49:28 GMT",
+      "id": "techinasia-24",
+      "sourceId": "techinasia",
+      "title": "US chip startup Ixana confirms $19m funding for AI wearables",
+      "url": "https://www.techinasia.com/news/chip-startup-ixana-confirms-19m-funding-ai-wearables",
+      "excerpt": "Ixana said partners have designed the technology into products in development.",
+      "publishedAt": "Tue, 01 Dec 2026 07:14:50 +0000",
       "matchedSlugs": []
     },
     {
-      "id": "eu-startups-20",
-      "sourceId": "eu-startups",
-      "title": "Zurich-based nextesy raises €9.48 million to put business administration on autopilot with AI agents",
-      "url": "https://www.eu-startups.com/2026/11/zurich-based-nextesy-raises-e9-48-million-to-put-business-administration-on-autopilot-with-ai-agents/",
-      "excerpt": "nextesy, a Zurich-based AI startup automating business administration, has closed a €9.48 million ($10.4 million) Seed round to accelerate growth in Switzerland, advance the development of its AI agents, and expand internationally over the course of next year. The round was led b",
-      "publishedAt": "Fri, 27 Nov 2026 12:37:07 +0000",
+      "id": "techinasia-25",
+      "sourceId": "techinasia",
+      "title": "Indian travel startup Away AI raises $1.1m in seed round",
+      "url": "https://www.techinasia.com/news/indian-travel-startup-ai-raises-11m-seed",
+      "excerpt": "Away AI said its Android and iOS app connects travelers with online and offline sellers.",
+      "publishedAt": "Tue, 01 Dec 2026 07:09:03 +0000",
       "matchedSlugs": []
     },
     {
-      "id": "eu-startups-21",
-      "sourceId": "eu-startups",
-      "title": "Profitable French startup Korben raises €10.2 million to give Europe control over its robots’ brains",
-      "url": "https://www.eu-startups.com/2026/11/profitable-french-startup-korben-raises-e10-2-million-to-give-europe-control-over-its-robots-brains/",
-      "excerpt": "Korben, a Paris-based robotics software and AI platform publisher for service robots, has raised €10.2 million in Seed funding at a €36.2 million valuation. The round brings together Tiresias Angels, BPIFrance and two private banks. TIRESIAS Angels, the investor club led by found",
-      "publishedAt": "Fri, 27 Nov 2026 10:18:05 +0000",
+      "id": "techinasia-26",
+      "sourceId": "techinasia",
+      "title": "OpenAI struggles to close $20b funding round: report",
+      "url": "https://www.techinasia.com/news/openai-struggles-close-20b-funding-report",
+      "excerpt": "Rival Anthropic's shares fell below their IPO price soon after listing.",
+      "publishedAt": "Tue, 01 Dec 2026 06:46:31 +0000",
       "matchedSlugs": []
     },
     {
-      "id": "eu-startups-22",
-      "sourceId": "eu-startups",
-      "title": "Dutch startup SPCTR raises €2.8 million to bring real-time tumour margin assessment to cancer surgery",
-      "url": "https://www.eu-startups.com/2026/11/dutch-startup-spctr-raises-e2-8-million-to-bring-real-time-tumour-margin-assessment-to-cancer-surgery/",
-      "excerpt": "SPCTR, a Dutch MedTech startup developing AI-driven optical technology that enables surgeons to assess the margins of removed tissue during cancer surgery, has secured €2.8 million in funding. The funding comes from the VGZ Voorop in Zorg fund, Future Tech Ventures, the Investmen",
-      "publishedAt": "Fri, 27 Nov 2026 08:31:52 +0000",
+      "id": "techinasia-27",
+      "sourceId": "techinasia",
+      "title": "AI Ready ASEAN to train teachers, students through 2028",
+      "url": "https://www.techinasia.com/news/ai-ready-asean-train-teachers-students-2028",
+      "excerpt": "It is led by the ASEAN Foundation with AVPN, a Singapore-based social investment network, and supported by Google.org and the Asian Development Bank.",
+      "publishedAt": "Tue, 01 Dec 2026 06:05:18 +0000",
       "matchedSlugs": []
     },
     {
-      "id": "eu-startups-23",
-      "sourceId": "eu-startups",
-      "title": "Lisbon&#8217;s Lampsy Health raises €1.1 million for its AI bedside lamp that detects epileptic seizures during sleep",
-      "url": "https://www.eu-startups.com/2026/11/lisbons-lampsy-health-raises-e1-1-million-for-its-ai-powered-bedside-lamp-that-detects-epileptic-seizures-during-sleep/",
-      "excerpt": "Lampsy Health, a Lisbon-based HealthTech startup that has built a bedside lamp to monitor epileptic seizures during sleep, has raised €1.1 million. The round was led by Fundação Ageas and Portugal Ventures, with participation from Angels Way, Phira Ventures and strategic business",
-      "publishedAt": "Fri, 27 Nov 2026 07:24:37 +0000",
+      "id": "techinasia-28",
+      "sourceId": "techinasia",
+      "title": "SG wealthtech firm Keenai launches treasury service for SMEs",
+      "url": "https://www.techinasia.com/news/sg-wealthtech-firm-keenai-launches-treasury-service-smes",
+      "excerpt": "Keenai said Lighthouse Canton, a Singapore-headquartered investment firm, provides the CIO team leading the mandates.",
+      "publishedAt": "Tue, 01 Dec 2026 03:45:36 +0000",
       "matchedSlugs": []
     },
     {
-      "id": "eu-startups-24",
-      "sourceId": "eu-startups",
-      "title": "Hungary joins Europe Startup Nations Alliance, strengthening European startup co-operation",
-      "url": "https://www.eu-startups.com/2026/11/hungary-joins-europe-startup-nations-alliance-strengthening-european-startup-co-operation/",
-      "excerpt": "Europe Startup Nations Alliance (ESNA) and has officially welcomed Hungary as its 29th signatory country at an official signing in Budapest, reinforcing the shared commitment to fostering innovation, entrepreneurship and startup-friendly policies across Europe. Undertaken at a si",
-      "publishedAt": "Thu, 26 Nov 2026 15:19:24 +0000",
-      "matchedSlugs": []
-    },
-    {
-      "id": "eu-startups-25",
-      "sourceId": "eu-startups",
-      "title": "Munich-based Starforge launches with €6.6 million to mass-produce compact nuclear fusion reactors",
-      "url": "https://www.eu-startups.com/2026/11/munich-based-starforge-launches-with-e6-6-million-to-mass-produce-compact-nuclear-fusion-reactors/",
-      "excerpt": "Starforge, a Munich-based fusion company building smaller fusion reactors on factory production lines rather than one power plant at a time, launched today with a €6.6 million pre-Seed round. The heavily oversubscribed round was raised in eight weeks over the summer and was led b",
-      "publishedAt": "Thu, 26 Nov 2026 12:14:34 +0000",
-      "matchedSlugs": []
-    },
-    {
-      "id": "eu-startups-26",
-      "sourceId": "eu-startups",
-      "title": "Swiss startup Synature secures €5.48 million to turn animal sounds into actionable biodiversity data using AI",
-      "url": "https://www.eu-startups.com/2026/11/swiss-startup-synature-secures-e5-48-million-to-turn-animal-sounds-into-actionable-biodiversity-data-using-ai/",
-      "excerpt": "Synature, the Lausanne-based EPFL spin-off that converts animal sounds into actionable biodiversity data, has announced the first close of its €5.48 million (CHF 5 million) Seed round. The round was led by Geneva-based Anaïs Ventures, with participation from the Bloom Foundation ",
-      "publishedAt": "Thu, 26 Nov 2026 09:21:46 +0000",
-      "matchedSlugs": []
-    },
-    {
-      "id": "eu-startups-27",
-      "sourceId": "eu-startups",
-      "title": "Warsaw-based WaterSense secures €5.75 million to make sense of Europe’s water using AI and satellite data",
-      "url": "https://www.eu-startups.com/2026/11/warsaw-based-watersense-secures-e5-75-million-to-build-and-scale-water-intelligence-infrastructure-across-europe/",
-      "excerpt": "WaterSense, a Warsaw-based DeepTech startup building Europe’s water intelligence infrastructure, has secured €5.75 million in a pre-Seed funding round to scale its technology across Europe. The funding round comprises a pre-Seed round co-led by b2venture and Movens Capital, with ",
-      "publishedAt": "Thu, 26 Nov 2026 08:32:22 +0000",
-      "matchedSlugs": []
-    },
-    {
-      "id": "eu-startups-28",
-      "sourceId": "eu-startups",
-      "title": "ARK Capture Solutions raises over €5.4 million to scale all-electric CO2 capture from industrial flue gases",
-      "url": "https://www.eu-startups.com/2026/11/ark-capture-solutions-raises-over-e5-4-million-to-scale-all-electric-co2-capture-from-industrial-flue-gases/",
-      "excerpt": "ARK Capture Solutions, a Louvain-la-Neuve-based CleanTech solutions startup developing fully electric equipment to capture CO2 from industrial flue gases, has raised over €5.4 million in a Seed funding round. The raise comes 20 months after its €2.2 million pre-Seed round, and th",
-      "publishedAt": "Thu, 26 Nov 2026 06:00:02 +0000",
-      "matchedSlugs": []
-    },
-    {
-      "id": "eu-startups-29",
-      "sourceId": "eu-startups",
-      "title": "Salvia BioElectronics secures €25 million from EIB to tackle resistant migraine with ultra-thin implants",
-      "url": "https://www.eu-startups.com/2026/11/eindhovens-salvia-bioelectronics-secures-e25-million-from-eib-to-tackle-resistant-migraine-with-ultra-thin-implants/",
-      "excerpt": "Salvia BioElectronics, an Eindhoven-based clinical‑stage MedTech company innovating neuromodulation therapy for patients with chronic migraine, has secured €25 million in venture debt from the European Investment Bank (EIB). The EIB financing, supported under the European Commiss",
-      "publishedAt": "Wed, 25 Nov 2026 11:55:23 +0000",
+      "id": "techinasia-29",
+      "sourceId": "techinasia",
+      "title": "WhiteCoat bags $28m in round led by Ant Group-linked firm",
+      "url": "https://www.techinasia.com/news/whitecoat-bags-28m-led-ant-grouplinked-firm",
+      "excerpt": "WhiteCoat recorded US$19 million in revenue in December 2025, up 12% year on year.",
+      "publishedAt": "Tue, 01 Dec 2026 03:29:14 +0000",
       "matchedSlugs": []
     },
     {
       "id": "techinasia-30",
       "sourceId": "techinasia",
-      "title": "SG fintech firm M-Daq expands stablecoin payment services",
-      "url": "https://www.techinasia.com/news/sg-fintech-firm-mdaq-expands-stablecoin-payment-services",
-      "excerpt": "M-Daq said USDC is the first stablecoin on the service and that it plans to add others, including USDT, over time.",
-      "publishedAt": "Mon, 30 Nov 2026 02:50:21 +0000",
+      "title": "20 fresh tech and startup jobs in Asia this week",
+      "url": "https://www.techinasia.com/fresh-tech-startup-jobs-list-asia",
+      "excerpt": "We’ve rounded up this week’s top 20 job opportunities in the tech and startup scene.",
+      "publishedAt": "Tue, 01 Dec 2026 03:05:01 +0000",
       "matchedSlugs": []
     },
     {
       "id": "techinasia-31",
       "sourceId": "techinasia",
-      "title": "Peak XV leads $75m round for Indian rocket startup Astrobase",
-      "url": "https://www.techinasia.com/news/peak-xv-leads-75m-indian-rocket-startup-astrobase",
-      "excerpt": "The startup has no signed launch customers yet and targets a first orbital launch in early 2029.",
-      "publishedAt": "Mon, 30 Nov 2026 01:30:42 +0000",
+      "title": "This startup does 5-minute heart scans for cancer patients",
+      "url": "https://www.techinasia.com/this-startup-does-5-minute-heart-scans-for-cancer-patients",
+      "excerpt": "Cancer therapies often cause incurable heart damage. Skribe built a non-invasive monitor to catch the early warning signs without a specialist.",
+      "publishedAt": "Tue, 01 Dec 2026 03:00:54 +0000",
       "matchedSlugs": []
     },
     {
       "id": "techinasia-32",
       "sourceId": "techinasia",
-      "title": "Charting Asia&#8217;s M&#038;As: When do startups usually make an exit?",
-      "url": "https://www.techinasia.com/visual-story/mergers-acquisitions-asia",
-      "excerpt": "Tech in Asia’s data analyzes M&#038;A deals in Asia - which stage most startups exited, how much was raised, and more.",
-      "publishedAt": "Sun, 29 Nov 2026 07:00:00 +0000",
+      "title": "The Singapore chip startup looking to crack edge compute",
+      "url": "https://www.techinasia.com/singapore-chip-startup-crack-market-edge-compute",
+      "excerpt": "Can smaller chipmakers find an edge where Nvidia and Qualcomm don't? Acrab is betting on specialized AI workloads to build its niche.",
+      "publishedAt": "Tue, 01 Dec 2026 02:30:19 +0000",
       "matchedSlugs": []
     },
     {
       "id": "techinasia-33",
       "sourceId": "techinasia",
-      "title": "Indonesian SaaS firm Mekari prepares phased service restoration",
-      "url": "https://www.techinasia.com/news/indonesian-saas-firm-mekari-prepares-phased-service-restoration",
-      "excerpt": "Users may receive delayed one-time passcodes or email notifications during Mekari's recovery.",
-      "publishedAt": "Sun, 29 Nov 2026 02:55:30 +0000",
+      "title": "Coatue leads $200m round for US chip startup Nuvacore",
+      "url": "https://www.techinasia.com/news/coatue-leads-200m-chip-startup-nuvacore",
+      "excerpt": "CEO Gerard Williams previously founded Nuvia, which Qualcomm bought for US$1.4 billion in 2021.",
+      "publishedAt": "Tue, 01 Dec 2026 01:25:02 +0000",
       "matchedSlugs": []
     },
     {
       "id": "techinasia-34",
       "sourceId": "techinasia",
-      "title": "Australian AI firm Arvica secures $28m investment commitment",
-      "url": "https://www.techinasia.com/news/australian-ai-firm-arvica-secures-28m-investment-commitment",
-      "excerpt": "The proposed Swanbank project has a planning target of about 2.2 MW of IT capacity.",
-      "publishedAt": "Sun, 29 Nov 2026 01:58:36 +0000",
+      "title": "Intel redirects $5b venture arm toward AI, quantum computing",
+      "url": "https://www.techinasia.com/news/intel-redirects-5b-venture-arm-ai-quantum-computing",
+      "excerpt": "Intel Capital had about US$5 billion in assets and 200+ portfolio companies earlier this year.",
+      "publishedAt": "Tue, 01 Dec 2026 00:50:26 +0000",
       "matchedSlugs": []
     },
     {
-      "id": "techinasia-35",
-      "sourceId": "techinasia",
-      "title": "Binance wins in-principle approval for Bhutan operations",
-      "url": "https://www.techinasia.com/news/binance-wins-inprinciple-approval-bhutan-operations",
-      "excerpt": "Bhutan's investment arm has partnered with Singapore's Bitdeer on green digital asset mining.",
-      "publishedAt": "Sat, 28 Nov 2026 08:29:46 +0000",
+      "id": "yourstory-35",
+      "sourceId": "yourstory",
+      "title": "When should startups buy health insurance for employees? A founder's guide",
+      "url": "https://yourstory.com/2026/11/when-should-startups-buy-health-insurance-employees-founders-guide",
+      "excerpt": "From minimum team size and family coverage to waiting periods and onboarding new hires, here's what founders should check before choosing a group health insurance plan. A startup can buy health cover for its team once it meets the insurer's minimum group size, often about seven l",
+      "publishedAt": "Tue, 01 Dec 2026 09:52:43 GMT",
       "matchedSlugs": []
     },
     {
-      "id": "techinasia-36",
-      "sourceId": "techinasia",
-      "title": "20 largest exits in SEA",
-      "url": "https://www.techinasia.com/20-largest-exits-sea",
-      "excerpt": "Here's our regularly updated list of the region's biggest startup exits.",
-      "publishedAt": "Sat, 28 Nov 2026 07:00:00 +0000",
+      "id": "yourstory-36",
+      "sourceId": "yourstory",
+      "title": "HireForCare: How two fathers built a special-needs care startup",
+      "url": "https://yourstory.com/2026/12/hireforcare-how-two-fathers-built-a-special-needs-care-startup",
+      "excerpt": "Founded by Rajat Vij and Ram Niwas, HireForCare connects families with specialised caregivers and therapists. After appearing on Shark Tank India Season 4, the startup expanded its services with physical therapy centres in Noida and Gurugram.",
+      "publishedAt": "Tue, 01 Dec 2026 11:08:29 GMT",
       "matchedSlugs": []
     },
     {
-      "id": "techinasia-37",
-      "sourceId": "techinasia",
-      "title": "Philippine EV startup TechFlow launches condo charging system",
-      "url": "https://www.techinasia.com/news/philippine-ev-startup-techflow-launches-condo-charging-system",
-      "excerpt": "Cebu-based TechFlow says UnitCharge's mobile app is available on both iOS and Android.",
-      "publishedAt": "Sat, 28 Nov 2026 04:22:18 +0000",
+      "id": "yourstory-37",
+      "sourceId": "yourstory",
+      "title": "US medtech major Intuitive picks TN for first India manufacturing unit, to invest over Rs 820 cr",
+      "url": "https://yourstory.com/2026/11/us-medtech-major-intuitive-picks-tn-first-india-manufacturing-unit",
+      "excerpt": "The project is expected to generate high-value employment opportunities in specialised fields such as robotics, precision engineering and advanced medical device manufacturing.",
+      "publishedAt": "Mon, 30 Nov 2026 12:39:41 GMT",
       "matchedSlugs": []
     },
     {
-      "id": "techinasia-38",
-      "sourceId": "techinasia",
-      "title": "Verizon in talks to buy US fiber operator Fidium for $6b",
-      "url": "https://www.techinasia.com/news/verizon-talks-buy-fiber-operator-fidium-6b",
-      "excerpt": "Fidium's owners include PE firm Searchlight Capital and a Canadian investment manager.",
-      "publishedAt": "Sat, 28 Nov 2026 02:45:47 +0000",
+      "id": "yourstory-38",
+      "sourceId": "yourstory",
+      "title": "Startup news and updates: daily roundup (December 01, 2026)",
+      "url": "https://yourstory.com/2026/12/startup-news-and-updates-daily-roundup-december-01-2026",
+      "excerpt": "YourStory presents the daily news roundup from the Indian startup ecosystem and beyond. Here's the roundup for Tuesday, December 01, 2026.",
+      "publishedAt": "Tue, 01 Dec 2026 08:08:28 GMT",
       "matchedSlugs": []
     },
     {
-      "id": "techinasia-39",
-      "sourceId": "techinasia",
-      "title": "Anthropic stock rises 11%, climbs above $83 IPO price",
-      "url": "https://www.techinasia.com/news/anthropic-shares-rebound-11-volatile-ipo-week",
-      "excerpt": "Anthropic briefly topped a US$2 trillion market value on its first trading day.",
-      "publishedAt": "Sat, 28 Nov 2026 02:11:31 +0000",
+      "id": "yourstory-39",
+      "sourceId": "yourstory",
+      "title": "SoketAI raises $27M in seed round led by govt’s IndiaAI Mission",
+      "url": "https://yourstory.com/2026/12/soketai-raises-27-million-seed-round-govt-india-ai-mission",
+      "excerpt": "SoketAI launched its open weight model EKA-1, a 26 billion parameter foundation model that has the ability to understand over 100 languages, including Indian, global and programming languages.",
+      "publishedAt": "Tue, 01 Dec 2026 09:41:45 GMT",
       "matchedSlugs": []
     }
   ]
