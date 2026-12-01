@@ -84,5 +84,37 @@ if (!briefBlob.includes('<at id=') || !briefBlob.includes('ou_yan_unique_test'))
 }
 if (/角色：\*\*RC\*\*/.test(briefBlob)) fails.push('briefing still says 角色 RC')
 
+// Step card button must name Yan (not bare 升级 / RC).
+const { investigationStepGuideCard } = await import('../api/lark/_lib/cards.ts')
+const stepCard = investigationStepGuideCard({
+  lang: 'zh-Hans',
+  step,
+  stepIndex: 0,
+  totalSteps: 4,
+  escalateRoles: ['RC', 'BIT'],
+})
+const stepBlob = JSON.stringify(stepCard)
+if (!stepBlob.includes(`升级 · ${ESCALATE_TARGET_NAME}`)) {
+  fails.push('step card escalate button must label Yan Haixiang')
+}
+if (!stepBlob.includes('"targetName":"Yan Haixiang"')) {
+  fails.push('step card escalate value missing targetName Yan Haixiang')
+}
+if (/"roles":\s*"RC\/BIT"/.test(stepBlob) || /"roles":\s*\["RC"/.test(stepBlob)) {
+  fails.push('step card must not ship RC/BIT peer role lists as escalate targets')
+}
+
+// Handler source: always resolveEscalateOpenIds([]) and ignore button roles.
+const agentSrc = await (await import('node:fs/promises')).readFile(
+  new URL('../api/lark/_lib/agent.ts', import.meta.url),
+  'utf8',
+)
+if (!agentSrc.includes('resolveEscalateOpenIds([])')) {
+  fails.push('handler must call resolveEscalateOpenIds([])')
+}
+if (!agentSrc.includes('rolesFinal = [ESCALATE_TARGET_NAME]')) {
+  fails.push('handler must force rolesFinal to Yan Haixiang')
+}
+
 console.log(fails.length ? `FAIL ${fails.length}\n${fails.join('\n')}` : 'ESCALATE_YAN_ONLY_OK')
 process.exit(fails.length ? 1 : 0)
