@@ -250,7 +250,15 @@ const COMMAND_MEMORY_LOG =
  * Must beat INVESTIGATE_RE which also matches「预警」.
  */
 const COMMAND_OSCILLATION =
-  /^(?:oscillation(?:\s*alert|\s*status)?|osc(?:illation)?\s*warn(?:ing)?|osc\s*status|震荡行情预警|震盪行情預警|震荡预警|震盪預警|震荡预警状态|震盪預警狀態|震荡行情|震盪行情|震荡状态|震盪狀態)\s*$/i
+  /^(?:oscillation(?:\s*alert|\s*status)?|osc(?:illation)?\s*warn(?:ing)?|osc\s*status|震荡行情预警|震盪行情預警|震荡预警|震盪預警|震荡预警状态|震盪預警狀態|震荡行情|震盪行情|震荡状态|震盪狀態|震荡|震盪)\s*$/i
+
+/** Soft mid-text cues for oscillation status (needs confirm unless explicit keyword). */
+const OSCILLATION_RE =
+  /震荡|震盪|\boscillation\b|\bosc\s*alert\b|\bosc\s*warn/i
+
+/** Soft mid-text cues for daily morning report (needs confirm unless explicit keyword). */
+const DAILY_MARKET_SOFT_RE =
+  /早报|早報|晨报|晨報|daily\s*24h|morning\s*report/i
 
 /** Daily 24h morning market digest (cron 09:00 Asia/Shanghai → group). */
 const COMMAND_DAILY_MARKET =
@@ -386,6 +394,10 @@ export function looksLikeSemanticQuestion(text: string): boolean {
       t,
     )
   ) {
+    return true
+  }
+  // Opinion / how-to mid-text (e.g.「黄金怎么看」) — chat, not a soft command
+  if (/(怎么|如何|怎样|怎麼).{0,6}(看|说|說|理解|解释|解釋|判断|判斷)/.test(t)) {
     return true
   }
   // Short interrogatives that are not bare command keywords
@@ -579,17 +591,21 @@ export function classifyIntent(
   // Pure chat / random life Q — do not steal into soft market/investigate
   if (looksLikePureChat(t) && !looksLikeIncidentEvidence(t)) return 'general_risk'
 
-  // How-to / definition questions about desk topics → answer as chat/Q&A (not open a workflow)
-  if (
-    looksLikeSemanticQuestion(t) &&
-    !looksLikeIncidentEvidence(t) &&
-    !(MARKET_RE.test(t) && looksLikeClearMarketAsk(t))
-  ) {
+  // How-to / opinion / definition → chat (not a soft workflow command)
+  if (looksLikeSemanticQuestion(t) && !looksLikeIncidentEvidence(t)) {
     return 'general_risk'
   }
 
   if (MARKET_RE.test(t) && !INVESTIGATE_RE.test(t)) return 'market'
   if (INVESTIGATE_RE.test(t)) return 'investigate'
+  // Soft oscillation phrasing (e.g.「看看震荡情况」) → confirm before running
+  if (OSCILLATION_RE.test(t) && !looksLikePureChat(t)) {
+    return 'oscillation'
+  }
+  // Soft morning-report phrasing (e.g.「给我看看早报」) → confirm before running
+  if (DAILY_MARKET_SOFT_RE.test(t) && !looksLikePureChat(t)) {
+    return 'daily_market'
+  }
 
   // Meta / desk FAQ (roles, who can edit KB) — answer, never investigate dump
   if (BOT_META_RE.test(t) || DESK_FAQ_RE.test(t)) return 'general_risk'

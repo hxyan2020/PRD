@@ -525,8 +525,14 @@ async function main() {
   )
   record(
     'chat.soft_workflow_ask_explicit_run_else_chat',
-    needsCommandConfirm('看看震荡情况', 'oscillation') &&
+    classifyIntent('看看震荡情况', {
+      inInvestigateSession: false,
+      mentionedBot: true,
+      chatType: 'p2p',
+    }) === 'oscillation' &&
+      needsCommandConfirm('看看震荡情况', 'oscillation') &&
       resolveTurnDisposition('看看震荡情况', 'oscillation') === 'clarify' &&
+      resolveTurnDisposition('震荡', 'oscillation') === 'execute' &&
       resolveTurnDisposition('震荡行情预警', 'oscillation') === 'execute' &&
       resolveTurnDisposition('今晚吃什么', 'general_risk') === 'chat' &&
       resolveTurnDisposition('行情', 'market') === 'execute',
