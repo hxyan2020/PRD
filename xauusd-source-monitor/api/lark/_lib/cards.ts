@@ -1215,10 +1215,11 @@ export function investigationEscalatedWaitingCard(args: {
   }
 }
 
-/** Escalatee DM: current step + facts + full interaction timeline. */
+/** Escalatee DM: current step + facts + full interaction timeline + senior actions. */
 export function investigationEscalateBriefingCard(args: {
   lang: Lang
   roles: string[]
+  stepId?: string
   stepLabel: string
   stepIndex: number
   totalSteps: number
@@ -1254,7 +1255,8 @@ export function investigationEscalateBriefingCard(args: {
         '**排查时间线／记录：**',
         args.timelineMarkdown || '（暂无）',
         '',
-        '请直接回复本 Bot 你的结论／反馈；会回传给升级方并写入时间线。',
+        '⌨️ **你可：** 补充证据 ｜ 进入下一步 ｜ 结束排查 ｜ 交回升级方',
+        '也可直接回复文字结论（会回传升级方并推进步骤）。',
       ]
         .filter((l) => l !== '')
         .join('\n')
@@ -1272,7 +1274,8 @@ export function investigationEscalateBriefingCard(args: {
           '**排查時間線／記錄：**',
           args.timelineMarkdown || '（暫無）',
           '',
-          '請直接回覆本 Bot 你的結論／反饋；會回傳給升級方並寫入時間線。',
+          '⌨️ **你可：** 補充證據 ｜ 進入下一步 ｜ 結束排查 ｜ 交回升級方',
+          '也可直接回覆文字結論（會回傳升級方並推進步驟）。',
         ]
           .filter((l) => l !== '')
           .join('\n')
@@ -1289,11 +1292,72 @@ export function investigationEscalateBriefingCard(args: {
           '**Timeline / records:**',
           args.timelineMarkdown || '(none)',
           '',
-          'Reply to this Bot with your feedback — it will be logged and sent back to the operator.',
+          '⌨️ **You can:** Add evidence | Next step | Close case | Hand back',
+          'Or reply with text feedback (logged and advances the step).',
         ]
           .filter((l) => l !== '')
           .join('\n')
-  return simpleCard(title, body, 'orange')
+  const route = {
+    stepId: args.stepId || '',
+    incidentId: args.incidentId || '',
+  }
+  return {
+    config: { wide_screen_mode: true },
+    header: {
+      template: 'orange',
+      title: { tag: 'plain_text', content: title },
+    },
+    elements: [
+      { tag: 'div', text: { tag: 'lark_md', content: body } },
+      {
+        tag: 'action',
+        actions: [
+          {
+            tag: 'button',
+            text: {
+              tag: 'plain_text',
+              content: hans ? '补充证据' : zh ? '補充證據' : 'Add evidence',
+            },
+            type: 'default',
+            value: { action: 'escalatee_add_evidence', ...route },
+          },
+          {
+            tag: 'button',
+            text: {
+              tag: 'plain_text',
+              content: hans ? '进入下一步' : zh ? '進入下一步' : 'Next step',
+            },
+            type: 'default',
+            value: { action: 'escalatee_next_step', ...route },
+          },
+        ],
+      },
+      { tag: 'hr' },
+      {
+        tag: 'action',
+        actions: [
+          {
+            tag: 'button',
+            text: {
+              tag: 'plain_text',
+              content: hans ? '结束排查' : zh ? '結束排查' : 'Close case',
+            },
+            type: 'default',
+            value: { action: 'escalatee_close', ...route },
+          },
+          {
+            tag: 'button',
+            text: {
+              tag: 'plain_text',
+              content: hans ? '交回升级方' : zh ? '交回升級方' : 'Hand back',
+            },
+            type: 'primary',
+            value: { action: 'escalatee_revert', ...route },
+          },
+        ],
+      },
+    ],
+  }
 }
 
 /** After Skip on a required step: must reply. */

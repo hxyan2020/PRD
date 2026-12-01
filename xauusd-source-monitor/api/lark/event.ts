@@ -730,6 +730,50 @@ function investigationActionToast(
           en_us: 'Escalated — awaiting feedback',
         },
       }
+    case 'escalatee_add_evidence':
+      return {
+        type: 'info',
+        content: pick('请回复补充证据', '請回覆補充證據', 'Reply with evidence'),
+        i18n: {
+          zh_cn: '请回复补充证据',
+          zh_hk: '請回覆補充證據',
+          zh_tw: '請回覆補充證據',
+          en_us: 'Reply with evidence',
+        },
+      }
+    case 'escalatee_next_step':
+      return {
+        type: 'success',
+        content: pick('已进入下一步', '已進入下一步', 'Next step'),
+        i18n: {
+          zh_cn: '已进入下一步',
+          zh_hk: '已進入下一步',
+          zh_tw: '已進入下一步',
+          en_us: 'Next step',
+        },
+      }
+    case 'escalatee_close':
+      return {
+        type: 'info',
+        content: pick('已发起结束排查', '已發起結束排查', 'Closing case'),
+        i18n: {
+          zh_cn: '已发起结束排查',
+          zh_hk: '已發起結束排查',
+          zh_tw: '已發起結束排查',
+          en_us: 'Closing case',
+        },
+      }
+    case 'escalatee_revert':
+      return {
+        type: 'success',
+        content: pick('已交回升级方', '已交回升級方', 'Handed back'),
+        i18n: {
+          zh_cn: '已交回升级方',
+          zh_hk: '已交回升級方',
+          zh_tw: '已交回升級方',
+          en_us: 'Handed back',
+        },
+      }
     case 'guide_step_supplement':
       return {
         type: 'info',

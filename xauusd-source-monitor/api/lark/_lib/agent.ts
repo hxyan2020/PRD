@@ -36,8 +36,10 @@ import {
   ESCALATE_TARGET_NAME,
   escalateRolesForStep,
   getEscalationPending,
+  patchEscalationPending,
   rememberEscalationPending,
   resolveEscalateOpenIds,
+  type EscalationPending,
 } from './escalate.js'
 import {
   looksLikeGroupAutoAlert,
@@ -1975,6 +1977,114 @@ async function advanceGuideAfterUserInput(args: {
   })
 }
 
+function operatorSessionKeys(pending: EscalationPending): {
+  opSessionUser: string
+  opChatType: string
+} {
+  const opSessionUser = pending.operatorSessionUser || pending.operatorOpenId
+  const opChatType =
+    pending.operatorChatType ||
+    (opSessionUser === '__group__' ? 'group' : 'p2p')
+  return { opSessionUser, opChatType }
+}
+
+async function deliverCardsToOperator(
+  pending: EscalationPending,
+  cards: Record<string, unknown>[],
+): Promise<void> {
+  const { sendCardToOpenId, sendCardToChat } = await import('./client.js')
+  for (const card of cards) {
+    try {
+      if (pending.operatorOpenId.startsWith('ou_')) {
+        await sendCardToOpenId(pending.operatorOpenId, card)
+      } else if (pending.operatorChatId.startsWith('oc_')) {
+        await sendCardToChat(pending.operatorChatId, card)
+      }
+    } catch {
+      /* best-effort */
+    }
+  }
+}
+
+/** Senior「补充证据」— log evidence on operator case without advancing the step. */
+async function ingestEscalateeEvidenceOnly(args: {
+  escalateeOpenId: string
+  messageId: string
+  text: string
+}): Promise<BotReply | null> {
+  const pending = await getEscalationPending(args.escalateeOpenId)
+  if (!pending?.awaitingEvidence) return null
+  const fact = args.text.trim()
+  const lang = pending.lang || 'zh-Hans'
+  if (!fact) {
+    return {
+      card: simpleCard(
+        lang === 'en' ? 'Need evidence' : '请补充证据',
+        lang === 'en'
+          ? 'Paste evidence / findings for this escalated step.'
+          : '请直接回复本步要补充的证据／结论。',
+        'wathet',
+      ),
+    }
+  }
+  const { opSessionUser } = operatorSessionKeys(pending)
+  const opSession = await getSessionDurable(pending.operatorChatId, opSessionUser)
+  let escalateeName = ''
+  try {
+    escalateeName = (await fetchUserDisplayName(args.escalateeOpenId)) || ''
+  } catch {
+    escalateeName = ''
+  }
+  const labeled =
+    lang === 'zh-Hans'
+      ? `【升级补充证据 · ${escalateeName || '同事'}】${fact}`
+      : lang === 'zh-Hant'
+        ? `【升級補充證據 · ${escalateeName || '同事'}】${fact}`
+        : `[escalate evidence · ${escalateeName || 'peer'}] ${fact}`
+  opSession.facts.push(labeled)
+  pushInteraction(opSession, {
+    role: 'user',
+    kind: 'evidence',
+    text: `escalate_evidence:${fact.slice(0, 2000)}`,
+    messageId: args.messageId,
+  })
+  // Keep escalate_feedback awaiting on operator until next/close/revert/feedback.
+  if (opSession.mode === 'investigate') {
+    opSession.stepAwaiting = 'escalate_feedback'
+  }
+  await saveSessionDurable(pending.operatorChatId, opSessionUser, opSession)
+  if (opSession.lastReportId) {
+    const inc = await getIncidentDurable(opSession.lastReportId)
+    if (inc) {
+      inc.facts = [...opSession.facts]
+      inc.interactions = opSession.interactions
+      inc.updatedAt = Date.now()
+      await upsertIncidentDurable(inc)
+    }
+  }
+  await patchEscalationPending(args.escalateeOpenId, { awaitingEvidence: false })
+  await deliverCardsToOperator(pending, [
+    simpleCard(
+      lang === 'zh-Hans'
+        ? '升级方补充了证据'
+        : lang === 'zh-Hant'
+          ? '升級方補充了證據'
+          : 'Escalatee added evidence',
+      labeled.slice(0, 1800),
+      'blue',
+    ),
+  ])
+  return {
+    card: simpleCard(
+      lang === 'en' ? 'Evidence logged' : '证据已记入',
+      lang === 'en'
+        ? 'Evidence was added to the case. You can add more, go next step, close, or hand back.'
+        : '已写入排查时间线并通知升级方。可继续补充、进入下一步、结束排查，或交回升级方。',
+      'green',
+    ),
+  }
+}
+
 /** Escalatee replied in their own DM — fold feedback into the operator's case. */
 async function ingestEscalateeFeedback(args: {
   escalateeOpenId: string
@@ -1984,6 +2094,13 @@ async function ingestEscalateeFeedback(args: {
 }): Promise<BotReply | null> {
   const pending = await getEscalationPending(args.escalateeOpenId)
   if (!pending) return null
+  if (pending.awaitingEvidence) {
+    return ingestEscalateeEvidenceOnly({
+      escalateeOpenId: args.escalateeOpenId,
+      messageId: args.messageId,
+      text: args.text,
+    })
+  }
   const fact = args.text.trim()
   if (!fact) {
     return {
@@ -1996,11 +2113,7 @@ async function ingestEscalateeFeedback(args: {
       ),
     }
   }
-  const opSessionUser =
-    pending.operatorSessionUser || pending.operatorOpenId
-  const opChatType =
-    pending.operatorChatType ||
-    (opSessionUser === '__group__' ? 'group' : 'p2p')
+  const { opSessionUser, opChatType } = operatorSessionKeys(pending)
   const opSession = await getSessionDurable(
     pending.operatorChatId,
     opSessionUser,
@@ -2043,33 +2156,19 @@ async function ingestEscalateeFeedback(args: {
       text: labeled,
       kind: 'escalate_feedback',
     })
-    // Notify operator: receipt + next-step card (was previously dropped via void advanced).
-    try {
-      const { sendCardToOpenId, sendCardToChat } = await import('./client.js')
-      const note = simpleCard(
-        lang === 'zh-Hans'
-          ? '收到升级反馈'
-          : lang === 'zh-Hant'
-            ? '收到升級反饋'
-            : 'Escalate feedback received',
-        labeled.slice(0, 1800),
-        'green',
-      )
-      const deliver = async (card: Record<string, unknown>) => {
-        if (pending.operatorOpenId.startsWith('ou_')) {
-          await sendCardToOpenId(pending.operatorOpenId, card)
-        } else if (pending.operatorChatId.startsWith('oc_')) {
-          await sendCardToChat(pending.operatorChatId, card)
-        }
-      }
-      await deliver(note)
-      if (advanced.card) await deliver(advanced.card)
-      for (const c of advanced.followUpCards || []) {
-        await deliver(c)
-      }
-    } catch {
-      /* best-effort */
-    }
+    const note = simpleCard(
+      lang === 'zh-Hans'
+        ? '收到升级反馈'
+        : lang === 'zh-Hant'
+          ? '收到升級反饋'
+          : 'Escalate feedback received',
+      labeled.slice(0, 1800),
+      'green',
+    )
+    const cards: Record<string, unknown>[] = [note]
+    if (advanced.card) cards.push(advanced.card)
+    for (const c of advanced.followUpCards || []) cards.push(c)
+    await deliverCardsToOperator(pending, cards)
   } else {
     pushInteraction(opSession, {
       role: 'user',
@@ -2078,7 +2177,6 @@ async function ingestEscalateeFeedback(args: {
       messageId: args.messageId,
     })
     await saveSessionDurable(pending.operatorChatId, opSessionUser, opSession)
-    await clearEscalationPending(args.escalateeOpenId)
   }
 
   await clearEscalationPending(args.escalateeOpenId)
@@ -2684,6 +2782,10 @@ async function handleCardActionCore(args: {
     'guide_step_supplement',
     'guide_step_supplement_done',
     'guide_step_escalate',
+    'escalatee_add_evidence',
+    'escalatee_next_step',
+    'escalatee_close',
+    'escalatee_revert',
     'guide_step_cancel_await',
     'end_investigation',
     'end_and_report',
@@ -3529,6 +3631,180 @@ async function handleCardActionCore(args: {
     })
   }
 
+  // Senior (escalatee) actions on the escalate briefing card.
+  if (
+    action === 'escalatee_add_evidence' ||
+    action === 'escalatee_next_step' ||
+    action === 'escalatee_close' ||
+    action === 'escalatee_revert'
+  ) {
+    const pending = await getEscalationPending(args.openId)
+    if (!pending) {
+      return {
+        card: simpleCard(
+          lang === 'zh-Hans' || lang === 'zh-Hant' ? '升级已结束' : 'Escalation closed',
+          lang === 'zh-Hans'
+            ? '没有进行中的升级任务（可能已交回／结束）。'
+            : lang === 'zh-Hant'
+              ? '沒有進行中的升級任務（可能已交回／結束）。'
+              : 'No active escalation (already handed back or closed).',
+          'grey',
+        ),
+      }
+    }
+    const escLang = pending.lang || lang
+    const { opSessionUser, opChatType } = operatorSessionKeys(pending)
+    const opSession = await getSessionDurable(pending.operatorChatId, opSessionUser)
+
+    if (action === 'escalatee_add_evidence') {
+      await patchEscalationPending(args.openId, { awaitingEvidence: true })
+      return {
+        card: simpleCard(
+          escLang === 'en' ? 'Add evidence' : escLang === 'zh-Hant' ? '補充證據' : '补充证据',
+          escLang === 'en'
+            ? 'Reply with evidence / findings for this step. It will be logged without advancing.'
+            : escLang === 'zh-Hant'
+              ? '請直接回覆本步要補充的證據／結論。會記入時間線，但不會自動進入下一步。'
+              : '请直接回复本步要补充的证据／结论。会记入时间线，但不会自动进入下一步。',
+          'wathet',
+        ),
+      }
+    }
+
+    if (action === 'escalatee_next_step') {
+      const canned =
+        escLang === 'en'
+          ? 'Next step (senior)'
+          : escLang === 'zh-Hant'
+            ? '進入下一步（升級方）'
+            : '进入下一步（升级方）'
+      return (
+        (await ingestEscalateeFeedback({
+          escalateeOpenId: args.openId,
+          escalateeChatId: args.chatId,
+          messageId: args.messageId || `escalatee_next_${Date.now()}`,
+          text: canned,
+        })) || {
+          card: simpleCard(
+            escLang === 'en' ? 'Could not advance' : '无法进入下一步',
+            escLang === 'en'
+              ? 'Escalation session missing — ask the operator to escalate again.'
+              : '升级会话已失效，请让升级方重新点升级。',
+            'orange',
+          ),
+        }
+      )
+    }
+
+    if (action === 'escalatee_close') {
+      // End the operator case (ask-report flow).
+      pushInteraction(opSession, {
+        role: 'user',
+        kind: 'command',
+        text: `escalatee_close:${pending.stepId}`,
+        messageId: args.messageId,
+      })
+      opSession.stepAwaiting = 'none'
+      opSession.escalation = undefined
+      await saveSessionDurable(pending.operatorChatId, opSessionUser, opSession)
+      await clearEscalationPending(args.openId)
+      const endReply = await handleCardAction({
+        openId: pending.operatorOpenId,
+        chatId: pending.operatorChatId,
+        messageId: args.messageId || `escalatee_close_${Date.now()}`,
+        value: {
+          action: 'end_investigation',
+          stepId: pending.stepId,
+          incidentId: pending.incidentId || opSession.lastReportId || '',
+        },
+        chatType: opChatType,
+      })
+      const cards: Record<string, unknown>[] = []
+      if (endReply?.card) cards.push(endReply.card)
+      for (const c of endReply?.followUpCards || []) cards.push(c)
+      if (cards.length) await deliverCardsToOperator(pending, cards)
+      return {
+        card: simpleCard(
+          escLang === 'en' ? 'Case closing' : '已发起结束排查',
+          escLang === 'en'
+            ? 'Handed close to the operator — they will see the end-case prompt.'
+            : '已通知升级方结束排查（对方会看到是否生成报告的选项）。',
+          'green',
+        ),
+      }
+    }
+
+    // escalatee_revert — hand back without advancing.
+    opSession.stepAwaiting = 'none'
+    opSession.escalation = undefined
+    opSession.pathStepIndex =
+      opSession.pathSteps?.findIndex((s) => s.id === pending.stepId) ??
+      opSession.pathStepIndex
+    pushInteraction(opSession, {
+      role: 'user',
+      kind: 'command',
+      text: `escalatee_revert:${pending.stepId}`,
+      messageId: args.messageId,
+    })
+    await saveSessionDurable(pending.operatorChatId, opSessionUser, opSession)
+    await clearEscalationPending(args.openId)
+    const steps = opSession.pathSteps || []
+    const idx =
+      steps.findIndex((s) => s.id === pending.stepId) >= 0
+        ? steps.findIndex((s) => s.id === pending.stepId)
+        : opSession.pathStepIndex ?? 0
+    const step = steps[idx]
+    if (step && opSession.mode === 'investigate') {
+      const skillAction =
+        opSession.lastHits.find((h) => h.id === step.skillId)?.action ||
+        loadSkills().find((s) => s.id === step.skillId)?.action ||
+        ''
+      await deliverCardsToOperator(pending, [
+        simpleCard(
+          escLang === 'zh-Hans'
+            ? '升级已交回'
+            : escLang === 'zh-Hant'
+              ? '升級已交回'
+              : 'Escalation handed back',
+          escLang === 'en'
+            ? 'Senior handed the case back — continue from the step options.'
+            : '升级方已交回本案，请从当前步骤继续。',
+          'blue',
+        ),
+        investigationStepGuideCard({
+          lang: opSession.preferredLang || escLang,
+          step,
+          stepIndex: idx,
+          totalSteps: steps.length,
+          incidentId: pending.incidentId || opSession.lastReportId || '',
+          escalateRoles: escalateRolesForStep(step, skillAction),
+          decisionBranches: decisionBranchesForStep(opSession, step.skillId),
+          chatId: pending.operatorChatId,
+          chatType: opChatType,
+        }),
+      ])
+    } else {
+      await deliverCardsToOperator(pending, [
+        simpleCard(
+          escLang === 'en' ? 'Escalation handed back' : '升级已交回',
+          escLang === 'en'
+            ? 'Senior handed the case back.'
+            : '升级方已交回本案。',
+          'blue',
+        ),
+      ])
+    }
+    return {
+      card: simpleCard(
+        escLang === 'en' ? 'Handed back' : '已交回升级方',
+        escLang === 'en'
+          ? 'The operator can continue from the current step.'
+          : '已交回升级方，对方可从当前步骤继续操作。',
+        'green',
+      ),
+    }
+  }
+
   if (action === 'guide_step_escalate') {
     const steps = session.pathSteps || []
     const stepId = String(args.value.stepId || '')
@@ -3591,6 +3867,7 @@ async function handleCardActionCore(args: {
     const briefing = investigationEscalateBriefingCard({
       lang,
       roles: rolesFinal,
+      stepId: step.id,
       stepLabel: step.label,
       stepIndex: idx,
       totalSteps: steps.length,
@@ -3908,6 +4185,36 @@ async function handleMessageCore(msg: IncomingMessage): Promise<BotReply | null>
   await saveSessionDurable(inbound.chatId, inbound.openId, session)
   // Remember chat + user language for cron / market cards (简体 ≠ 繁體)
   void rememberChatMarketLang(inbound.chatId, lang, inbound.openId)
+
+  // Escalatee DM first — before soft-command clarify / intent routing steals the turn.
+  if (inbound.openId) {
+    const escPendingEarly = await getEscalationPending(inbound.openId)
+    if (escPendingEarly) {
+      const escTextEarly = workingText
+        .replace(/\[(forwarded_card|merge_forward|replied_alert)\]\s*/gi, '')
+        .trim()
+      if (escPendingEarly.awaitingEvidence) {
+        const ingestedEv = await ingestEscalateeEvidenceOnly({
+          escalateeOpenId: inbound.openId,
+          messageId: inbound.messageId,
+          text: escTextEarly || workingText,
+        })
+        if (ingestedEv) return ingestedEv
+      }
+      if (
+        escPendingEarly.operatorOpenId !== inbound.openId ||
+        escPendingEarly.operatorChatId !== inbound.chatId
+      ) {
+        const ingested = await ingestEscalateeFeedback({
+          escalateeOpenId: inbound.openId,
+          escalateeChatId: inbound.chatId,
+          messageId: inbound.messageId,
+          text: escTextEarly || workingText,
+        })
+        if (ingested) return ingested
+      }
+    }
+  }
 
   // Pending soft-command confirm — yes runs it; no / chat continues as chatbot
   let forcedIntent: PendingCommandIntent | null = null
@@ -4701,27 +5008,6 @@ async function handleMessageCore(msg: IncomingMessage): Promise<BotReply | null>
         incidentId: session.lastReportId || '',
       },
     })
-  }
-
-  // Escalatee DM: fold their reply into the operator's investigation timeline.
-  if (inbound.openId) {
-    const escPending = await getEscalationPending(inbound.openId)
-    if (
-      escPending &&
-      (escPending.operatorOpenId !== inbound.openId ||
-        escPending.operatorChatId !== inbound.chatId)
-    ) {
-      const escText = workingText
-        .replace(/\[(forwarded_card|merge_forward|replied_alert)\]\s*/gi, '')
-        .trim()
-      const ingested = await ingestEscalateeFeedback({
-        escalateeOpenId: inbound.openId,
-        escalateeChatId: inbound.chatId,
-        messageId: inbound.messageId,
-        text: escText || workingText,
-      })
-      if (ingested) return ingested
-    }
   }
 
   // After 补充信息: next message is free evidence (does not auto-complete the step).
