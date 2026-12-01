@@ -1466,7 +1466,25 @@ async function handleWikiAsk(lang: Lang, text: string, openId: string): Promise<
 function mergeGuideSteps(
   planned: ReturnType<typeof planInvestigationPath>['fullSteps'],
   previous?: GuideStep[],
+  opts?: { freezePath?: boolean },
 ): GuideStep[] {
+  // Mid-case: keep the case-open step list length/order. Re-planning from a
+  // growing RAG hit set (extra L1/L2 atoms) used to inflate 排查步骤 N/M
+  // (e.g. 4 → 8 → 15) while the operator was still on the same case.
+  if (opts?.freezePath && previous?.length) {
+    const byId = new Map(planned.map((p) => [p.id, p]))
+    const bySkillLabel = new Map(planned.map((p) => [`${p.skillId}\0${p.label}`, p]))
+    const byLabel = new Map(planned.map((p) => [p.label.toLowerCase(), p]))
+    return previous.map((prev) => {
+      const p =
+        byId.get(prev.id) ||
+        bySkillLabel.get(`${prev.skillId}\0${prev.label}`) ||
+        byLabel.get(prev.label.toLowerCase())
+      let status: GuideStep['status'] = prev.status
+      if (p?.covered && status === 'pending') status = 'done'
+      return { ...prev, status }
+    })
+  }
   const prevById = new Map((previous || []).map((s) => [s.id, s]))
   return planned.map((p) => {
     const prev = prevById.get(p.id)
@@ -2347,19 +2365,27 @@ async function runInvestigation(args: {
     latestFact: args.newFact,
     inferCoverage: !openCaseGuide && !advanceOneStep,
   })
+  const hadPath = Boolean(session.pathSteps?.length)
+  // Case open ignores prior step statuses (stale durable sessions / cleared facts).
+  // Once a guide path exists, freeze it so mid-case replan cannot grow N/M.
+  const freezePath = hadPath && !openCaseGuide
+  const frozenLabels = freezePath
+    ? new Set((session.pathSteps || []).map((s) => s.label.toLowerCase()))
+    : null
   // Persist evidence-inferred coverage so out-of-order pastes stick across turns.
+  // When the path is frozen, ignore coverage for skills outside this case's steps.
   if (!openCaseGuide && !advanceOneStep) {
     for (const c of pathPlan.newlyCovered) {
+      if (frozenLabels && !frozenLabels.has(c.toLowerCase())) continue
       if (!session.checkedSteps.some((s) => s.toLowerCase() === c.toLowerCase())) {
         session.checkedSteps.push(c)
       }
     }
   }
-  const hadPath = Boolean(session.pathSteps?.length)
-  // Case open ignores prior step statuses (stale durable sessions / cleared facts).
   session.pathSteps = mergeGuideSteps(
     pathPlan.fullSteps,
     openCaseGuide ? undefined : session.pathSteps,
+    { freezePath },
   )
   // Prefer re-ranked remaining steps when latest evidence points elsewhere (mid-case only).
   // Done/Skip stays in Skill.check author order so the next pending step is next.
