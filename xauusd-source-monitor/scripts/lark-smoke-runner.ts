@@ -4476,6 +4476,29 @@ async function main() {
       (openBlob.includes('返回看板') || openBlob.includes('Back to board')),
     openBlob.slice(0, 140),
   )
+  // Detail card: verdict trio default; only Archive primary; hr before board/archive.
+  {
+    const archiveBtn = openBlob.match(
+      /"content":"(?:结束归档|結束歸檔|Archive)"[^}]*"type":"([^"]+)"|"type":"([^"]+)"[^}]*"content":"(?:结束归档|結束歸檔|Archive)"/,
+    )
+    const archiveType = archiveBtn?.[1] || archiveBtn?.[2] || ''
+    const atRiskDanger = /"content":"(?:有风险|有風險|At risk)"[^}]*"type":"danger"|"type":"danger"[^}]*"content":"(?:有风险|有風險|At risk)"/.test(
+      openBlob,
+    )
+    const noRiskPrimary = /"content":"(?:无风险|無風險|No risk)"[^}]*"type":"primary"|"type":"primary"[^}]*"content":"(?:无风险|無風險|No risk)"/.test(
+      openBlob,
+    )
+    const hrBeforeBoard = openBlob.includes('"tag":"hr"') && openBlob.includes('"action":"review"')
+    record(
+      'turn.review_detail_archive_only_primary',
+      archiveType === 'primary' &&
+        !atRiskDanger &&
+        !noRiskPrimary &&
+        hrBeforeBoard &&
+        (openBlob.includes('返回看板') || openBlob.includes('Back to board')),
+      `archiveType=${archiveType} atRiskDanger=${atRiskDanger} noRiskPrimary=${noRiskPrimary} hr=${hrBeforeBoard}`,
+    )
+  }
   const dash = await turn('dashboard-cmd', 'dashboard')
   const dashUrlCount = (dash.blob.match(/vex-llm-proxy\.vercel\.app\/#\/reports/g) || []).length
   record(
