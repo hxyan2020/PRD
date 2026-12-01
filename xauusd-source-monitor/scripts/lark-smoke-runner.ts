@@ -5078,8 +5078,8 @@ async function main() {
         rowExit.join(',') === 'guide_step_skip,end_investigation' &&
         stepCardBlob.includes('结束排查') &&
         !stepCardBlob.includes('结束排查并生成报告') &&
-        doneTypes.join(',') === 'danger',
-      `primary=${rowPrimary.join('|')} done=${rowDone.join('|')} exit=${rowExit.join('|')} hr=${hasHrBeforeExit}`,
+        doneTypes.join(',') === 'default',
+      `primary=${rowPrimary.join('|')} done=${rowDone.join('|')} exit=${rowExit.join('|')} hr=${hasHrBeforeExit} doneType=${doneTypes.join(',')}`,
     )
 
     const doneR = await handleCardAction({
