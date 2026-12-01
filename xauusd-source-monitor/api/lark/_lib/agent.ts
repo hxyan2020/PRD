@@ -126,6 +126,7 @@ import {
   isCasualChat,
   isClearReviewConfirmCommand,
   isLarkWikiQuestion,
+  isExplicitCommand,
   isGatherInstructionOnly,
   looksLikeCommandCancel,
   looksLikeCommandConfirm,
@@ -5008,6 +5009,27 @@ async function handleMessageCore(msg: IncomingMessage): Promise<BotReply | null>
         incidentId: session.lastReportId || '',
       },
     })
+  }
+
+  // Explicit keyword commands (investigate / 排查 / market / help / …) must NOT be
+  // swallowed as evidence / skip reason / escalate feedback / supplement paste.
+  // Bare「investigate」while awaiting was advancing the step and showing step 2/N.
+  {
+    const awaitProbe = workingText
+      .replace(/\[(forwarded_card|merge_forward|replied_alert)\]\s*/gi, '')
+      .trim()
+    if (
+      session.mode === 'investigate' &&
+      session.stepAwaiting &&
+      session.stepAwaiting !== 'none' &&
+      isExplicitCommand(awaitProbe)
+    ) {
+      session.stepAwaiting = 'none'
+      session.escalation = undefined
+      await clearEscalationsForOperator(inbound.chatId, inbound.openId)
+      await saveSessionDurable(inbound.chatId, inbound.openId, session)
+      // Fall through to normal intent routing (investigate → start/re-gather).
+    }
   }
 
   // After 补充信息: next message is free evidence (does not auto-complete the step).

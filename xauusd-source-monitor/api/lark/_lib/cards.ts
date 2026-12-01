@@ -529,7 +529,8 @@ function stepGuideActionElements(args: {
         tag: 'plain_text',
         content: hans ? '已完成此步' : zh ? '已完成此步' : 'Done this step',
       },
-      type: 'danger',
+      // Default (no color) — only Archive elsewhere stays primary blue.
+      type: 'default',
       value: {
         action: 'guide_step_done',
         stepId: args.step.id,
