@@ -48,6 +48,7 @@ import {
   normalizeRiskVerdict,
   riskVerdictEmoji,
   riskVerdictLabel,
+  hasOperatorStepEvidence,
   suggestRiskVerdict,
 } from './riskVerdict.js'
 import { chatComplete, describeImage } from './llm.js'
@@ -1619,17 +1620,25 @@ function guideStepReply(args: {
   })
 
   if (!steps.length || idx < 0) {
-    const recommended = suggestRiskVerdict(args.severity)
+    const hasEvidence = hasOperatorStepEvidence(args.session)
+    const recommended = suggestRiskVerdict(args.severity, {
+      hasOperatorEvidence: hasEvidence,
+    })
     const complete = investigationGuideCompleteCard({
       lang: args.lang,
       incidentId: args.incidentId,
       recommendedVerdict: recommended,
-      recommendReason:
-        args.lang === 'zh-Hans'
+      recommendReason: hasEvidence
+        ? args.lang === 'zh-Hans'
           ? `综合已收集告警／步骤证据与严重度 **${args.severity}**`
           : args.lang === 'zh-Hant'
             ? `綜合已收集告警／步驟證據與嚴重度 **${args.severity}**`
-            : `From collected alerts / step evidence and severity **${args.severity}**`,
+            : `From collected alerts / step evidence and severity **${args.severity}**`
+        : args.lang === 'zh-Hans'
+          ? `仅点击完成步骤、未补充证据（严重度 **${args.severity}**）— 建议 **尚不明确**`
+          : args.lang === 'zh-Hant'
+            ? `僅點擊完成步驟、未補充證據（嚴重度 **${args.severity}**）— 建議 **尚不明確**`
+            : `Steps marked done with no evidence (severity **${args.severity}**) — suggest **Unclear**`,
       chatId: args.chatId,
       chatType: args.chatType,
     })
