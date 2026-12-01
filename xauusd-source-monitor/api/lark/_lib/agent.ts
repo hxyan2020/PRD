@@ -6,7 +6,6 @@ import {
 } from './client.js'
 import {
   alertGatherCard,
-  gatherSupplementAckCard,
   alertOptimizeCard,
   clearReviewConfirmCard,
   greetingCard,
@@ -5203,9 +5202,10 @@ async function handleMessageCore(msg: IncomingMessage): Promise<BotReply | null>
     const alertBody = repliedAlert
       .replace(/\[(forwarded_card|merge_forward)\]\s*/gi, '')
       .trim()
-    const explicitNewCase = /^(?:investigate\b|排查|开始排查|開始排查|调查|調查)(?:\s|$|[：:])/i.test(
-      ownRaw.trim() || workingText.trim(),
-    )
+    const explicitNewCase =
+      /^(?:investi[sg]ate\b|incestigate\b|investgate\b|investicate\b|invesitgate\b|排查|开始排查|開始排查|调查|調查)(?:\s|$|[：:])/i.test(
+        ownRaw.trim() || workingText.trim(),
+      )
     // Prefer quoted parent alert; only use own text when it looks like real evidence.
     const ownIsEvidence =
       Boolean(ownClean) &&
@@ -5357,52 +5357,8 @@ async function handleMessageCore(msg: IncomingMessage): Promise<BotReply | null>
       })
     }
     if (!fact) {
-      const noteText = (ownClean || ownRaw || workingText || '')
-        .replace(/\[(forwarded_card|merge_forward|replied_alert)\]\s*/gi, '')
-        .trim()
-      // Mid-case free-text note (not a new alert) → supplement receipt, not 开始排查.
-      if (
-        session.mode === 'investigate' &&
-        Boolean(session.pathSteps?.length) &&
-        noteText &&
-        !isGatherInstructionOnly(noteText) &&
-        !isExplicitCommand(noteText)
-      ) {
-        session.stepAwaiting = 'supplement'
-        return ingestSupplementEvidence({
-          msg: inbound,
-          lang,
-          session,
-          text: noteText,
-        })
-      }
-      // Gather phase: non-alert notes get a 收到补充信息 receipt (do not re-show 收到告警).
-      if (
-        session.mode === 'gather_alerts' &&
-        session.facts.some((f) => !f.startsWith('[chat-history]')) &&
-        noteText &&
-        !isGatherInstructionOnly(noteText) &&
-        !/^(开始分析|開始分析|start\s*analysis|start\s*investigat)/i.test(noteText)
-      ) {
-        const noteFact = `[补充] ${noteText.slice(0, 2000)}`
-        session.facts.push(noteFact)
-        pushInteraction(session, {
-          role: 'user',
-          kind: 'evidence',
-          text: `gather_supplement:${noteText.slice(0, 2000)}`,
-          messageId: inbound.messageId,
-        })
-        await saveSessionDurable(inbound.chatId, inbound.openId, session)
-        return {
-          card: gatherSupplementAckCard({
-            lang,
-            note: noteText,
-            alerts: gatherAlertFacts(session.facts),
-            chatId: inbound.chatId,
-            chatType: inbound.chatType,
-          }),
-        }
-      }
+      // 补充信息 receipts only after the step-card「补充信息」button
+      // (stepAwaiting === 'supplement' / open round) — never after 复盘 / gather.
       if (session.mode === 'gather_alerts' && session.facts.some((f) => !f.startsWith('[chat-history]'))) {
         return {
           card: alertGatherCard({
