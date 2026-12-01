@@ -1851,6 +1851,76 @@ function looksLikeEventPoint(text: string): boolean {
   )
 }
 
+/**
+ * Driver keywords: trend, macro, geo/policy, or exchange quant — not a bare last print.
+ * Opp/Risk bullets must carry at least one of these; static venue/spot laundry alone is rejected.
+ */
+const DRIVER_NARRATIVE_RE =
+  /趋势|趨勢|走势|走勢|回撤|反弹|反彈|反抽|突破|跌破|升破|支撑|支撐|阻力|连跌|連跌|连涨|連漲|下行|上行|偏弱|偏强|偏強|funding|资金费率|資金費率|基差|bps|basis|dislocation|杠杆|槓桿|多头|空头|多頭|空頭|拥挤|擁擠|持仓|持倉|轧空|軋空|open\s*interest|\bOI\b|yield|债息|收益率|DXY|美元指数|美元指數|美元走|美元强|美元強|美元软|美元軟|Fed|FOMC|CPI|NFP|PCE|非农|非農|降息|加息|鹰派|鷹派|鸽派|鴿派|地缘|地緣|制裁|关税|關稅|战争|戰爭|冲突|衝突|政策|联准会|聯準會|实际利率|實質利率|real[- ]?rate|higher[- ]for[- ]longer|trend|rally|sell[\s-]?off|break(?:out|down)|support|resistance|hawkish|dovish|geopolit|sanction|tariff|leverage|crowded|squeeze|liquidat|macro|policy|war\b/i
+
+/** Venue / spot last-print mention (number optional — AI sometimes omits decimals). */
+const STATIC_PRICE_PRINT_RE =
+  /(?:Binance|OKX|Bitget|Kitco|Yahoo\s*COMEX|COMEX|现货黄金|現貨黃金|现货|現貨|spot\s*gold|\bspot\b|XAUUSDT|XAU-USDT|GC=F).{0,48}\d{3,5}(?:\.\d+)?/i
+
+/** Fluff that turns a bare print into a fake “opportunity”. */
+const STATIC_PRICE_FLUFF_RE =
+  /强烈兴趣|強烈興趣|交易策略|入场点|入場點|短期交易|显示出市场|顯示出市場|报价约为|報價約為|交易价格为|交易價格為|价格目前为|價格目前為|价格为|價格為|showing\s+(?:strong\s+)?interest|suggesting\s+potential|attracting\s+traders|looking\s+for\s+entr|trading\s+price\s+is|price\s+is\s+currently|currently\s+(?:at|trading)/i
+
+/**
+ * True when a bullet's claim is only a static venue/spot print (+ fluff),
+ * with no price-trend / macro / geo / policy / exchange-quant driver.
+ */
+export function isStaticPriceOnlyBullet(text: string): boolean {
+  const t = String(text || '')
+    .replace(/\s+/g, ' ')
+    .trim()
+  if (!t) return true
+  if (DRIVER_NARRATIVE_RE.test(t)) return false
+  if (STATIC_PRICE_PRINT_RE.test(t)) return true
+  if (STATIC_PRICE_FLUFF_RE.test(t) && /\d{3,5}(?:\.\d+)?/.test(t)) return true
+  return false
+}
+
+export function filterDriverBullets<T extends { en?: string; zh?: string }>(points: T[]): T[] {
+  return points.filter((p) => !isStaticPriceOnlyBullet(`${p.en || ''} ${p.zh || ''}`))
+}
+
+/** Summarize 1H (or similar) bars into a directional trend narrative for Opp/Risk. */
+export function klineTrendPoint(
+  bars: KlineBar[],
+  sourceId: string,
+  venueEn: string,
+): Omit<RankedPoint, 'rank'> | null {
+  if (!bars || bars.length < 8) return null
+  const last = bars[bars.length - 1]!
+  const lookback = Math.min(24, bars.length - 1)
+  const base = bars[bars.length - 1 - lookback]!
+  if (!(base.c > 0) || !Number.isFinite(last.c)) return null
+  const chgPct = ((last.c - base.c) / base.c) * 100
+  const endUp = last.c >= bars[bars.length - 2]!.c
+  let streak = 1
+  for (let i = bars.length - 1; i > 0 && streak < 16; i--) {
+    const up = bars[i]!.c >= bars[i - 1]!.c
+    if (up !== endUp) break
+    streak += 1
+  }
+  // Material move or multi-bar streak → narrative; tiny flat tape is not a driver.
+  if (Math.abs(chgPct) < 0.35 && streak < 4) return null
+  const hours = lookback
+  const dirEn = chgPct >= 0 ? 'higher' : 'lower'
+  const dirZh = chgPct >= 0 ? '上行' : '下行'
+  const streakEn = endUp ? 'up' : 'down'
+  const streakZh = endUp ? '收阳' : '收阴'
+  const toneOpp = chgPct >= 0.35 || (endUp && streak >= 4 && chgPct >= 0)
+  const en = toneOpp
+    ? `${venueEn} ${hours}H trend is ${dirEn} about ${chgPct >= 0 ? '+' : ''}${chgPct.toFixed(2)}% with ${streak} consecutive ${streakEn} closes — constructive tape momentum for XAUUSD while the structure holds.`
+    : `${venueEn} ${hours}H trend is ${dirEn} about ${chgPct.toFixed(2)}% with ${streak} consecutive ${streakEn} closes — corrective / soft tape momentum that keeps near-term XAUUSD bids cautious.`
+  const zh = toneOpp
+    ? `${venueEn} 近 ${hours} 小时走势${dirZh}约 ${chgPct >= 0 ? '+' : ''}${chgPct.toFixed(2)}%，并连续 ${streak} 根${streakZh}——结构未破前对 XAUUSD 偏建设性的趋势动能。`
+    : `${venueEn} 近 ${hours} 小时走势${dirZh}约 ${chgPct.toFixed(2)}%，并连续 ${streak} 根${streakZh}——修正／偏软的盘面动能，近端 XAUUSD 买盘宜谨慎。`
+  return { en, zh: toHans(zh), sourceIds: [sourceId] }
+}
+
 /** Strip legacy Live/Trend/Event/Watch labels from a TL;DR fragment. */
 function stripTldrBeatLabel(text: string): string {
   return text
@@ -2733,18 +2803,14 @@ export async function generateHourlyScan(args: {
       `OKX XAU-USDT-SWAP 最新 ${okxPx.toFixed(2)}（备用）`,
     )
   }
+  // Wide futures–spot dislocation is a tape-risk driver; a quiet aligned basis is
+  // NOT an Opportunity (static prints alone never populate Opp/Risk).
   if (venuePx != null && spotLive != null && venueLabel) {
     const basisBps = ((venuePx - spotLive) / spotLive) * 10_000
     if (Math.abs(basisBps) >= 25) {
       riskRaw.push({
         en: `${venueNameEn} last ${venuePx.toFixed(2)} vs Kitco spot ${spotLive.toFixed(2)} leaves a ${basisBps >= 0 ? '+' : ''}${basisBps.toFixed(1)} bps futures–spot basis — wide enough to distort mid marks, venue prints, and LP hedges until the dislocation narrows.`,
         zh: `${venueNameZh} 最新 ${venuePx.toFixed(2)}，对 Kitco 现货 ${spotLive.toFixed(2)} 的期现基差为 ${basisBps >= 0 ? '+' : ''}${basisBps.toFixed(1)} bps——偏宽，足以扭曲中间价、场所报价与 LP 对冲，直至错位收敛。`,
-        sourceIds: [venueTickerId, 'gold-api'],
-      })
-    } else {
-      opportunityRaw.push({
-        en: `${venueNameEn} last ${venuePx.toFixed(2)} vs Kitco spot ${spotLive.toFixed(2)} shows only a ${basisBps >= 0 ? '+' : ''}${basisBps.toFixed(1)} bps basis — perp and spot are aligned with no extreme dislocation this hour.`,
-        zh: `${venueNameZh} 最新 ${venuePx.toFixed(2)}，对 Kitco 现货 ${spotLive.toFixed(2)} 基差仅 ${basisBps >= 0 ? '+' : ''}${basisBps.toFixed(1)} bps——永续与现货对齐，本小时无极端错位。`,
         sourceIds: [venueTickerId, 'gold-api'],
       })
     }
@@ -2844,6 +2910,25 @@ export async function generateHourlyScan(args: {
     }
   }
 
+  // Price TREND (not a static last print) → Opportunity or Risk.
+  if (kline?.bars?.length) {
+    const venueTrendEn =
+      kline.sourceId.startsWith('binance')
+        ? 'Binance XAUUSDT'
+        : kline.sourceId.startsWith('okx')
+          ? 'OKX XAU-USDT-SWAP'
+          : 'Bitget XAUUSDT'
+    const trend = klineTrendPoint(kline.bars, kline.sourceId, venueTrendEn)
+    if (trend) {
+      const blob = `${trend.en} ${trend.zh}`
+      if (/建设性|constructive|上行|higher/i.test(blob) && !/谨慎|cautious|soft tape|偏软|修正/i.test(blob)) {
+        opportunityRaw.push(trend)
+      } else {
+        riskRaw.push(trend)
+      }
+    }
+  }
+
   // Desk health from live monitor (always attach as a source with freshness)
   const alertSources = args.health.filter((h) => h.health === 'alert' || h.health === 'watch')
   sources.push(
@@ -2931,7 +3016,10 @@ export async function generateHourlyScan(args: {
   })
 
   // Same underlying event (e.g. several Kitco Fed/gold takes) → one bullet, many sources
-  const grouped = groupMarketEventPoints(opportunityRaw, riskRaw)
+  const grouped = groupMarketEventPoints(
+    filterDriverBullets(opportunityRaw),
+    filterDriverBullets(riskRaw),
+  )
   const opportunity = rankPoints(grouped.opportunity)
   const risk = rankPoints(grouped.risk)
   // TL;DR: live prints + compressed Opportunity / Risk gists (balanced both sides)

@@ -4,6 +4,7 @@ import {
   buildOneLineTldr,
   ensureCompleteBullet,
   fetchMarketKline,
+  filterDriverBullets,
   generateHourlyScan,
   KLINE_INTERVALS,
   KITCO_GOLD_URL,
@@ -702,8 +703,9 @@ export function normalizeDailyTldrParagraph(snap: MarketSnapshot, lang: Lang): s
 }
 
 /**
- * Split desk / expanded sources for Opp vs Risk rows.
- * Venue / prints → Opportunity; news / macro / social → Risk.
+ * Split desk / expanded sources for Opp vs Risk rows (logo fallback only).
+ * Prefer news / macro / announcement / social for Risk; venue / quant tape for Opportunity.
+ * Bullet text itself must still be trend/event/macro driven — never static prints alone.
  */
 export function partitionDailySources(sources: ReportSource[]): {
   opportunity: ReportSource[]
@@ -1755,10 +1757,30 @@ export async function enrichDailyMarketWithAi(
     .filter(Boolean)
     .join(' · ')
 
+  const ruleOpp = (hourly.opportunity || [])
+    .map((p) => `- EN: ${p.en}\n  ZH: ${p.zh}`)
+    .join('\n')
+    .slice(0, 1600)
+  const ruleRisk = (hourly.risk || [])
+    .map((p) => `- EN: ${p.en}\n  ZH: ${p.zh}`)
+    .join('\n')
+    .slice(0, 1600)
   const ruleTldr = (hourly.tldr || [])
     .map((p) => `EN: ${p.en}\nZH: ${p.zh}`)
     .join('\n---\n')
     .slice(0, 1200)
+
+  const bars = hourly.kline?.bars || []
+  let trendHint = 'n/a'
+  if (bars.length >= 8) {
+    const last = bars[bars.length - 1]!
+    const lookback = Math.min(24, bars.length - 1)
+    const base = bars[bars.length - 1 - lookback]!
+    if (base.c > 0) {
+      const chg = ((last.c - base.c) / base.c) * 100
+      trendHint = `${hourly.kline?.sourceId || 'kline'} ~${lookback}H change ${chg >= 0 ? '+' : ''}${chg.toFixed(2)}% (last ${last.c.toFixed(2)})`
+    }
+  }
 
   try {
     const { chatCompleteDetailed } = await import('./llm.js')
@@ -1767,7 +1789,7 @@ export async function enrichDailyMarketWithAi(
       temperature: 0.25,
       systemExtra: [
         'You are the V Exchange gold desk editor for the daily 24h morning report.',
-        'Summarize ONLY the provided live sources + prices. Do not invent headlines, numbers, or URLs.',
+        'Summarize ONLY the provided live sources + context. Do not invent headlines, numbers, or URLs.',
         'Return STRICT JSON (no markdown fences) with this shape:',
         '{',
         '  "tldrEn": "one flowing paragraph summarizing opportunity AND risk — no sub-labels",',
@@ -1777,19 +1799,28 @@ export async function enrichDailyMarketWithAi(
         '}',
         'TL;DR rules: ONE paragraph only; weave opportunity + risk; do NOT use Live/Trend/Event/Watch (or 即时/走势/事件/关注) labels; do NOT restate Binance/spot/DXY/10Y prints (prices are shown above).',
         'TL;DR must be SELF-CONSISTENT: never claim both dollar soft AND dollar strong (or both yields down AND yields up) in the same paragraph — pick the stance that matches live DXY/10Y when given.',
+        'Opportunity / Risk MUST be driven by: (1) price TREND / structure (direction, streak, break/hold), (2) macro data (DXY, yields/real rates, CPI/NFP/PCE), (3) geopolitics / policy / central-bank events, and/or (4) exchange quant (funding, basis dislocation, crowded leverage / long-short pressure).',
+        'FORBIDDEN as Opportunity or Risk: bullets whose only claim is a static last print (“spot is 3673 showing interest”, “Binance trades 3651 suggesting entry”, “Bitget at 3651 may attract traders”). Prices already appear in the card header — never invent opportunity from a level alone.',
         'Rules: ≤3 opportunity, ≤3 risk; each bullet ONE COMPLETE sentence ending with . or 。',
         'Never truncate mid-clause (bad: “…有所回吐，跌破.” / “…fell below.”). Include the level/object or drop that clause.',
         'sourceIds MUST be ids whose captions you actually used for that bullet — never pad with unused catalog ids.',
-        'Prefer article/news for Risk and venue/price for Opportunity when those sources support the claim.',
+        'Prefer news/macro/announcement/opinion captions for BOTH Opportunity and Risk; venue/kline/funding ids only as supporting cites when the claim is trend or quant, not a bare print.',
       ].join('\n'),
       user: [
         `Reply language preference: ${lang}`,
-        `Prices: ${priceBits || 'n/a'}`,
+        `Header prices (context only — do NOT turn these into Opp/Risk bullets): ${priceBits || 'n/a'}`,
+        `K-line trend hint: ${trendHint}`,
         '',
         'Live sources:',
         sourceLines,
         '',
-        'Rule-engine draft (optional context, may be incomplete):',
+        'Rule-engine Opportunity draft (prefer these drivers; rewrite, do not invent static-price fluff):',
+        ruleOpp || '(none)',
+        '',
+        'Rule-engine Risk draft:',
+        ruleRisk || '(none)',
+        '',
+        'Rule-engine TL;DR draft:',
         ruleTldr || '(none)',
       ].join('\n'),
     })
@@ -1799,14 +1830,19 @@ export async function enrichDailyMarketWithAi(
     if (!parsed) return { snap, aiUsed: false, reason: 'bad_json' }
 
     const byId = sourcesById(hourly.sources)
-    const opportunity = (parsed.opportunity || [])
-      .map((row, i) => aiPoint(row, i + 1, allowedIds, byId))
-      .filter((p): p is RankedPoint => Boolean(p))
-      .slice(0, 3)
-    const risk = (parsed.risk || [])
-      .map((row, i) => aiPoint(row, i + 1, allowedIds, byId))
-      .filter((p): p is RankedPoint => Boolean(p))
-      .slice(0, 3)
+    let opportunity = filterDriverBullets(
+      (parsed.opportunity || [])
+        .map((row, i) => aiPoint(row, i + 1, allowedIds, byId))
+        .filter((p): p is RankedPoint => Boolean(p)),
+    ).slice(0, 3)
+    let risk = filterDriverBullets(
+      (parsed.risk || [])
+        .map((row, i) => aiPoint(row, i + 1, allowedIds, byId))
+        .filter((p): p is RankedPoint => Boolean(p)),
+    ).slice(0, 3)
+    // If AI only produced static-price laundry, fall back to rule-engine drivers.
+    if (!opportunity.length) opportunity = filterDriverBullets(hourly.opportunity || []).slice(0, 3)
+    if (!risk.length) risk = filterDriverBullets(hourly.risk || []).slice(0, 3)
 
     const macro = snapMacroPrints({ ...snap, hourly: { ...hourly, opportunity, risk } })
     const oppTexts = opportunity.map((p) => `${p.en} ${p.zh}`)
