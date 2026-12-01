@@ -1597,9 +1597,9 @@ export async function peekGuideStepOptionLock(args: {
         : String(args.value.chatType || '') === 'p2p'
           ? 'p2p'
           : 'p2p'
-  let chatId =
-    String(args.chatId || '').trim() ||
-    String(args.value.chatId || args.value.openChatId || '').trim()
+  // Prefer button-stashed chatId — Feishu open_chat_id may be Yan-only DM.
+  const stashedChatId = String(args.value.chatId || args.value.openChatId || '').trim()
+  let chatId = stashedChatId || String(args.chatId || '').trim()
   let sessionUser = sessionOpenIdFor(chatType, args.openId)
   let session = await getSessionDurable(chatId, sessionUser)
   const sessionHasWork = (s: InvestigationState) =>
@@ -1617,17 +1617,14 @@ export async function peekGuideStepOptionLock(args: {
     langFromValue === 'zh-Hans' || langFromValue === 'zh-Hant' || langFromValue === 'en'
       ? (langFromValue as Lang)
       : session.preferredLang || 'zh-Hans'
-  if (
-    !(
-      session.mode === 'investigate' ||
-      session.mode === 'report_draft' ||
-      (Array.isArray(session.pathSteps) && session.pathSteps.length > 0)
-    ) &&
-    args.openId.startsWith('ou_')
-  ) {
+  const peekInvLive =
+    session.mode === 'report_draft' ||
+    (Array.isArray(session.pathSteps) && session.pathSteps.length > 0)
+  if (!peekInvLive && args.openId.startsWith('ou_')) {
     const found = await findRecentInvestigateSession(args.openId)
     if (found) {
       chatId = found.chatId
+      sessionUser = found.sessionUser
       session = found.state
     }
   }
@@ -2809,10 +2806,11 @@ async function handleCardActionCore(args: {
     (chatTypeFromValue === 'group' || chatTypeFromValue === 'p2p'
       ? chatTypeFromValue
       : 'p2p')
-  // Button value may carry chatId when Feishu callback omits context.open_chat_id.
-  let chatId =
-    String(args.chatId || '').trim() ||
-    String(args.value.chatId || args.value.openChatId || '').trim()
+  // Prefer button-stashed chatId over callback open_chat_id. Yan-only delivery
+  // often makes Feishu report the operator DM as open_chat_id while pathSteps
+  // live on the original group/p2p key embedded in invButtonRoute.
+  const stashedChatId = String(args.value.chatId || args.value.openChatId || '').trim()
+  let chatId = stashedChatId || String(args.chatId || '').trim()
   let sessionUser = sessionOpenIdFor(chatType, args.openId)
   let session = await getSessionDurable(chatId, sessionUser)
   const sessionHasWork = (s: InvestigationState) =>
@@ -2854,8 +2852,9 @@ async function handleCardActionCore(args: {
     'archive',
     'step_done',
   ])
+  // mode=investigate alone is not enough — hollow sessions (no pathSteps) must
+  // fall through to findRecentInvestigateSession or Done returns「无当前步骤」.
   const invLive =
-    session.mode === 'investigate' ||
     session.mode === 'report_draft' ||
     (Array.isArray(session.pathSteps) && session.pathSteps.length > 0)
   if (invActions.has(action) && !invLive && args.openId.startsWith('ou_')) {

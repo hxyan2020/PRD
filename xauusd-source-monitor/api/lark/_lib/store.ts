@@ -210,8 +210,9 @@ export async function findRecentInvestigateSession(openId: string): Promise<{
   let best: { chatId: string; sessionUser: string; state: InvestigationState } | null = null
   for (const [key, state] of Object.entries(memSessions)) {
     if (!state) continue
+    // Hollow mode=investigate with no pathSteps must not count as live — it
+    // blocks recovery and makes 已完成此步 return「无当前步骤」.
     const live =
-      state.mode === 'investigate' ||
       state.mode === 'report_draft' ||
       (Array.isArray(state.pathSteps) && state.pathSteps.length > 0)
     if (!live) continue
