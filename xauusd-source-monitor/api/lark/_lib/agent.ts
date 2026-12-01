@@ -139,8 +139,12 @@ import {
   needsInaccessibleAccess,
   nowTimeReply,
   timezoneReply,
+  COMMAND_AMBIGUOUS_COMPLETE,
+  SOFT_ACK_RE,
   isInvReportCommand,
   isStepDoneCommand,
+  looksLikeClearMarketAsk,
+  looksLikeSemanticQuestion,
   pendingCommandLabel,
   resolveTurnDisposition,
   sharedDocReadReply,
@@ -2261,8 +2265,26 @@ function gatherAlertFacts(facts: string[]): string[] {
   })
 }
 
+/** Close an open 补充信息 round so archaeology cannot re-trap chat after cancel/end. */
+function closeOpenSupplementRound(
+  session: InvestigationState,
+  reason: string,
+  messageId?: string,
+) {
+  if (session.stepAwaiting === 'supplement' || isOpenSupplementRound(session)) {
+    pushInteraction(session, {
+      role: 'user',
+      kind: 'command',
+      text: `guide_step_supplement_done:closed:${reason}`,
+      messageId,
+    })
+  }
+  if (session.stepAwaiting === 'supplement') session.stepAwaiting = 'none'
+}
+
 /** Wipe case evidence so the next paste cannot show prior alerts. */
 function clearCaseEvidence(session: InvestigationState) {
+  closeOpenSupplementRound(session, 'clear_case')
   session.facts = session.facts.filter((f) => f.startsWith('[chat-history]'))
   session.interactions = []
   session.checkedSteps = []
@@ -2274,6 +2296,34 @@ function clearCaseEvidence(session: InvestigationState) {
   session.stepAwaiting = 'none'
   session.pendingPrompt = undefined
   session.escalation = undefined
+}
+
+/** Full mid-case reset used by end / forgo / new-alert replace (keeps chat-history facts). */
+function resetInvestigationSession(
+  session: InvestigationState,
+  opts?: { reason?: string; messageId?: string },
+) {
+  session.facts = session.facts.filter((f) => f.startsWith('[chat-history]'))
+  session.interactions = []
+  session.checkedSteps = []
+  session.lastHits = []
+  session.lastKb = []
+  session.lastSeverity = undefined
+  session.pathSteps = undefined
+  session.pathStepIndex = undefined
+  session.stepAwaiting = 'none'
+  session.pendingPrompt = undefined
+  session.escalation = undefined
+  session.lastReportMarkdown = undefined
+  session.mode = 'idle'
+  if (opts?.reason) {
+    pushInteraction(session, {
+      role: 'user',
+      kind: 'command',
+      text: `closeIncident:${opts.reason}`,
+      messageId: opts.messageId,
+    })
+  }
 }
 
 /**
@@ -2919,6 +2969,9 @@ async function handleCardActionCore(args: {
     'set_risk_verdict',
     'archive',
     'step_done',
+    'new_alert_replace_confirm',
+    'new_alert_as_supplement',
+    'new_alert_replace_cancel',
   ])
   // Guide buttons need pathSteps. Hollow mode=investigate (or a newer report_draft
   // without steps) must fall through to findRecent or Skip/Done →「无当前步骤」.
@@ -3454,6 +3507,89 @@ async function handleCardActionCore(args: {
     })
   }
 
+  if (
+    action === 'new_alert_replace_confirm' ||
+    action === 'new_alert_as_supplement' ||
+    action === 'new_alert_replace_cancel'
+  ) {
+    const stashed = String(session.pendingCommandText || '').trim()
+    session.pendingCommand = undefined
+    session.pendingCommandText = undefined
+    session.pendingCommandAt = undefined
+    if (action === 'new_alert_replace_cancel') {
+      await saveSessionDurable(chatId || args.chatId, sessionUser, session)
+      return {
+        card: simpleCard(
+          lang === 'zh-Hans' || lang === 'zh-Hant' ? '已取消' : 'Cancelled',
+          lang === 'zh-Hans'
+            ? '已取消。继续当前排查即可。'
+            : lang === 'zh-Hant'
+              ? '已取消。繼續當前排查即可。'
+              : 'Cancelled. Continue the current investigation.',
+          'grey',
+        ),
+      }
+    }
+    if (!stashed) {
+      return {
+        card: simpleCard(
+          lang === 'zh-Hans' || lang === 'zh-Hant' ? '无新告警内容' : 'No alert text',
+          lang === 'zh-Hans'
+            ? '没有找到刚才粘贴的告警内容，请重新粘贴。'
+            : 'Could not find the pasted alert — please paste again.',
+          'orange',
+        ),
+      }
+    }
+    if (action === 'new_alert_as_supplement') {
+      session.stepAwaiting = 'supplement'
+      await saveSessionDurable(chatId || args.chatId, sessionUser, session)
+      return ingestSupplementEvidence({
+        msg: {
+          messageId: args.messageId,
+          chatId: chatId || args.chatId,
+          chatType: chatType === 'group' ? 'group' : 'p2p',
+          openId: args.openId,
+          messageType: 'text',
+          text: stashed,
+          mentionedBot: true,
+          rawContent: stashed,
+        },
+        lang,
+        session,
+        text: stashed,
+      })
+    }
+    // Replace: close current as 无风险 and gather the new alert.
+    await closeIncidentAsInvestigatedNoRisk({
+      incidentId: incidentId || session.lastReportId,
+      openId: args.openId,
+      reason: 'new_alert_replaces_open_case',
+    })
+    session.lastReportId = undefined
+    resetInvestigationSession(session, {
+      reason: 'new_alert_replaces_open_case',
+      messageId: args.messageId,
+    })
+    await saveSessionDurable(chatId || args.chatId, sessionUser, session)
+    return replyAlertGather({
+      msg: {
+        messageId: args.messageId,
+        chatId: chatId || args.chatId,
+        chatType: chatType === 'group' ? 'group' : 'p2p',
+        openId: args.openId,
+        messageType: 'text',
+        text: stashed,
+        mentionedBot: true,
+        rawContent: stashed,
+      },
+      lang,
+      session,
+      newFact: stashed,
+      freshCase: true,
+    })
+  }
+
   if (action === 'end_without_report') {
     const endedId = incidentId || session.lastReportId || ''
     // Mid-exit: record as investigated · 无风险 (no formal archive-after-report).
@@ -3569,6 +3705,7 @@ async function handleCardActionCore(args: {
       }
     }
     session.pathStepIndex = idx
+    closeOpenSupplementRound(session, 'cancel_await', args.messageId)
     session.stepAwaiting = 'none'
     session.pendingPrompt = step.label
     session.escalation = undefined
@@ -4310,37 +4447,75 @@ async function handleMessageCore(msg: IncomingMessage): Promise<BotReply | null>
     session.lastAttachmentSummary = attachmentDigest.slice(0, 2000)
     session.lastAttachmentKind = attachmentKind
   }
-  session.preferredLang = lang
+  // Soft acks / bare commands must not flip preferredLang mid-case (EN↔ZH stickiness).
+  const softLangNoise =
+    SOFT_ACK_RE.test(workingText.trim()) ||
+    isGatherInstructionOnly(workingText) ||
+    (!workingText.trim() && inbound.mentionedBot)
+  if (!softLangNoise || !session.preferredLang) {
+    session.preferredLang = lang
+  } else {
+    lang = session.preferredLang
+  }
   await saveSessionDurable(inbound.chatId, inbound.openId, session)
   // Remember chat + user language for cron / market cards (简体 ≠ 繁體)
   void rememberChatMarketLang(inbound.chatId, lang, inbound.openId)
 
   // Escalatee DM first — before soft-command clarify / intent routing steals the turn.
+  let skipEscalateeIngest = false
   if (inbound.openId) {
     const escPendingEarly = await getEscalationPending(inbound.openId)
     if (escPendingEarly) {
       const escTextEarly = workingText
         .replace(/\[(forwarded_card|merge_forward|replied_alert)\]\s*/gi, '')
         .trim()
-      if (escPendingEarly.awaitingEvidence) {
-        const ingestedEv = await ingestEscalateeEvidenceOnly({
-          escalateeOpenId: inbound.openId,
-          messageId: inbound.messageId,
-          text: escTextEarly || workingText,
-        })
-        if (ingestedEv) return ingestedEv
+      if (/^(?:取消升级|取消升級|cancel\s*escalat(?:ion)?)\s*$/i.test(escTextEarly)) {
+        await clearEscalationsForOperator(
+          escPendingEarly.operatorChatId,
+          escPendingEarly.operatorOpenId,
+        )
+        return {
+          card: simpleCard(
+            lang === 'zh-Hans' || lang === 'zh-Hant' ? '已退出升级反馈' : 'Left escalation',
+            lang === 'zh-Hans'
+              ? '已退出升级反馈模式。可继续普通对话；操作员侧升级状态已清理。'
+              : lang === 'zh-Hant'
+                ? '已退出升級反饋模式。可繼續普通對話；操作員側升級狀態已清理。'
+                : 'Left escalation feedback mode. You can chat normally again.',
+            'grey',
+          ),
+        }
       }
       if (
-        escPendingEarly.operatorOpenId !== inbound.openId ||
-        escPendingEarly.operatorChatId !== inbound.chatId
+        /^(?:闲聊|閒聊|chat|help|帮助|幫助)\s*$/i.test(escTextEarly) ||
+        (looksLikeInvestigationQuestion(escTextEarly) &&
+          !looksLikeIncidentEvidence(escTextEarly) &&
+          !escPendingEarly.awaitingEvidence)
       ) {
-        const ingested = await ingestEscalateeFeedback({
-          escalateeOpenId: inbound.openId,
-          escalateeChatId: inbound.chatId,
-          messageId: inbound.messageId,
-          text: escTextEarly || workingText,
-        })
-        if (ingested) return ingested
+        // Fall through to normal chat / FAQ — do not advance the operator case.
+        skipEscalateeIngest = true
+      }
+      if (!skipEscalateeIngest) {
+        if (escPendingEarly.awaitingEvidence) {
+          const ingestedEv = await ingestEscalateeEvidenceOnly({
+            escalateeOpenId: inbound.openId,
+            messageId: inbound.messageId,
+            text: escTextEarly || workingText,
+          })
+          if (ingestedEv) return ingestedEv
+        }
+        if (
+          escPendingEarly.operatorOpenId !== inbound.openId ||
+          escPendingEarly.operatorChatId !== inbound.chatId
+        ) {
+          const ingested = await ingestEscalateeFeedback({
+            escalateeOpenId: inbound.openId,
+            escalateeChatId: inbound.chatId,
+            messageId: inbound.messageId,
+            text: escTextEarly || workingText,
+          })
+          if (ingested) return ingested
+        }
       }
     }
   }
@@ -4634,30 +4809,37 @@ async function handleMessageCore(msg: IncomingMessage): Promise<BotReply | null>
         instruction: workingText.trim(),
       })
     } else if (workingText.trim()) {
-      // Short noise / greetings while a draft is open — keep the draft.
-      // (Bare「排查」is handled above as investigate command.)
-      // Card tip already explains how to edit; do NOT prepend tip into body
-      // (that duplicated instructions and polluted LLM revisions).
-      const cleanBody = scrubReportMarkdown(session.lastReportMarkdown || '')
-      if (cleanBody !== (session.lastReportMarkdown || '').trim()) {
-        session.lastReportMarkdown = cleanBody
-        await saveSessionDurable(inbound.chatId, inbound.openId, session)
-      }
-      return {
-        card: investigationReportDraftCard({
-          lang,
-          title:
-            lang === 'zh-Hans'
-              ? '排查过程报告'
-              : lang === 'zh-Hant'
-                ? '排查過程報告'
-                : 'Investigation report',
-          body: cleanBody.slice(0, 9000),
-          incidentId: session.lastReportId || '',
-          riskVerdict: session.lastReportId
-            ? (await getIncidentDurable(session.lastReportId))?.riskVerdict
-            : undefined,
-        }),
+      // Chat / questions /「先不改」escape — answer without revising or re-dumping the draft.
+      if (
+        looksLikePureChat(workingText) ||
+        looksLikeSemanticQuestion(workingText) ||
+        looksLikeInvestigationQuestion(workingText) ||
+        /^(?:闲聊|閒聊|chat|先不改|不改了|取消报告|取消報告)\s*$/i.test(workingText.trim())
+      ) {
+        // Fall through to greeting / general_risk / market handlers; keep report_draft mode.
+      } else {
+        // Ambiguous short noise — tip how to edit without rewriting.
+        const cleanBody = scrubReportMarkdown(session.lastReportMarkdown || '')
+        if (cleanBody !== (session.lastReportMarkdown || '').trim()) {
+          session.lastReportMarkdown = cleanBody
+          await saveSessionDurable(inbound.chatId, inbound.openId, session)
+        }
+        return {
+          card: investigationReportDraftCard({
+            lang,
+            title:
+              lang === 'zh-Hans'
+                ? '排查过程报告'
+                : lang === 'zh-Hant'
+                  ? '排查過程報告'
+                  : 'Investigation report',
+            body: cleanBody.slice(0, 9000),
+            incidentId: session.lastReportId || '',
+            riskVerdict: session.lastReportId
+              ? (await getIncidentDurable(session.lastReportId))?.riskVerdict
+              : undefined,
+          }),
+        }
       }
     }
   }
@@ -4674,6 +4856,62 @@ async function handleMessageCore(msg: IncomingMessage): Promise<BotReply | null>
             ? '收到轉發／引用的訊息，但卡片正文讀取失敗或權限不足。請直接貼上告警文字，或確認應用已開通「獲取單聊、群組訊息」讀權限。'
             : 'Got a forward/reply, but could not read the card body (or lacking message-read scope). Paste the alert text, or grant im:message:readonly.'
       return { card: simpleCard(title, body, 'orange') }
+    }
+    // Mid-case bare @ / empty open — re-show context instead of capabilities greeting (#15).
+    if (session.mode === 'investigate' && (session.pathSteps?.length || 0) > 0) {
+      const steps = session.pathSteps || []
+      const idx = resolveGuideStepIndex(session, '')
+      const step = idx >= 0 ? steps[idx] : undefined
+      if (step) {
+        const skillAction =
+          session.lastHits.find((h) => h.id === step.skillId)?.action ||
+          loadSkills().find((s) => s.id === step.skillId)?.action ||
+          ''
+        return {
+          card: investigationStepGuideCard({
+            lang,
+            step,
+            stepIndex: idx,
+            totalSteps: steps.length,
+            incidentId: session.lastReportId || '',
+            escalateRoles: escalateRolesForStep(step, skillAction),
+            decisionBranches: decisionBranchesForStep(session, step.skillId),
+            chatId: inbound.chatId,
+            chatType: inbound.chatType,
+          }),
+        }
+      }
+    }
+    if (
+      session.mode === 'gather_alerts' &&
+      session.facts.some((f) => !f.startsWith('[chat-history]'))
+    ) {
+      return {
+        card: alertGatherCard({
+          lang,
+          alerts: gatherAlertFacts(session.facts),
+          chatId: inbound.chatId,
+          chatType: inbound.chatType,
+        }),
+      }
+    }
+    if (session.mode === 'report_draft' && session.lastReportMarkdown) {
+      return {
+        card: investigationReportDraftCard({
+          lang,
+          title:
+            lang === 'zh-Hans'
+              ? '排查过程报告'
+              : lang === 'zh-Hant'
+                ? '排查過程報告'
+                : 'Investigation report',
+          body: scrubReportMarkdown(session.lastReportMarkdown).slice(0, 9000),
+          incidentId: session.lastReportId || '',
+          riskVerdict: session.lastReportId
+            ? (await getIncidentDurable(session.lastReportId))?.riskVerdict
+            : undefined,
+        }),
+      }
     }
     // Token usage is a private daily DM to Yan (18:00 SGT) — not on greeting.
     // @Haixiang only in the UAT footer (by open_id), not in feature bullets.
@@ -5107,14 +5345,21 @@ async function handleMessageCore(msg: IncomingMessage): Promise<BotReply | null>
   }
 
   if (intent === 'archive') {
-    // While still investigating, "done" ends the case and generates the full report first.
+    // Align text「结束排查」with the button: ask whether to generate a report first.
     if (session.mode === 'investigate') {
-      return replyProceedInvestigationReport({
-        session,
-        lang,
-        chatId: inbound.chatId,
-        openId: inbound.openId,
-        messageId: inbound.messageId,
+      return handleCardAction({
+        openId: msg.openId,
+        chatId: msg.chatId,
+        messageId: msg.messageId,
+        value: {
+          action: 'end_investigation',
+          stepId: session.pathSteps?.[resolveGuideStepIndex(session, '')]?.id || '',
+          incidentId: session.lastReportId || '',
+          chatId: inbound.chatId,
+          chatType: inbound.chatType,
+          lang,
+        },
+        chatType: inbound.chatType,
       })
     }
     return handleCardAction({
@@ -5125,7 +5370,49 @@ async function handleMessageCore(msg: IncomingMessage): Promise<BotReply | null>
     })
   }
 
-  // Text alternative to card “已完成” (works without Lark Card Request URL)
+  // Ambiguous「完成」— mid-investigate: ask step-done vs end-case; report_draft: archive.
+  if (COMMAND_AMBIGUOUS_COMPLETE.test(workingText.trim())) {
+    if (session.mode === 'investigate') {
+      const hans = lang === 'zh-Hans'
+      const zh = lang === 'zh-Hans' || lang === 'zh-Hant'
+      return {
+        card: simpleCard(
+          hans ? '确认完成范围' : zh ? '確認完成範圍' : 'What did you complete?',
+          hans
+            ? [
+                '「完成」有歧义，请选择：',
+                '',
+                '• 发 **已完成此步** — 仅完成本步，进入下一步',
+                '• 发 **结束排查** — 结束本案（会先问是否生成报告）',
+              ].join('\n')
+            : zh
+              ? [
+                  '「完成」有歧義，請選擇：',
+                  '',
+                  '• 發 **已完成此步** — 僅完成本步，進入下一步',
+                  '• 發 **結束排查** — 結束本案（會先問是否生成報告）',
+                ].join('\n')
+              : [
+                  '“完成 / done” is ambiguous. Please choose:',
+                  '',
+                  '• Send **已完成此步** / **step done** — finish this step only',
+                  '• Send **结束排查** / **done** — end the case (asks about a report first)',
+                ].join('\n'),
+          'orange',
+        ),
+      }
+    }
+    if (session.mode === 'report_draft') {
+      return handleCardAction({
+        openId: msg.openId,
+        chatId: msg.chatId,
+        messageId: msg.messageId,
+        value: { action: 'archive', incidentId: session.lastReportId || '' },
+      })
+    }
+  }
+
+  // Text alternative to card “已完成此步” (works without Lark Card Request URL)
   if (isStepDoneCommand(workingText) && session.mode === 'investigate') {
     return handleCardAction({
       openId: msg.openId,
@@ -5133,7 +5420,7 @@ async function handleMessageCore(msg: IncomingMessage): Promise<BotReply | null>
       messageId: msg.messageId,
       value: {
         action: 'guide_step_done',
-        stepId: session.pathSteps?.[session.pathStepIndex ?? 0]?.id || '',
+        stepId: session.pathSteps?.[resolveGuideStepIndex(session, '')]?.id || '',
         incidentId: session.lastReportId || '',
       },
     })
@@ -5152,6 +5439,9 @@ async function handleMessageCore(msg: IncomingMessage): Promise<BotReply | null>
       session.stepAwaiting !== 'none' &&
       isExplicitCommand(awaitProbe)
     ) {
+      if (session.stepAwaiting === 'supplement') {
+        closeOpenSupplementRound(session, 'explicit_cmd', inbound.messageId)
+      }
       session.stepAwaiting = 'none'
       session.escalation = undefined
       await clearEscalationsForOperator(inbound.chatId, inbound.openId)
@@ -5161,41 +5451,89 @@ async function handleMessageCore(msg: IncomingMessage): Promise<BotReply | null>
   }
 
   // After 补充信息: next message is free evidence (does not auto-complete the step).
-  // Recover when durable stepAwaiting was wiped but the supplement round is still open.
+  // Active when stepAwaiting === 'supplement', OR durable race wiped awaiting but the
+  // open-round marker is still live — only recover *evidence-like* pastes; chat/Q escape (#2).
   if (
     session.mode === 'investigate' &&
     (session.stepAwaiting === 'supplement' || isOpenSupplementRound(session))
   ) {
-    session.stepAwaiting = 'supplement'
     const awaitingText = workingText
       .replace(/\[(forwarded_card|merge_forward|replied_alert)\]\s*/gi, '')
       .trim()
-    // Bare @bot / soft ack — keep collecting, do not stash the mention as 补充.
-    if (isGatherInstructionOnly(awaitingText || workingText)) {
-      const steps = session.pathSteps || []
-      const idx = session.pathStepIndex ?? 0
-      const step = steps[idx]
-      if (step) {
+    const openOnlyByArchaeology =
+      session.stepAwaiting !== 'supplement' && isOpenSupplementRound(session)
+    // Questions / pure chat / cancel → leave supplement round; do not swallow as 补充.
+    if (
+      /^(?:取消补充|取消補充|取消|cancel|返回步骤|返回步驟|back)\s*$/i.test(awaitingText) ||
+      looksLikeInvestigationQuestion(awaitingText) ||
+      (looksLikePureChat(awaitingText) && !looksLikeIncidentEvidence(awaitingText)) ||
+      (openOnlyByArchaeology &&
+        !looksLikeIncidentEvidence(awaitingText) &&
+        !isGatherInstructionOnly(awaitingText))
+    ) {
+      if (/取消|cancel|返回/i.test(awaitingText)) {
+        closeOpenSupplementRound(session, 'user_cancel', inbound.messageId)
+        session.stepAwaiting = 'none'
         await saveSessionDurable(inbound.chatId, inbound.openId, session)
-        return {
-          card: investigationSupplementPromptCard({
-            lang,
-            step,
-            stepIndex: idx,
-            totalSteps: Math.max(1, steps.length),
-            incidentId: session.lastReportId || '',
-            chatId: inbound.chatId,
-            chatType: inbound.chatType,
-          }),
+        {
+          const steps = session.pathSteps || []
+          const idx = resolveGuideStepIndex(session, '')
+          const step = idx >= 0 ? steps[idx] : undefined
+          if (step) {
+            const skillAction =
+              session.lastHits.find((h) => h.id === step.skillId)?.action ||
+              loadSkills().find((s) => s.id === step.skillId)?.action ||
+              ''
+            return {
+              card: investigationStepGuideCard({
+                lang,
+                step,
+                stepIndex: idx,
+                totalSteps: steps.length,
+                incidentId: session.lastReportId || '',
+                escalateRoles: escalateRolesForStep(step, skillAction),
+                decisionBranches: decisionBranchesForStep(session, step.skillId),
+                chatId: inbound.chatId,
+                chatType: inbound.chatType,
+              }),
+            }
+          }
         }
       }
+      // Question / chat / non-evidence after awaiting wipe: close trap and fall through.
+      closeOpenSupplementRound(session, 'chat_escape', inbound.messageId)
+      session.stepAwaiting = 'none'
+      await saveSessionDurable(inbound.chatId, inbound.openId, session)
+    } else {
+      // Restore awaiting if durable race cleared it but evidence continues the round.
+      if (session.stepAwaiting !== 'supplement') session.stepAwaiting = 'supplement'
+      // Bare @bot / soft ack — keep collecting, do not stash the mention as 补充.
+      if (isGatherInstructionOnly(awaitingText || workingText)) {
+        const steps = session.pathSteps || []
+        const idx = resolveGuideStepIndex(session, '')
+        const step = idx >= 0 ? steps[idx] : undefined
+        if (step) {
+          await saveSessionDurable(inbound.chatId, inbound.openId, session)
+          return {
+            card: investigationSupplementPromptCard({
+              lang,
+              step,
+              stepIndex: idx,
+              totalSteps: Math.max(1, steps.length),
+              incidentId: session.lastReportId || '',
+              chatId: inbound.chatId,
+              chatType: inbound.chatType,
+            }),
+          }
+        }
+      }
+      return ingestSupplementEvidence({
+        msg: inbound,
+        lang,
+        session,
+        text: awaitingText || workingText,
+      })
     }
-    return ingestSupplementEvidence({
-      msg: inbound,
-      lang,
-      session,
-      text: awaitingText || workingText,
-    })
   }
 
   // After Done / required-Skip / Escalate: next user message is evidence, skip reply, or feedback.
@@ -5208,6 +5546,48 @@ async function handleMessageCore(msg: IncomingMessage): Promise<BotReply | null>
     const awaitingText = workingText
       .replace(/\[(forwarded_card|merge_forward|replied_alert)\]\s*/gi, '')
       .trim()
+    if (
+      /^(?:取消|cancel|返回步骤|返回步驟|back)\s*$/i.test(awaitingText) ||
+      (looksLikeInvestigationQuestion(awaitingText) &&
+        !looksLikeIncidentEvidence(awaitingText))
+    ) {
+      if (/取消|cancel|返回/i.test(awaitingText)) {
+        session.stepAwaiting = 'none'
+        session.escalation = undefined
+        await clearEscalationsForOperator(inbound.chatId, inbound.openId)
+        await saveSessionDurable(inbound.chatId, inbound.openId, session)
+        {
+          const steps = session.pathSteps || []
+          const idx = resolveGuideStepIndex(session, '')
+          const step = idx >= 0 ? steps[idx] : undefined
+          if (step) {
+            const skillAction =
+              session.lastHits.find((h) => h.id === step.skillId)?.action ||
+              loadSkills().find((s) => s.id === step.skillId)?.action ||
+              ''
+            return {
+              card: investigationStepGuideCard({
+                lang,
+                step,
+                stepIndex: idx,
+                totalSteps: steps.length,
+                incidentId: session.lastReportId || '',
+                escalateRoles: escalateRolesForStep(step, skillAction),
+                decisionBranches: decisionBranchesForStep(session, step.skillId),
+                chatId: inbound.chatId,
+                chatType: inbound.chatType,
+              }),
+            }
+          }
+        }
+      }
+      // Answer the question without advancing; keep awaiting so they can still reply.
+      return runInvestigation({
+        msg: inbound,
+        lang,
+        newFact: awaitingText,
+      })
+    }
     const kind =
       session.stepAwaiting === 'evidence'
         ? 'evidence'
@@ -5232,7 +5612,7 @@ async function handleMessageCore(msg: IncomingMessage): Promise<BotReply | null>
       .replace(/\[(forwarded_card|merge_forward)\]\s*/gi, '')
       .trim()
     const explicitNewCase =
-      /^(?:investi[sg]ate\b|incestigate\b|investgate\b|investicate\b|invesitgate\b|排查|开始排查|開始排查|调查|調查)(?:\s|$|[：:])/i.test(
+      /^(?:investi[sg]ate\b|incestigate\b|investgate\b|investicate\b|invesitgate\b|investigae\b|invetigate\b|investgatte\b|排查|开始排查|開始排查|调查|調查)(?:\s|$|[：:])/i.test(
         ownRaw.trim() || workingText.trim(),
       )
     // Prefer quoted parent alert; only use own text when it looks like real evidence.
@@ -5358,111 +5738,246 @@ async function handleMessageCore(msg: IncomingMessage): Promise<BotReply | null>
         }),
       }
     }
-    // Mid-case new alert paste (no investigate keyword) → close old as 无风险, gather new.
+    // Mid-case new alert paste → confirm replace vs supplement (do not silently forgo).
+    // Stash in pendingCommandText only — do NOT set pendingCommand, or soft「好的/ok」
+    // would re-enter investigate with the alert and re-show this confirm forever.
     if (session.mode === 'investigate' && Boolean(fact)) {
-      await closeIncidentAsInvestigatedNoRisk({
-        incidentId: session.lastReportId,
-        openId: inbound.openId,
-        reason: 'new_alert_replaces_open_case',
-      })
-      session.lastReportId = undefined
-      session.lastReportMarkdown = undefined
-      session.facts = session.facts.filter((f) => f.startsWith('[chat-history]'))
-      session.interactions = []
-      session.checkedSteps = []
-      session.pathSteps = undefined
-      session.pathStepIndex = undefined
-      session.stepAwaiting = 'none'
-      session.pendingPrompt = undefined
-      session.escalation = undefined
-      session.mode = 'idle'
+      session.pendingCommand = undefined
+      session.pendingCommandText = fact
+      session.pendingCommandAt = Date.now()
       await saveSessionDurable(inbound.chatId, inbound.openId, session)
-      return replyAlertGather({
-        msg: inbound,
-        lang,
-        session,
-        newFact: fact,
-        freshCase: true,
-      })
+      const hans = lang === 'zh-Hans'
+      const zh = lang === 'zh-Hans' || lang === 'zh-Hant'
+      return {
+        card: {
+          config: { wide_screen_mode: true },
+          header: {
+            template: 'orange',
+            title: {
+              tag: 'plain_text',
+              content: hans
+                ? '检测到新告警'
+                : zh
+                  ? '檢測到新告警'
+                  : 'New alert detected',
+            },
+          },
+          elements: [
+            {
+              tag: 'div',
+              text: {
+                tag: 'lark_md',
+                content: hans
+                  ? '当前排查尚未结束。请选择如何处理这条新告警：'
+                  : zh
+                    ? '當前排查尚未結束。請選擇如何處理這條新告警：'
+                    : 'An investigation is still open. How should we handle this new alert?',
+              },
+            },
+            {
+              tag: 'action',
+              actions: [
+                {
+                  tag: 'button',
+                  type: 'primary',
+                  text: {
+                    tag: 'plain_text',
+                    content: hans
+                      ? '结束本案并新开'
+                      : zh
+                        ? '結束本案並新開'
+                        : 'End case & start new',
+                  },
+                  value: {
+                    action: 'new_alert_replace_confirm',
+                    chatId: inbound.chatId,
+                    chatType: inbound.chatType,
+                    lang,
+                  },
+                },
+                {
+                  tag: 'button',
+                  type: 'default',
+                  text: {
+                    tag: 'plain_text',
+                    content: hans ? '作为本步补充' : zh ? '作為本步補充' : 'Add as supplement',
+                  },
+                  value: {
+                    action: 'new_alert_as_supplement',
+                    chatId: inbound.chatId,
+                    chatType: inbound.chatType,
+                    lang,
+                  },
+                },
+                {
+                  tag: 'button',
+                  type: 'default',
+                  text: {
+                    tag: 'plain_text',
+                    content: hans ? '取消' : zh ? '取消' : 'Cancel',
+                  },
+                  value: {
+                    action: 'new_alert_replace_cancel',
+                    chatId: inbound.chatId,
+                    chatType: inbound.chatType,
+                    lang,
+                  },
+                },
+              ],
+            },
+          ],
+        },
+      }
     }
     if (!fact) {
-      // 补充信息 receipts only after the step-card「补充信息」button
-      // (stepAwaiting === 'supplement' / open round) — never after 复盘 / gather.
+      const qText = (ownClean || workingText || '').trim()
+      // Mid-investigate questions → questionMode inside runInvestigation (was dead path).
+      if (
+        session.mode === 'investigate' &&
+        looksLikeInvestigationQuestion(qText) &&
+        !looksLikeIncidentEvidence(qText)
+      ) {
+        return runInvestigation({
+          msg: inbound,
+          lang,
+          newFact: qText,
+        })
+      }
+      // Soft ack mid-investigate → tip, do not show「开始排查」.
+      if (session.mode === 'investigate' && SOFT_ACK_RE.test(qText)) {
+        return {
+          card: simpleCard(
+            lang === 'zh-Hans' || lang === 'zh-Hant' ? '收到' : 'Got it',
+            lang === 'zh-Hans'
+              ? '收到。请继续当前排查步骤，或点卡片上的 **已完成此步**／**补充信息**。'
+              : lang === 'zh-Hant'
+                ? '收到。請繼續當前排查步驟，或點卡片上的 **已完成此步**／**補充資訊**。'
+                : 'Got it. Continue the current step, or use **Done this step** / **Add info** on the card.',
+            'blue',
+          ),
+        }
+      }
+      // Bare @ / empty mid-investigate → re-show current step (not「开始排查」).
+      if (
+        session.mode === 'investigate' &&
+        (isGatherInstructionOnly(qText) || !qText) &&
+        (session.pathSteps?.length || 0) > 0
+      ) {
+        const steps = session.pathSteps || []
+        const idx = resolveGuideStepIndex(session, '')
+        const step = idx >= 0 ? steps[idx] : undefined
+        if (step) {
+          const skillAction =
+            session.lastHits.find((h) => h.id === step.skillId)?.action ||
+            loadSkills().find((s) => s.id === step.skillId)?.action ||
+            ''
+          return {
+            card: investigationStepGuideCard({
+              lang,
+              step,
+              stepIndex: idx,
+              totalSteps: steps.length,
+              incidentId: session.lastReportId || '',
+              escalateRoles: escalateRolesForStep(step, skillAction),
+              decisionBranches: decisionBranchesForStep(session, step.skillId),
+              chatId: inbound.chatId,
+              chatType: inbound.chatType,
+            }),
+          }
+        }
+      }
+      // Gather: real questions → chat; soft/empty → refresh gather card.
       if (session.mode === 'gather_alerts' && session.facts.some((f) => !f.startsWith('[chat-history]'))) {
-        return {
-          card: alertGatherCard({
-            lang,
-            alerts: gatherAlertFacts(session.facts),
-            chatId: inbound.chatId,
-            chatType: inbound.chatType,
-          }),
+        if (
+          qText &&
+          (looksLikeSemanticQuestion(qText) || looksLikePureChat(qText)) &&
+          !isGatherInstructionOnly(qText) &&
+          !looksLikeIncidentEvidence(qText)
+        ) {
+          // Fall through to general_risk by re-entering as chat intent path below —
+          // answer without leaving gather mode.
+          intent = 'general_risk'
+        } else {
+          return {
+            card: alertGatherCard({
+              lang,
+              alerts: gatherAlertFacts(session.facts),
+              chatId: inbound.chatId,
+              chatType: inbound.chatType,
+            }),
+          }
         }
       }
-      const title =
-        lang === 'zh-Hans' ? '开始排查' : lang === 'zh-Hant' ? '開始排查' : 'Start investigation'
-      const body =
-        lang === 'zh-Hans'
-          ? [
-              '请先说明要排查的问题，例如：',
-              '',
-              '• 粘贴告警原文／截图／表格',
-              '• 或简述：合约、指标、阈值、时间、现象',
-              '',
-              '_发 **investigate** + 内容，或直接贴告警即可。_',
-            ].join('\n')
-          : lang === 'zh-Hant'
+      if (intent !== 'general_risk') {
+        const title =
+          lang === 'zh-Hans' ? '开始排查' : lang === 'zh-Hant' ? '開始排查' : 'Start investigation'
+        const body =
+          lang === 'zh-Hans'
             ? [
-                '請先說明要排查的問題，例如：',
+                '请先说明要排查的问题，例如：',
                 '',
-                '• 貼上告警原文／截圖／表格',
-                '• 或簡述：合約、指標、閾值、時間、現象',
+                '• 粘贴告警原文／截图／表格',
+                '• 或简述：合约、指标、阈值、时间、现象',
                 '',
-                '_發 **investigate** + 內容，或直接貼告警即可。_',
+                '_发 **investigate** + 内容，或直接贴告警即可。_',
               ].join('\n')
-            : [
-                'Please specify the issue first, for example:',
-                '',
-                '• Paste the alert text / screenshot / table',
-                '• Or briefly: contract, metric, threshold, time, symptom',
-                '',
-                '_Send **investigate** + details, or just paste the alert._',
-              ].join('\n')
-      return { card: simpleCard(title, body, 'wathet') }
-    }
-    // Idle / gather: stash alert(s) and wait for 开始分析 — do not open the path yet.
-    // Only gather_alerts accumulates multiple alerts for one analysis (「还有其他?」).
-    if (session.mode === 'idle' || session.mode === 'gather_alerts') {
-      // Quote+command often re-sends the same parent alert already gathered — refresh card.
-      const normFact = normalizeGatherFact(fact)
-      const alreadyGathered = session.facts.some(
-        (f) => !f.startsWith('[chat-history]') && normalizeGatherFact(f) === normFact,
-      )
-      if (alreadyGathered && session.mode === 'gather_alerts') {
-        return {
-          card: alertGatherCard({
-            lang,
-            alerts: gatherAlertFacts(session.facts),
-            chatId: inbound.chatId,
-            chatType: inbound.chatType,
-          }),
-        }
+            : lang === 'zh-Hant'
+              ? [
+                  '請先說明要排查的問題，例如：',
+                  '',
+                  '• 貼上告警原文／截圖／表格',
+                  '• 或簡述：合約、指標、閾值、時間、現象',
+                  '',
+                  '_發 **investigate** + 內容，或直接貼告警即可。_',
+                ].join('\n')
+              : [
+                  'Please specify the issue first, for example:',
+                  '',
+                  '• Paste the alert text / screenshot / table',
+                  '• Or briefly: contract, metric, threshold, time, symptom',
+                  '',
+                  '_Send **investigate** + details, or just paste the alert._',
+                ].join('\n')
+        return { card: simpleCard(title, body, 'wathet') }
       }
-      // Idle / post-end leftovers = brand-new gather (never concatenate prior case).
-      const freshCase = gatherNeedsFreshCase(session)
-      return replyAlertGather({
+    }
+    // Gather-mode chat escape sets intent=general_risk — leave this block and answer below.
+    if (intent !== 'general_risk') {
+      // Idle / gather: stash alert(s) and wait for 开始分析 — do not open the path yet.
+      // Only gather_alerts accumulates multiple alerts for one analysis (「还有其他?」).
+      if (session.mode === 'idle' || session.mode === 'gather_alerts') {
+        // Quote+command often re-sends the same parent alert already gathered — refresh card.
+        const normFact = normalizeGatherFact(fact)
+        const alreadyGathered = session.facts.some(
+          (f) => !f.startsWith('[chat-history]') && normalizeGatherFact(f) === normFact,
+        )
+        if (alreadyGathered && session.mode === 'gather_alerts') {
+          return {
+            card: alertGatherCard({
+              lang,
+              alerts: gatherAlertFacts(session.facts),
+              chatId: inbound.chatId,
+              chatType: inbound.chatType,
+            }),
+          }
+        }
+        // Idle / post-end leftovers = brand-new gather (never concatenate prior case).
+        const freshCase = gatherNeedsFreshCase(session)
+        return replyAlertGather({
+          msg: inbound,
+          lang,
+          session,
+          newFact: fact,
+          freshCase,
+        })
+      }
+      // Questions / non-evidence follow-ups mid-case still continue the open investigation.
+      return runInvestigation({
         msg: inbound,
         lang,
-        session,
         newFact: fact,
-        freshCase,
       })
     }
-    // Questions / non-evidence follow-ups mid-case still continue the open investigation.
-    return runInvestigation({
-      msg: inbound,
-      lang,
-      newFact: fact,
-    })
   }
 
   // general_risk — answer the user's question (FAQ / RAG / LLM); never dump greeting

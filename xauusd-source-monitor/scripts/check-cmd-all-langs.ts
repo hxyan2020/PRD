@@ -56,7 +56,8 @@ const ROWS: Row[] = [
   {
     intent: 'archive',
     en: ['done', 'reset', 'finish'],
-    hans: ['完成', '结束排查', '重置'],
+    // Bare「完成」is ambiguous mid-investigate (step-done vs end-case) — not archive.
+    hans: ['结束排查', '重置'],
     hant: ['結束排查'],
   },
   {

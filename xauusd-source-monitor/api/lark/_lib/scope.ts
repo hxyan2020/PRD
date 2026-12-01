@@ -7,8 +7,11 @@ export { detectLang, isZh } from './lang.js'
 const MARKET_RE =
   /行情|趋势|趨勢|市况|市況|\bmarket\b|\btrends?\b|\bgold\b|\bxau\b|\bxauusd\b|黄金|黃金|\bdxy\b|美元|波动|波動|基差|\bbps\b|溢价|溢價|折价|折價|\bokx\b|\bbinance\b|\bbybit\b|\bkraken\b|\bkitco\b|\bspot\b|k线|k線|\bcandles?\b/i
 
+// Soft investigate cues — do NOT include bare EN alerts?/reports? (collide with
+// review dashboard / casual “any alerts?”). Alert *paste* still hits
+// looksLikeIncidentEvidence / 告警 / forwarded markers.
 const INVESTIGATE_RE =
-  /排查|调查|調查|告警|报警|報警|预警|預警|\bincident\b|\balerts?\b|\binvestigate\b|\brca\b|根因|强平|強平|\badl\b|指数源|指數源|\bmarks?\b|\bindex\b|\blp\b|对冲|對沖|拒单|拒單|盘口|盤口|偏差|剔除|无有效源|無有效源|失败|失敗|异常|異常|截图|截圖|表格|\btable\b|\breports?\b|报告|報告|价差|價差|\bspread\b|\[forwarded_card\]|\[merge_forward\]|\[replied_alert\]/i
+  /排查|调查|調查|告警|报警|報警|预警|預警|\bincident\b|\binvestigate\b|\brca\b|根因|强平|強平|\badl\b|指数源|指數源|\bmarks?\b|\bindex\b|\blp\b|对冲|對沖|拒单|拒單|盘口|盤口|偏差|剔除|无有效源|無有效源|失败|失敗|异常|異常|截图|截圖|表格|\btable\b|报告|報告|价差|價差|\bspread\b|\[forwarded_card\]|\[merge_forward\]|\[replied_alert\]/i
 
 /** Mid-text review cues — avoid bare "alert" (collides with investigate alert paste). */
 const REVIEW_RE =
@@ -35,7 +38,7 @@ export function looksLikeReportEditInstruction(text: string): boolean {
   ) {
     return false
   }
-  // Explicit edit / verdict / structure asks
+  // Explicit edit / verdict / structure asks only — bare long chat must not revise.
   if (
     /(改|修改|更新|重写|重寫|补上|補上|删|刪|加上|换成|換成|改成|改为|改為|结论|結論|判定|严重度|嚴重度|风险|風險|timeline|verdict|severity|revise|rewrite|update|change|replace|remove|add\b|fix\s+(the\s+)?(report|verdict|conclusion|severity|risk))/i.test(
       t,
@@ -43,12 +46,11 @@ export function looksLikeReportEditInstruction(text: string): boolean {
   ) {
     return true
   }
-  // Longer substantive notes (≥12 chars, not pure greeting noise)
-  return t.length >= 12 && !/^(ok|yes|no|好|嗯|哦)+$/i.test(t)
+  return false
 }
 
 /** Soft acks after @ — never treat real questions as greetings. */
-const SOFT_ACK_RE =
+export const SOFT_ACK_RE =
   /^(ok|okay|k|thanks?|thx|ty|好的?|嗯+|哦+|噢+|收到|谢谢|謝謝|了解|知道了|辛苦了|可以)\s*[!.。！~]*\s*$/i
 
 /** Bot / UAT / admin meta questions — always answer, never greet. */
@@ -124,8 +126,8 @@ export function accessUnavailableReply(lang: Lang, detail?: string): string {
 const CMD_END = '(?:\\s|$|[：:：])'
 
 const COMMAND_INVESTIGATE = new RegExp(
-  // Common EN typos (incestigate / investgate / …) still mean investigate.
-  `^(?:investi[sg]ate\\b|incestigate\\b|investgate\\b|investicate\\b|invesitgate\\b|排查|开始排查|開始排查|调查|調查)${CMD_END}`,
+  // Common EN typos still mean investigate (soft whitelist — keep narrow).
+  `^(?:investi[sg]ate\\b|incestigate\\b|investgate\\b|investicate\\b|invesitgate\\b|investigae\\b|invetigate\\b|investgatte\\b|排查|开始排查|開始排查|调查|調查)${CMD_END}`,
   'i',
 )
 const COMMAND_MARKET = new RegExp(
@@ -162,10 +164,13 @@ const COMMAND_HELP = new RegExp(
   `^(?:help\\b|guide\\b|commands?\\b|帮助|幫助|说明|說明)${CMD_END}`,
   'i',
 )
+/** End the whole investigation case (not “done this step”). Bare「完成」is ambiguous. */
 const COMMAND_DONE = new RegExp(
-  `^(?:done\\b|reset\\b|finish\\b|完成|结束排查|結束排查|重置)${CMD_END}`,
+  `^(?:done\\b|reset\\b|finish\\b|结束排查|結束排查|重置)${CMD_END}`,
   'i',
 )
+/** Ambiguous ZH「完成」— mid-investigate ask step-done vs end-case. */
+export const COMMAND_AMBIGUOUS_COMPLETE = /^(?:完成)\s*$/u
 /** Mark current investigate step complete (text alternative to card button). */
 const COMMAND_STEP_DONE =
   /^(?:step\s*done|next\s*step\s*done|已完成此步|完成此步|本步完成|标记完成|標記完成)\s*$/i
@@ -544,9 +549,11 @@ export function classifyIntent(
 ): Intent {
   const t = text.trim()
   if (!t) {
-    // Bare @mention or empty DM open → natural greeting
+    // Mid gather/investigate/draft: bare @ is follow-up (re-show context), not capabilities greeting.
+    if (opts.inInvestigateSession) return 'followup'
+    // Idle bare @mention or empty DM open → natural greeting
     if (opts.mentionedBot) return 'greeting'
-    return opts.inInvestigateSession ? 'followup' : 'greeting'
+    return 'greeting'
   }
 
   if (COMMAND_HELP.test(t) || HELP_RE.test(t)) return 'help'
@@ -593,8 +600,18 @@ export function classifyIntent(
   // Wiki / Docs (文档 / wiki / 飞书文档) — even mid-investigation or report draft
   if (isLarkWikiQuestion(t) || SHARED_DOC_READ_RE.test(t)) return 'general_risk'
 
-  // Active investigation: treat free-text as evidence/follow-up unless explicit command above
-  if (opts.inInvestigateSession) return 'followup'
+  // Active investigation: free-text is follow-up — but clear market asks still open 行情
+  // (explicit COMMAND_MARKET already returned above; this covers soft「黄金怎么样」).
+  if (opts.inInvestigateSession) {
+    if (
+      looksLikeClearMarketAsk(t) &&
+      !looksLikeIncidentEvidence(t) &&
+      !looksLikeInvestigationQuestion(t)
+    ) {
+      return 'market'
+    }
+    return 'followup'
+  }
 
   // Pure chat / random life Q — do not steal into soft market/investigate
   if (looksLikePureChat(t) && !looksLikeIncidentEvidence(t)) return 'general_risk'
@@ -1696,7 +1713,7 @@ export function helpReply(lang: Lang): string {
       '• 📒 **采纳日志** — 查看已勾选的周报优化项',
       '• ⚠️ **震荡行情预警** — 振幅／资金费率偏离或突发新闻 → **仅推送群**（不私聊 Yan）',
       '• 🌅 **每日 24h 早报** — 东八区每天 09:00 推群',
-      '• ✅ **完成** — 归档本次排查',
+      '• ✅ **结束排查** — 结束本案（先问是否生成报告）',
       '• ❓ **帮助** — 本说明',
       '',
       '_说中文会用中文回复；English keywords 仍可用。_',
@@ -1720,7 +1737,7 @@ export function helpReply(lang: Lang): string {
       '• 📒 **採納日誌** — 查看已勾選的週報優化項',
       '• ⚠️ **震盪行情預警** — 振幅／資金費率偏離或突發新聞 → **僅推送群**（不私聊 Yan）',
       '• 🌅 **每日 24h 早報** — 東八區每天 09:00 推群',
-      '• ✅ **完成** — 歸檔本次排查',
+      '• ✅ **結束排查** — 結束本案（先問是否生成報告）',
       '• ❓ **幫助** — 本說明',
       '',
       '_說中文會用中文回覆；English keywords 仍可用。_',
@@ -1743,7 +1760,7 @@ export function helpReply(lang: Lang): string {
     '• 📒 **accepted opts** — log of ticked weekly optimisations',
     '• ⚠️ **oscillation alert** — vol / funding / news → **group only** (no Yan DM)',
     '• 🌅 **daily 24h** — group digest at 09:00 Asia/Shanghai',
-    '• ✅ **done** — archive this investigation',
+    '• ✅ **done** / **结束排查** — end this case (asks about a report first)',
     '• ❓ **help** — this guide',
     '',
     '_I mirror your language (EN / 中文)._',

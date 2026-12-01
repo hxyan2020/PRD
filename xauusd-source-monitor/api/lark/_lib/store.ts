@@ -151,7 +151,8 @@ export function getSession(chatId: string, openId: string): InvestigationState {
     lastSeverity: '待判定',
     lastHits: [],
     lastKb: [],
-    preferredLang: 'en',
+    // Desk default ZH — bare @ / soft-ack sticky must not treat unset as EN.
+    preferredLang: 'zh-Hans',
     updatedAt: Date.now(),
   }
   memSessions[key] = fresh

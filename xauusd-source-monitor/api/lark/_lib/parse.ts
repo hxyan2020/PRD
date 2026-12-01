@@ -501,7 +501,10 @@ export function parseIncomingEvent(event: Record<string, unknown>): IncomingMess
 export function shouldRespond(msg: IncomingMessage): boolean {
   // Always respond in DM
   if (msg.chatType === 'p2p') return true
-  // Groups: @ our bot (not @another person)
+  // Groups: @ our bot (not @another person).
+  // Intentional product rule (#7 NL audit): mid-investigation chat/Q in groups
+  // stays silent unless @bot — avoids every teammate advancing a shared case.
+  // Auto-alert capture below is the only @-free group path.
   if (msg.mentionedBot) return true
   // Multi-participant groups: auto-capture alert posts → investigation
   if (looksLikeGroupAutoAlert(msg)) return true

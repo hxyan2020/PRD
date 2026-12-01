@@ -704,7 +704,7 @@ export function wrapCallbackCard(card: Record<string, unknown>): {
  * Immediate toast for investigation (and related) card buttons.
  * `content` follows the user's language (button/session lang); i18n covers clients that pick locale.
  */
-function investigationActionToast(
+export function investigationActionToast(
   action: string,
   langHint = 'zh-Hans',
 ): {
@@ -886,6 +886,39 @@ function investigationActionToast(
           zh_hk: '開始分析',
           zh_tw: '開始分析',
           en_us: 'Starting analysis',
+        },
+      }
+    case 'new_alert_replace_confirm':
+      return {
+        type: 'info',
+        content: pick('结束本案并采集新告警', '結束本案並採集新告警', 'Ending case — gathering new alert'),
+        i18n: {
+          zh_cn: '结束本案并采集新告警',
+          zh_hk: '結束本案並採集新告警',
+          zh_tw: '結束本案並採集新告警',
+          en_us: 'Ending case — gathering new alert',
+        },
+      }
+    case 'new_alert_as_supplement':
+      return {
+        type: 'info',
+        content: pick('已记入本步补充', '已記入本步補充', 'Added as step supplement'),
+        i18n: {
+          zh_cn: '已记入本步补充',
+          zh_hk: '已記入本步補充',
+          zh_tw: '已記入本步補充',
+          en_us: 'Added as step supplement',
+        },
+      }
+    case 'new_alert_replace_cancel':
+      return {
+        type: 'info',
+        content: pick('已取消，继续当前排查', '已取消，繼續當前排查', 'Cancelled — continue current case'),
+        i18n: {
+          zh_cn: '已取消，继续当前排查',
+          zh_hk: '已取消，繼續當前排查',
+          zh_tw: '已取消，繼續當前排查',
+          en_us: 'Cancelled — continue current case',
         },
       }
     case 'set_risk_verdict':
