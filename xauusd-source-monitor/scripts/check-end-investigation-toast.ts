@@ -35,7 +35,13 @@ if (!endBlock) {
     fails.push('end_investigation missing toast ack return')
   }
   if (!/investigationEndAskReportCard/.test(block)) {
-    fails.push('end_investigation should return ask-report card sync')
+    fails.push('end_investigation should build ask-report card sync')
+  }
+  if (!/wrapCallbackCard\(\s*askCard\s*\)/.test(block)) {
+    fails.push('end_investigation must wrap askCard (avoid Feishu 200672)')
+  }
+  if (/card:\s*askCard\b/.test(block) && !/wrapCallbackCard\(\s*askCard\s*\)/.test(block)) {
+    fails.push('end_investigation returns bare askCard (200672)')
   }
 }
 
