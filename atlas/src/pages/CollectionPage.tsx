@@ -150,7 +150,7 @@ export function CollectionPage() {
 
   return (
     <>
-      <section className="section" style={{ paddingTop: "2.5rem" }}>
+      <section className="section collection-section">
         <div className="container">
           <div className="section-head">
             <h2>{t("collection.title")}</h2>
@@ -162,7 +162,7 @@ export function CollectionPage() {
           </div>
 
           <div className="filters">
-            <div className="field">
+            <div className="field filters-search">
               <label htmlFor="q">{t("collection.search")}</label>
               <input
                 id="q"
@@ -171,24 +171,26 @@ export function CollectionPage() {
                 placeholder={t("collection.searchPlaceholder")}
               />
             </div>
-            <FilterSelect
-              id="cat"
-              label={t("collection.category")}
-              value={category}
-              options={categoryOptions}
-              onChange={setCategory}
-            />
-            <FilterSelect
-              id="region"
-              label={t("collection.origin")}
-              value={region}
-              options={regionOptions}
-              onChange={setRegion}
-              triggerLeading={regionLeading}
-            />
+            <div className="filters-pair">
+              <FilterSelect
+                id="cat"
+                label={t("collection.category")}
+                value={category}
+                options={categoryOptions}
+                onChange={setCategory}
+              />
+              <FilterSelect
+                id="region"
+                label={t("collection.origin")}
+                value={region}
+                options={regionOptions}
+                onChange={setRegion}
+                triggerLeading={regionLeading}
+              />
+            </div>
             <button
               type="button"
-              className="btn btn-ghost"
+              className="btn btn-ghost filters-reset"
               onClick={() => {
                 setQuery("");
                 setCategory("all");
@@ -199,7 +201,7 @@ export function CollectionPage() {
             </button>
           </div>
 
-          <div className="meta-bar">
+          <div className="meta-bar collection-meta">
             <span>
               {t("collection.showing")}{" "}
               <strong>{filtered.length.toLocaleString()}</strong>{" "}
