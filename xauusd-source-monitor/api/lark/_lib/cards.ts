@@ -2233,6 +2233,7 @@ export function incidentDetailCard(args: {
               : '⚖️ **Set / change verdict** (board + weekly stats)',
         },
       },
+      // Verdict trio — default (no color); only Archive below is primary blue.
       {
         tag: 'action',
         actions: [
@@ -2242,7 +2243,7 @@ export function incidentDetailCard(args: {
               tag: 'plain_text',
               content: hans ? '有风险' : zh ? '有風險' : 'At risk',
             },
-            type: 'danger',
+            type: 'default',
             value: { action: 'set_risk_verdict', verdict: 'at_risk', incidentId: inc.id },
           },
           {
@@ -2251,7 +2252,7 @@ export function incidentDetailCard(args: {
               tag: 'plain_text',
               content: hans ? '无风险' : zh ? '無風險' : 'No risk',
             },
-            type: 'primary',
+            type: 'default',
             value: { action: 'set_risk_verdict', verdict: 'no_risk', incidentId: inc.id },
           },
           {
@@ -2265,6 +2266,7 @@ export function incidentDetailCard(args: {
           },
         ],
       },
+      { tag: 'hr' },
       {
         tag: 'action',
         actions: [
@@ -2283,7 +2285,7 @@ export function incidentDetailCard(args: {
               tag: 'plain_text',
               content: hans ? '结束归档' : zh ? '結束歸檔' : 'Archive',
             },
-            type: 'danger',
+            type: 'primary',
             value: { action: 'archive', incidentId: inc.id },
           },
         ],
