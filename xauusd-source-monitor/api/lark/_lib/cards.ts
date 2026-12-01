@@ -1,7 +1,7 @@
 import { atOpenIdMarkdown } from './client.js'
 import { ESCALATE_TARGET_NAME } from './escalate.js'
 import { isZh } from './lang.js'
-import { sanitizeIncidentTitle } from './parse.js'
+import { reportDisplayTitle } from './parse.js'
 import { formatNodeBodyForLark } from './plain.js'
 import {
   countRiskVerdicts,
@@ -1562,7 +1562,15 @@ export function formatReviewListEntry(
         ? 'open'
         : 'archived'
   const rv = riskVerdictLabel(inc.riskVerdict, lang)
-  const title = sanitizeIncidentTitle(inc.title).replace(/\s+/g, ' ').trim().slice(0, 72)
+  const title = reportDisplayTitle({
+    title: inc.title,
+    facts: inc.facts,
+    createdAt: inc.createdAt,
+    lang,
+  })
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 72)
   const skillRaw = (inc.skills || [])[0] || ''
   // skills may be "L1-13 · name" or "L1-13 name" already
   const skill = skillRaw.replace(/\s+/g, ' ').trim().slice(0, 48)
@@ -1697,9 +1705,15 @@ export function reviewCard(args: {
   // (old "查看完整 · …" prefix ate ~half the visible width and hid the title).
   const openActionRows: Record<string, unknown>[] = topIncidents.map((inc, i) => {
     const se = severityEmoji(inc.severity)
+    const displayTitle = reportDisplayTitle({
+      title: inc.title,
+      facts: inc.facts,
+      createdAt: inc.createdAt,
+      lang: args.lang,
+    })
     const label = truncateBtnLabel(
       `${i + 1}. ${se}`,
-      sanitizeIncidentTitle(inc.title),
+      displayTitle,
       REVIEW_OPEN_BTN_MAX,
     )
     return {
@@ -1846,6 +1860,12 @@ export function incidentDetailCard(args: {
   const hans = args.lang === 'zh-Hans'
   const zh = isZh(args.lang)
   const inc = args.incident
+  const displayTitle = reportDisplayTitle({
+    title: inc.title,
+    facts: inc.facts,
+    createdAt: inc.createdAt,
+    lang: args.lang,
+  })
   const se = severityEmoji(inc.severity)
   const when = new Date(inc.updatedAt).toLocaleString('en-SG', {
     timeZone: 'Asia/Singapore',
@@ -1994,10 +2014,10 @@ export function incidentDetailCard(args: {
         ].join('\n')
 
   const title = hans
-    ? `报告详情 · ${inc.title}`.slice(0, 50)
+    ? `报告详情 · ${displayTitle}`.slice(0, 50)
     : zh
-      ? `報告詳情 · ${inc.title}`.slice(0, 50)
-      : `Report · ${inc.title}`.slice(0, 50)
+      ? `報告詳情 · ${displayTitle}`.slice(0, 50)
+      : `Report · ${displayTitle}`.slice(0, 50)
 
   return {
     config: { wide_screen_mode: true },
