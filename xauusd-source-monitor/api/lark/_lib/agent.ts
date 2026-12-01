@@ -5078,7 +5078,7 @@ async function handleMessageCore(msg: IncomingMessage): Promise<BotReply | null>
     const alertBody = repliedAlert
       .replace(/\[(forwarded_card|merge_forward)\]\s*/gi, '')
       .trim()
-    const explicitNewCase = /^(?:investigate\b|排查|开始排查|開始排查)(?:\s|$|[：:])/i.test(
+    const explicitNewCase = /^(?:investigate\b|排查|开始排查|開始排查|调查|調查)(?:\s|$|[：:])/i.test(
       ownRaw.trim() || workingText.trim(),
     )
     // Prefer quoted parent alert; only use own text when it looks like real evidence.
@@ -5107,6 +5107,75 @@ async function handleMessageCore(msg: IncomingMessage): Promise<BotReply | null>
       )
       if (isGatherInstructionOnly(fact) || !fact) fact = ''
     }
+
+    const hasUnfinishedInv =
+      session.mode === 'investigate' ||
+      session.mode === 'gather_alerts' ||
+      session.mode === 'report_draft' ||
+      Boolean(session.pathSteps?.length) ||
+      Boolean(session.lastReportId) ||
+      (session.stepAwaiting && session.stepAwaiting !== 'none') ||
+      Boolean(session.escalation) ||
+      session.facts.some((f) => !f.startsWith('[chat-history]'))
+
+    /**
+     * Explicit「investigate / 排查」always forgoes the unfinished flow and starts
+     * a new investigation — never resume mid-step / refresh old gather.
+     */
+    if (explicitNewCase && hasUnfinishedInv) {
+      await closeIncidentAsInvestigatedNoRisk({
+        incidentId: session.lastReportId,
+        openId: inbound.openId,
+        reason: 'explicit_new_investigate',
+      })
+      session.lastReportId = undefined
+      session.lastReportMarkdown = undefined
+      session.facts = session.facts.filter((f) => f.startsWith('[chat-history]'))
+      session.interactions = []
+      session.checkedSteps = []
+      session.pathSteps = undefined
+      session.pathStepIndex = undefined
+      session.stepAwaiting = 'none'
+      session.pendingPrompt = undefined
+      session.escalation = undefined
+      session.pendingCommand = undefined
+      session.pendingCommandText = undefined
+      session.pendingCommandAt = undefined
+      session.mode = 'idle'
+      await clearEscalationsForOperator(inbound.chatId, inbound.openId)
+      await saveSessionDurable(inbound.chatId, inbound.openId, session)
+      if (!fact) {
+        const title =
+          lang === 'zh-Hans' ? '开始排查' : lang === 'zh-Hant' ? '開始排查' : 'Start investigation'
+        const body =
+          lang === 'zh-Hans'
+            ? [
+                '已结束上一次未完成的排查（记为排查过 · 无风险）。',
+                '',
+                '**新排查：** 请粘贴告警原文／截图／表格；收集后会先问你还有没有更多告警，再开始分析。',
+              ].join('\n')
+            : lang === 'zh-Hant'
+              ? [
+                  '已結束上一次未完成的排查（記為排查過 · 無風險）。',
+                  '',
+                  '**新排查：** 請貼上告警原文／截圖／表格；收集後會先問你還有沒有更多告警，再開始分析。',
+                ].join('\n')
+              : [
+                  'Closed the unfinished investigation (investigated · no risk).',
+                  '',
+                  '**New case:** paste an alert / screenshot / table. I’ll ask if there are more before analysis.',
+                ].join('\n')
+        return { card: simpleCard(title, body, 'wathet') }
+      }
+      return replyAlertGather({
+        msg: inbound,
+        lang,
+        session,
+        newFact: fact,
+        freshCase: true,
+      })
+    }
+
     // Text command while gathering → same as tapping 开始分析.
     if (
       session.mode === 'gather_alerts' &&
@@ -5135,14 +5204,12 @@ async function handleMessageCore(msg: IncomingMessage): Promise<BotReply | null>
         }),
       }
     }
-    // Mid-case new alert OR explicit「排查 / investigate」→ close old as 无风险,
-    // then gather with ONLY this alert. Bundling happens solely in gather_alerts
-    // when the user pastes more before「开始分析」(any more alerts?).
-    if (session.mode === 'investigate' && (explicitNewCase || Boolean(fact))) {
+    // Mid-case new alert paste (no investigate keyword) → close old as 无风险, gather new.
+    if (session.mode === 'investigate' && Boolean(fact)) {
       await closeIncidentAsInvestigatedNoRisk({
         incidentId: session.lastReportId,
         openId: inbound.openId,
-        reason: explicitNewCase ? 'explicit_new_investigate' : 'new_alert_replaces_open_case',
+        reason: 'new_alert_replaces_open_case',
       })
       session.lastReportId = undefined
       session.lastReportMarkdown = undefined
@@ -5156,29 +5223,6 @@ async function handleMessageCore(msg: IncomingMessage): Promise<BotReply | null>
       session.escalation = undefined
       session.mode = 'idle'
       await saveSessionDurable(inbound.chatId, inbound.openId, session)
-      if (!fact) {
-        const title =
-          lang === 'zh-Hans' ? '开始排查' : lang === 'zh-Hant' ? '開始排查' : 'Start investigation'
-        const body =
-          lang === 'zh-Hans'
-            ? [
-                '上一次排查已结束（排查过 · 无风险）。',
-                '',
-                '请粘贴新的告警原文／截图／表格；收集后会先问你还有没有更多告警，再开始分析。',
-              ].join('\n')
-            : lang === 'zh-Hant'
-              ? [
-                  '上一次排查已結束（排查過 · 無風險）。',
-                  '',
-                  '請貼上新的告警原文／截圖／表格；收集後會先問你還有沒有更多告警，再開始分析。',
-                ].join('\n')
-              : [
-                  'Previous case closed (investigated · no risk).',
-                  '',
-                  'Paste a new alert / screenshot / table. I’ll ask if there are more before analysis.',
-                ].join('\n')
-        return { card: simpleCard(title, body, 'wathet') }
-      }
       return replyAlertGather({
         msg: inbound,
         lang,
