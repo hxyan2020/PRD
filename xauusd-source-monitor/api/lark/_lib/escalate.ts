@@ -38,6 +38,11 @@ export type EscalationPending = {
   /** Briefing snapshot so escalatee DMs still work if operator session races. */
   factsPreview: string
   timelinePreview: string
+  /**
+   * Senior tapped「补充证据」— next DM is evidence only (do not auto-advance).
+   * Cleared after the evidence is logged, or on next/close/revert.
+   */
+  awaitingEvidence?: boolean
 }
 
 type PendingStore = Record<string, EscalationPending>
@@ -136,6 +141,21 @@ export async function clearEscalationPending(escalateeOpenId: string): Promise<v
   const map = await readPending()
   delete map[escalateeOpenId.trim()]
   await writeDurableJson(PENDING_NAME, map)
+}
+
+/** Merge fields into an existing escalatee pending row. */
+export async function patchEscalationPending(
+  escalateeOpenId: string,
+  patch: Partial<EscalationPending>,
+): Promise<EscalationPending | null> {
+  const id = escalateeOpenId.trim()
+  const map = await readPending()
+  const cur = map[id]
+  if (!cur) return null
+  const next = { ...cur, ...patch, at: Date.now() }
+  map[id] = next
+  await writeDurableJson(PENDING_NAME, map)
+  return next
 }
 
 /** Clear all pending rows pointing at this operator case (after feedback). */
