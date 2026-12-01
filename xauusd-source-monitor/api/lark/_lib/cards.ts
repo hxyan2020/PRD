@@ -1570,7 +1570,6 @@ export function formatReviewListEntry(
   })
     .replace(/\s+/g, ' ')
     .trim()
-    .slice(0, 72)
   const skillRaw = (inc.skills || [])[0] || ''
   // skills may be "L1-13 · name" or "L1-13 name" already
   const skill = skillRaw.replace(/\s+/g, ' ').trim().slice(0, 48)
@@ -1701,8 +1700,7 @@ export function reviewCard(args: {
           .map((inc, i) => formatReviewListEntry(inc, i, args.lang))
           .join('\n\n')
 
-  // One button per row + title-first label so mobile shows the incident name
-  // (old "查看完整 · …" prefix ate ~half the visible width and hid the title).
+  // One button per row — full report name (告警名 · 排查日期) must be visible.
   const openActionRows: Record<string, unknown>[] = topIncidents.map((inc, i) => {
     const se = severityEmoji(inc.severity)
     const displayTitle = reportDisplayTitle({
@@ -1711,11 +1709,7 @@ export function reviewCard(args: {
       createdAt: inc.createdAt,
       lang: args.lang,
     })
-    const label = truncateBtnLabel(
-      `${i + 1}. ${se}`,
-      displayTitle,
-      REVIEW_OPEN_BTN_MAX,
-    )
+    const label = reviewOpenButtonLabel(`${i + 1}. ${se}`, displayTitle)
     return {
       tag: 'action',
       actions: [
@@ -1834,12 +1828,15 @@ export function reviewCard(args: {
   }
 }
 
-/** Full-width mobile Lark buttons: keep labels under this char budget. */
-export const REVIEW_OPEN_BTN_MAX = 42
+/**
+ * Feishu interactive button `plain_text` hard limit.
+ * Keep report buttons under this so the full 【告警名】· YYYY-MM-DD fits.
+ */
+export const REVIEW_OPEN_BTN_MAX = 100
 
 /**
- * Build a short action-button label: `{prefix} · {title}` clipped to `max`.
- * Prefer the title start (alert names / skill titles are distinctive up front).
+ * Build an action-button label: `{prefix} · {title}` clipped to `max`.
+ * Prefer the title start (alert names are distinctive up front).
  */
 export function truncateBtnLabel(prefix: string, title: string, max: number): string {
   const clean = (title || '').replace(/\s+/g, ' ').trim() || '—'
@@ -1850,6 +1847,43 @@ export function truncateBtnLabel(prefix: string, title: string, max: number): st
   const room = Math.max(4, max - prefixLen - [...sep].length - 1)
   const clipped = [...clean].slice(0, room).join('')
   return `${prefix}${sep}${clipped}…`
+}
+
+/**
+ * Review-board open-button label: show the **full** report name
+ * (`【告警名】· 排查日期`) whenever it fits Feishu’s button limit.
+ * If still too long, clip the name middle but always keep the date suffix.
+ */
+export function reviewOpenButtonLabel(
+  prefix: string,
+  reportTitle: string,
+  max = REVIEW_OPEN_BTN_MAX,
+): string {
+  const clean = (reportTitle || '').replace(/\s+/g, ' ').trim() || '—'
+  const sep = ' · '
+  const full = `${prefix}${sep}${clean}`
+  if ([...full].length <= max) return full
+
+  const dated = clean.match(/^(【.+?】|.+?)\s*·\s*(\d{4}-\d{2}-\d{2})\s*$/)
+  if (dated) {
+    const namePart = dated[1]!.trim()
+    const datePart = dated[2]!
+    const tail = ` · ${datePart}`
+    const budget =
+      max - [...prefix].length - [...sep].length - [...tail].length - 1 /* … */
+    const room = Math.max(4, budget)
+    let clippedName: string
+    if (namePart.startsWith('【') && namePart.endsWith('】') && [...namePart].length > 4) {
+      const inner = namePart.slice(1, -1)
+      const innerRoom = Math.max(2, room - 3) // 【】 + …
+      clippedName = `【${[...inner].slice(0, innerRoom).join('')}…】`
+    } else {
+      clippedName = `${[...namePart].slice(0, room).join('')}…`
+    }
+    const out = `${prefix}${sep}${clippedName}${tail}`
+    if ([...out].length <= max) return out
+  }
+  return truncateBtnLabel(prefix, clean, max)
 }
 
 /** Full incident report card opened from the review board. */
