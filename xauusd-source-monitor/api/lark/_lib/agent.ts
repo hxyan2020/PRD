@@ -3815,6 +3815,10 @@ async function handleMessageCore(msg: IncomingMessage): Promise<BotReply | null>
         }
       }
     }
+    // 「文档」/ wiki / Feishu docs — open Wiki/Docs, never revise the draft.
+    if (isLarkWikiQuestion(workingText)) {
+      return handleWikiAsk(lang, workingText, msg.openId)
+    }
     if (intent === 'archive') {
       return handleCardAction({
         openId: msg.openId,
