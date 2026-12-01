@@ -3856,6 +3856,9 @@ async function handleMessageCore(msg: IncomingMessage): Promise<BotReply | null>
       })
     }
     if (
+      // Skills / KB catalogue node IDs (e.g. L1-21) must open the skill page,
+      // not the report-draft soft tip.
+      looksLikeNodeIdReply(workingText) ||
       intent === 'greeting' ||
       intent === 'ack_mention' ||
       intent === 'help' ||

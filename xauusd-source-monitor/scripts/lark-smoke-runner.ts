@@ -4232,6 +4232,25 @@ async function main() {
       !/检查：.{0,80}…/.test(openL116.blob),
     openL116.blob.slice(0, 280),
   )
+  // Even with an open report draft, bare L1-xx must open the Skills node (not draft tip).
+  {
+    const draftSess = getSession('smoke_chat', 'smoke_user')
+    draftSess.mode = 'report_draft'
+    draftSess.lastReportMarkdown = '# Draft body'
+    draftSess.preferredLang = 'en'
+    saveSession('smoke_chat', 'smoke_user', draftSess)
+    const openDuringDraft = await turn('open-skill-during-draft', 'L1-21')
+    record(
+      'turn.open_skill_id_during_report_draft',
+      Boolean(openDuringDraft.reply?.card) &&
+        openDuringDraft.blob.includes('L1-21') &&
+        !/Still on an \*\*investigation report draft\*\*/i.test(openDuringDraft.blob) &&
+        (/检查|决策|严重度|Check|Decision|severity/i.test(openDuringDraft.blob) ||
+          openDuringDraft.blob.includes(resolveNodeById('L1-21')?.title || '___')),
+      openDuringDraft.blob.slice(0, 280),
+    )
+    clearSession('smoke_chat', 'smoke_user')
+  }
   const resolved = resolveNodeById('L1-16')
   record(
     'skills.resolve_l1_16_numbered',
