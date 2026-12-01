@@ -4090,11 +4090,9 @@ async function handleMessageCore(msg: IncomingMessage): Promise<BotReply | null>
         messageId: inbound.messageId,
       })
     }
-    // New alert / investigate while draft open = mid-exit → investigated · 无风险, then gather.
-    if (
-      intent === 'investigate' &&
-      (looksLikeIncidentEvidence(workingText) || looksForwardedEvidence)
-    ) {
+    // New alert / investigate command while draft open = mid-exit → 排查过 · 无风险,
+    // then gather (with alert) or the bare「排查」start prompt — never re-show the draft.
+    if (intent === 'investigate') {
       await closeIncidentAsInvestigatedNoRisk({
         incidentId: session.lastReportId,
         openId: inbound.openId,
@@ -4105,6 +4103,11 @@ async function handleMessageCore(msg: IncomingMessage): Promise<BotReply | null>
       session.facts = session.facts.filter((f) => f.startsWith('[chat-history]'))
       session.interactions = []
       session.checkedSteps = []
+      session.pathSteps = undefined
+      session.pathStepIndex = undefined
+      session.stepAwaiting = 'none'
+      session.pendingPrompt = undefined
+      session.escalation = undefined
       session.mode = 'idle'
       await saveSessionDurable(inbound.chatId, inbound.openId, session)
       const { own: draftOwn, repliedAlert: draftQuoted } =
@@ -4117,13 +4120,45 @@ async function handleMessageCore(msg: IncomingMessage): Promise<BotReply | null>
         looksLikeIncidentEvidence(draftOwnClean)
           ? draftOwnClean
           : '')
-      return replyAlertGather({
-        msg: inbound,
-        lang,
-        session,
-        newFact: draftFact,
-        freshCase: true,
-      })
+      if (draftFact) {
+        return replyAlertGather({
+          msg: inbound,
+          lang,
+          session,
+          newFact: draftFact,
+          freshCase: true,
+        })
+      }
+      const title =
+        lang === 'zh-Hans' ? '开始排查' : lang === 'zh-Hant' ? '開始排查' : 'Start investigation'
+      const body =
+        lang === 'zh-Hans'
+          ? [
+              '请先说明要排查的问题，例如：',
+              '',
+              '• 粘贴告警原文／截图／表格',
+              '• 或简述：合约、指标、阈值、时间、现象',
+              '',
+              '_发 **investigate** + 内容，或直接贴告警即可。_',
+            ].join('\n')
+          : lang === 'zh-Hant'
+            ? [
+                '請先說明要排查的問題，例如：',
+                '',
+                '• 貼上告警原文／截圖／表格',
+                '• 或簡述：合約、指標、閾值、時間、現象',
+                '',
+                '_發 **investigate** + 內容，或直接貼告警即可。_',
+              ].join('\n')
+            : [
+                'Please specify the issue first, for example:',
+                '',
+                '• Paste the alert text / screenshot / table',
+                '• Or briefly: contract, metric, threshold, time, symptom',
+                '',
+                '_Send **investigate** + details, or just paste the alert._',
+              ].join('\n')
+      return { card: simpleCard(title, body, 'wathet') }
     }
     if (
       // Skills / KB catalogue node IDs (e.g. L1-21) must open the skill page,
@@ -4159,8 +4194,9 @@ async function handleMessageCore(msg: IncomingMessage): Promise<BotReply | null>
         instruction: workingText.trim(),
       })
     } else if (workingText.trim()) {
-      // Short noise / greetings / bare「排查」while a draft is open — keep the
-      // draft. Card tip already explains how to edit; do NOT prepend tip into body
+      // Short noise / greetings while a draft is open — keep the draft.
+      // (Bare「排查」is handled above as investigate command.)
+      // Card tip already explains how to edit; do NOT prepend tip into body
       // (that duplicated instructions and polluted LLM revisions).
       const cleanBody = scrubReportMarkdown(session.lastReportMarkdown || '')
       if (cleanBody !== (session.lastReportMarkdown || '').trim()) {

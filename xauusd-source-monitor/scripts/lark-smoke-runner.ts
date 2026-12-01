@@ -4282,6 +4282,31 @@ async function main() {
           /清单|checklist|Go-live|上线/i.test(openKbDuringDraft.blob)),
       openKbDuringDraft.blob.slice(0, 280),
     )
+    // Bare「排查」while draft open must start investigate — never re-show the draft.
+    {
+      const draftAgain = getSession('smoke_chat', 'smoke_user')
+      draftAgain.mode = 'report_draft'
+      draftAgain.lastReportMarkdown = '# Stale draft — must not return on 排查'
+      draftAgain.lastReportId = 'inc_smoke_stale_draft'
+      draftAgain.preferredLang = 'zh-Hans'
+      saveSession('smoke_chat', 'smoke_user', draftAgain)
+      const barePacha = await turn('bare-排查-during-draft', '排查', 'smoke_user')
+      record(
+        'turn.bare_investigate_cmd_during_report_draft',
+        Boolean(barePacha.reply?.card) &&
+          (barePacha.blob.includes('开始排查') || barePacha.blob.includes('Start investigation')) &&
+          (barePacha.blob.includes('粘贴告警') ||
+            barePacha.blob.includes('贴告警') ||
+            barePacha.blob.includes('Paste the alert') ||
+            barePacha.blob.includes('告警原文')) &&
+          !barePacha.blob.includes('排查报告草稿') &&
+          !barePacha.blob.includes('Stale draft') &&
+          !/Investigation report \(Based on Conversation/i.test(barePacha.blob) &&
+          getSession('smoke_chat', 'smoke_user').mode === 'idle' &&
+          !getSession('smoke_chat', 'smoke_user').lastReportMarkdown,
+        barePacha.blob.slice(0, 280),
+      )
+    }
     clearSession('smoke_chat', 'smoke_user')
   }
   const resolved = resolveNodeById('L1-16')
