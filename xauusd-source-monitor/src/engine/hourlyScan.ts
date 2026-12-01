@@ -1806,16 +1806,79 @@ export function groupMarketEventPoints(
   }
 }
 
+/** Venue / print / kline / funding ids — useful support, not the whole Opp/Risk story. */
+const QUOTE_TAPE_SOURCE_IDS = new Set([
+  'yahoo-dxy',
+  'yahoo-tnx',
+  'yahoo-gc',
+  'gold-api',
+  'binance-ticker',
+  'okx-ticker',
+  'bitget-ticker',
+  'binance-candles',
+  'okx-candles',
+  'bitget-candles',
+  'binance-funding',
+  'okx-funding',
+  'vex-monitor-composite',
+])
+
+/**
+ * True when a bullet is primarily a quote / K-line / basis / funding tape point
+ * (vs news, opinion, Fed/policy, geopolitics).
+ */
+export function isQuoteTapeBullet(p: {
+  en?: string
+  zh?: string
+  sourceIds?: string[]
+}): boolean {
+  const ids = (p.sourceIds || []).filter(Boolean)
+  if (ids.length > 0 && ids.every((id) => QUOTE_TAPE_SOURCE_IDS.has(id))) return true
+  const t = `${p.en || ''} ${p.zh || ''}`
+  if (
+    /Kitco|Reuters|Bloomberg|CNBC|WSJ|FT\b|Fed|FOMC|联准会|聯準會|调查|調查|观点|觀點|Melek|Miller|Wall Street|地缘|地緣|制裁|关税|關稅/i.test(
+      t,
+    )
+  ) {
+    return false
+  }
+  if (/Yahoo\s+(?:DX-Y\.NYB|\^TNX)|美元指数 DX-Y|美债 10 年|\^TNX/i.test(t)) return true
+  if (/期现基差|futures–spot basis|futures-spot basis|consecutive (?:up|down) closes|连续\s*\d+\s*根/i.test(t)) {
+    return true
+  }
+  if (/funding is\s+-?\d|资金费率报|資金費率報/i.test(t)) return true
+  if (/\d+H trend is|近\s*\d+\s*小时走势/i.test(t)) return true
+  return false
+}
+
+/**
+ * News / opinion / policy first; keep at most `maxTape` pure quote/kline bullets
+ * so Opp/Risk are not a wall of Yahoo prints + basis.
+ */
+export function prioritizeNarrativePoints<
+  T extends { en?: string; zh?: string; sourceIds?: string[] },
+>(rows: T[], maxTape = 1): T[] {
+  const narrative: T[] = []
+  const tape: T[] = []
+  for (const r of rows) {
+    if (isQuoteTapeBullet(r)) tape.push(r)
+    else narrative.push(r)
+  }
+  return [...narrative, ...tape.slice(0, Math.max(0, maxTape))]
+}
+
 function rankPoints(
   rows: Omit<RankedPoint, 'rank'>[],
 ): RankedPoint[] {
-  return rows.slice(0, 4).map((r, i) => ({
-    ...r,
-    rank: i + 1,
-    en: clampSummary(r.en, { maxLines: SUMMARY_DEFAULT_MAX_LINES, maxSentences: 3 }),
-    // Kitco / Yahoo / Fed templates mix 繁體 into `zh` — store Hans only.
-    zh: toHans(clampSummary(r.zh, { maxLines: SUMMARY_DEFAULT_MAX_LINES, maxSentences: 3 })),
-  }))
+  return prioritizeNarrativePoints(rows, 1)
+    .slice(0, 4)
+    .map((r, i) => ({
+      ...r,
+      rank: i + 1,
+      en: clampSummary(r.en, { maxLines: SUMMARY_DEFAULT_MAX_LINES, maxSentences: 3 }),
+      // Kitco / Yahoo / Fed templates mix 繁體 into `zh` — store Hans only.
+      zh: toHans(clampSummary(r.zh, { maxLines: SUMMARY_DEFAULT_MAX_LINES, maxSentences: 3 })),
+    }))
 }
 
 /** Short clause for TL;DR — ≤ ~3 mobile lines; complete thought only; never “on the…”. */
@@ -3034,10 +3097,11 @@ export async function generateHourlyScan(args: {
     'V Exchange 自有指标：目前仅为占位，数据源未接入；本小时无指标要点。',
   )
 
-  // Opinion bullets: informative article summaries (not bare headlines); never restated in TL;DR
+  // Opinion bullets: informative article summaries (not bare headlines); never restated in TL;DR.
+  // Accept degraded (probe soft-fail) so Kitco/Fed narratives still beat pure quote tape.
   for (const entry of SOURCE_CATALOG.filter((e) => e.opinion)) {
     const hit = byId.get(entry.id)
-    if (!hit || hit.source.health !== 'ok') continue
+    if (!hit || hit.source.health === 'down') continue
     const point = {
       en: stripQuestions(entry.summaryEn || entry.captionEn),
       zh: stripQuestions(entry.summaryZh || entry.captionZh),

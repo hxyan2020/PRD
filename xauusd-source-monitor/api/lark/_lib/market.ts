@@ -7,6 +7,8 @@ import {
   alignBulletsToDollarStance,
   filterDriverBullets,
   generateHourlyScan,
+  isQuoteTapeBullet,
+  prioritizeNarrativePoints,
   KLINE_INTERVALS,
   KITCO_GOLD_URL,
   OKX_KLINE_URL,
@@ -1739,11 +1741,20 @@ export async function enrichDailyMarketWithAi(
   if (!hourly) return { snap, aiUsed: false, reason: 'no_hourly' }
 
   const allowedIds = new Set(hourly.sources.map((s) => s.id))
-  const sourceLines = hourly.sources
-    .filter((s) => s.health !== 'down')
-    .slice(0, 28)
+  const narrativeKind = (s: ReportSource) =>
+    /^(news|macro|announcement|social)$/i.test(s.kind || '') ||
+    /kitco-|reuters|bloomberg|cnbc|wsj|ft-|fed-|wgc-|kol-/i.test(s.id)
+  const liveSources = hourly.sources.filter((s) => s.health !== 'down')
+  const narrativeSources = liveSources.filter(narrativeKind)
+  const otherSources = liveSources.filter((s) => !narrativeKind(s))
+  // Lead with news / macro / opinion / social — do not bury them under tickers.
+  const sourceLines = [...narrativeSources, ...otherSources]
+    .slice(0, 32)
     .map((s) => {
-      const cap = (s.captionEn || s.captionZh || '').replace(/\s+/g, ' ').trim().slice(0, 160)
+      const cap = (s.captionEn || s.captionZh || s.detail || '')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, 180)
       return `- id=${s.id} kind=${s.kind} :: ${cap} :: ${s.url}`
     })
     .join('\n')
@@ -1800,19 +1811,21 @@ export async function enrichDailyMarketWithAi(
         '}',
         'TL;DR rules: ONE paragraph only; weave opportunity + risk; do NOT use Live/Trend/Event/Watch (or 即时/走势/事件/关注) labels; do NOT restate Binance/spot/DXY/10Y prints (prices are shown above).',
         'TL;DR must be SELF-CONSISTENT: never claim both dollar soft AND dollar strong (or both yields down AND yields up) in the same paragraph — pick the stance that matches live DXY/10Y when given.',
-        'Opportunity / Risk MUST be driven by: (1) price TREND / structure (direction, streak, break/hold), (2) macro data (DXY, yields/real rates, CPI/NFP/PCE), (3) geopolitics / policy / central-bank events, and/or (4) exchange quant (funding, basis dislocation, crowded leverage / long-short pressure).',
+        'Opportunity / Risk MUST be driven mainly by NON-QUOTE sources: news desks, Kitco/opinion articles, Fed/policy announcements, geopolitics, and macro narrative — not a wall of K-line / Yahoo DXY / 10Y / basis prints.',
+        'Drivers may include: (1) article/opinion takes, (2) policy / central-bank / geo events, (3) macro narrative (yields/dollar as story, not a bare print laundry), (4) at most ONE exchange-quant tape point (funding / wide basis / crowded leverage) per section.',
         'FORBIDDEN as Opportunity or Risk: bullets whose only claim is a static last print (“spot is 3673 showing interest”, “Binance trades 3651 suggesting entry”, “Bitget at 3651 may attract traders”). Prices already appear in the card header — never invent opportunity from a level alone.',
         'Rules: ≤3 opportunity, ≤3 risk; each bullet ONE COMPLETE sentence ending with . or 。',
+        'Of each section’s ≤3 bullets, at least TWO must cite news/macro/announcement/social/opinion source ids (kitco-*, reuters*, bloomberg*, cnbc*, fed-*, wgc-*, kol-*, …). At most ONE bullet may be primarily yahoo-dxy / yahoo-tnx / kline / ticker / basis / funding.',
         'Never truncate mid-clause (bad: “…有所回吐，跌破.” / “…fell below.”). Include the level/object or drop that clause.',
         'sourceIds MUST be ids whose captions you actually used for that bullet — never pad with unused catalog ids.',
-        'Prefer news/macro/announcement/opinion captions for BOTH Opportunity and Risk; venue/kline/funding ids only as supporting cites when the claim is trend or quant, not a bare print.',
       ].join('\n'),
       user: [
         `Reply language preference: ${lang}`,
         `Header prices (context only — do NOT turn these into Opp/Risk bullets): ${priceBits || 'n/a'}`,
-        `K-line trend hint: ${trendHint}`,
+        `K-line trend hint (optional supporting context only): ${trendHint}`,
+        `Narrative source count available: ${narrativeSources.length}`,
         '',
-        'Live sources:',
+        'Live sources (news/macro/opinion listed first):',
         sourceLines,
         '',
         'Rule-engine Opportunity draft (prefer these drivers; rewrite, do not invent static-price fluff):',
@@ -1831,37 +1844,73 @@ export async function enrichDailyMarketWithAi(
     if (!parsed) return { snap, aiUsed: false, reason: 'bad_json' }
 
     const byId = sourcesById(hourly.sources)
-    let opportunity = filterDriverBullets(
-      (parsed.opportunity || [])
-        .map((row, i) => aiPoint(row, i + 1, allowedIds, byId))
-        .filter((p): p is RankedPoint => Boolean(p)),
+    let opportunity = prioritizeNarrativePoints(
+      filterDriverBullets(
+        (parsed.opportunity || [])
+          .map((row, i) => aiPoint(row, i + 1, allowedIds, byId))
+          .filter((p): p is RankedPoint => Boolean(p)),
+      ),
+      1,
     ).slice(0, 3)
-    let risk = filterDriverBullets(
-      (parsed.risk || [])
-        .map((row, i) => aiPoint(row, i + 1, allowedIds, byId))
-        .filter((p): p is RankedPoint => Boolean(p)),
+    let risk = prioritizeNarrativePoints(
+      filterDriverBullets(
+        (parsed.risk || [])
+          .map((row, i) => aiPoint(row, i + 1, allowedIds, byId))
+          .filter((p): p is RankedPoint => Boolean(p)),
+      ),
+      1,
     ).slice(0, 3)
     // If AI only produced static-price laundry, fall back to rule-engine drivers.
-    if (!opportunity.length) opportunity = filterDriverBullets(hourly.opportunity || []).slice(0, 3)
-    if (!risk.length) risk = filterDriverBullets(hourly.risk || []).slice(0, 3)
-
-    const macro = snapMacroPrints({ ...snap, hourly: { ...hourly, opportunity, risk } })
-    // Live DXY wins: scrub conflicting dollar polarity; keep other drivers (e.g. 债息下行).
-    opportunity = alignBulletsToDollarStance(opportunity, macro.dxy, 'opportunity').slice(0, 3)
-    risk = alignBulletsToDollarStance(risk, macro.dxy, 'risk').slice(0, 3)
     if (!opportunity.length) {
-      opportunity = alignBulletsToDollarStance(
+      opportunity = prioritizeNarrativePoints(
         filterDriverBullets(hourly.opportunity || []),
-        macro.dxy,
-        'opportunity',
+        1,
       ).slice(0, 3)
     }
     if (!risk.length) {
-      risk = alignBulletsToDollarStance(
-        filterDriverBullets(hourly.risk || []),
-        macro.dxy,
-        'risk',
+      risk = prioritizeNarrativePoints(filterDriverBullets(hourly.risk || []), 1).slice(0, 3)
+    }
+
+    const macro = snapMacroPrints({ ...snap, hourly: { ...hourly, opportunity, risk } })
+    // Live DXY wins: scrub conflicting dollar polarity; keep other drivers (e.g. 债息下行).
+    opportunity = prioritizeNarrativePoints(
+      alignBulletsToDollarStance(opportunity, macro.dxy, 'opportunity'),
+      1,
+    ).slice(0, 3)
+    risk = prioritizeNarrativePoints(
+      alignBulletsToDollarStance(risk, macro.dxy, 'risk'),
+      1,
+    ).slice(0, 3)
+    if (!opportunity.length) {
+      opportunity = prioritizeNarrativePoints(
+        alignBulletsToDollarStance(
+          filterDriverBullets(hourly.opportunity || []),
+          macro.dxy,
+          'opportunity',
+        ),
+        1,
       ).slice(0, 3)
+    }
+    if (!risk.length) {
+      risk = prioritizeNarrativePoints(
+        alignBulletsToDollarStance(filterDriverBullets(hourly.risk || []), macro.dxy, 'risk'),
+        1,
+      ).slice(0, 3)
+    }
+    // If AI filled Risk with only Yahoo/basis tape, merge in rule-engine narratives.
+    const ruleRiskNarr = prioritizeNarrativePoints(
+      filterDriverBullets(hourly.risk || []),
+      1,
+    ).filter((p) => !isQuoteTapeBullet(p))
+    if (risk.every(isQuoteTapeBullet) && ruleRiskNarr.length) {
+      risk = prioritizeNarrativePoints([...ruleRiskNarr, ...risk], 1).slice(0, 3)
+    }
+    const ruleOppNarr = prioritizeNarrativePoints(
+      filterDriverBullets(hourly.opportunity || []),
+      1,
+    ).filter((p) => !isQuoteTapeBullet(p))
+    if (opportunity.every(isQuoteTapeBullet) && ruleOppNarr.length) {
+      opportunity = prioritizeNarrativePoints([...ruleOppNarr, ...opportunity], 1).slice(0, 3)
     }
     const oppTexts = opportunity.map((p) => `${p.en} ${p.zh}`)
     const riskTexts = risk.map((p) => `${p.en} ${p.zh}`)
