@@ -7,11 +7,9 @@
  */
 import type { VercelRequest, VercelResponse } from '@vercel/node'
 import {
-  isYanOnlyPushMode,
   larkConfigured,
   resolveAdminOpenId,
   sendCardToChat,
-  sendCardToOpenId,
 } from './_lib/client.js'
 import { allowCronOrDesk, isVercelCron, setCronRouteHeaders } from './_lib/cronAuth.js'
 import { touchCronHeartbeat } from './_lib/cronHeartbeat.js'
@@ -77,26 +75,15 @@ function alertDedupeKey(snap: OscillationSnapshot): string {
   return key
 }
 
-/** Normally group-only; under LARK_YAN_ONLY_PUSH → Yan open_id DM only. */
+/**
+ * Always the risk group for scheduled 震荡行情预警 — even when
+ * LARK_YAN_ONLY_PUSH redirects interactive replies to Yan DM.
+ * Chat 「震荡行情」 stays status preview only (no group push).
+ */
 async function pushToGroup(card: Record<string, unknown>, groupId: string) {
   const results: { channel: string; ok: boolean; error?: string }[] = []
-  if (isYanOnlyPushMode()) {
-    try {
-      const admin = await resolveAdminOpenId()
-      if (!admin.openId) throw new Error('admin open_id missing')
-      await sendCardToOpenId(admin.openId, card)
-      results.push({ channel: 'dm_open_id', ok: true })
-    } catch (e) {
-      results.push({
-        channel: 'dm_open_id',
-        ok: false,
-        error: e instanceof Error ? e.message : 'open_id send failed',
-      })
-    }
-    return results
-  }
   try {
-    await sendCardToChat(groupId, card)
+    await sendCardToChat(groupId, card, { allowGroup: true })
     results.push({ channel: 'group', ok: true })
   } catch (e) {
     results.push({
