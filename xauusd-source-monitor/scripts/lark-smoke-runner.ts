@@ -4897,6 +4897,9 @@ async function main() {
         suppAck.blob.includes('本條已收集') ||
         suppAck.blob.includes('Just collected') ||
         suppAck.blob.includes('已收集补充') ||
+        suppAck.blob.includes('收到补充信息') ||
+        suppAck.blob.includes('收到補充資訊') ||
+        suppAck.blob.includes('Supplement received') ||
         suppAck.blob.includes('Supplement collected')) &&
       (suppAck.blob.includes('还有更多补充信息吗') ||
         suppAck.blob.includes('還有更多補充資訊嗎') ||

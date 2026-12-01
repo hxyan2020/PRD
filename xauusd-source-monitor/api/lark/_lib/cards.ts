@@ -363,6 +363,90 @@ export function alertGatherCard(args: {
 }
 
 /**
+ * Receipt when the operator adds a free-text note during alert gather
+ * (not a new alert paste) — echo what was received, keep 开始分析.
+ */
+export function gatherSupplementAckCard(args: {
+  lang: Lang
+  note: string
+  alerts: string[]
+  chatId?: string
+  chatType?: string
+}): Record<string, unknown> {
+  const hans = args.lang === 'zh-Hans'
+  const zh = isZh(args.lang)
+  const n = args.alerts.filter((a) => !/^\[补充\]/.test(a.trim())).length
+  const note = args.note.replace(/\s+/g, ' ').trim().slice(0, 400)
+  const title = hans
+    ? '收到补充信息'
+    : zh
+      ? '收到補充資訊'
+      : 'Supplement received'
+  const body = hans
+    ? [
+        '📥 **本条已收到：**',
+        note || '（空）',
+        '',
+        `📚 **当前已收集 ${n} 条告警**（可继续贴告警或补充说明）`,
+        '',
+        '没有更多了请点 **开始分析**。',
+      ].join('\n')
+    : zh
+      ? [
+          '📥 **本條已收到：**',
+          note || '（空）',
+          '',
+          `📚 **當前已收集 ${n} 條告警**（可繼續貼告警或補充說明）`,
+          '',
+          '沒有更多了請點 **開始分析**。',
+        ].join('\n')
+      : [
+          '📥 **Just received:**',
+          note || '(empty)',
+          '',
+          `📚 **${n} alert(s) collected** — paste more alerts or notes.`,
+          '',
+          'When ready, tap **Start analysis**.',
+        ].join('\n')
+  const stashCap = Math.min(8, Math.max(4, args.alerts.length))
+  const stashChars = args.alerts.length >= 4 ? 140 : 220
+  const stashedAlerts = args.alerts
+    .map((a) => a.replace(/\s+/g, ' ').trim().slice(0, stashChars))
+    .filter(Boolean)
+    .slice(0, stashCap)
+  return {
+    config: { wide_screen_mode: true },
+    header: {
+      template: 'blue',
+      title: { tag: 'plain_text', content: title },
+    },
+    elements: [
+      { tag: 'div', text: { tag: 'lark_md', content: body } },
+      {
+        tag: 'action',
+        actions: [
+          {
+            tag: 'button',
+            text: {
+              tag: 'plain_text',
+              content: hans ? '开始分析' : zh ? '開始分析' : 'Start analysis',
+            },
+            type: 'primary',
+            value: {
+              action: 'start_analysis',
+              lang: args.lang,
+              alerts: stashedAlerts,
+              ...(args.chatId ? { chatId: args.chatId } : {}),
+              ...(args.chatType ? { chatType: args.chatType } : {}),
+            },
+          },
+        ],
+      },
+    ],
+  }
+}
+
+/**
  * Message 1: 排查总览 — severity + analysis summary + full path/decisions (once).
  * Followed by investigationStepGuideCard as a second message.
  */
@@ -851,10 +935,10 @@ export function investigationSupplementAckCard(args: {
       ? collected.map((c, i) => `${i + 1}. ${c}`).join('\n')
       : args.submittedSummary
   const title = hans
-    ? '已收集补充信息'
+    ? '收到补充信息'
     : zh
-      ? '已收集補充資訊'
-      : 'Supplement collected'
+      ? '收到補充資訊'
+      : 'Supplement received'
   const helpBlock = args.helpSummary
     ? hans
       ? [`🧭 **简要说明：**`, args.helpSummary, '']

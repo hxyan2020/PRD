@@ -6,6 +6,7 @@ import {
 } from './client.js'
 import {
   alertGatherCard,
+  gatherSupplementAckCard,
   alertOptimizeCard,
   clearReviewConfirmCard,
   greetingCard,
@@ -1819,6 +1820,22 @@ function supplementRoundItems(session: InvestigationState): string[] {
     if (trimmed) items.push(trimmed.length > 200 ? `${trimmed.slice(0, 197)}…` : trimmed)
   }
   return items
+}
+
+/** True when 补充信息 was opened and not closed by 没有更多了 (even if awaiting was wiped). */
+function isOpenSupplementRound(session: InvestigationState): boolean {
+  if (session.stepAwaiting === 'supplement') return true
+  const interactions = session.interactions || []
+  for (let i = interactions.length - 1; i >= 0; i--) {
+    const t = String(interactions[i]?.text || '')
+    if (interactions[i]?.kind === 'command' && t.startsWith('guide_step_supplement_done:')) {
+      return false
+    }
+    if (interactions[i]?.kind === 'command' && t.startsWith('guide_step_supplement:')) {
+      return true
+    }
+  }
+  return false
 }
 
 async function ingestSupplementEvidence(args: {
@@ -5059,7 +5076,12 @@ async function handleMessageCore(msg: IncomingMessage): Promise<BotReply | null>
   }
 
   // After 补充信息: next message is free evidence (does not auto-complete the step).
-  if (session.mode === 'investigate' && session.stepAwaiting === 'supplement') {
+  // Recover when durable stepAwaiting was wiped but the supplement round is still open.
+  if (
+    session.mode === 'investigate' &&
+    (session.stepAwaiting === 'supplement' || isOpenSupplementRound(session))
+  ) {
+    session.stepAwaiting = 'supplement'
     const awaitingText = workingText
       .replace(/\[(forwarded_card|merge_forward|replied_alert)\]\s*/gi, '')
       .trim()
@@ -5258,6 +5280,52 @@ async function handleMessageCore(msg: IncomingMessage): Promise<BotReply | null>
       })
     }
     if (!fact) {
+      const noteText = (ownClean || ownRaw || workingText || '')
+        .replace(/\[(forwarded_card|merge_forward|replied_alert)\]\s*/gi, '')
+        .trim()
+      // Mid-case free-text note (not a new alert) → supplement receipt, not 开始排查.
+      if (
+        session.mode === 'investigate' &&
+        Boolean(session.pathSteps?.length) &&
+        noteText &&
+        !isGatherInstructionOnly(noteText) &&
+        !isExplicitCommand(noteText)
+      ) {
+        session.stepAwaiting = 'supplement'
+        return ingestSupplementEvidence({
+          msg: inbound,
+          lang,
+          session,
+          text: noteText,
+        })
+      }
+      // Gather phase: non-alert notes get a 收到补充信息 receipt (do not re-show 收到告警).
+      if (
+        session.mode === 'gather_alerts' &&
+        session.facts.some((f) => !f.startsWith('[chat-history]')) &&
+        noteText &&
+        !isGatherInstructionOnly(noteText) &&
+        !/^(开始分析|開始分析|start\s*analysis|start\s*investigat)/i.test(noteText)
+      ) {
+        const noteFact = `[补充] ${noteText.slice(0, 2000)}`
+        session.facts.push(noteFact)
+        pushInteraction(session, {
+          role: 'user',
+          kind: 'evidence',
+          text: `gather_supplement:${noteText.slice(0, 2000)}`,
+          messageId: inbound.messageId,
+        })
+        await saveSessionDurable(inbound.chatId, inbound.openId, session)
+        return {
+          card: gatherSupplementAckCard({
+            lang,
+            note: noteText,
+            alerts: session.facts.filter((f) => !f.startsWith('[chat-history]')),
+            chatId: inbound.chatId,
+            chatType: inbound.chatType,
+          }),
+        }
+      }
       if (session.mode === 'gather_alerts' && session.facts.some((f) => !f.startsWith('[chat-history]'))) {
         return {
           card: alertGatherCard({
