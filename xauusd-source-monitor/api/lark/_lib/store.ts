@@ -198,8 +198,15 @@ export async function findRecentGatherSession(openId: string): Promise<{
 /**
  * Recover an in-flight investigation when a card callback loses chatId
  * (e.g. Yan-only redirect: group session under __group__, tap arrives as p2p).
+ *
+ * `preferPathSteps`: guide buttons (Done/Skip/补充) must recover a session that
+ * still has pathSteps — a newer report_draft without steps must not win and
+ * cause「无当前步骤」.
  */
-export async function findRecentInvestigateSession(openId: string): Promise<{
+export async function findRecentInvestigateSession(
+  openId: string,
+  opts?: { preferPathSteps?: boolean },
+): Promise<{
   chatId: string
   sessionUser: string
   state: InvestigationState
@@ -207,14 +214,16 @@ export async function findRecentInvestigateSession(openId: string): Promise<{
   await ensureSessionsDurable()
   hydrate()
   const candidates = [openId, '__group__'].filter(Boolean)
+  const preferPath = opts?.preferPathSteps === true
   let best: { chatId: string; sessionUser: string; state: InvestigationState } | null = null
   for (const [key, state] of Object.entries(memSessions)) {
     if (!state) continue
+    const hasPath = Array.isArray(state.pathSteps) && state.pathSteps.length > 0
     // Hollow mode=investigate with no pathSteps must not count as live — it
-    // blocks recovery and makes 已完成此步 return「无当前步骤」.
-    const live =
-      state.mode === 'report_draft' ||
-      (Array.isArray(state.pathSteps) && state.pathSteps.length > 0)
+    // blocks recovery and makes Done/Skip return「无当前步骤」.
+    const live = preferPath
+      ? hasPath
+      : state.mode === 'report_draft' || hasPath
     if (!live) continue
     const idx = key.lastIndexOf(':')
     if (idx <= 0) continue
@@ -224,6 +233,10 @@ export async function findRecentInvestigateSession(openId: string): Promise<{
     if (!best || (state.updatedAt || 0) >= (best.state.updatedAt || 0)) {
       best = { chatId, sessionUser, state }
     }
+  }
+  // Guide recovery: if nothing with pathSteps, fall back to any live investigate/draft.
+  if (!best && preferPath) {
+    return findRecentInvestigateSession(openId, { preferPathSteps: false })
   }
   return best
 }

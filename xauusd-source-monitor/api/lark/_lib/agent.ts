@@ -1512,6 +1512,30 @@ function firstPendingGuideIndex(steps: GuideStep[], preferIds?: string[]): numbe
   return i
 }
 
+/**
+ * Resolve which guide step a card button refers to.
+ * Never treat pathStepIndex=-1 (no pending) as a valid fallback via `??` —
+ * that used to make Skip/Done return「无当前步骤」while pathSteps still existed.
+ */
+export function resolveGuideStepIndex(
+  session: InvestigationState,
+  stepId: string,
+): number {
+  const steps = session.pathSteps || []
+  if (!steps.length) return -1
+  const id = (stepId || '').trim()
+  if (id) {
+    const byId = steps.findIndex((s) => s.id === id)
+    if (byId >= 0) return byId
+  }
+  const cur = session.pathStepIndex
+  if (typeof cur === 'number' && cur >= 0 && cur < steps.length) return cur
+  const pending = firstPendingGuideIndex(steps)
+  if (pending >= 0) return pending
+  // Stale card after path finished — last step is the least-bad target.
+  return steps.length - 1
+}
+
 /** Why a step card option is locked (already chosen / awaiting follow-up). */
 export type GuideStepOptionLock =
   | { locked: true; reason: 'resolved' | 'awaiting' }
@@ -1532,8 +1556,7 @@ export function guideStepOptionLock(
   if (byId && (byId.status === 'done' || byId.status === 'skipped')) {
     return { locked: true, reason: 'resolved' }
   }
-  let idx = byId ? steps.findIndex((s) => s.id === byId.id) : -1
-  if (idx < 0) idx = session.pathStepIndex ?? firstPendingGuideIndex(steps)
+  const idx = resolveGuideStepIndex(session, id)
   const step = idx >= 0 ? steps[idx] : undefined
   if (step && (step.status === 'done' || step.status === 'skipped')) {
     return { locked: true, reason: 'resolved' }
@@ -1616,11 +1639,11 @@ export async function peekGuideStepOptionLock(args: {
     langFromValue === 'zh-Hans' || langFromValue === 'zh-Hant' || langFromValue === 'en'
       ? (langFromValue as Lang)
       : session.preferredLang || 'zh-Hans'
-  const peekInvLive =
-    session.mode === 'report_draft' ||
-    (Array.isArray(session.pathSteps) && session.pathSteps.length > 0)
+  const peekInvLive = Array.isArray(session.pathSteps) && session.pathSteps.length > 0
   if (!peekInvLive && args.openId.startsWith('ou_')) {
-    const found = await findRecentInvestigateSession(args.openId)
+    const found = await findRecentInvestigateSession(args.openId, {
+      preferPathSteps: true,
+    })
     if (found) {
       chatId = found.chatId
       sessionUser = found.sessionUser
@@ -2897,13 +2920,25 @@ async function handleCardActionCore(args: {
     'archive',
     'step_done',
   ])
-  // mode=investigate alone is not enough — hollow sessions (no pathSteps) must
-  // fall through to findRecentInvestigateSession or Done returns「无当前步骤」.
-  const invLive =
-    session.mode === 'report_draft' ||
-    (Array.isArray(session.pathSteps) && session.pathSteps.length > 0)
-  if (invActions.has(action) && !invLive && args.openId.startsWith('ou_')) {
-    const found = await findRecentInvestigateSession(args.openId)
+  // Guide buttons need pathSteps. Hollow mode=investigate (or a newer report_draft
+  // without steps) must fall through to findRecent or Skip/Done →「无当前步骤」.
+  const guideStepActions = new Set([
+    'guide_step_done',
+    'guide_step_skip',
+    'guide_step_supplement',
+    'guide_step_supplement_done',
+    'guide_step_escalate',
+    'guide_step_cancel_await',
+    'step_done',
+  ])
+  const hasPathSteps = Array.isArray(session.pathSteps) && session.pathSteps.length > 0
+  const invLive = session.mode === 'report_draft' || hasPathSteps
+  const needGuidePath = guideStepActions.has(action) && !hasPathSteps
+  const needAnyInv = invActions.has(action) && !invLive
+  if ((needGuidePath || needAnyInv) && args.openId.startsWith('ou_')) {
+    const found = await findRecentInvestigateSession(args.openId, {
+      preferPathSteps: guideStepActions.has(action) || needGuidePath,
+    })
     if (found) {
       chatId = found.chatId
       sessionUser = found.sessionUser
@@ -3468,8 +3503,7 @@ async function handleCardActionCore(args: {
     const stepId = String(args.value.stepId || '')
     const optionLock = guideStepOptionLock(session, stepId)
     if (optionLock.locked) return forbiddenGuideStepOptionReply(lang, optionLock)
-    let idx = steps.findIndex((s) => s.id === stepId)
-    if (idx < 0) idx = session.pathStepIndex ?? firstPendingGuideIndex(steps)
+    const idx = resolveGuideStepIndex(session, stepId)
     const step = idx >= 0 ? steps[idx] : undefined
     if (!step) {
       return {
@@ -3519,8 +3553,7 @@ async function handleCardActionCore(args: {
   if (action === 'guide_step_cancel_await') {
     const steps = session.pathSteps || []
     const stepId = String(args.value.stepId || '')
-    let idx = steps.findIndex((s) => s.id === stepId)
-    if (idx < 0) idx = session.pathStepIndex ?? firstPendingGuideIndex(steps)
+    const idx = resolveGuideStepIndex(session, stepId)
     const step = idx >= 0 ? steps[idx] : undefined
     if (!step) {
       return {
@@ -3571,8 +3604,7 @@ async function handleCardActionCore(args: {
     const stepId = String(args.value.stepId || '')
     const optionLock = guideStepOptionLock(session, stepId)
     if (optionLock.locked) return forbiddenGuideStepOptionReply(lang, optionLock)
-    let idx = steps.findIndex((s) => s.id === stepId)
-    if (idx < 0) idx = session.pathStepIndex ?? firstPendingGuideIndex(steps)
+    const idx = resolveGuideStepIndex(session, stepId)
     const step = idx >= 0 ? steps[idx] : undefined
     if (!step) {
       return {
@@ -3613,8 +3645,7 @@ async function handleCardActionCore(args: {
   if (action === 'guide_step_supplement_done') {
     const steps = session.pathSteps || []
     const stepId = String(args.value.stepId || '')
-    let idx = steps.findIndex((s) => s.id === stepId)
-    if (idx < 0) idx = session.pathStepIndex ?? firstPendingGuideIndex(steps)
+    const idx = resolveGuideStepIndex(session, stepId)
     const step = idx >= 0 ? steps[idx] : undefined
     if (!step) {
       return {
@@ -3664,8 +3695,7 @@ async function handleCardActionCore(args: {
     const stepId = String(args.value.stepId || '')
     const optionLock = guideStepOptionLock(session, stepId)
     if (optionLock.locked) return forbiddenGuideStepOptionReply(lang, optionLock)
-    let idx = steps.findIndex((s) => s.id === stepId)
-    if (idx < 0) idx = session.pathStepIndex ?? firstPendingGuideIndex(steps)
+    const idx = resolveGuideStepIndex(session, stepId)
     const step = idx >= 0 ? steps[idx] : undefined
     if (!step) {
       return {
@@ -3910,8 +3940,7 @@ async function handleCardActionCore(args: {
     const stepId = String(args.value.stepId || '')
     const optionLock = guideStepOptionLock(session, stepId)
     if (optionLock.locked) return forbiddenGuideStepOptionReply(lang, optionLock)
-    let idx = steps.findIndex((s) => s.id === stepId)
-    if (idx < 0) idx = session.pathStepIndex ?? firstPendingGuideIndex(steps)
+    const idx = resolveGuideStepIndex(session, stepId)
     const step = idx >= 0 ? steps[idx] : undefined
     if (!step) {
       return {
