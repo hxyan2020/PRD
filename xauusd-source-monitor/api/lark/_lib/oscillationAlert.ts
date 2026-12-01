@@ -695,6 +695,14 @@ function venueLine(snap: OscillationSnapshot, lang: 'en' | 'zh-Hans' | 'zh-Hant'
   return `**标的：** ${label}${backup} · 最新 **${fmt(snap.last)}**`
 }
 
+/** Join card sections with a blank line; keep blanks (unlike `.filter(Boolean)`). */
+function joinOscCardSections(sections: string[][]): string {
+  return sections
+    .map((lines) => lines.filter((l) => l != null && l !== '').join('\n'))
+    .filter(Boolean)
+    .join('\n\n')
+}
+
 /**
  * On-demand status when the user sends「震荡行情预警」.
  * Always explains the trigger mechanism; shows live metrics vs thresholds.
@@ -743,79 +751,70 @@ export function buildOscillationStatusCard(
         : 'Breaking news: **no hit** (daily-report news desks · major-shock keywords)'
 
   const body = hans
-    ? [
-        firing
-          ? '⚠️ **结论：已出现真实振幅偏离**（与自动推送同一套规则）'
-          : '✅ **结论：当前没有真实振幅震荡**（仅新闻／资金费率命中不会推送）',
-        '',
-        `• ${venueLine(snap, 'zh-Hans')}`,
-        snap.oi != null ? `• **持仓（OI）：** ${fmt(snap.oi, 0)}` : '',
-        '',
-        '📌 **触发机制**（你发「震荡行情预警」= 即时预览；cron 每 **10** 分钟评估）',
-        '1. **真实震荡（唯一推送条件）** — 近 6 根 1H 振幅均值 ≥ 更早约 24 根均值的 **1.45×**（Binance 优先，OKX 备用）',
-        '2. **资金费率／杠杆代理** — 仅作卡片上下文，**单独不推送**',
-        '3. **突发新闻** — 仅作卡片上下文，**单独不推送**',
-        '满足 1 → 才实时报（群推送现已暂停，需 `LARK_OSC_GROUP_PUSH=1` 恢复）。',
-        '',
-        '📊 **此刻读数**',
-        `• ${volLine}`,
-        `• ${fundLine}`,
-        `• ${newsLine}`,
-        '',
-        '🔗 **数据源**',
-        ...oscillationSources(snap, 'zh-Hans').map((s) => `• [${s.label}](${s.url})`),
-      ]
-        .filter(Boolean)
-        .join('\n')
+    ? joinOscCardSections([
+        [
+          firing
+            ? '⚠️ **结论：已出现真实振幅偏离**（与自动推送同一套规则）'
+            : '✅ **结论：当前没有真实振幅震荡**（仅新闻／资金费率命中不会推送）',
+          `• ${venueLine(snap, 'zh-Hans')}`,
+          ...(snap.oi != null ? [`• **持仓（OI）：** ${fmt(snap.oi, 0)}`] : []),
+        ],
+        [
+          '📌 **触发机制**（你发「震荡行情预警」= 即时预览；cron 每 **10** 分钟评估）',
+          '1. **真实震荡（唯一推送条件）** — 近 6 根 1H 振幅均值 ≥ 更早约 24 根均值的 **1.45×**（Binance 优先，OKX 备用）',
+          '2. **资金费率／杠杆代理** — 仅作卡片上下文，**单独不推送**',
+          '3. **突发新闻** — 仅作卡片上下文，**单独不推送**',
+          '满足 1 → 才实时报（群推送现已暂停，需 `LARK_OSC_GROUP_PUSH=1` 恢复）。',
+        ],
+        ['📊 **此刻读数**', `• ${volLine}`, `• ${fundLine}`, `• ${newsLine}`],
+        [
+          '🔗 **数据源**',
+          ...oscillationSources(snap, 'zh-Hans').map((s) => `• [${s.label}](${s.url})`),
+        ],
+      ])
     : hant
-      ? [
-          firing
-            ? '⚠️ **結論：已出現真實振幅偏離**（與自動推送同一套規則）'
-            : '✅ **結論：當前沒有真實振幅震盪**（僅新聞／資金費率命中不會推送）',
-          '',
-          `• ${venueLine(snap, 'zh-Hant')}`,
-          snap.oi != null ? `• **持倉（OI）：** ${fmt(snap.oi, 0)}` : '',
-          '',
-          '📌 **觸發機制**（你發「震盪行情預警」= 即時預覽；cron 每 **10** 分鐘評估）',
-          '1. **真實震盪（唯一推送條件）** — 近 6 根 1H 振幅均值 ≥ 更早約 24 根均值的 **1.45×**（Binance 優先，OKX 備用）',
-          '2. **資金費率／槓桿代理** — 僅作卡片上下文，**單獨不推送**',
-          '3. **突發新聞** — 僅作卡片上下文，**單獨不推送**',
-          '滿足 1 → 才實時報（群推送現已暫停，需 `LARK_OSC_GROUP_PUSH=1` 恢復）。',
-          '',
-          '📊 **此刻讀數**',
-          `• ${volLine}`,
-          `• ${fundLine}`,
-          `• ${newsLine}`,
-          '',
-          '🔗 **資料來源**',
-          ...oscillationSources(snap, 'zh-Hant').map((s) => `• [${s.label}](${s.url})`),
-        ]
-          .filter(Boolean)
-          .join('\n')
-      : [
-          firing
-            ? '⚠️ **Verdict: real vol spike** (same rules as the auto push)'
-            : '✅ **Verdict: no real price oscillation** (news / funding alone do not fire)',
-          '',
-          `• ${venueLine(snap, 'en')}`,
-          snap.oi != null ? `• **OI:** ${fmt(snap.oi, 0)}` : '',
-          '',
-          '📌 **Trigger mechanism** (this command = live preview; cron evaluates every **10** minutes)',
-          '1. **Real oscillation (only fire condition)** — last-6×1H mean range ≥ **1.45×** prior ~24-bar mean (Binance primary, OKX backup)',
-          '2. **Funding / leverage proxy** — context only; **does not fire alone**',
-          '3. **Breaking news** — context only; **does not fire alone**',
-          'Condition 1 met → realtime alert (group push paused until `LARK_OSC_GROUP_PUSH=1`).',
-          '',
-          '📊 **Live readings**',
-          `• ${volLine}`,
-          `• ${fundLine}`,
-          `• ${newsLine}`,
-          '',
-          '🔗 **Sources**',
-          ...oscillationSources(snap, 'en').map((s) => `• [${s.label}](${s.url})`),
-        ]
-          .filter(Boolean)
-          .join('\n')
+      ? joinOscCardSections([
+          [
+            firing
+              ? '⚠️ **結論：已出現真實振幅偏離**（與自動推送同一套規則）'
+              : '✅ **結論：當前沒有真實振幅震盪**（僅新聞／資金費率命中不會推送）',
+            `• ${venueLine(snap, 'zh-Hant')}`,
+            ...(snap.oi != null ? [`• **持倉（OI）：** ${fmt(snap.oi, 0)}`] : []),
+          ],
+          [
+            '📌 **觸發機制**（你發「震盪行情預警」= 即時預覽；cron 每 **10** 分鐘評估）',
+            '1. **真實震盪（唯一推送條件）** — 近 6 根 1H 振幅均值 ≥ 更早約 24 根均值的 **1.45×**（Binance 優先，OKX 備用）',
+            '2. **資金費率／槓桿代理** — 僅作卡片上下文，**單獨不推送**',
+            '3. **突發新聞** — 僅作卡片上下文，**單獨不推送**',
+            '滿足 1 → 才實時報（群推送現已暫停，需 `LARK_OSC_GROUP_PUSH=1` 恢復）。',
+          ],
+          ['📊 **此刻讀數**', `• ${volLine}`, `• ${fundLine}`, `• ${newsLine}`],
+          [
+            '🔗 **資料來源**',
+            ...oscillationSources(snap, 'zh-Hant').map((s) => `• [${s.label}](${s.url})`),
+          ],
+        ])
+      : joinOscCardSections([
+          [
+            firing
+              ? '⚠️ **Verdict: real vol spike** (same rules as the auto push)'
+              : '✅ **Verdict: no real price oscillation** (news / funding alone do not fire)',
+            `• ${venueLine(snap, 'en')}`,
+            ...(snap.oi != null ? [`• **OI:** ${fmt(snap.oi, 0)}`] : []),
+          ],
+          [
+            '📌 **Trigger mechanism** (this command = live preview; cron evaluates every **10** minutes)',
+            '1. **Real oscillation (only fire condition)** — last-6×1H mean range ≥ **1.45×** prior ~24-bar mean (Binance primary, OKX backup)',
+            '2. **Funding / leverage proxy** — context only; **does not fire alone**',
+            '3. **Breaking news** — context only; **does not fire alone**',
+            'Condition 1 met → realtime alert (group push paused until `LARK_OSC_GROUP_PUSH=1`).',
+          ],
+          ['📊 **Live readings**', `• ${volLine}`, `• ${fundLine}`, `• ${newsLine}`],
+          [
+            '🔗 **Sources**',
+            ...oscillationSources(snap, 'en').map((s) => `• [${s.label}](${s.url})`),
+          ],
+        ])
 
   return {
     config: { wide_screen_mode: true },
@@ -888,58 +887,49 @@ export function buildOscillationAlertCard(
 
   const sources = oscillationSources(snap, lang)
   const body = hans
-    ? [
-        demo ? '🧪 **这是 DEMO 预警**（今天 10:00 东八区演练）' : '⚠️ **震荡／杠杆／新闻预警**',
-        '',
-        `${atAdmin} 请留意下方预警`,
-        '',
-        `• ${venueLine(snap, 'zh-Hans')}`,
-        `• **原因：**`,
-        ...reasons.map((r) => `  - ${r}`),
-        '',
-        '• **可能风险：** 波动放大下高杠杆仓位易触发 **连锁强平**／穿仓传染；关注资金费率、持仓与跨所价差是否同步恶化。',
-        snap.oi != null ? `• **持仓（OI）：** ${fmt(snap.oi, 0)}` : '',
-        '',
-        '🔗 **数据源**',
-        ...sources.map((s) => `• [${s.label}](${s.url})`),
-      ]
-        .filter(Boolean)
-        .join('\n')
-    : hant
-      ? [
-          demo ? '🧪 **這是 DEMO 預警**（今天 10:00 東八區演練）' : '⚠️ **震盪／槓桿／新聞預警**',
-          '',
-          `${atAdmin} 請留意下方預警`,
-          '',
-          `• ${venueLine(snap, 'zh-Hant')}`,
+    ? joinOscCardSections([
+        [
+          demo ? '🧪 **这是 DEMO 预警**（今天 10:00 东八区演练）' : '⚠️ **震荡／杠杆／新闻预警**',
+          `${atAdmin} 请留意下方预警`,
+        ],
+        [
+          `• ${venueLine(snap, 'zh-Hans')}`,
           `• **原因：**`,
           ...reasons.map((r) => `  - ${r}`),
-          '',
-          '• **可能風險：** 波動放大下高槓桿倉位易觸發 **連鎖強平**／穿倉傳染；關注資金費率、持倉與跨所價差是否同步惡化。',
-          snap.oi != null ? `• **持倉（OI）：** ${fmt(snap.oi, 0)}` : '',
-          '',
-          '🔗 **資料來源**',
-          ...sources.map((s) => `• [${s.label}](${s.url})`),
-        ]
-          .filter(Boolean)
-          .join('\n')
-      : [
-          demo ? '🧪 **DEMO alert** (10:00 Asia/Shanghai drill)' : '⚠️ **Oscillation / leverage / news alert**',
-          '',
-          `${atAdmin} please review the alert below`,
-          '',
-          `• ${venueLine(snap, 'en')}`,
-          `• **Why:**`,
-          ...reasons.map((r) => `  - ${r}`),
-          '',
-          '• **Risk:** elevated vol can cascade liquidations / contagion under high leverage — watch funding, OI, and cross-venue basis.',
-          snap.oi != null ? `• **OI:** ${fmt(snap.oi, 0)}` : '',
-          '',
-          '🔗 **Sources**',
-          ...sources.map((s) => `• [${s.label}](${s.url})`),
-        ]
-          .filter(Boolean)
-          .join('\n')
+          '• **可能风险：** 波动放大下高杠杆仓位易触发 **连锁强平**／穿仓传染；关注资金费率、持仓与跨所价差是否同步恶化。',
+          ...(snap.oi != null ? [`• **持仓（OI）：** ${fmt(snap.oi, 0)}`] : []),
+        ],
+        ['🔗 **数据源**', ...sources.map((s) => `• [${s.label}](${s.url})`)],
+      ])
+    : hant
+      ? joinOscCardSections([
+          [
+            demo ? '🧪 **這是 DEMO 預警**（今天 10:00 東八區演練）' : '⚠️ **震盪／槓桿／新聞預警**',
+            `${atAdmin} 請留意下方預警`,
+          ],
+          [
+            `• ${venueLine(snap, 'zh-Hant')}`,
+            `• **原因：**`,
+            ...reasons.map((r) => `  - ${r}`),
+            '• **可能風險：** 波動放大下高槓桿倉位易觸發 **連鎖強平**／穿倉傳染；關注資金費率、持倉與跨所價差是否同步惡化。',
+            ...(snap.oi != null ? [`• **持倉（OI）：** ${fmt(snap.oi, 0)}`] : []),
+          ],
+          ['🔗 **資料來源**', ...sources.map((s) => `• [${s.label}](${s.url})`)],
+        ])
+      : joinOscCardSections([
+          [
+            demo ? '🧪 **DEMO alert** (10:00 Asia/Shanghai drill)' : '⚠️ **Oscillation / leverage / news alert**',
+            `${atAdmin} please review the alert below`,
+          ],
+          [
+            `• ${venueLine(snap, 'en')}`,
+            `• **Why:**`,
+            ...reasons.map((r) => `  - ${r}`),
+            '• **Risk:** elevated vol can cascade liquidations / contagion under high leverage — watch funding, OI, and cross-venue basis.',
+            ...(snap.oi != null ? [`• **OI:** ${fmt(snap.oi, 0)}`] : []),
+          ],
+          ['🔗 **Sources**', ...sources.map((s) => `• [${s.label}](${s.url})`)],
+        ])
 
   return {
     config: { wide_screen_mode: true },

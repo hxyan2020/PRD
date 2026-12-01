@@ -3029,7 +3029,10 @@ async function main() {
         shouldFireAlert(volSnap) &&
         statusBlob.includes('真实振幅') &&
         statusBlob.includes('触发机制') &&
-        statusBlob.includes('1.45'),
+        statusBlob.includes('1.45') &&
+        statusBlob.includes('\\n\\n📌 **触发机制**') &&
+        statusBlob.includes('\\n\\n📊 **此刻读数**') &&
+        statusBlob.includes('\\n\\n🔗 **数据源**'),
       statusBlob.slice(0, 160),
     )
   }
