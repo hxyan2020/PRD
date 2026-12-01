@@ -4401,7 +4401,7 @@ async function main() {
     done.blob.slice(0, 120),
   )
 
-  // 12) Step card: row1 补充/跳过/升级/结束排查 · row2 已完成此步
+  // 12) Step card: 补充/升级 · 已完成此步 | 跳过/结束排查
   // (final verdict only after path complete — not mid-flow)
   record(
     'turn.investigate_card_action_buttons',
@@ -4423,7 +4423,7 @@ async function main() {
       (inv.blob.includes('补充信息') ||
         inv.blob.includes('補充資訊') ||
         inv.blob.includes('Add info')),
-    'step: Add-info/Skip/Escalate/End · Done',
+    'step: Add-info/Escalate · Done | Skip/End',
   )
   const {
     parseEscalateRoles,
@@ -4814,7 +4814,7 @@ async function main() {
     const blobOf = (r: Awaited<ReturnType<typeof handleCardAction>>) =>
       r?.text || (r?.card ? JSON.stringify(r.card) : '')
 
-    // Layout: row1 补充/跳过/升级/结束排查 · row2 已完成
+    // Layout: 补充/升级 · 已完成此步 | hr | 跳过/结束排查
     const layoutCard = (await import('../api/lark/_lib/cards')).investigationStepGuideCard({
       lang: 'zh-Hans',
       step: step0 || {
@@ -4831,31 +4831,36 @@ async function main() {
       escalateRoles: ['RC'],
     })
     const stepCardBlob = JSON.stringify(layoutCard)
-    const actionEls = (
+    const layoutEls = (
       layoutCard.elements as {
         tag?: string
         actions?: { value?: { action?: string }; text?: { content?: string } }[]
       }[]
-    ).filter((e) => e.tag === 'action')
-    const row1Acts = (actionEls[0]?.actions || []).map((a) => a.value?.action || '')
-    const row2Acts = (actionEls[1]?.actions || []).map((a) => a.value?.action || '')
-    const row1Types = (actionEls[0]?.actions || []).map(
-      (a) => (a as { type?: string }).type || '',
     )
-    const row2Types = (actionEls[1]?.actions || []).map(
+    const actionEls = layoutEls.filter((e) => e.tag === 'action')
+    const hasHrBeforeExit = layoutEls.some((e, i) => {
+      if (e.tag !== 'hr') return false
+      const next = layoutEls[i + 1]
+      const acts = (next?.actions || []).map((a) => a.value?.action || '')
+      return acts.join(',') === 'guide_step_skip,end_investigation'
+    })
+    const rowPrimary = (actionEls[0]?.actions || []).map((a) => a.value?.action || '')
+    const rowDone = (actionEls[1]?.actions || []).map((a) => a.value?.action || '')
+    const rowExit = (actionEls[2]?.actions || []).map((a) => a.value?.action || '')
+    const doneTypes = (actionEls[1]?.actions || []).map(
       (a) => (a as { type?: string }).type || '',
     )
     record(
       'turn.investigate_buttons_layout_end_then_done',
-      actionEls.length === 2 &&
-        row1Acts.join(',') ===
-          'guide_step_supplement,guide_step_skip,guide_step_escalate,end_investigation' &&
-        row2Acts.join(',') === 'guide_step_done' &&
+      actionEls.length === 3 &&
+        hasHrBeforeExit &&
+        rowPrimary.join(',') === 'guide_step_supplement,guide_step_escalate' &&
+        rowDone.join(',') === 'guide_step_done' &&
+        rowExit.join(',') === 'guide_step_skip,end_investigation' &&
         stepCardBlob.includes('结束排查') &&
         !stepCardBlob.includes('结束排查并生成报告') &&
-        row1Types.every((t) => t === 'default') &&
-        row2Types.join(',') === 'danger',
-      `r1=${row1Acts.join('|')} r2=${row2Acts.join('|')} types=${row1Types.join(',')}/${row2Types.join(',')}`,
+        doneTypes.join(',') === 'danger',
+      `primary=${rowPrimary.join('|')} done=${rowDone.join('|')} exit=${rowExit.join('|')} hr=${hasHrBeforeExit}`,
     )
 
     const doneR = await handleCardAction({
