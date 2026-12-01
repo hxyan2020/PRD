@@ -1845,6 +1845,28 @@ export async function enrichDailyMarketWithAi(
     if (!risk.length) risk = filterDriverBullets(hourly.risk || []).slice(0, 3)
 
     const macro = snapMacroPrints({ ...snap, hourly: { ...hourly, opportunity, risk } })
+    // Live DXY wins: drop soft-dollar Opportunity when the tape is firmly strong (and vice versa).
+    if (macro.dxy != null && Number.isFinite(macro.dxy)) {
+      if (macro.dxy >= 103) {
+        opportunity = opportunity.filter(
+          (p) => !/美元走软|weaker\s+dollar|softer\s+dollar|softening\s+dollar/i.test(`${p.en} ${p.zh}`),
+        )
+      } else if (macro.dxy <= 100.5) {
+        risk = risk.filter(
+          (p) => !/美元强势|美元偏强|strong(?:er)?\s+dollar|dollar\s+strength|firm\s+dollar/i.test(`${p.en} ${p.zh}`),
+        )
+      }
+    }
+    if (!opportunity.length) {
+      opportunity = filterDriverBullets(hourly.opportunity || [])
+        .filter((p) => {
+          if (macro.dxy != null && macro.dxy >= 103) {
+            return !/美元走软|weaker\s+dollar|softer\s+dollar/i.test(`${p.en} ${p.zh}`)
+          }
+          return true
+        })
+        .slice(0, 3)
+    }
     const oppTexts = opportunity.map((p) => `${p.en} ${p.zh}`)
     const riskTexts = risk.map((p) => `${p.en} ${p.zh}`)
 

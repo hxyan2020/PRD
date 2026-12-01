@@ -2085,9 +2085,10 @@ export function reconcileTldrMacroConsistency(
     let out = raw
     if (stance.dollar === 'strong') {
       out = out
-        .replace(
-          /(?:债息下行和)?美元走软(?:和[^，。；;]+)?/g,
-          (m) => (m.startsWith('债息') ? '债息下行' : ''),
+        .replace(/[与和及、]\s*美元走软/g, '')
+        .replace(/美元走软\s*[与和及、]/g, '')
+        .replace(/(?:债息下行和)?美元走软(?:和[^，。；;]+)?/g, (m) =>
+          m.startsWith('债息') ? '债息下行' : '',
         )
         .replace(
           /(?:and\s+)?(?:a\s+)?(?:weaker|softer|softening|weakening)\s+dollar/gi,
@@ -2095,6 +2096,8 @@ export function reconcileTldrMacroConsistency(
         )
     } else if (stance.dollar === 'soft') {
       out = out
+        .replace(/[与和及、]\s*美元强势/g, '')
+        .replace(/美元强势\s*[与和及、]/g, '')
         .replace(/美元强势(?:和[^，。；;]+)?/g, '')
         .replace(/(?:and\s+)?(?:a\s+)?strong(?:er)?\s+dollar/gi, '')
         .replace(/dollar\s+strength/gi, '')
@@ -2102,6 +2105,8 @@ export function reconcileTldrMacroConsistency(
     out = out
       .replace(/\s{2,}/g, ' ')
       .replace(/，{2,}/g, '，')
+      .replace(/与\s*仍/g, '仍')
+      .replace(/和\s*仍/g, '仍')
       .replace(/^[，,;；.\s]+/, '')
       .replace(/[，,;；]\s*([。.!！?？])/g, '$1')
       .replace(/\band\s+and\b/gi, 'and')
@@ -3016,10 +3021,24 @@ export async function generateHourlyScan(args: {
   })
 
   // Same underlying event (e.g. several Kitco Fed/gold takes) → one bullet, many sources
-  const grouped = groupMarketEventPoints(
-    filterDriverBullets(opportunityRaw),
-    filterDriverBullets(riskRaw),
-  )
+  let oppForGroup = filterDriverBullets(opportunityRaw)
+  let riskForGroup = filterDriverBullets(riskRaw)
+  // Live DXY stance: do not keep soft-dollar Opportunity beside a firm dollar tape.
+  if (dxy != null && Number.isFinite(dxy)) {
+    if (dxy >= 103) {
+      oppForGroup = oppForGroup.filter(
+        (p) => !/美元走软|weaker\s+dollar|softer\s+dollar|softening\s+dollar/i.test(`${p.en} ${p.zh}`),
+      )
+    } else if (dxy <= 100.5) {
+      riskForGroup = riskForGroup.filter(
+        (p) =>
+          !/美元强势|美元偏强|strong(?:er)?\s+dollar|dollar\s+strength|firm\s+dollar/i.test(
+            `${p.en} ${p.zh}`,
+          ),
+      )
+    }
+  }
+  const grouped = groupMarketEventPoints(oppForGroup, riskForGroup)
   const opportunity = rankPoints(grouped.opportunity)
   const risk = rankPoints(grouped.risk)
   // TL;DR: live prints + compressed Opportunity / Risk gists (balanced both sides)
