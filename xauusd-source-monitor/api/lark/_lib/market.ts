@@ -8,6 +8,7 @@ import {
   KLINE_INTERVALS,
   KITCO_GOLD_URL,
   OKX_KLINE_URL,
+  reconcileTldrMacroConsistency,
   resolveCiteUrlOrNull,
   stripTldrPriceLaundry,
   type HourlyKlineSeries,
@@ -605,6 +606,37 @@ export function normalizeDailyTldrBeats(snap: MarketSnapshot, lang: Lang): strin
   return para ? [para] : []
 }
 
+/** Pull live DXY / 10Y from hourly sources or desk bullets (for TL;DR macro stance). */
+export function snapMacroPrints(snap: MarketSnapshot): { dxy: number | null; tnx: number | null } {
+  const byId = sourcesById(snap.hourly?.sources)
+  const parseCap = (id: string) => {
+    const cap = `${byId.get(id)?.captionEn || ''} ${byId.get(id)?.captionZh || ''}`
+    const m = cap.match(/(-?\d+(?:\.\d+)?)\s*%?\s*$/)
+    if (!m) return null
+    const n = Number(m[1])
+    return Number.isFinite(n) ? n : null
+  }
+  let dxy = parseCap('yahoo-dxy')
+  let tnx = parseCap('yahoo-tnx')
+  const blob = [
+    ...(snap.hourly?.opportunity || []).flatMap((p) => [p.en, p.zh]),
+    ...(snap.hourly?.risk || []).flatMap((p) => [p.en, p.zh]),
+    snap.dxyHint || '',
+  ].join(' ')
+  if (dxy == null) {
+    const m = blob.match(/(?:DXY|DX-Y\.NYB|美元指数|美元指數)[^\d]{0,12}(\d{2,3}(?:\.\d+)?)/i)
+    if (m) dxy = Number(m[1])
+  }
+  if (tnx == null) {
+    const m = blob.match(/(?:10Y|\^?TNX|十年期?美债|十年期?美債)[^\d]{0,12}(\d(?:\.\d+)?)\s*%?/i)
+    if (m) tnx = Number(m[1])
+  }
+  return {
+    dxy: dxy != null && Number.isFinite(dxy) ? dxy : null,
+    tnx: tnx != null && Number.isFinite(tnx) ? tnx : null,
+  }
+}
+
 /**
  * One flowing TL;DR paragraph: summarize opportunity + risk only.
  * No Live/Trend/Event/Watch labels, and no restated Binance/spot/DXY/10Y prints
@@ -619,8 +651,19 @@ export function normalizeDailyTldrParagraph(snap: MarketSnapshot, lang: Lang): s
       ? '本窗口暫無突出的機遇或風險敘事；繼續觀察美元與債息對金價的傳導。'
       : 'No standout opportunity or risk narrative this window; keep watching how the dollar and yields interact with gold.'
 
+  const macro = snapMacroPrints(snap)
+  const oppTexts = (snap.hourly?.opportunity || []).map((p) => `${p.en} ${p.zh}`)
+  const riskTexts = (snap.hourly?.risk || []).map((p) => `${p.en} ${p.zh}`)
+
   const finish = (text: string) => {
-    const cleaned = ensureCompleteBullet(stripTldrPriceLaundry(text.replace(/\s+/g, ' ').trim()))
+    const cleaned = ensureCompleteBullet(
+      reconcileTldrMacroConsistency(stripTldrPriceLaundry(text.replace(/\s+/g, ' ').trim()), {
+        dxy: macro.dxy,
+        tnx: macro.tnx,
+        opportunityTexts: oppTexts,
+        riskTexts,
+      }),
+    )
     if (!cleaned) return ''
     // Reject leftover beat-label laundry even after price strip.
     if (TLDR_BEAT_LABEL_RE.test(cleaned) && /即时|即時|Live\s*:/i.test(cleaned)) {
@@ -647,10 +690,11 @@ export function normalizeDailyTldrParagraph(snap: MarketSnapshot, lang: Lang): s
   }
   // Legacy labeled TL;DR (or empty) → rebuild from Opp/Risk without prices.
   const rebuilt = buildOneLineTldr({
-    dxy: null,
-    tnx: null,
-    venuePx: null,
-    spotLive: null,
+    dxy: macro.dxy,
+    tnx: macro.tnx,
+    venuePx: snap.binance?.last ?? snap.okx?.last ?? null,
+    venueLabel: snap.binance ? 'binance' : 'okx',
+    spotLive: snap.spot?.last ?? null,
     opportunity: snap.hourly?.opportunity || [],
     risk: snap.hourly?.risk || [],
   })
@@ -1732,6 +1776,7 @@ export async function enrichDailyMarketWithAi(
         '  "risk": [{"en":"...","zh":"...","sourceIds":["id"]}]',
         '}',
         'TL;DR rules: ONE paragraph only; weave opportunity + risk; do NOT use Live/Trend/Event/Watch (or 即时/走势/事件/关注) labels; do NOT restate Binance/spot/DXY/10Y prints (prices are shown above).',
+        'TL;DR must be SELF-CONSISTENT: never claim both dollar soft AND dollar strong (or both yields down AND yields up) in the same paragraph — pick the stance that matches live DXY/10Y when given.',
         'Rules: ≤3 opportunity, ≤3 risk; each bullet ONE COMPLETE sentence ending with . or 。',
         'Never truncate mid-clause (bad: “…有所回吐，跌破.” / “…fell below.”). Include the level/object or drop that clause.',
         'sourceIds MUST be ids whose captions you actually used for that bullet — never pad with unused catalog ids.',
@@ -1763,30 +1808,45 @@ export async function enrichDailyMarketWithAi(
       .filter((p): p is RankedPoint => Boolean(p))
       .slice(0, 3)
 
+    const macro = snapMacroPrints({ ...snap, hourly: { ...hourly, opportunity, risk } })
+    const oppTexts = opportunity.map((p) => `${p.en} ${p.zh}`)
+    const riskTexts = risk.map((p) => `${p.en} ${p.zh}`)
+
     // TL;DR cites = union of Opp/Risk ids that survived relevance (never catalog[0..6]).
     const tldrIds = [
       ...new Set([...opportunity, ...risk].flatMap((p) => p.sourceIds || [])),
     ].slice(0, 6)
     const scrubAiTldr = (s: string) =>
       ensureCompleteBullet(
-        stripTldrPriceLaundry(
-          String(s || '')
-            .replace(/\s+/g, ' ')
-            .replace(/(?:^|\s)(?:Live|Trend|Event|Watch)\s*[:：]\s*/gi, ' ')
-            .replace(/(?:^|\s)(?:即时|即時|走势|走勢|事件|关注|關注)\s*[:：]\s*/g, ' ')
-            .replace(/\s{2,}/g, ' ')
-            .trim(),
+        reconcileTldrMacroConsistency(
+          stripTldrPriceLaundry(
+            String(s || '')
+              .replace(/\s+/g, ' ')
+              .replace(/(?:^|\s)(?:Live|Trend|Event|Watch)\s*[:：]\s*/gi, ' ')
+              .replace(/(?:^|\s)(?:即时|即時|走势|走勢|事件|关注|關注)\s*[:：]\s*/g, ' ')
+              .replace(/\s{2,}/g, ' ')
+              .trim(),
+          ),
+          { dxy: macro.dxy, tnx: macro.tnx, opportunityTexts: oppTexts, riskTexts },
         ),
       )
     let tldrEn = scrubAiTldr(parsed.tldrEn || '')
     let tldrZh = scrubAiTldr(parsed.tldrZh || '')
-    // If the model still emitted labeled/price laundry, rebuild from Opp/Risk.
-    if (!tldrEn && !tldrZh) {
+    // Contradictory or empty after scrub → rebuild from Opp/Risk with live macro stance.
+    const stillContradicts =
+      (/美元走软|weaker\s+dollar|softer\s+dollar/i.test(`${tldrEn} ${tldrZh}`) &&
+        /美元强势|strong(?:er)?\s+dollar|dollar\s+strength/i.test(`${tldrEn} ${tldrZh}`)) ||
+      (/债息下行|lower\s+yields/i.test(`${tldrEn} ${tldrZh}`) &&
+        /实际利率高企|高企的实际利率|higher\s+yields|higher[- ]for[- ]longer/i.test(
+          `${tldrEn} ${tldrZh}`,
+        ))
+    if ((!tldrEn && !tldrZh) || stillContradicts) {
       const rebuilt = buildOneLineTldr({
-        dxy: null,
-        tnx: null,
-        venuePx: null,
-        spotLive: null,
+        dxy: macro.dxy,
+        tnx: macro.tnx,
+        venuePx: snap.binance?.last ?? snap.okx?.last ?? null,
+        venueLabel: snap.binance ? 'binance' : 'okx',
+        spotLive: snap.spot?.last ?? null,
         opportunity,
         risk,
       })

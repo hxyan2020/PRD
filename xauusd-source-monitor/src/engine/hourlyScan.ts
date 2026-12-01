@@ -1890,6 +1890,160 @@ export function stripTldrPriceLaundry(text: string): string {
     .trim()
 }
 
+export type MacroDollarStance = 'strong' | 'soft' | 'unknown'
+export type MacroYieldStance = 'higher' | 'lower' | 'unknown'
+
+const DOLLAR_SOFT_RE =
+  /美元走软|美元偏弱|偏弱美元|美元疲软|美元回落|weaker\s+dollar|softer\s+dollar|dollar\s+(?:soft|weak)|soft(?:ening)?\s+dollar|weak(?:ening)?\s+dollar/i
+const DOLLAR_STRONG_RE =
+  /美元强势|美元走强|强势美元|美元偏强|美元坚挺|strong(?:er)?\s+dollar|dollar\s+strength|firm\s+dollar|strong\s+usd/i
+const YIELD_LOWER_RE =
+  /债息下行|收益率走低|收益率下行|降息预期|lower\s+yields?|falling\s+yields?|yields?\s+(?:fall|fell|soft|lower)/i
+const YIELD_HIGHER_RE =
+  /债息上行|收益率走高|实际利率高企|高企的实际利率|更高更久|higher\s+yields?|rising\s+yields?|higher[- ]for[- ]longer|elevated\s+(?:real\s+)?rates?/i
+
+export function detectDollarStance(text: string): MacroDollarStance {
+  const soft = DOLLAR_SOFT_RE.test(text)
+  const strong = DOLLAR_STRONG_RE.test(text)
+  if (soft && !strong) return 'soft'
+  if (strong && !soft) return 'strong'
+  return 'unknown'
+}
+
+export function detectYieldStance(text: string): MacroYieldStance {
+  const lower = YIELD_LOWER_RE.test(text)
+  const higher = YIELD_HIGHER_RE.test(text)
+  if (lower && !higher) return 'lower'
+  if (higher && !lower) return 'higher'
+  return 'unknown'
+}
+
+/**
+ * Resolve a single dollar / yield stance for TL;DR weaving.
+ * Live DXY / 10Y prints win when present; otherwise prefer risk narrative
+ * (desk risk usually cites the live tape) over opportunity article tone.
+ */
+export function resolveTldrMacroStance(args: {
+  dxy?: number | null
+  tnx?: number | null
+  opportunityTexts?: string[]
+  riskTexts?: string[]
+}): { dollar: MacroDollarStance; yield: MacroYieldStance } {
+  const opp = (args.opportunityTexts || []).join(' ')
+  const risk = (args.riskTexts || []).join(' ')
+  const all = `${opp} ${risk}`
+
+  let dollar: MacroDollarStance = 'unknown'
+  if (args.dxy != null && Number.isFinite(args.dxy)) {
+    // Desk heuristic: ≥103 firm/strong; ≤100.5 soft; mid stays unknown unless text agrees.
+    if (args.dxy >= 103) dollar = 'strong'
+    else if (args.dxy <= 100.5) dollar = 'soft'
+  }
+  if (dollar === 'unknown') {
+    const fromRisk = detectDollarStance(risk)
+    const fromOpp = detectDollarStance(opp)
+    if (fromRisk !== 'unknown' && fromOpp !== 'unknown' && fromRisk !== fromOpp) {
+      dollar = fromRisk
+    } else if (fromRisk !== 'unknown') dollar = fromRisk
+    else if (fromOpp !== 'unknown') dollar = fromOpp
+    else dollar = detectDollarStance(all)
+  }
+
+  // Yields: only resolve when opp/risk already disagree in text.
+  // Absolute TNX does not force a stance — “债息下行” (direction) and
+  // “实际利率仍高” (level) often coexist on the gold desk.
+  let yieldStance: MacroYieldStance = 'unknown'
+  {
+    const fromRisk = detectYieldStance(risk)
+    const fromOpp = detectYieldStance(opp)
+    if (fromRisk !== 'unknown' && fromOpp !== 'unknown' && fromRisk !== fromOpp) {
+      yieldStance = fromRisk
+    } else {
+      yieldStance = 'unknown'
+    }
+  }
+  void args.tnx
+  void all
+
+  return { dollar, yield: yieldStance }
+}
+
+function clauseContradictsMacro(
+  clause: string,
+  stance: { dollar: MacroDollarStance; yield: MacroYieldStance },
+  opts?: { dollarOnly?: boolean },
+): boolean {
+  const d = detectDollarStance(clause)
+  if (stance.dollar !== 'unknown' && d !== 'unknown' && d !== stance.dollar) return true
+  if (opts?.dollarOnly) return false
+  const y = detectYieldStance(clause)
+  if (stance.yield !== 'unknown' && y !== 'unknown' && y !== stance.yield) return true
+  return false
+}
+
+/**
+ * Drop clauses that flip dollar/yield polarity against the resolved stance
+ * so TL;DR never says both「美元走软」and「美元强势」in one paragraph.
+ */
+export function reconcileTldrMacroConsistency(
+  text: string,
+  opts?: {
+    dxy?: number | null
+    tnx?: number | null
+    opportunityTexts?: string[]
+    riskTexts?: string[]
+  },
+): string {
+  const raw = text.replace(/\s+/g, ' ').trim()
+  if (!raw) return ''
+  const stance = resolveTldrMacroStance({
+    dxy: opts?.dxy,
+    tnx: opts?.tnx,
+    opportunityTexts: opts?.opportunityTexts || [raw],
+    riskTexts: opts?.riskTexts || [raw],
+  })
+  const softAndStrong = DOLLAR_SOFT_RE.test(raw) && DOLLAR_STRONG_RE.test(raw)
+  // Yield direction vs level often coexist — only force dollar self-consistency.
+  if (!softAndStrong && stance.dollar === 'unknown') return raw
+
+  const parts = raw
+    .split(/(?<=[。！？；;])\s*|(?<=\.\s)|(?<=!\s)|(?<=\?\s)/u)
+    .map((p) => p.trim())
+    .filter(Boolean)
+  if (parts.length <= 1 || softAndStrong) {
+    // Single run-on or woven soft+strong: surgically drop the conflicting dollar phrase.
+    let out = raw
+    if (stance.dollar === 'strong') {
+      out = out
+        .replace(
+          /(?:债息下行和)?美元走软(?:和[^，。；;]+)?/g,
+          (m) => (m.startsWith('债息') ? '债息下行' : ''),
+        )
+        .replace(
+          /(?:and\s+)?(?:a\s+)?(?:weaker|softer|softening|weakening)\s+dollar/gi,
+          '',
+        )
+    } else if (stance.dollar === 'soft') {
+      out = out
+        .replace(/美元强势(?:和[^，。；;]+)?/g, '')
+        .replace(/(?:and\s+)?(?:a\s+)?strong(?:er)?\s+dollar/gi, '')
+        .replace(/dollar\s+strength/gi, '')
+    }
+    out = out
+      .replace(/\s{2,}/g, ' ')
+      .replace(/，{2,}/g, '，')
+      .replace(/^[，,;；.\s]+/, '')
+      .replace(/[，,;；]\s*([。.!！?？])/g, '$1')
+      .replace(/\band\s+and\b/gi, 'and')
+      .trim()
+    return ensureCompleteBullet(out) || raw
+  }
+
+  const kept = parts.filter((p) => !clauseContradictsMacro(p, stance, { dollarOnly: true }))
+  const joined = (kept.length ? kept : parts).join(' ').replace(/\s{2,}/g, ' ').trim()
+  return ensureCompleteBullet(joined) || raw
+}
+
 /**
  * TL;DR: one flowing paragraph that summarizes opportunity + risk.
  * Does not restate live prints (prices live in the card header) and does not
@@ -1940,14 +2094,41 @@ export function buildOneLineTldr(args: {
   const riskNarrative = args.risk.filter(
     (p) => !(looksLikeTapePoint(p.en) && !looksLikeEventPoint(p.en)),
   )
-  const opp = pickGists(oppNarrative.length ? oppNarrative : args.opportunity, 2)
-  const risk = pickGists(riskNarrative.length ? riskNarrative : args.risk, 2)
+  let opp = pickGists(oppNarrative.length ? oppNarrative : args.opportunity, 3)
+  let risk = pickGists(riskNarrative.length ? riskNarrative : args.risk, 3)
+
+  // One macro stance for the paragraph — drop opp/risk gists that flip polarity.
+  const stance = resolveTldrMacroStance({
+    dxy: args.dxy,
+    tnx: args.tnx,
+    opportunityTexts: opp.map((p) => `${p.en} ${p.zh}`),
+    riskTexts: risk.map((p) => `${p.en} ${p.zh}`),
+  })
+  // Pre-filter gists on dollar polarity only (hard contradiction).
+  const keepGist = (g: { en: string; zh: string }) =>
+    !clauseContradictsMacro(`${g.en} ${g.zh}`, stance, { dollarOnly: true })
+  opp = opp.filter(keepGist).slice(0, 2)
+  risk = risk.filter(keepGist).slice(0, 2)
+  // If filtering emptied a side, refill from remaining non-contradictory raw rows.
+  if (!opp.length) {
+    opp = pickGists(args.opportunity, 3).filter(keepGist).slice(0, 2)
+  }
+  if (!risk.length) {
+    risk = pickGists(args.risk, 3).filter(keepGist).slice(0, 2)
+  }
 
   const joinZh = (parts: string[]) =>
     parts
       .map((s) => s.replace(/[.。]+$/u, '').trim())
       .filter(Boolean)
       .join('；')
+
+  const macroOpts = {
+    dxy: args.dxy,
+    tnx: args.tnx,
+    opportunityTexts: opp.map((p) => `${p.en} ${p.zh}`),
+    riskTexts: risk.map((p) => `${p.en} ${p.zh}`),
+  }
 
   let en = ''
   let zh = ''
@@ -1975,11 +2156,14 @@ export function buildOneLineTldr(args: {
     zh = '本窗口暂无突出的机遇或风险叙事；继续观察美元与债息对金价的传导。'
   }
 
+  en = reconcileTldrMacroConsistency(en.replace(/\s+/g, ' ').trim(), macroOpts)
+  zh = toHans(reconcileTldrMacroConsistency(zh.replace(/\s+/g, ' ').trim(), macroOpts))
+
   return [
     {
       rank: 1,
-      en: en.replace(/\s+/g, ' ').trim(),
-      zh: toHans(zh.replace(/\s+/g, ' ').trim()),
+      en,
+      zh,
       sourceIds: [...new Set(sourceIds)],
     },
   ]
