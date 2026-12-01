@@ -5085,6 +5085,26 @@ async function handleMessageCore(msg: IncomingMessage): Promise<BotReply | null>
     const awaitingText = workingText
       .replace(/\[(forwarded_card|merge_forward|replied_alert)\]\s*/gi, '')
       .trim()
+    // Bare @bot / soft ack — keep collecting, do not stash the mention as 补充.
+    if (isGatherInstructionOnly(awaitingText || workingText)) {
+      const steps = session.pathSteps || []
+      const idx = session.pathStepIndex ?? 0
+      const step = steps[idx]
+      if (step) {
+        await saveSessionDurable(inbound.chatId, inbound.openId, session)
+        return {
+          card: investigationSupplementPromptCard({
+            lang,
+            step,
+            stepIndex: idx,
+            totalSteps: Math.max(1, steps.length),
+            incidentId: session.lastReportId || '',
+            chatId: inbound.chatId,
+            chatType: inbound.chatType,
+          }),
+        }
+      }
+    }
     return ingestSupplementEvidence({
       msg: inbound,
       lang,
@@ -5236,12 +5256,12 @@ async function handleMessageCore(msg: IncomingMessage): Promise<BotReply | null>
         fromGather: true,
       })
     }
-    // Soft command / ack on a quote while gathering — refresh card, do not append command.
+    // Soft command / bare @bot / ack while gathering — refresh card, do not append as 补充.
     if (
       !fact &&
       session.mode === 'gather_alerts' &&
       session.facts.some((f) => !f.startsWith('[chat-history]')) &&
-      (isGatherInstructionOnly(ownClean || ownRaw) || !ownClean)
+      (isGatherInstructionOnly(ownClean || ownRaw || workingText) || !(ownClean || ownRaw).trim())
     ) {
       return {
         card: alertGatherCard({
