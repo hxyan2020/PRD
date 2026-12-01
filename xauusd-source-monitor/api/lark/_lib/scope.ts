@@ -905,6 +905,45 @@ export function looksLikeIncidentEvidence(text: string): boolean {
   return t.length > 120 && /\d+(\.\d+)?\s*(bps|%|ms|s)\b/i.test(t)
 }
 
+/**
+ * Split one paste into multiple gather alerts when the user dumps several
+ * Lark alert cards / group-history lines together (e.g. 4× 指数价格源告警).
+ * Returns a single-element array when no multi-alert boundary is found.
+ */
+export function splitGatherAlerts(text: string): string[] {
+  const raw = (text || '').trim()
+  if (!raw) return []
+  const cleaned = raw
+    .replace(
+      /^(?:Group chat history|Chat history|群聊记录|群聊記錄|群聊历史|群聊歷史)\s*/i,
+      '',
+    )
+    .trim()
+  if (!cleaned) return [raw]
+
+  // Starts of distinct alert blocks: 「指数价格源告警：【…】」 / 「档位深度监控】」 etc.
+  const startRe =
+    /(?:^|\n)\s*(?:(?:指数价格源告警|指數價格源告警|档位深度监控|檔位深度監控|深度告警|价差预警|價差預警|盘口[^:\n]{0,16}告警|盤口[^:\n]{0,16}告警|[^:\n]{0,28}告警)\s*[：:]\s*【[^】]{2,80}】|【[^】]{2,60}(?:告警|预警|預警|开始|開始|结束|結束)[^】]{0,40}】)/g
+  const starts: number[] = []
+  let m: RegExpExecArray | null
+  while ((m = startRe.exec(cleaned))) {
+    let i = m.index
+    if (cleaned[i] === '\n') i += 1
+    while (i < cleaned.length && /\s/.test(cleaned[i]!)) i += 1
+    if (!starts.length || i > starts[starts.length - 1]!) starts.push(i)
+  }
+
+  if (starts.length < 2) return [cleaned]
+
+  const parts: string[] = []
+  for (let i = 0; i < starts.length; i++) {
+    const end = i + 1 < starts.length ? starts[i + 1]! : cleaned.length
+    const chunk = cleaned.slice(starts[i], end).trim()
+    if (chunk.length >= 4) parts.push(chunk)
+  }
+  return parts.length >= 2 ? parts : [cleaned]
+}
+
 /** Deterministic desk FAQ: who can edit knowledge / Skills. */
 export function deskFaqReply(lang: Lang, question: string): string | null {
   if (!isDeskFaqQuestion(question)) return null

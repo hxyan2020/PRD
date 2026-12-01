@@ -288,11 +288,13 @@ export function alertGatherCard(args: {
     : zh
       ? '收到告警 — 是否還有其他？'
       : 'Alert received — any more?'
+  // Keep each list row short so multi-alert pastes stay scannable on mobile.
+  const rowMax = n >= 4 ? 120 : 180
   const list =
     args.alerts
       .map((a, i) => {
-        const one = a.replace(/\s+/g, ' ').trim().slice(0, 160)
-        return `${i + 1}. ${one}${a.trim().length > 160 ? '…' : ''}`
+        const one = a.replace(/\s+/g, ' ').trim().slice(0, rowMax)
+        return `${i + 1}. ${one}${a.trim().length > rowMax ? '…' : ''}`
       })
       .join('\n') || (hans ? '（暂无）' : zh ? '（暫無）' : '(none)')
   const body = hans
@@ -320,10 +322,13 @@ export function alertGatherCard(args: {
         ].join('\n')
   // Embed truncated alerts on the button so start_analysis works even if durable
   // session is missing on another serverless instance (Feishu value ~1KB budget).
+  // Prefer more alerts with shorter clips when the user pasted a batch.
+  const stashCap = Math.min(8, Math.max(4, n))
+  const stashChars = n >= 4 ? 140 : 220
   const stashedAlerts = args.alerts
-    .map((a) => a.replace(/\s+/g, ' ').trim().slice(0, 220))
+    .map((a) => a.replace(/\s+/g, ' ').trim().slice(0, stashChars))
     .filter(Boolean)
-    .slice(0, 4)
+    .slice(0, stashCap)
   return {
     config: { wide_screen_mode: true },
     header: {
