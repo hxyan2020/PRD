@@ -1,8 +1,9 @@
 /**
  * GET/POST /api/lark/cron-health
- * - Every 30 minutes (+ :05/:35 offset) → Yan Haixiang a cron/bot health card.
+ * - Every 30 minutes (+ :05/:35 offset) → Yan Haixiang a cron/bot/LLM health card.
+ * - Includes a live OpenAI probe (LARK_LLM_MODEL / gpt-4o-mini) with cron jobs.
  * - Delivery: open_id 私聊 first; dual open_id+chat_id on force / stale catch-up.
- * - If any scheduled push is missing, card is red and @mentions Yan.
+ * - If any scheduled push / LLM is missing, card is red and @mentions Yan.
  * - Also reachable via cron-tick (health-first fan-out + force catch-up).
  *
  * Stability (never silent):
@@ -128,10 +129,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       allOk: report.allOk,
       misses: report.misses.map((m) => m.id),
       jobs: report.jobs,
+      llm: report.llm,
       markdown: report.markdown,
       card: report.card,
       schedule:
-        'Every 30m + :05/:35 → Yan (open_id+chat_id); 28m silence catch-up',
+        'Every 30m + :05/:35 → Yan private (open_id); LLM probe + cron jobs; 28m silence catch-up',
       chatId: chat.chatId,
       chatSource: chat.source,
       staleCatchupMs: STALE_CATCHUP_MS,

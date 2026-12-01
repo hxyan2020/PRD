@@ -7,6 +7,7 @@ import { atOpenIdMarkdown } from './client.js'
 import { simpleCard } from './cards.js'
 import { readCronBeatStore, type CronBeatStore } from './cronHeartbeat.js'
 import { readDurableJson } from './durableJson.js'
+import { probeLlmHealth, type LlmHealthProbe } from './llm.js'
 import { shanghaiDayKey, shanghaiHalfHourKey, formatEast8 } from './market.js'
 import {
   OSC_DEMO_DAY,
@@ -38,6 +39,7 @@ export type CronHealthReport = {
   allOk: boolean
   jobs: CronJobHealth[]
   misses: CronJobHealth[]
+  llm?: LlmHealthProbe
   markdown: string
   card: Record<string, unknown>
 }
@@ -335,6 +337,25 @@ export async function buildCronHealthReport(args?: {
     })
   }
 
+  // —— LLM in use (OpenAI chat — same model as Lark replies / morning AI) ——
+  const llm = await probeLlmHealth()
+  {
+    const vision = (process.env.LARK_VISION_MODEL || 'gpt-4o-mini').trim() || 'gpt-4o-mini'
+    jobs.push({
+      id: 'llm',
+      label: 'LLM 可用性',
+      schedule: `常驻探测 · ${llm.model}${vision !== llm.model ? `／vision ${vision}` : ''}`,
+      expected: true,
+      ok: llm.ok,
+      detail: llm.ok
+        ? `OpenAI **${llm.model}** 正常（${llm.latencyMs}ms）`
+        : `OpenAI **${llm.model}** 不可用 — ${llm.reason || 'unknown'}${
+            llm.status ? ` · HTTP ${llm.status}` : ''
+          }`,
+      lastAt: llm.ok ? now : undefined,
+    })
+  }
+
   const misses = jobs.filter((j) => j.expected && !j.ok)
   const botOk = jobs.find((j) => j.id === 'bot')?.ok !== false
   const allOk = misses.length === 0 && botOk
@@ -346,7 +367,7 @@ export async function buildCronHealthReport(args?: {
       `✅ **Cron 健康 · 全部正常**`,
       '',
       `⏱ **检查时间：** **${formatEast8(now)}**（东八区）· 槽 **${slotKey}**`,
-      `• Bot 在线；各定时任务按计划运行／已幂等跳过。`,
+      `• Bot 在线；LLM **${llm.model}** 可用；各定时任务按计划运行／已幂等跳过。`,
       '',
     )
   } else {
@@ -377,7 +398,10 @@ export async function buildCronHealthReport(args?: {
   } else if (missIds.size > 0) {
     lines.push('_失败项见上方「未按计划」，此处不再重复。_')
   }
-  lines.push('', '• 来源：`cron-tick` 心跳 + 各任务 sent-state（幂等记账）')
+  lines.push(
+    '',
+    '• 来源：`cron-tick` 心跳 + 各任务 sent-state（幂等记账）+ OpenAI 实时探测',
+  )
 
   const markdown = lines.join('\n')
   const card = simpleCard(
@@ -395,6 +419,7 @@ export async function buildCronHealthReport(args?: {
     allOk,
     jobs,
     misses,
+    llm,
     markdown,
     card,
   }
