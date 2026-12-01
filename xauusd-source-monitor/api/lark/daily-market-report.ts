@@ -8,7 +8,13 @@
  *   verify/retry curls cannot double-push the morning card.
  */
 import type { VercelRequest, VercelResponse } from '@vercel/node'
-import { atOpenIdMarkdown, larkConfigured, resolveAdminOpenId, sendCardToChat } from './_lib/client.js'
+import {
+  atOpenIdMarkdown,
+  larkConfigured,
+  resolveAdminOpenId,
+  sendCardToChat,
+  sendCardToOpenId,
+} from './_lib/client.js'
 import { allowCronOrDesk, isVercelCron, setCronRouteHeaders } from './_lib/cronAuth.js'
 import { touchCronHeartbeat } from './_lib/cronHeartbeat.js'
 import { claimPushOnce, releasePushClaim } from './_lib/dedupe.js'
@@ -84,6 +90,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const body = (req.body || {}) as {
     force?: boolean
     dry?: boolean
+    /** Desk-only: deliver to Yan Haixiang DM instead of the risk group. */
+    dm?: boolean
+    toYan?: boolean
     chatId?: string
     lang?: string
   }
@@ -92,6 +101,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     body.dry === true ||
     (req.method === 'GET' && !cron && String(q.send || '') !== '1')
   const force = body.force === true || String(q.force || '') === '1'
+  // Private desk push — never used by cron; does not consume the group dayKey claim.
+  const toYanDm =
+    !cron &&
+    (body.dm === true ||
+      body.toYan === true ||
+      String(q.dm || '') === '1' ||
+      String(q.toYan || '') === '1')
 
   if (cron && !dry) {
     await touchCronHeartbeat('/api/lark/daily-market-report', {
@@ -107,7 +123,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const pushClaimKey = `push:daily-market:${dayKey}`
 
   // Fast idempotency — before snapshot work — so cron + cron-tick cannot both build+send.
-  if (!dry && !force) {
+  // Yan DM desk pushes skip the group dayKey gate (they must not block the scheduled group card).
+  if (!dry && !force && !toYanDm) {
     const sentEarly = await readSent()
     if (sentEarly[dayKey]) {
       await touchCronHeartbeat('/api/lark/daily-market-report', {
@@ -240,7 +257,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const sent = await readSent()
   // Skip for both cron and manual unless force=true — prevents double-push from
   // verify curls / accidental POST after a successful send the same day.
-  if (!force && sent[dayKey]) {
+  // Yan DM desk pushes are exempt (separate from the scheduled group send).
+  if (!force && !toYanDm && sent[dayKey]) {
     await touchCronHeartbeat('/api/lark/daily-market-report', {
       status: 200,
       outcome: 'skipped',
@@ -258,7 +276,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
 
   // Cross-instance lock: Vercel cron + cron-tick + droplet can overlap after 09:00.
-  if (!force) {
+  if (!force && !toYanDm) {
     const claimed = await claimPushOnce(pushClaimKey, 26 * 3600_000)
     if (!claimed) {
       await touchCronHeartbeat('/api/lark/daily-market-report', {
@@ -278,6 +296,39 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
 
   try {
+    if (toYanDm) {
+      const openId =
+        adminOpenId ||
+        (
+          await resolveAdminOpenId({
+            preferChatId: chat.chatId,
+          })
+        ).openId
+      if (!openId?.startsWith('ou_')) {
+        return res.status(503).json({
+          ok: false,
+          error: 'LARK_ADMIN_OPEN_ID / LARK_YAN_OPEN_ID missing for Yan DM',
+          dayKey,
+        })
+      }
+      await sendCardToOpenId(openId, card)
+      await touchCronHeartbeat('/api/lark/daily-market-report', {
+        status: 200,
+        outcome: 'sent',
+        reason: aiUsed ? 'yan_dm_ai' : `yan_dm_rule:${aiReason || 'no_ai'}`,
+      })
+      return res.status(200).json({
+        ok: true,
+        sent: true,
+        dayKey,
+        aiUsed,
+        aiReason: aiReason || null,
+        recipientOpenId: openId.slice(0, 8) + '…',
+        via: 'yan_dm',
+        note: 'Desk DM only — group dayKey / claim unchanged',
+      })
+    }
+
     // Always the risk group on schedule — even when LARK_YAN_ONLY_PUSH redirects
     // interactive replies to Yan DM. Chat 「每日早报」 stays preview-only.
     await sendCardToChat(chat.chatId, card, { allowGroup: true })
@@ -310,7 +361,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       via: 'chat_id',
     })
   } catch (e) {
-    if (!force) await releasePushClaim(pushClaimKey)
+    if (!force && !toYanDm) await releasePushClaim(pushClaimKey)
     await touchCronHeartbeat('/api/lark/daily-market-report', {
       status: 502,
       outcome: 'error',
@@ -321,6 +372,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       error: e instanceof Error ? e.message : 'send failed',
       dayKey,
       chatId: chat.chatId,
+      toYanDm,
     })
   }
 }
