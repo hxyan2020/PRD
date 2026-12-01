@@ -1590,7 +1590,7 @@ export function riskVerdictPromptCard(args: {
     ? [
         '⚖️ **归档前请裁定：有风险 或 无风险**',
         args.title ? `• **案件：** ${args.title}` : null,
-        '正式归档后按你的裁定计入 **复盘看板** 与 **周报**。',
+        '正式归档后按你的裁定计入 **复盘** 与 **周报**。',
         '（中途退出／未点归档 → 系统记为排查过 · 无风险。）',
         '请选择一项：',
       ]
@@ -1600,7 +1600,7 @@ export function riskVerdictPromptCard(args: {
       ? [
           '⚖️ **歸檔前請裁定：有風險 或 無風險**',
           args.title ? `• **案件：** ${args.title}` : null,
-          '正式歸檔後按你的裁定計入 **複盤看板** 與 **週報**。',
+          '正式歸檔後按你的裁定計入 **複盤** 與 **週報**。',
           '（中途退出／未點歸檔 → 系統記為排查過 · 無風險。）',
           '請選擇一項：',
         ]
@@ -1609,7 +1609,7 @@ export function riskVerdictPromptCard(args: {
       : [
           '⚖️ **Before archive, rule: At risk or No risk**',
           args.title ? `• **Case:** ${args.title}` : null,
-          'Formal archive counts your ruling on the **review board** / **weekly report**.',
+          'Formal archive counts your ruling on **review** / **weekly report**.',
           '(Mid-exit / no archive → recorded as investigated · no risk.)',
           'Pick one:',
         ]
@@ -1856,7 +1856,7 @@ export function reviewCard(args: {
         ? '_暂无记录 — 发送 **investigate** 并贴告警后，这里会累积可视化与列表。_'
         : zh
           ? '_暫無記錄 — 發送 **investigate** 並貼告警後，這裡會累積可視化與列表。_'
-          : '_No records yet — type **investigate** and paste an alert; this board fills as you go._'
+          : '_No records yet — type **investigate** and paste an alert; this review fills as you go._'
       : topIncidents
           .map((inc, i) => formatReviewListEntry(inc, i, args.lang))
           .join('\n\n')
@@ -1885,10 +1885,10 @@ export function reviewCard(args: {
   })
 
   const intro = hans
-    ? '🗂️ **Lark 侧告警／报告可视化**（下方为看板；桌面完整版链接见卡片底部）'
+    ? '🗂️ **Lark 侧告警／报告可视化**（下方为复盘；桌面完整版链接见卡片底部）'
     : zh
-      ? '🗂️ **Lark 側告警／報告可視化**（下方為看板；桌面完整版連結見卡片底部）'
-      : '🗂️ **Lark alerts & reports visualization** (board below; full desk link at the bottom)'
+      ? '🗂️ **Lark 側告警／報告可視化**（下方為複盤；桌面完整版連結見卡片底部）'
+      : '🗂️ **Lark alerts & reports visualization** (review below; full desk link at the bottom)'
 
   const sevTitle = hans ? '📉 **按严重度**' : zh ? '📉 **按嚴重度**' : '📉 **By severity**'
   const statusTitle = hans ? '📊 **按状态**' : zh ? '📊 **按狀態**' : '📊 **By status**'
@@ -1911,10 +1911,10 @@ export function reviewCard(args: {
       title: {
         tag: 'plain_text',
         content: hans
-          ? '告警／报告看板'
+          ? '告警／报告复盘'
           : zh
-            ? '告警／報告看板'
-            : 'Alerts & reports dashboard',
+            ? '告警／報告複盤'
+            : 'Alerts & reports review',
       },
     },
     elements: [
@@ -1979,10 +1979,10 @@ export function reviewCard(args: {
         text: {
           tag: 'lark_md',
           content: hans
-            ? `[打开看板桌面页](${DASHBOARD_URL})`
+            ? `[打开复盘桌面页](${DASHBOARD_URL})`
             : zh
-              ? `[打開看板桌面頁](${DASHBOARD_URL})`
-              : `[Open dashboard desk](${DASHBOARD_URL})`,
+              ? `[打開複盤桌面頁](${DASHBOARD_URL})`
+              : `[Open review desk](${DASHBOARD_URL})`,
         },
       },
     ],
@@ -2156,7 +2156,7 @@ export function incidentDetailCard(args: {
         '🕒 **互动时间线**',
         timeline,
         '',
-        `[打开看板桌面页](${DASHBOARD_URL})`,
+        `[打开复盘桌面页](${DASHBOARD_URL})`,
       ].join('\n')
     : zh
       ? [
@@ -2181,7 +2181,7 @@ export function incidentDetailCard(args: {
           '🕒 **互動時間線**',
           timeline,
           '',
-          `[打開看板桌面頁](${DASHBOARD_URL})`,
+          `[打開複盤桌面頁](${DASHBOARD_URL})`,
         ].join('\n')
       : [
           `${se} **Severity:** **${inc.severity}** · ${statusLabel}`,
@@ -2205,7 +2205,7 @@ export function incidentDetailCard(args: {
           '🕒 **Interaction timeline**',
           timeline,
           '',
-          `[Open dashboard desk](${DASHBOARD_URL})`,
+          `[Open review desk](${DASHBOARD_URL})`,
         ].join('\n')
 
   const title = hans
@@ -2230,7 +2230,7 @@ export function incidentDetailCard(args: {
             ? '⚖️ **改判／补判**（计入复盘与周报）'
             : zh
               ? '⚖️ **改判／補判**（計入複盤與週報）'
-              : '⚖️ **Set / change verdict** (board + weekly stats)',
+              : '⚖️ **Set / change verdict** (review + weekly stats)',
         },
       },
       // Verdict trio — default (no color); only Archive below is primary blue.
@@ -2274,7 +2274,7 @@ export function incidentDetailCard(args: {
             tag: 'button',
             text: {
               tag: 'plain_text',
-              content: hans ? '返回看板' : zh ? '返回看板' : 'Back to board',
+              content: hans ? '返回复盘' : zh ? '返回複盤' : 'Back to review',
             },
             type: 'default',
             value: { action: 'review' },
@@ -2320,7 +2320,7 @@ export function clearReviewConfirmCard(args: {
       : 'Clear review · confirm'
   const body = hans
     ? [
-        '⚠️ **将删除复盘看板中的全部历史案件**（进行中 + 已归档）。',
+        '⚠️ **将删除复盘中的全部历史案件**（进行中 + 已归档）。',
         '',
         `• 当前记录数：**${args.count}**`,
         '• 此操作 **不可撤销**，仅 **Yan Haixiang** 可执行。',
@@ -2330,7 +2330,7 @@ export function clearReviewConfirmCard(args: {
       ].join('\n')
     : zh
       ? [
-          '⚠️ **將刪除複盤看板中的全部歷史案件**（進行中 + 已歸檔）。',
+          '⚠️ **將刪除複盤中的全部歷史案件**（進行中 + 已歸檔）。',
           '',
           `• 當前記錄數：**${args.count}**`,
           '• 此操作 **不可撤銷**，僅 **Yan Haixiang** 可執行。',
@@ -2339,7 +2339,7 @@ export function clearReviewConfirmCard(args: {
           '確認請點下方按鈕，或回覆 **確認清空複盤**。',
         ].join('\n')
       : [
-          '⚠️ **This will delete all cases on the review board** (open + archived).',
+          '⚠️ **This will delete all cases in review** (open + archived).',
           '',
           `• Current count: **${args.count}**`,
           '• **Irreversible** — **Yan Haixiang** only.',
@@ -2383,10 +2383,10 @@ function deskFooterNote(lang: Lang): Record<string, unknown> {
   const hans = lang === 'zh-Hans'
   const zh = isZh(lang)
   const text = hans
-    ? `桌面完整页 · [Skills](${SKILLS_URL}) · [知识库](${KNOWLEDGE_URL}) · [看板](${DASHBOARD_URL}) · [行情](${MARKET_URL})`
+    ? `桌面完整页 · [Skills](${SKILLS_URL}) · [知识库](${KNOWLEDGE_URL}) · [复盘](${DASHBOARD_URL}) · [行情](${MARKET_URL})`
     : zh
-      ? `桌面完整頁 · [Skills](${SKILLS_URL}) · [知識庫](${KNOWLEDGE_URL}) · [看板](${DASHBOARD_URL}) · [行情](${MARKET_URL})`
-      : `Full desk · [Skills](${SKILLS_URL}) · [Knowledge](${KNOWLEDGE_URL}) · [Board](${DASHBOARD_URL}) · [Market](${MARKET_URL})`
+      ? `桌面完整頁 · [Skills](${SKILLS_URL}) · [知識庫](${KNOWLEDGE_URL}) · [複盤](${DASHBOARD_URL}) · [行情](${MARKET_URL})`
+      : `Full desk · [Skills](${SKILLS_URL}) · [Knowledge](${KNOWLEDGE_URL}) · [Review](${DASHBOARD_URL}) · [Market](${MARKET_URL})`
   return {
     tag: 'div',
     text: { tag: 'lark_md', content: text },
