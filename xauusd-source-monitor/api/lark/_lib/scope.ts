@@ -250,7 +250,15 @@ const COMMAND_MEMORY_LOG =
  * Must beat INVESTIGATE_RE which also matches「预警」.
  */
 const COMMAND_OSCILLATION =
-  /^(?:oscillation(?:\s*alert|\s*status)?|osc(?:illation)?\s*warn(?:ing)?|osc\s*status|震荡行情预警|震盪行情預警|震荡预警|震盪預警|震荡预警状态|震盪預警狀態|震荡行情|震盪行情|震荡状态|震盪狀態)\s*$/i
+  /^(?:oscillation(?:\s*alert|\s*status)?|osc(?:illation)?\s*warn(?:ing)?|osc\s*status|震荡行情预警|震盪行情預警|震荡预警|震盪預警|震荡预警状态|震盪預警狀態|震荡行情|震盪行情|震荡状态|震盪狀態|震荡|震盪)\s*$/i
+
+/** Soft mid-text cues for oscillation status (needs confirm unless explicit keyword). */
+const OSCILLATION_RE =
+  /震荡|震盪|\boscillation\b|\bosc\s*alert\b|\bosc\s*warn/i
+
+/** Soft mid-text cues for daily morning report (needs confirm unless explicit keyword). */
+const DAILY_MARKET_SOFT_RE =
+  /早报|早報|晨报|晨報|daily\s*24h|morning\s*report/i
 
 /** Daily 24h morning market digest (cron 09:00 Asia/Shanghai → group). */
 const COMMAND_DAILY_MARKET =
@@ -388,6 +396,10 @@ export function looksLikeSemanticQuestion(text: string): boolean {
   ) {
     return true
   }
+  // Opinion / how-to mid-text (e.g.「黄金怎么看」) — chat, not a soft command
+  if (/(怎么|如何|怎样|怎麼).{0,6}(看|说|說|理解|解释|解釋|判断|判斷)/.test(t)) {
+    return true
+  }
   // Short interrogatives that are not bare command keywords
   if (
     t.length <= 40 &&
@@ -441,11 +453,33 @@ export function looksLikeClearMarketAsk(text: string): boolean {
 
 export type TurnDisposition = 'execute' | 'clarify' | 'chat'
 
+/** Workflow intents that may be soft-matched and need confirm when unclear. */
+export const WORKFLOW_COMMAND_INTENTS: Intent[] = [
+  'market',
+  'investigate',
+  'review',
+  'skills',
+  'knowledge',
+  'weekly',
+  'weekly_opt_log',
+  'oscillation',
+  'daily_market',
+  'alert_optimize',
+  'clear_review',
+  'archive',
+  'memory_submit',
+  'admin_console',
+  'cron_health',
+  'token_usage',
+  'memory_queue',
+  'memory_log',
+]
+
 /**
- * High-level turn policy:
- * - execute — clear instruction / clear market / alert paste
- * - clarify — soft command match but ambiguous (ask before running)
- * - chat — question or idle talk → semantic reply, no command template
+ * High-level turn policy (user rule):
+ * 1. Predefined / explicit command → **execute**
+ * 2. Unsure (soft command match) → **clarify** (ask user)
+ * 3. Sure it is not a command → **chat** mode
  */
 export function resolveTurnDisposition(
   text: string,
@@ -454,27 +488,46 @@ export function resolveTurnDisposition(
 ): TurnDisposition {
   const t = text.trim()
   if (!t) return 'chat'
+  // User already confirmed a pending soft command
   if (opts?.skipConfirm) return 'execute'
+
+  // Always-run meta intents (not "commands" that need confirm)
   if (intent === 'inv_report') return 'execute'
   if (
     intent === 'greeting' ||
     intent === 'ack_mention' ||
     intent === 'help' ||
-    intent === 'safety' ||
-    intent === 'general_risk' ||
-    intent === 'followup' ||
-    intent === 'offtopic'
+    intent === 'safety'
   ) {
-    return intent === 'help' || intent === 'greeting' || intent === 'ack_mention' || intent === 'safety'
-      ? 'execute'
-      : 'chat'
+    return 'execute'
   }
+
+  // Sure NOT a command → chat mode
+  if (intent === 'general_risk' || intent === 'followup' || intent === 'offtopic') {
+    return 'chat'
+  }
+  if (
+    (looksLikePureChat(t) || isCasualChat(t) || looksLikeSemanticQuestion(t)) &&
+    !isExplicitCommand(t, intent) &&
+    !(intent === 'investigate' && looksLikeIncidentEvidence(t))
+  ) {
+    return 'chat'
+  }
+
+  // 1) Predefined keyword command → execute
   if (isExplicitCommand(t, intent)) return 'execute'
+
+  // High-confidence content (alert paste / clear market ask) → execute
   if (intent === 'investigate' && looksLikeIncidentEvidence(t)) return 'execute'
   if (intent === 'market' && looksLikeClearMarketAsk(t) && t.length >= 6) return 'execute'
-  if (looksLikePureChat(t) || isCasualChat(t) || looksLikeSemanticQuestion(t)) return 'chat'
-  if (needsCommandConfirm(t, intent)) return 'clarify'
-  return 'execute'
+
+  // 2) Soft / ambiguous workflow match → ask user
+  if (WORKFLOW_COMMAND_INTENTS.includes(intent) || needsCommandConfirm(t, intent)) {
+    return 'clarify'
+  }
+
+  // 3) Default: chat (never silently execute an unsure workflow)
+  return 'chat'
 }
 
 export function classifyIntent(
@@ -538,17 +591,21 @@ export function classifyIntent(
   // Pure chat / random life Q — do not steal into soft market/investigate
   if (looksLikePureChat(t) && !looksLikeIncidentEvidence(t)) return 'general_risk'
 
-  // How-to / definition questions about desk topics → answer as chat/Q&A (not open a workflow)
-  if (
-    looksLikeSemanticQuestion(t) &&
-    !looksLikeIncidentEvidence(t) &&
-    !(MARKET_RE.test(t) && looksLikeClearMarketAsk(t))
-  ) {
+  // How-to / opinion / definition → chat (not a soft workflow command)
+  if (looksLikeSemanticQuestion(t) && !looksLikeIncidentEvidence(t)) {
     return 'general_risk'
   }
 
   if (MARKET_RE.test(t) && !INVESTIGATE_RE.test(t)) return 'market'
   if (INVESTIGATE_RE.test(t)) return 'investigate'
+  // Soft oscillation phrasing (e.g.「看看震荡情况」) → confirm before running
+  if (OSCILLATION_RE.test(t) && !looksLikePureChat(t)) {
+    return 'oscillation'
+  }
+  // Soft morning-report phrasing (e.g.「给我看看早报」) → confirm before running
+  if (DAILY_MARKET_SOFT_RE.test(t) && !looksLikePureChat(t)) {
+    return 'daily_market'
+  }
 
   // Meta / desk FAQ (roles, who can edit KB) — answer, never investigate dump
   if (BOT_META_RE.test(t) || DESK_FAQ_RE.test(t)) return 'general_risk'
@@ -657,40 +714,22 @@ export function looksLikePureChat(text: string): boolean {
   return false
 }
 
-const CONFIRMABLE: Intent[] = [
-  'market',
-  'investigate',
-  'review',
-  'skills',
-  'knowledge',
-  'weekly',
-  'oscillation',
-  'daily_market',
-]
-
 /**
  * Soft-matched command without clear payload → ask before running.
  * Explicit keywords / alert paste / clear market ask proceed immediately.
  * How-to / chat questions should NOT reach here (routed to general_risk / chat).
  */
 export function needsCommandConfirm(text: string, intent: Intent): boolean {
-  if (!CONFIRMABLE.includes(intent)) return false
+  if (!WORKFLOW_COMMAND_INTENTS.includes(intent)) return false
   const t = text.trim()
   if (!t) return false
   if (isExplicitCommand(t, intent)) return false
   if (looksLikePureChat(t) || isCasualChat(t) || looksLikeSemanticQuestion(t)) return false
   if (intent === 'investigate' && looksLikeIncidentEvidence(t)) return false
-  // Clear market question with instrument / price cue — run
+  // Clear market question with instrument / price cue — run without confirm
   if (intent === 'market' && looksLikeClearMarketAsk(t) && t.length >= 6) return false
-  // Soft investigate / review without explicit command → clarify
-  if (intent === 'investigate' || intent === 'review') return true
-  if (intent === 'skills' || intent === 'knowledge' || intent === 'weekly') {
-    // Soft catalogue asks that are already intentional — only confirm if very short/vague
-    return t.length < 8
-  }
-  // Soft market without clear instrument
-  if (intent === 'market') return true
-  return false
+  // Any other soft workflow match → ask
+  return true
 }
 
 /** Gentle deny when a non-Haixiang user tries to clear 复盘 history. */
@@ -773,9 +812,16 @@ export function pendingCommandLabel(
     skills: { zh: '打开 Skills 目录', en: 'open the Skills catalogue' },
     knowledge: { zh: '打开知识库目录', en: 'open the knowledge catalogue' },
     weekly: { zh: '生成周报', en: 'build the weekly report' },
+    weekly_opt_log: { zh: '查看采纳日志', en: 'open the accepted-opts log' },
     oscillation: { zh: '检查震荡行情预警状态', en: 'check oscillation-alert status' },
     daily_market: { zh: '查看每日 24h 早报状态', en: 'check the daily 24h morning report' },
     alert_optimize: { zh: '打开告警优化桌面页', en: 'open the alert-optimize desk page' },
+    archive: { zh: '结束／归档当前排查', en: 'end / archive the current case' },
+    admin_console: { zh: '打开控制台', en: 'open the admin console' },
+    cron_health: { zh: '查看 Cron 健康', en: 'open cron health' },
+    token_usage: { zh: '查看 Token 用量', en: 'open token usage' },
+    memory_queue: { zh: '查看待审批队列', en: 'open the approval queue' },
+    memory_log: { zh: '查看审批日志', en: 'open the approval log' },
   }
   const row = map[intent] || { zh: '执行该操作', en: 'run that action' }
   if (lang === 'zh-Hans' || lang === 'zh-Hant') {
@@ -789,29 +835,35 @@ export function commandConfirmPrompt(lang: Lang, intent: Intent, userText: strin
   const snippet = userText.replace(/\s+/g, ' ').trim().slice(0, 80)
   if (lang === 'zh-Hans') {
     return [
-      `我先确认一下：你是要我 **${action}**，还是只是问问／随便聊聊？`,
+      `我不太确定这是不是指令。`,
+      `你是要我 **${action}**，还是只是聊天／提问？`,
       snippet ? `（你刚说：_「${snippet}」_）` : '',
       '',
-      '回 **确认** 我就执行；回 **不用**，或直接把问题说清楚，我按聊天答。',
+      '• 回 **确认** → 按指令执行',
+      '• 回 **不用** / 直接把问题说清楚 → 进入聊天模式回答',
     ]
       .filter(Boolean)
       .join('\n')
   }
   if (lang === 'zh-Hant') {
     return [
-      `我先確認一下：你是要我 **${action}**，還是只是問問／隨便聊聊？`,
+      `我不太確定這是不是指令。`,
+      `你是要我 **${action}**，還是只是聊天／提問？`,
       snippet ? `（你剛說：_「${snippet}」_）` : '',
       '',
-      '回 **確認** 我就執行；回 **不用**，或直接把問題說清楚，我按聊天答。',
+      '• 回 **確認** → 按指令執行',
+      '• 回 **不用** / 直接把問題說清楚 → 進入聊天模式回答',
     ]
       .filter(Boolean)
       .join('\n')
   }
   return [
-    `Quick check — should I **${action}**, or are you just asking / chatting?`,
+    `I’m not sure this is a command.`,
+    `Should I **${action}**, or are you just chatting / asking?`,
     snippet ? `(You said: _“${snippet}”_)` : '',
     '',
-    'Reply **yes** and I’ll run it; reply **no**, or just clarify the question, and I’ll chat.',
+    '• Reply **yes** → run the command',
+    '• Reply **no** / clarify the question → chat mode',
   ]
     .filter(Boolean)
     .join('\n')
