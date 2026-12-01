@@ -1532,6 +1532,58 @@ function kpiColumn(label: string, value: string): Record<string, unknown> {
   }
 }
 
+/**
+ * Compact review-board row — one number, title, meta, skill.
+ * Do not embed buildSummary markdown (nested 1. / bullets / truncated mid-line).
+ */
+export function formatReviewListEntry(
+  inc: IncidentRecord,
+  index: number,
+  lang: Lang,
+): string {
+  const hans = lang === 'zh-Hans'
+  const zh = isZh(lang)
+  const when = new Date(inc.updatedAt).toLocaleString('en-SG', {
+    timeZone: 'Asia/Singapore',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+  })
+  const statusLabel = hans
+    ? inc.status === 'open'
+      ? '进行中'
+      : '已归档'
+    : zh
+      ? inc.status === 'open'
+        ? '進行中'
+        : '已歸檔'
+      : inc.status === 'open'
+        ? 'open'
+        : 'archived'
+  const rv = riskVerdictLabel(inc.riskVerdict, lang)
+  const title = sanitizeIncidentTitle(inc.title).replace(/\s+/g, ' ').trim().slice(0, 72)
+  const skillRaw = (inc.skills || [])[0] || ''
+  // skills may be "L1-13 · name" or "L1-13 name" already
+  const skill = skillRaw.replace(/\s+/g, ' ').trim().slice(0, 48)
+  const skillLine = skill
+    ? hans || zh
+      ? `Skill ${skill}`
+      : `Skill ${skill}`
+    : hans
+      ? 'Skill —'
+      : zh
+        ? 'Skill —'
+        : 'Skill —'
+  const n = index + 1
+  // Flat 3-line block; no nested numbered lists / summary dump.
+  return [
+    `**${n}.** ${severityEmoji(inc.severity)} ${title}`,
+    `${inc.severity} · ${statusLabel} · ${rv} · ${when}`,
+    skillLine,
+  ].join('\n')
+}
+
 export function reviewCard(args: {
   lang: Lang
   incidents: IncidentRecord[]
@@ -1624,10 +1676,10 @@ export function reviewCard(args: {
     .join('\n')
 
   const listTitle = hans
-    ? '📋 **近期告警／报告**（点下方编号打开完整报告）'
+    ? '**近期告警／报告**\n_点下方同号按钮打开完整报告_'
     : zh
-      ? '📋 **近期告警／報告**（點下方編號打開完整報告）'
-      : '📋 **Recent alerts & reports** (tap a numbered button for the full report)'
+      ? '**近期告警／報告**\n_點下方同號按鈕打開完整報告_'
+      : '**Recent alerts & reports**\n_Tap the matching numbered button for the full report_'
 
   const topIncidents = args.incidents.slice(0, 8)
   const lines =
@@ -1638,29 +1690,7 @@ export function reviewCard(args: {
           ? '_暫無記錄 — 發送 **investigate** 並貼告警後，這裡會累積可視化與列表。_'
           : '_No records yet — type **investigate** and paste an alert; this board fills as you go._'
       : topIncidents
-          .map((inc, i) => {
-            const when = new Date(inc.updatedAt).toLocaleString('en-SG', {
-              timeZone: 'Asia/Singapore',
-              month: '2-digit',
-              day: '2-digit',
-              hour: '2-digit',
-              minute: '2-digit',
-            })
-            const se = severityEmoji(inc.severity)
-            const statusIcon = inc.status === 'open' ? '🟢' : '📦'
-            const statusLabel = hans
-              ? inc.status === 'open'
-                ? '进行中'
-                : '已归档'
-              : zh
-                ? inc.status === 'open'
-                  ? '進行中'
-                  : '已歸檔'
-                : inc.status
-            const rv = `${riskVerdictEmoji(inc.riskVerdict)} ${riskVerdictLabel(inc.riskVerdict, args.lang)}`
-            const cleanTitle = sanitizeIncidentTitle(inc.title)
-            return `${i + 1}. ${se} **${cleanTitle}**\n• **${inc.severity}** · ${statusIcon} ${statusLabel} · ${rv} · 🕒 ${when} SGT\n• ${inc.summary.slice(0, 120)}`
-          })
+          .map((inc, i) => formatReviewListEntry(inc, i, args.lang))
           .join('\n\n')
 
   // One button per row + title-first label so mobile shows the incident name
