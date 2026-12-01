@@ -2502,21 +2502,24 @@ async function main() {
   record(
     'market.tldr_one_paragraph',
     tldrIsOneParagraph &&
-      tldrEn.includes('Live:') &&
-      tldrEn.includes('Trend:') &&
-      tldrEn.includes('Event:') &&
       tldrEn.includes('Kitco') &&
-      !tldrEn.includes('Watch: no ranked') &&
+      !tldrEn.includes('Live:') &&
+      !tldrEn.includes('Trend:') &&
+      !tldrEn.includes('Event:') &&
+      !tldrEn.includes('Watch:') &&
+      !/\bBinance XAU\s+\d/i.test(tldrEn) &&
       !/on the\.\.\./i.test(tldrEn) &&
       !tldrEn.includes('Opportunity:'),
     tldrEn.slice(0, 260),
   )
   record(
-    'market.tldr_zh_trend_event',
+    'market.tldr_zh_no_beat_labels',
     tldrIsOneParagraph &&
-      tldrZh.includes('即时：') &&
-      tldrZh.includes('走势：') &&
-      tldrZh.includes('事件：'),
+      /Kitco|金价|债|美元/.test(tldrZh) &&
+      !tldrZh.includes('即时：') &&
+      !tldrZh.includes('走势：') &&
+      !tldrZh.includes('事件：') &&
+      !tldrZh.includes('关注：'),
     tldrZh.slice(0, 220),
   )
   record(
@@ -3699,12 +3702,13 @@ async function main() {
     )
   }
   record(
-    'cron.daily_tldr_always_four_beats',
-    dailyBeats.length === 4 &&
-      dailyBeats[0]!.startsWith('即时：') &&
-      dailyBeats[1]!.startsWith('走势：') &&
-      dailyBeats[2]!.startsWith('事件：') &&
-      dailyBeats[3]!.startsWith('关注：'),
+    'cron.daily_tldr_single_paragraph_beats',
+    dailyBeats.length === 1 &&
+      !dailyBeats[0]!.includes('即时：') &&
+      !dailyBeats[0]!.includes('走势：') &&
+      !dailyBeats[0]!.includes('事件：') &&
+      !dailyBeats[0]!.includes('关注：') &&
+      !/\bBinance\s*金\s*\d/.test(dailyBeats[0]!),
     dailyBeats.join(' | '),
   )
   {
@@ -3727,10 +3731,12 @@ async function main() {
       'cron.daily_tldr_one_paragraph',
       !/\n/.test(para) &&
         !para.includes('•') &&
-        para.includes('即时：') &&
-        para.includes('走势：') &&
-        para.includes('事件：') &&
-        para.includes('关注：'),
+        !para.includes('即时：') &&
+        !para.includes('走势：') &&
+        !para.includes('事件：') &&
+        !para.includes('关注：') &&
+        !/\bBinance\s*金\s*\d/.test(para) &&
+        para.length > 12,
       para.slice(0, 220),
     )
   }
