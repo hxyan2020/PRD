@@ -856,7 +856,20 @@ function investigationActionToast(
           en_us: 'Opening board',
         },
       }
+    case 'weekly_opt_toggle':
+      return {
+        type: 'info',
+        content: pick('已更新勾选', '已更新勾選', 'Selection updated'),
+        i18n: {
+          zh_cn: '已更新勾选',
+          zh_hk: '已更新勾選',
+          zh_tw: '已更新勾選',
+          en_us: 'Selection updated',
+        },
+      }
     case 'weekly_opt_accept':
+    case 'weekly_opt_accept_selected':
+    case 'weekly_opt_accept_all':
       return {
         type: 'success',
         content: pick('已采纳并记入日志', '已採納並記入日誌', 'Accepted & logged'),

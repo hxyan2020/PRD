@@ -140,8 +140,17 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const report = demo
     ? buildWeeklyDemoReport(now, 'zh-Hans', resolvedEarly.openId)
     : buildWeeklyReport(incidents, now, 'zh-Hans', resolvedEarly.openId)
-  const { acceptedRecIdsForWeek } = await import('./_lib/weeklyOptAccept.js')
+  const { acceptedRecIdsForWeek, rememberWeeklyOptCard } = await import(
+    './_lib/weeklyOptAccept.js'
+  )
   const acceptedIds = await acceptedRecIdsForWeek(report.window.weekKey)
+  await rememberWeeklyOptCard({
+    weekKey: report.window.weekKey,
+    lang: 'zh-Hans',
+    markdown: report.markdown,
+    empty: report.empty,
+    items: report.recommendationItems,
+  })
   const card = demo
     ? weeklyDemoCard(report, { acceptedRecIds: acceptedIds, lang: 'zh-Hans' })
     : weeklyReportCard(report, { acceptedRecIds: acceptedIds, lang: 'zh-Hans' })

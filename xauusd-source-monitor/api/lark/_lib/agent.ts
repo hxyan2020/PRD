@@ -80,9 +80,14 @@ import {
   weeklyReportCard,
 } from './weeklyReport.js'
 import {
-  acceptWeeklyOpt,
+  acceptWeeklyOptsBatch,
   acceptedRecIdsForWeek,
+  clearWeeklyOptSelection,
+  getWeeklyOptSelection,
   listAcceptedWeeklyOpts,
+  loadWeeklyOptCardSnapshot,
+  rememberWeeklyOptCard,
+  toggleWeeklyOptSelection,
 } from './weeklyOptAccept.js'
 import {
   evidenceCoversStep,
@@ -2663,40 +2668,175 @@ async function handleCardActionCore(args: {
     }
   }
 
-  if (action === 'weekly_opt_accept') {
+  if (
+    action === 'weekly_opt_toggle' ||
+    action === 'weekly_opt_accept' ||
+    action === 'weekly_opt_accept_selected' ||
+    action === 'weekly_opt_accept_all'
+  ) {
     const weekKey =
       String(args.value.weekKey || '').trim() || shanghaiWeekKey()
-    const text = String(args.value.text || '').trim()
-    const recId = String(args.value.recId || '').trim()
-    if (!text && !recId) {
-      return {
-        card: simpleCard(
-          lang === 'zh-Hans' || lang === 'zh-Hant' ? '无法采纳' : 'Cannot accept',
-          lang === 'zh-Hans' || lang === 'zh-Hant'
-            ? '缺少优化项内容，请从周报卡片重新勾选。'
-            : 'Missing optimisation text — tick again from the weekly card.',
-          'orange',
-        ),
-      }
-    }
+    const hans = lang === 'zh-Hans' || lang === 'zh-Hant'
     let displayName = ''
     try {
       displayName = (await fetchUserDisplayName(args.openId)) || ''
     } catch {
       /* ignore */
     }
-    const { entry, already } = await acceptWeeklyOpt({
+
+    const rebuildWeeklyCard = async (selectedIds?: Iterable<string>) => {
+      const snap = await loadWeeklyOptCardSnapshot(weekKey)
+      const acceptedIds = await acceptedRecIdsForWeek(weekKey)
+      const selected =
+        selectedIds || (await getWeeklyOptSelection(weekKey, args.openId))
+      if (!snap) return null
+      const payload = {
+        window: {
+          sinceMs: 0,
+          untilMs: 0,
+          label: weekKey,
+          weekKey,
+        },
+        incidents: [],
+        open: 0,
+        archived: 0,
+        bySeverity: {},
+        byRiskVerdict: { clear: 0, at_risk: 0, undetermined: 0 },
+        topSkills: [],
+        recommendations: snap.items.map((it) => it.text),
+        recommendationItems: snap.items,
+        markdown: snap.markdown,
+        empty: snap.empty,
+      }
+      return weeklyReportCard(payload, {
+        lang: snap.lang || lang,
+        acceptedRecIds: acceptedIds,
+        selectedRecIds: selected,
+      })
+    }
+
+    if (action === 'weekly_opt_toggle') {
+      const recId = String(args.value.recId || '').trim()
+      const alreadyDone = args.value.done === true
+      if (alreadyDone || !recId) {
+        const card =
+          (await rebuildWeeklyCard()) ||
+          simpleCard(
+            hans ? '周报优化项' : 'Weekly opts',
+            hans
+              ? '该项已采纳。继续勾选其它项，或点「采纳已选」。'
+              : 'Already accepted. Select others, then Accept selected.',
+            'grey',
+          )
+        return { card }
+      }
+      const { selected } = await toggleWeeklyOptSelection({
+        weekKey,
+        openId: args.openId,
+        recId,
+      })
+      const card =
+        (await rebuildWeeklyCard(selected)) ||
+        simpleCard(
+          hans ? '已勾选' : 'Selected',
+          hans
+            ? `已更新勾选（当前 **${selected.size}** 项）。点「采纳已选」写入日志。`
+            : `Selection updated (**${selected.size}**). Tap Accept selected to log.`,
+          'blue',
+        )
+      return { card }
+    }
+
+    const snap = await loadWeeklyOptCardSnapshot(weekKey)
+    const acceptedIds = await acceptedRecIdsForWeek(weekKey)
+    let targets: Array<{ text: string; recId: string }> = []
+
+    if (action === 'weekly_opt_accept') {
+      // Legacy single-button cards still in chat history.
+      const text = String(args.value.text || '').trim()
+      const recId = String(args.value.recId || '').trim()
+      if (!text && !recId) {
+        return {
+          card: simpleCard(
+            hans ? '无法采纳' : 'Cannot accept',
+            hans
+              ? '缺少优化项内容，请从周报卡片重新勾选。'
+              : 'Missing optimisation text — tick again from the weekly card.',
+            'orange',
+          ),
+        }
+      }
+      targets = [{ text: text || recId, recId: recId || '' }]
+    } else if (action === 'weekly_opt_accept_selected') {
+      const selected = await getWeeklyOptSelection(weekKey, args.openId)
+      const items = snap?.items || []
+      targets = items
+        .filter((it) => selected.has(it.id) && !acceptedIds.has(it.id))
+        .map((it) => ({ text: it.text, recId: it.id }))
+      if (targets.length === 0) {
+        const card =
+          (await rebuildWeeklyCard(selected)) ||
+          simpleCard(
+            hans ? '未勾选' : 'Nothing selected',
+            hans
+              ? '请先点 ☐ 勾选一项或多项，再点「采纳已选」。'
+              : 'Select one or more ☐ items, then Accept selected.',
+            'orange',
+          )
+        return { card }
+      }
+    } else {
+      // weekly_opt_accept_all
+      const items = snap?.items || []
+      targets = items
+        .filter((it) => !acceptedIds.has(it.id))
+        .map((it) => ({ text: it.text, recId: it.id }))
+      if (targets.length === 0 && String(args.value.text || '').trim()) {
+        targets = [
+          {
+            text: String(args.value.text || '').trim(),
+            recId: String(args.value.recId || '').trim(),
+          },
+        ]
+      }
+      if (targets.length === 0) {
+        const card =
+          (await rebuildWeeklyCard()) ||
+          simpleCard(
+            hans ? '无需采纳' : 'Nothing pending',
+            hans ? '本周优化项已全部采纳。' : 'All weekly opts already accepted.',
+            'grey',
+          )
+        return { card }
+      }
+    }
+
+    const batch = await acceptWeeklyOptsBatch({
       weekKey,
-      text: text || recId,
-      recId: recId || undefined,
+      items: targets,
       acceptedBy: args.openId,
       acceptedByName: displayName || undefined,
       source: 'weekly_card',
     })
+    const touchedIds = [
+      ...batch.accepted.map((e) => e.recId),
+      ...batch.already.map((e) => e.recId),
+    ]
+    await clearWeeklyOptSelection(weekKey, args.openId, touchedIds)
     const weekAccepted = await listAcceptedWeeklyOpts({ weekKey, limit: 200 })
-    return {
-      card: weeklyOptAcceptAckCard(lang, entry, already, weekAccepted.length),
+    const refreshed = await rebuildWeeklyCard([])
+    const ackEntries =
+      batch.accepted.length > 0 ? batch.accepted : batch.already
+    const ack = weeklyOptAcceptAckCard(
+      lang,
+      ackEntries.length === 1 ? ackEntries[0]! : ackEntries,
+      batch.accepted.length === 0,
+      weekAccepted.length,
+    )
+    if (refreshed) {
+      return { card: refreshed, followUpCards: [ack] }
     }
+    return { card: ack }
   }
 
   if (action === 'weekly_opt_log') {
@@ -4169,8 +4309,23 @@ async function handleMessageCore(msg: IncomingMessage): Promise<BotReply | null>
       lang,
     )
     const acceptedIds = await acceptedRecIdsForWeek(report.window.weekKey)
+    const selectedIds = await getWeeklyOptSelection(
+      report.window.weekKey,
+      inbound.openId,
+    )
+    await rememberWeeklyOptCard({
+      weekKey: report.window.weekKey,
+      lang,
+      markdown: report.markdown,
+      empty: report.empty,
+      items: report.recommendationItems,
+    })
     return {
-      card: weeklyReportCard(report, { lang, acceptedRecIds: acceptedIds }),
+      card: weeklyReportCard(report, {
+        lang,
+        acceptedRecIds: acceptedIds,
+        selectedRecIds: selectedIds,
+      }),
     }
   }
 

@@ -2934,8 +2934,10 @@ async function main() {
   const weeklyCardJson = JSON.stringify(weeklyCard)
   record(
     'weekly.card_has_opt_accept_buttons',
-    weeklyCardJson.includes('weekly_opt_accept') &&
-      /"content":"1\.\s/.test(weeklyCardJson) &&
+    weeklyCardJson.includes('weekly_opt_toggle') &&
+      weeklyCardJson.includes('weekly_opt_accept_selected') &&
+      weeklyCardJson.includes('weekly_opt_accept_all') &&
+      /"content":"☐ 1\.\s/.test(weeklyCardJson) &&
       !weeklyCardJson.includes('✓ 采纳'),
     weeklyCardJson.slice(0, 220),
   )
