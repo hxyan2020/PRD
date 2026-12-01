@@ -4232,7 +4232,7 @@ async function main() {
       !/检查：.{0,80}…/.test(openL116.blob),
     openL116.blob.slice(0, 280),
   )
-  // Even with an open report draft, bare L1-xx must open the Skills node (not draft tip).
+  // Even with an open report draft, bare Skills / KB IDs open the node (not revise draft).
   {
     const draftSess = getSession('smoke_chat', 'smoke_user')
     draftSess.mode = 'report_draft'
@@ -4244,10 +4244,25 @@ async function main() {
       'turn.open_skill_id_during_report_draft',
       Boolean(openDuringDraft.reply?.card) &&
         openDuringDraft.blob.includes('L1-21') &&
-        !/Still on an \*\*investigation report draft\*\*/i.test(openDuringDraft.blob) &&
+        !/Still on an \*\*investigation report draft\*\*|Investigation report \(updated\)/i.test(
+          openDuringDraft.blob,
+        ) &&
         (/检查|决策|严重度|Check|Decision|severity/i.test(openDuringDraft.blob) ||
           openDuringDraft.blob.includes(resolveNodeById('L1-21')?.title || '___')),
       openDuringDraft.blob.slice(0, 280),
+    )
+    const openKbDuringDraft = await turn('open-kb-during-draft', 've-doc-checklist')
+    const kbNode = resolveNodeById('ve-doc-checklist')
+    record(
+      'turn.open_knowledge_id_during_report_draft',
+      Boolean(openKbDuringDraft.reply?.card) &&
+        !/Still on an \*\*investigation report draft\*\*|Investigation report \(updated\)/i.test(
+          openKbDuringDraft.blob,
+        ) &&
+        (openKbDuringDraft.blob.includes('ve-doc-checklist') ||
+          Boolean(kbNode?.title && openKbDuringDraft.blob.includes(kbNode.title.slice(0, 10))) ||
+          /清单|checklist|Go-live|上线/i.test(openKbDuringDraft.blob)),
+      openKbDuringDraft.blob.slice(0, 280),
     )
     clearSession('smoke_chat', 'smoke_user')
   }
