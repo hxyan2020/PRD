@@ -49,6 +49,84 @@ export function riskVerdictEmoji(v: RiskVerdict | null | undefined): string {
 }
 
 /**
+ * Strip LLM chat fluff + leaked draft-tip copy from report markdown so the
+ * card body is only the report (instructions live in the card tip above).
+ * Also normalizes blank lines between emoji section headers.
+ */
+export function scrubReportMarkdown(body: string): string {
+  const raw = String(body || '').replace(/\r\n/g, '\n')
+  if (!raw.trim()) return ''
+
+  const dropLine = (line: string): boolean => {
+    const s = line.trim()
+    if (!s) return false
+    if (/^(---|\*\*\*|___)$/.test(s)) return true
+    if (/^当前仍在/.test(s) && /排查报告草稿/.test(s)) return true
+    if (/^目前仍在/.test(s) && /排查報告草稿/.test(s)) return true
+    if (/^Still on an?\b/i.test(s) && /investigation report draft/i.test(s)) return true
+    if (/打招呼不会改写报告|打招呼不會改寫報告|Greetings do not rewrite/i.test(s)) {
+      return true
+    }
+    if (/若要改报告|若要改報告|Send a real edit|确认后点|確認後點|Archive & finish/i.test(s) &&
+      /草稿|draft|复盘|複盤|review/i.test(s)
+    ) {
+      return true
+    }
+    if (/^📝\s*\*{0,2}(排查报告草稿|排查報告草稿|Investigation report draft)\*{0,2}\s*$/i.test(s)) {
+      return true
+    }
+    if (/^•\s*(直接发文字告诉我怎么改|直接發文字告訴我怎麼改|Chat edits|确认无误后点|確認無誤後點|When ready, tap)/i.test(s)) {
+      return true
+    }
+    if (
+      /^(Sure[!！]?|Of course[!！]?|Absolutely[!！]?|Okay[!！]?|OK[!！]?|好的[!！]?|当然[!！]?|當然[!！]?)(\s|$)/i.test(
+        s,
+      ) &&
+      s.length < 160
+    ) {
+      return true
+    }
+    if (
+      /^(Sure[!！]?\s*)?(Here'?s|Here is|Below is)\s+(the\s+)?(revised\s+|updated\s+|full\s+)?(investigation\s+)?report\b/i.test(
+        s,
+      )
+    ) {
+      return true
+    }
+    if (
+      /^(根据|根據|按|依据|依據).{0,40}(要求|意见|意見|指示|context|instructions?).{0,60}(改写|改寫|如下)/i.test(
+        s,
+      )
+    ) {
+      return true
+    }
+    return false
+  }
+
+  const kept: string[] = []
+  let started = false
+  for (const line of raw.split('\n')) {
+    if (!started) {
+      if (!line.trim() || dropLine(line) || /^(---|\*\*\*|___)$/.test(line.trim())) {
+        continue
+      }
+      started = true
+    }
+    if (dropLine(line)) continue
+    kept.push(line)
+  }
+
+  let t = kept.join('\n').trim()
+  // Ensure a blank line before major emoji section headers.
+  t = t.replace(
+    /\n(?!\n)(?=(?:📋|🕒|📥|✅|🧭|⚖️|🟠|⚠️|📌|📊|🔗)\s*\*\*)/g,
+    '\n\n',
+  )
+  t = t.replace(/\n{3,}/g, '\n\n')
+  return t.trim()
+}
+
+/**
  * Force report markdown verdict lines to match the durable incident ruling.
  * Stops LLM rewrites from saying「尚不明确／Undetermined」while the draft tip
  * already shows 🟢 无风险 / No risk (or the reverse).
@@ -58,9 +136,10 @@ export function syncReportBodyWithVerdict(
   verdict: RiskVerdict | null | undefined,
   lang: Lang,
 ): string {
-  if (!verdict) return body
+  const scrubbed = scrubReportMarkdown(body)
+  if (!verdict) return scrubbed
   const label = `${riskVerdictEmoji(verdict)} **${riskVerdictLabel(verdict, lang)}**`
-  const lines = String(body || '').split('\n')
+  const lines = String(scrubbed || '').split('\n')
   let touched = false
   const next = lines.map((line) => {
     if (
@@ -71,11 +150,15 @@ export function syncReportBodyWithVerdict(
       return line
     }
     touched = true
-    // Keep leading bullets / emoji section labels; replace the value after ：/:
-    if (/[：:]/.test(line)) {
-      return line.replace(/([：:]\s*)(.*)$/, `$1${label}`)
-    }
-    return `${line.replace(/\s*$/, '')}：${label}`
+    // Rebuild a clean "label：** verdict" line (avoid nested ** from LLM drafts).
+    const kw =
+      line.match(/(最终判定|最終判定|Final\s*(?:verdict|determination)|Current\s*verdict|当前判定|當前判定|助手推荐判定|助手推薦判定|Assistant recommends)/i)?.[0] ||
+      '最终判定'
+    const lead = line
+      .slice(0, line.toLowerCase().indexOf(kw.toLowerCase()))
+      .replace(/\*+\s*$/, '')
+      .trimEnd()
+    return `${lead}${lead ? ' ' : ''}**${kw}：** ${label}`.trim()
   })
   if (touched) return next.join('\n')
   // No verdict line present — append a canonical one under the header area.
@@ -85,7 +168,7 @@ export function syncReportBodyWithVerdict(
       : lang === 'zh-Hant'
         ? `⚖️ **最終判定：** ${label}`
         : `⚖️ **Final verdict:** ${label}`
-  return `${insert}\n\n${body}`.trim()
+  return `${insert}\n\n${scrubbed}`.trim()
 }
 
 export function countRiskVerdicts(incidents: IncidentRecord[]): RiskVerdictCounts {

@@ -7,6 +7,7 @@ import {
   countRiskVerdicts,
   riskVerdictEmoji,
   riskVerdictLabel,
+  scrubReportMarkdown,
 } from './riskVerdict.js'
 import type {
   GuideStep,
@@ -1387,7 +1388,8 @@ export function investigationReportDraftCard(args: {
         tag: 'div',
         text: {
           tag: 'lark_md',
-          content: `**${args.title}**\n\n${args.body}`.slice(0, 11000),
+          // Body is the report only — tip/instructions already rendered above the hr.
+          content: scrubReportMarkdown(args.body || '').slice(0, 11000),
         },
       },
       {
