@@ -900,9 +900,38 @@ export function isDeskFaqQuestion(text: string): boolean {
  * Short investigate / “look at this alert” instruction — not alert evidence.
  * Used so quote+command replies do not stash the command as a second alert.
  */
+/**
+ * Bare @bot / display-name-only pings — no real payload (must not become 补充信息).
+ */
+export function isBareBotMention(text: string): boolean {
+  const t = text.trim()
+  if (!t) return true
+  if (t.length > 80) return false
+  // Whole message is essentially only the bot label / @mention
+  if (
+    /^(?:@\s*)?(?:VE\s*AI\s*)?(?:风控助手|風控助手)(?:\s*[（(]\s*UAT\s*[)）])?\s*$/i.test(t)
+  ) {
+    return true
+  }
+  // Strip Feishu mention tokens and the VE bot display name; leftover must be empty.
+  const stripped = t
+    .replace(/@_user_\d+/gi, ' ')
+    .replace(/@all\b/gi, ' ')
+    .replace(/VE\s*AI\s*风控助手(?:\s*[（(]\s*UAT\s*[)）])?/gi, ' ')
+    .replace(/VE\s*AI\s*風控助手(?:\s*[（(]\s*UAT\s*[)）])?/gi, ' ')
+    .replace(/风控助手(?:\s*[（(]\s*UAT\s*[)）])?/gi, ' ')
+    .replace(/風控助手(?:\s*[（(]\s*UAT\s*[)）])?/gi, ' ')
+    .replace(/[（(]\s*UAT\s*[)）]/gi, ' ')
+    .replace(/@/g, ' ')
+    .replace(/[#*_`~]/g, ' ')
+    .trim()
+  return !stripped
+}
+
 export function isGatherInstructionOnly(text: string): boolean {
   const t = text.trim()
   if (!t) return true
+  if (isBareBotMention(t)) return true
   if (t.length > 80) return false
   if (
     /^(开始分析|開始分析|start\s*analysis|start\s*investigat)/i.test(t)
