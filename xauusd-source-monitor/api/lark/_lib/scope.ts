@@ -589,11 +589,11 @@ export function classifyIntent(
     return 'review'
   }
 
+  // Wiki / Docs (文档 / wiki / 飞书文档) — even mid-investigation or report draft
+  if (isLarkWikiQuestion(t) || SHARED_DOC_READ_RE.test(t)) return 'general_risk'
+
   // Active investigation: treat free-text as evidence/follow-up unless explicit command above
   if (opts.inInvestigateSession) return 'followup'
-
-  // Shared Feishu docs / “can you read this?”
-  if (isLarkWikiQuestion(t) || SHARED_DOC_READ_RE.test(t)) return 'general_risk'
 
   // Pure chat / random life Q — do not steal into soft market/investigate
   if (looksLikePureChat(t) && !looksLikeIncidentEvidence(t)) return 'general_risk'
