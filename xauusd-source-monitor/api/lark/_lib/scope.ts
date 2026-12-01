@@ -706,7 +706,7 @@ export function isExplicitCommand(text: string, intent?: Intent): boolean {
 }
 
 const PURE_CHAT_RE =
-  /今晚吃|吃什么|吃什麼|午饭|午飯|晚饭|晚飯|早餐|咖啡|奶茶|电影|電影|追剧|好看吗|好看嗎|无聊|無聊|聊聊|随便聊|隨便聊|天气|天氣|下雨|上班好累|好困|周末去哪|週末去哪|推荐.*餐厅|推薦.*餐廳|讲个笑话|講個笑話|你开心吗|你開心嗎|陪我聊|what\s+should\s+i\s+(eat|cook|watch)|how\s+was\s+your\s+day|tell\s+me\s+a\s+joke|i'?m\s+bored|let'?s\s+chat|random\s+question/i
+  /今晚吃|晚上吃|吃什么|吃什麼|吃啥|午饭|午飯|晚饭|晚飯|早餐|饿了|餓了|外卖|外賣|咖啡|奶茶|电影|電影|追剧|好看吗|好看嗎|无聊|無聊|聊聊|随便聊|隨便聊|天气|天氣|下雨|上班好累|好困|加班|下班|周末去哪|週末去哪|推荐.*餐厅|推薦.*餐廳|讲个笑话|講個笑話|你开心吗|你開心嗎|陪我聊|what\s+should\s+i\s+(eat|cook|watch)|how\s+was\s+your\s+day|tell\s+me\s+a\s+joke|i'?m\s+bored|let'?s\s+chat|random\s+question/i
 
 /** Venue / product asks are Q&A — not pure life chat (e.g.「币安你知道吗」). */
 const VENUE_OR_PRODUCT_ASK_RE =
@@ -1269,7 +1269,7 @@ const CASUAL_HOW =
 const CASUAL_BANTER =
   /^(我帅不[帅帥]?|我帅吗|我帅嗎|帅不帅|帥不帥|我好看吗|我好看嗎|好看吗|好看嗎|漂亮吗|漂亮嗎|可爱吗|可愛嗎|爱我吗|愛我嗎|想我了吗|想我了嗎|在吗|在嗎|哈哈+|呵呵+|嘿嘿+|嗯嗯+|哦+|噢+|lol+|lmao|haha+|omg)\s*[?？!！.。~]*\s*$/i
 const CASUAL_FOOD =
-  /^(?:今晚吃什么|今晚吃什麼|中午吃什么|中午吃什麼|吃什么|吃什麼|晚饭吃什么|晚飯吃什麼|午饭吃什么|午飯吃什麼|(?:what\s+should\s+i\s+(?:eat|cook)|what(?:'s| is)\s+for\s+(?:dinner|lunch)|dinner\s+ideas?).*)\s*[?？!！.。]*\s*$/i
+  /^(?:(?:今晚|晚上|中午|今午)?\s*吃(?:什么|什麼|啥|点儿?啥|點兒?啥)?|(?:晚饭|晚飯|午饭|午飯|早餐)\s*吃(?:什么|什麼|啥)?|吃(?:什么|什麼|啥)|饿了|餓了|点外卖|點外賣|(?:what\s+should\s+i\s+(?:eat|cook)|what(?:'s| is)\s+for\s+(?:dinner|lunch)|dinner\s+ideas?).*)\s*[?？!！.。~]*\s*$/i
 const CASUAL_WEATHER =
   /^(今天天气|今天天氣|天气怎么样|天氣怎麼樣|下雨了吗|下雨了嗎|how(?:'s| is)\s+the\s+weather)\s*[?？!！.。]*\s*$/i
 const CASUAL_BORED =

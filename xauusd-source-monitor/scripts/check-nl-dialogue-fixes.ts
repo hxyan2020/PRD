@@ -6,8 +6,10 @@ import { handleMessage, handleCardAction } from '../api/lark/_lib/agent.ts'
 import {
   classifyIntent,
   COMMAND_AMBIGUOUS_COMPLETE,
+  isCasualChat,
   looksLikeClearMarketAsk,
   looksLikeInvestigationQuestion,
+  looksLikePureChat,
   looksLikeReportEditInstruction,
   SOFT_ACK_RE,
 } from '../api/lark/_lib/scope.ts'
@@ -101,6 +103,7 @@ assert(
 )
 assert(looksLikeInvestigationQuestion('为什么要看后管？'), '#1 investigation question detector')
 assert(looksLikeClearMarketAsk('黄金行情怎么样'), '#14 clear market ask')
+assert(looksLikePureChat('晚上吃啥') || isCasualChat('晚上吃啥'), 'colloquial food chat detector')
 assert(
   classifyIntent('黄金行情怎么样', {
     inInvestigateSession: true,
@@ -172,6 +175,27 @@ seedInvestigate()
   assert(!/请先说明要排查的问题|Please specify the issue first/i.test(blob), '#1 must not tip start-investigate')
   // questionMode may LLM or FAQ — either way not the empty start prompt
   assert(Boolean(r?.card), '#1 returns a card')
+}
+
+// —— Life chat mid-inv / gather must not dump「开始排查」(UAT: 晚上吃啥) ——
+seedInvestigate()
+{
+  const r = await handleMessage(msg('晚上吃啥', 'dinner_inv'))
+  const blob = JSON.stringify(r?.card || {})
+  assert(!/开始排查|Start investigation|请先说明要排查/i.test(blob), 'mid-inv dinner chat ≠ start tip')
+  assert(/聊聊|Chat|风险助手|麻辣烫|晚饭|dinner|eat/i.test(blob), 'mid-inv dinner chat answers')
+}
+clearSession(chat, user)
+{
+  const s = getSession(chat, user)
+  s.mode = 'gather_alerts'
+  s.preferredLang = 'zh-Hans'
+  s.facts = ['seed alert depth']
+  saveSession(chat, user, s)
+  const r = await handleMessage(msg('晚上吃啥', 'dinner_gather'))
+  const blob = JSON.stringify(r?.card || {})
+  assert(!/收到告警|Alert received|start_analysis/i.test(blob), 'gather dinner chat ≠ gather refresh')
+  assert(/聊聊|Chat|风险助手|麻辣烫|晚饭|dinner|eat/i.test(blob), 'gather dinner chat answers')
 }
 
 // —— #15 bare @ mid-inv re-shows step ——

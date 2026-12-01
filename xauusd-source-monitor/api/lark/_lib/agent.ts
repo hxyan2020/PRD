@@ -5843,8 +5843,23 @@ async function handleMessageCore(msg: IncomingMessage): Promise<BotReply | null>
           newFact: qText,
         })
       }
+      // Mid-investigate life chat (晚上吃啥 / 好无聊) → answer, never「开始排查」.
+      // classifyIntent forces followup while inInvestigateSession, so escape here.
+      if (
+        session.mode === 'investigate' &&
+        qText &&
+        (looksLikePureChat(qText) || isCasualChat(qText)) &&
+        !looksLikeIncidentEvidence(qText) &&
+        !isGatherInstructionOnly(qText)
+      ) {
+        intent = 'general_risk'
+      }
       // Soft ack mid-investigate → tip, do not show「开始排查」.
-      if (session.mode === 'investigate' && SOFT_ACK_RE.test(qText)) {
+      if (
+        intent !== 'general_risk' &&
+        session.mode === 'investigate' &&
+        SOFT_ACK_RE.test(qText)
+      ) {
         return {
           card: simpleCard(
             lang === 'zh-Hans' || lang === 'zh-Hant' ? '收到' : 'Got it',
@@ -5859,6 +5874,7 @@ async function handleMessageCore(msg: IncomingMessage): Promise<BotReply | null>
       }
       // Bare @ / empty mid-investigate → re-show current step (not「开始排查」).
       if (
+        intent !== 'general_risk' &&
         session.mode === 'investigate' &&
         (isGatherInstructionOnly(qText) || !qText) &&
         (session.pathSteps?.length || 0) > 0
@@ -5886,16 +5902,21 @@ async function handleMessageCore(msg: IncomingMessage): Promise<BotReply | null>
           }
         }
       }
-      // Gather: real questions → chat; soft/empty → refresh gather card.
-      if (session.mode === 'gather_alerts' && session.facts.some((f) => !f.startsWith('[chat-history]'))) {
+      // Gather: real questions / life chat → answer; soft/empty → refresh gather card.
+      if (
+        intent !== 'general_risk' &&
+        session.mode === 'gather_alerts' &&
+        session.facts.some((f) => !f.startsWith('[chat-history]'))
+      ) {
         if (
           qText &&
-          (looksLikeSemanticQuestion(qText) || looksLikePureChat(qText)) &&
+          (looksLikeSemanticQuestion(qText) ||
+            looksLikePureChat(qText) ||
+            isCasualChat(qText)) &&
           !isGatherInstructionOnly(qText) &&
           !looksLikeIncidentEvidence(qText)
         ) {
-          // Fall through to general_risk by re-entering as chat intent path below —
-          // answer without leaving gather mode.
+          // Fall through to general_risk — answer without leaving gather mode.
           intent = 'general_risk'
         } else {
           return {
