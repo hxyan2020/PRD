@@ -562,8 +562,6 @@ const DAILY_FIXED_LINKS: { id: string; label: string; url: string; domain: strin
 
 /** Max logo buttons per Lark action row (Lark UI limit). */
 const LOGO_ROW_SIZE = 5
-/** Cap logo rows so cold cron stays within maxDuration. */
-const LOGO_ROW_MAX = 4
 
 /** Drop sources whose cite URL is proven HTTP 404/410 (or marked down for missing page). */
 export function isCiteableSource(s: ReportSource | undefined | null): boolean {
@@ -761,23 +759,22 @@ export async function dailyFixedSourcesLive(): Promise<ReportSource[]> {
  * Prefer `formatDaily24hMarketAnswerAsync` so fixed links are 404-checked live.
  */
 export function formatDaily24hMarketAnswer(snap: MarketSnapshot, lang: Lang = 'zh-Hans'): string {
-  return formatDaily24hMarketAnswerWithLinks(snap, lang, dailySourceHyperlinks())
+  return formatDaily24hMarketAnswerWithLinks(snap, lang)
 }
 
-/** Same as formatDaily24hMarketAnswer, but probes fixed links and drops proven 404/410. */
+/**
+ * Same as formatDaily24hMarketAnswer.
+ * Kept async for callers that previously 404-probed desk catalogs; cites are
+ * per-bullet now, so no catalog probe is required for the markdown body.
+ */
 export async function formatDaily24hMarketAnswerAsync(
   snap: MarketSnapshot,
   lang: Lang = 'zh-Hans',
 ): Promise<string> {
-  const links = (await dailySourceHyperlinksLive()) || dailySourceHyperlinks()
-  return formatDaily24hMarketAnswerWithLinks(snap, lang, links)
+  return formatDaily24hMarketAnswerWithLinks(snap, lang)
 }
 
-function formatDaily24hMarketAnswerWithLinks(
-  snap: MarketSnapshot,
-  lang: Lang,
-  sourceLinks: string,
-): string {
+function formatDaily24hMarketAnswerWithLinks(snap: MarketSnapshot, lang: Lang): string {
   const empty =
     lang === 'zh-Hans'
       ? '过去 24 小时暂无要点。'
@@ -786,13 +783,10 @@ function formatDaily24hMarketAnswerWithLinks(
         : 'No points in the last 24h.'
   const byId = sourcesById(snap.hourly?.sources)
   const tldr = normalizeDailyTldrParagraph(snap, lang)
-  // Desk fixed links (markdown) sit under Opportunity / Risk — never a bottom dump.
-  const linkLine = sourceLinks.trim() ? `🔗 ${sourceLinks}` : ''
+  // Only cite sources attached to each bullet (pointSources) — never dump the
+  // whole desk catalog under Opportunity (those URLs often never generated the text).
   const oppLines = normalizeDailyRanked(snap.hourly?.opportunity, lang, empty, 3, byId)
   const riskLines = normalizeDailyRanked(snap.hourly?.risk, lang, empty, 3, byId)
-  // Prefer attaching the combined desk link row under Opportunity; Risk keeps point chips only.
-  // (Interactive cards split logos by kind; markdown keeps one chip row to avoid duplication.)
-  if (linkLine) oppLines.push(linkLine)
   return [
     pricesAndKlineBlock(snap, lang, 'daily'),
     '',
@@ -1007,26 +1001,9 @@ async function logoLinkActions(
   return { tag: 'action', actions }
 }
 
-/** Multiple action rows so 早报 can surface more than 5 desk sources. */
-async function logoLinkActionRows(
-  sources: ReportSource[],
-  lang: Lang = 'zh-Hans',
-  maxRows = LOGO_ROW_MAX,
-): Promise<Record<string, unknown>[]> {
-  if (!sources.length) return []
-  const cap = Math.max(1, maxRows) * LOGO_ROW_SIZE
-  const list = sources.slice(0, cap)
-  const rows: Record<string, unknown>[] = []
-  for (let i = 0; i < list.length; i += LOGO_ROW_SIZE) {
-    const row = await logoLinkActions(list.slice(i, i + LOGO_ROW_SIZE), lang)
-    if (row) rows.push(row)
-  }
-  return rows
-}
-
 /**
- * Merge fixed desk links with healthy live hourly sources (news / macro / venues / social)
- * so the morning report cites a broad set — not only the four legacy chips.
+ * Merge fixed desk links with healthy live hourly sources (news / macro / venues / social).
+ * Kept for callers that need a desk catalog; morning cards cite per-bullet sourceIds only.
  */
 export function dailyExpandedSources(
   fixed: ReportSource[],
@@ -1340,21 +1317,15 @@ export async function buildMarketCard(opts: {
   elements.push(klineIntervalActions(selectedBar, { mode, lang }))
 
   // TL;DR — one paragraph; no source logos here.
-  let dailyOppSources: ReportSource[] = []
-  let dailyRiskSources: ReportSource[] = []
   if (mode === 'daily') {
     elements.push(mdDiv(['**📋 TL;DR**', normalizeDailyTldrParagraph(snap, lang)].join('\n')))
-    const fixed = await dailyFixedSourcesLive()
-    const partitioned = partitionDailySources(
-      dailyExpandedSources(fixed, hourly?.sources, 24),
-    )
-    dailyOppSources = partitioned.opportunity
-    dailyRiskSources = partitioned.risk
   } else {
     const tldrLines = renderSection('📋 TL;DR', hourly?.tldr || [], empty, lang, true)
     elements.push(mdDiv(tldrLines.join('\n')))
   }
 
+  // Opportunity / Risk: logos only for sources on that bullet's sourceIds
+  // (never a section-wide desk dump of unused Reuters/COMEX/etc.).
   elements.push(mdDiv('**✨ Opportunity**'))
   const opps =
     mode === 'daily'
@@ -1368,14 +1339,6 @@ export async function buildMarketCard(opts: {
       if (row) elements.push(row)
     }
   }
-  if (mode === 'daily' && dailyOppSources.length) {
-    const rows = await logoLinkActionRows(
-      dailyOppSources.slice(0, LOGO_ROW_MAX * LOGO_ROW_SIZE),
-      lang,
-      LOGO_ROW_MAX,
-    )
-    for (const row of rows) elements.push(row)
-  }
 
   elements.push(mdDiv('**⚠️ Risk**'))
   const risks =
@@ -1387,14 +1350,6 @@ export async function buildMarketCard(opts: {
       const row = await logoLinkActions(pointSources(p, byId), lang)
       if (row) elements.push(row)
     }
-  }
-  if (mode === 'daily' && dailyRiskSources.length) {
-    const rows = await logoLinkActionRows(
-      dailyRiskSources.slice(0, LOGO_ROW_MAX * LOGO_ROW_SIZE),
-      lang,
-      LOGO_ROW_MAX,
-    )
-    for (const row of rows) elements.push(row)
   }
 
   elements.push(mdDiv(marketFooterBlock(snap, lang, question, mode)))
@@ -1662,10 +1617,45 @@ function parseAiDailyDigest(raw: string): AiDailyDigest | null {
   }
 }
 
+/** Light relevance: cited source should overlap the bullet text or be a venue/price feed. */
+export function sourceRelevantToBullet(
+  source: ReportSource | undefined,
+  bulletEn: string,
+  bulletZh: string,
+): boolean {
+  if (!source) return false
+  const body = `${bulletEn} ${bulletZh}`.toLowerCase()
+  if (!body.trim()) return false
+  if (/^(exchange|price|indicator)$/i.test(source.kind || '')) {
+    return /binance|okx|bitget|spot|xau|gold|price|bps|basis|funding|dxy|yield|tnx|k线|k線|报价|報價|价|價/i.test(
+      body,
+    )
+  }
+  const hay = `${source.captionEn || ''} ${source.captionZh || ''} ${source.domain || ''} ${source.id}`
+    .toLowerCase()
+    .replace(/https?:\/\//g, ' ')
+  const tokens = hay
+    .split(/[^a-z0-9\u4e00-\u9fff]+/i)
+    .map((t) => t.trim())
+    .filter((t) => t.length >= 3 && !/^(com|www|news|http|https|html)$/i.test(t))
+  let hits = 0
+  for (const t of tokens.slice(0, 28)) {
+    if (body.includes(t)) hits += 1
+  }
+  // Domain host stem (kitco, reuters, …) often appears in gold desks without full caption echo.
+  const host = String(source.domain || '')
+    .toLowerCase()
+    .replace(/^www\./, '')
+    .split('.')[0]
+  if (host && host.length >= 4 && body.includes(host)) hits += 1
+  return hits >= 1
+}
+
 function aiPoint(
   row: { en?: string; zh?: string; sourceIds?: string[] } | undefined,
   rank: number,
   allowedIds: Set<string>,
+  byId: Map<string, ReportSource>,
 ): RankedPoint | null {
   if (!row) return null
   const en = String(row.en || '').replace(/\s+/g, ' ').trim()
@@ -1674,6 +1664,7 @@ function aiPoint(
   const sourceIds = (Array.isArray(row.sourceIds) ? row.sourceIds : [])
     .map((id) => String(id || '').trim())
     .filter((id) => id && allowedIds.has(id))
+    .filter((id) => sourceRelevantToBullet(byId.get(id), en, zh))
     .slice(0, 5)
   return {
     rank,
@@ -1734,7 +1725,9 @@ export async function enrichDailyMarketWithAi(
         '  "opportunity": [{"en":"...","zh":"...","sourceIds":["id"]}],',
         '  "risk": [{"en":"...","zh":"...","sourceIds":["id"]}]',
         '}',
-        'Rules: ≤3 opportunity, ≤3 risk; each bullet one sentence; sourceIds must be from the id= list; prefer article/news for Risk and venue/price for Opportunity when possible.',
+        'Rules: ≤3 opportunity, ≤3 risk; each bullet one sentence.',
+        'sourceIds MUST be ids whose captions you actually used for that bullet — never pad with unused catalog ids.',
+        'Prefer article/news for Risk and venue/price for Opportunity when those sources support the claim.',
       ].join('\n'),
       user: [
         `Reply language preference: ${lang}`,
@@ -1752,8 +1745,23 @@ export async function enrichDailyMarketWithAi(
     const parsed = parseAiDailyDigest(raw)
     if (!parsed) return { snap, aiUsed: false, reason: 'bad_json' }
 
+    const byId = sourcesById(hourly.sources)
     const tldrEn = String(parsed.tldrEn || '').replace(/\s+/g, ' ').trim()
     const tldrZh = String(parsed.tldrZh || '').replace(/\s+/g, ' ').trim()
+
+    const opportunity = (parsed.opportunity || [])
+      .map((row, i) => aiPoint(row, i + 1, allowedIds, byId))
+      .filter((p): p is RankedPoint => Boolean(p))
+      .slice(0, 3)
+    const risk = (parsed.risk || [])
+      .map((row, i) => aiPoint(row, i + 1, allowedIds, byId))
+      .filter((p): p is RankedPoint => Boolean(p))
+      .slice(0, 3)
+
+    // TL;DR cites = union of Opp/Risk ids that survived relevance (never catalog[0..6]).
+    const tldrIds = [
+      ...new Set([...opportunity, ...risk].flatMap((p) => p.sourceIds || [])),
+    ].slice(0, 6)
     const tldr: RankedPoint[] =
       tldrEn || tldrZh
         ? [
@@ -1761,19 +1769,10 @@ export async function enrichDailyMarketWithAi(
               rank: 1,
               en: tldrEn || tldrZh,
               zh: tldrZh || tldrEn,
-              sourceIds: hourly.sources.slice(0, 6).map((s) => s.id),
+              sourceIds: tldrIds,
             },
           ]
         : hourly.tldr
-
-    const opportunity = (parsed.opportunity || [])
-      .map((row, i) => aiPoint(row, i + 1, allowedIds))
-      .filter((p): p is RankedPoint => Boolean(p))
-      .slice(0, 3)
-    const risk = (parsed.risk || [])
-      .map((row, i) => aiPoint(row, i + 1, allowedIds))
-      .filter((p): p is RankedPoint => Boolean(p))
-      .slice(0, 3)
 
     if (!tldr.length && !opportunity.length && !risk.length) {
       return { snap, aiUsed: false, reason: 'empty_ai' }
