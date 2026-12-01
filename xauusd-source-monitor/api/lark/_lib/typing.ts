@@ -54,7 +54,7 @@ export function isMenuOrCatalogCard(card: Record<string, unknown>): boolean {
   const header = card.header as { title?: { content?: string } } | undefined
   const title = header?.title?.content || ''
   if (
-    /Risk Copilot|使用说明|How to use|小时行情|Hourly|Skills|知识库|知識庫|Knowledge|Investigation|排查|看板|Dashboard|周报|週報|Weekly/i.test(
+    /Risk Copilot|使用说明|How to use|小时行情|Hourly|Skills|知识库|知識庫|Knowledge|Investigation|排查|复盘|複盤|看板|Dashboard|周报|週報|Weekly/i.test(
       title,
     )
   ) {

@@ -224,20 +224,20 @@ async function handleClearReviewCommand(args: {
           '✅ **已清空复盘历史案件**（仅 Haixiang 可执行）',
           '',
           `• 删除条数：**${cleared}**`,
-          '• 发送 **复盘** 可查看空看板。',
+          '• 发送 **复盘** 可查看空列表。',
         ].join('\n')
       : args.lang === 'zh-Hant'
         ? [
             '✅ **已清空複盤歷史案件**（僅 Haixiang 可執行）',
             '',
             `• 刪除條數：**${cleared}**`,
-            '• 發送 **複盤** 可查看空看板。',
+            '• 發送 **複盤** 可查看空列表。',
           ].join('\n')
         : [
             '✅ **Review history cleared** (Haixiang only)',
             '',
             `• Removed: **${cleared}**`,
-            '• Say **review** to open the empty board.',
+            '• Say **review** to open the empty list.',
           ].join('\n')
   return {
     card: reviewCard({
@@ -1040,18 +1040,18 @@ function reviewDoneBanner(lang: Lang): string {
   if (lang === 'zh-Hans') {
     return [
       '✅ **已归档并完成复盘**',
-      '本案件已写入复盘看板（含最终风险判定统计）。下方是当前看板；也可随时发 **review** 再看。',
+      '本案件已写入复盘（含最终风险判定统计）。下方是当前复盘；也可随时发 **复盘** 再看。',
     ].join('\n')
   }
   if (lang === 'zh-Hant') {
     return [
       '✅ **已歸檔並完成複盤**',
-      '本案件已寫入複盤看板（含最終風險判定統計）。下方是當前看板；也可隨時發 **review** 再看。',
+      '本案件已寫入複盤（含最終風險判定統計）。下方是當前複盤；也可隨時發 **複盤** 再看。',
     ].join('\n')
   }
   return [
     '✅ **Archived — review complete**',
-    'This case is on the review board (incl. risk-verdict stats). Board below; send **review** anytime.',
+    'This case is in review (incl. risk-verdict stats). Review below; send **review** anytime.',
   ].join('\n')
 }
 
@@ -3040,10 +3040,10 @@ async function handleCardActionCore(args: {
         lang === 'zh-Hans' ? '报告未找到' : lang === 'zh-Hant' ? '報告未找到' : 'Report not found'
       const body =
         lang === 'zh-Hans'
-          ? `找不到事故 \`${id || '—'}\`。请返回看板刷新后重试。`
+          ? `找不到事故 \`${id || '—'}\`。请返回复盘刷新后重试。`
           : lang === 'zh-Hant'
-            ? `找不到事故 \`${id || '—'}\`。請返回看板刷新後重試。`
-            : `Incident \`${id || '—'}\` was not found. Go back to the board and refresh.`
+            ? `找不到事故 \`${id || '—'}\`。請返回複盤刷新後重試。`
+            : `Incident \`${id || '—'}\` was not found. Go back to review and refresh.`
       return {
         card: {
           ...simpleCard(title, body, 'orange'),
@@ -3057,7 +3057,11 @@ async function handleCardActionCore(args: {
                   text: {
                     tag: 'plain_text',
                     content:
-                      lang === 'zh-Hans' || lang === 'zh-Hant' ? '返回看板' : 'Back to board',
+                      lang === 'zh-Hans'
+                        ? '返回复盘'
+                        : lang === 'zh-Hant'
+                          ? '返回複盤'
+                          : 'Back to review',
                   },
                   type: 'primary',
                   value: { action: 'review' },

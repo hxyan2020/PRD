@@ -101,7 +101,7 @@ function looksLikeGenericProbeStep(text: string): boolean {
   const t = text.replace(/\s+/g, ' ').trim()
   if (!t || t.length < 8) return true
   // Pure skill navigation / “open desk” noise
-  if (/^(打开|打開|查看|前往|点击|點擊).{0,12}(看板|桌面|技能|知识库|知識庫)/i.test(t)) return true
+  if (/^(打开|打開|查看|前往|点击|點擊).{0,12}(复盘|複盤|看板|桌面|技能|知识库|知識庫)/i.test(t)) return true
   if (/仅作记录|僅作記錄|无需操作|無需操作|继续观察|繼續觀察$/i.test(t) && t.length < 24) {
     return true
   }
@@ -509,8 +509,8 @@ function formatWeeklyMarkdown(args: {
     total === 0
       ? [
           hans
-            ? '_本周暂无已记录排查事件（若本周确有会话，请以看板为准）。_'
-            : '_No recorded investigations this week (check the desk board if sessions happened)._',
+            ? '_本周暂无已记录排查事件（若本周确有会话，请以复盘为准）。_'
+            : '_No recorded investigations this week (check desk review if sessions happened)._',
         ]
       : args.incidents.slice(0, 15).map((inc, i) => {
           const when = new Date(inc.updatedAt).toLocaleString(hans ? 'zh-CN' : 'en-SG', {
@@ -587,7 +587,7 @@ function formatWeeklyMarkdown(args: {
       eventLines.join('\n\n'),
       ...optBlock,
       '',
-      '🔗 **看板：** https://vex-llm-proxy.vercel.app/#/reports',
+      '🔗 **复盘：** https://vex-llm-proxy.vercel.app/#/reports',
       '',
       '_自动推送：每周五 16:00（东八区）。也可发送 **weekly** / **周报** 立即查看。_',
     ].join('\n')
@@ -611,7 +611,7 @@ function formatWeeklyMarkdown(args: {
     eventLines.join('\n\n'),
     ...optBlock,
     '',
-    '🔗 **Board:** https://vex-llm-proxy.vercel.app/#/reports',
+    '🔗 **Review:** https://vex-llm-proxy.vercel.app/#/reports',
     '',
     '_Auto-push: Fridays 16:00 Asia/Shanghai. Or send **weekly** anytime._',
   ].join('\n')

@@ -859,12 +859,12 @@ function investigationActionToast(
     case 'review':
       return {
         type: 'info',
-        content: pick('打开看板', '打開看板', 'Opening board'),
+        content: pick('打开复盘', '打開複盤', 'Opening review'),
         i18n: {
-          zh_cn: '打开看板',
-          zh_hk: '打開看板',
-          zh_tw: '打開看板',
-          en_us: 'Opening board',
+          zh_cn: '打开复盘',
+          zh_hk: '打開複盤',
+          zh_tw: '打開複盤',
+          en_us: 'Opening review',
         },
       }
     case 'weekly_opt_toggle':

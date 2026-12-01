@@ -4372,8 +4372,10 @@ async function main() {
       (rev.blob.includes('█') || rev.blob.includes('░')) &&
       rev.blob.includes('P0') &&
       revUrlCount === 1 &&
-      (rev.blob.includes('[打开看板桌面页]') ||
-        rev.blob.includes('[打開看板桌面頁]') ||
+      (rev.blob.includes('[打开复盘桌面页]') ||
+        rev.blob.includes('[打開複盤桌面頁]') ||
+        rev.blob.includes('[Open review desk]') ||
+        rev.blob.includes('[打开看板桌面页]') ||
         rev.blob.includes('[Open dashboard desk]')),
     `urls=${revUrlCount}`,
   )
@@ -4473,10 +4475,14 @@ async function main() {
         openBlob.includes('Report ·') ||
         openBlob.includes('互动时间线') ||
         openBlob.includes('Interaction timeline')) &&
-      (openBlob.includes('返回看板') || openBlob.includes('Back to board')),
+      (openBlob.includes('返回复盘') ||
+        openBlob.includes('返回複盤') ||
+        openBlob.includes('Back to review') ||
+        openBlob.includes('返回看板') ||
+        openBlob.includes('Back to board')),
     openBlob.slice(0, 140),
   )
-  // Detail card: verdict trio default; only Archive primary; hr before board/archive.
+  // Detail card: verdict trio default; only Archive primary; hr before review/archive.
   {
     const archiveBtn = openBlob.match(
       /"content":"(?:结束归档|結束歸檔|Archive)"[^}]*"type":"([^"]+)"|"type":"([^"]+)"[^}]*"content":"(?:结束归档|結束歸檔|Archive)"/,
@@ -4495,7 +4501,11 @@ async function main() {
         !atRiskDanger &&
         !noRiskPrimary &&
         hrBeforeBoard &&
-        (openBlob.includes('返回看板') || openBlob.includes('Back to board')),
+        (openBlob.includes('返回复盘') ||
+          openBlob.includes('返回複盤') ||
+          openBlob.includes('Back to review') ||
+          openBlob.includes('返回看板') ||
+          openBlob.includes('Back to board')),
       `archiveType=${archiveType} atRiskDanger=${atRiskDanger} noRiskPrimary=${noRiskPrimary} hr=${hrBeforeBoard}`,
     )
   }
@@ -4506,7 +4516,11 @@ async function main() {
     Boolean(dash.reply?.card) &&
       dash.blob.includes('column_set') &&
       dashUrlCount === 1 &&
-      (dash.blob.includes('Alerts') || dash.blob.includes('看板') || dash.blob.includes('By severity')),
+      (dash.blob.includes('Alerts') ||
+        dash.blob.includes('复盘') ||
+        dash.blob.includes('複盤') ||
+        dash.blob.includes('看板') ||
+        dash.blob.includes('By severity')),
     `urls=${dashUrlCount}`,
   )
   const durableListed = await listIncidentsDurable({ limit: 20 })
