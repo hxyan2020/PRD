@@ -3675,13 +3675,13 @@ async function handleMessageCore(msg: IncomingMessage): Promise<BotReply | null>
       await saveSessionDurable(msg.chatId, msg.openId, session)
       if (looksLikeCommandCancel(workingText)) {
         const replyTitle =
-          lang === 'zh-Hans' ? '好的，我们聊' : lang === 'zh-Hant' ? '好的，我們聊' : 'Sure — let’s chat'
+          lang === 'zh-Hans' ? '已进入聊天模式' : lang === 'zh-Hant' ? '已進入聊天模式' : 'Chat mode'
         const body =
           lang === 'zh-Hans'
-            ? '好的，先不跑指令 🙂 想聊什么直接说；要看行情／贴告警随时叫我。'
+            ? '好的，先不执行指令。直接说你的问题即可；若要跑预定义命令（行情／排查／早报等），再说一次明确关键词或回 **确认**。'
             : lang === 'zh-Hant'
-              ? '好的，先不跑指令 🙂 想聊什麼直接說；要看行情／貼告警隨時叫我。'
-              : 'Okay, skipping the command 🙂 Say anything — or toss a market / alert anytime.'
+              ? '好的，先不執行指令。直接說你的問題即可；若要跑預定義命令，再說一次明確關鍵詞或回 **確認**。'
+              : 'Okay — chat mode. Ask anything; to run a predefined command, send a clear keyword or reply **yes**.'
         return { card: simpleCard(replyTitle, body, 'blue') }
       }
       // Fall through as normal chat with cleared pending
@@ -3935,28 +3935,12 @@ async function handleMessageCore(msg: IncomingMessage): Promise<BotReply | null>
     return { text: safetyReply(lang, hit) }
   }
 
-  // Clear instruction → execute; ambiguous soft command → clarify; question/chat → no workflow
+  // 1) explicit command → execute  2) unsure → ask  3) not a command → chat
   const disposition = resolveTurnDisposition(workingText, intent, {
     skipConfirm: skipCommandConfirm,
   })
-  if (
-    disposition === 'chat' &&
-    (intent === 'market' ||
-      intent === 'investigate' ||
-      intent === 'review' ||
-      intent === 'skills' ||
-      intent === 'knowledge' ||
-      intent === 'weekly' ||
-      intent === 'weekly_opt_log' ||
-      intent === 'admin_console' ||
-      intent === 'cron_health' ||
-      intent === 'token_usage' ||
-      intent === 'memory_queue' ||
-      intent === 'memory_log' ||
-      intent === 'oscillation' ||
-      intent === 'daily_market' ||
-      intent === 'alert_optimize')
-  ) {
+  if (disposition === 'chat' && intent !== 'followup' && intent !== 'general_risk') {
+    // Soft-matched workflow that we are sure is NOT a command → chat mode
     intent = 'general_risk'
   }
   if (disposition === 'clarify') {

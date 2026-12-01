@@ -524,6 +524,15 @@ async function main() {
     '',
   )
   record(
+    'chat.soft_workflow_ask_explicit_run_else_chat',
+    needsCommandConfirm('看看震荡情况', 'oscillation') &&
+      resolveTurnDisposition('看看震荡情况', 'oscillation') === 'clarify' &&
+      resolveTurnDisposition('震荡行情预警', 'oscillation') === 'execute' &&
+      resolveTurnDisposition('今晚吃什么', 'general_risk') === 'chat' &&
+      resolveTurnDisposition('行情', 'market') === 'execute',
+    'soft → ask; explicit → run; not-command → chat',
+  )
+  record(
     'chat.confirm_yes_no',
     looksLikeCommandConfirm('确认') &&
       looksLikeCommandConfirm('yes') &&

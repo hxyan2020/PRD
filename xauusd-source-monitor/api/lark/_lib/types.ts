@@ -84,6 +84,15 @@ export type PendingCommandIntent =
   | 'oscillation'
   | 'daily_market'
   | 'alert_optimize'
+  | 'clear_review'
+  | 'archive'
+  | 'memory_submit'
+  | 'weekly_opt_log'
+  | 'admin_console'
+  | 'cron_health'
+  | 'token_usage'
+  | 'memory_queue'
+  | 'memory_log'
 
 /** One atomic Skill.check step in the guided investigation path. */
 export interface GuideStep {
