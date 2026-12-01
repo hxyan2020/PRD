@@ -1851,10 +1851,49 @@ function looksLikeEventPoint(text: string): boolean {
   )
 }
 
+/** Strip legacy Live/Trend/Event/Watch labels from a TL;DR fragment. */
+function stripTldrBeatLabel(text: string): string {
+  return text
+    .replace(
+      /^(?:Live|Trend|Event|Watch|即时|即時|走势|走勢|事件|关注|關注)\s*[:：]\s*/i,
+      '',
+    )
+    .trim()
+}
+
+/** Drop price-laundry fragments already shown in the card header (Binance/spot/DXY/10Y). */
+export function stripTldrPriceLaundry(text: string): string {
+  return text
+    .replace(
+      /(?:^|[。；;]\s*)(?:即时|即時|Live)\s*[:：][^。；;\n]*/gi,
+      '',
+    )
+    .replace(
+      /\b(?:Binance|OKX|Bitget)\s*(?:XAU|金)?\s*\d+(?:\.\d+)?(?:\s*[·•|,，]\s*)?/gi,
+      '',
+    )
+    .replace(
+      /(?:现货|現貨|spot)\s*\d+(?:\.\d+)?(?:\s*[·•|,，]\s*)?/gi,
+      '',
+    )
+    .replace(
+      /(?:美元指数|美元指數|DXY)\s*\d+(?:\.\d+)?(?:\s*[·•|,，]\s*)?/gi,
+      '',
+    )
+    .replace(
+      /(?:10Y|十年期?美债|十年期?美債)\s*\d+(?:\.\d+)?%?(?:\s*[·•|,，]\s*)?/gi,
+      '',
+    )
+    .replace(/\s*[·•]\s*/g, ' ')
+    .replace(/\s{2,}/g, ' ')
+    .replace(/^[,，;；.\s]+/, '')
+    .trim()
+}
+
 /**
- * TL;DR: ≤4 lines summarizing market trend + major event (if any).
- * Does not paste truncated Opportunity bullets; details stay in Opportunity / Risk.
- * Skips empty filler lines (“no ranked … this hour”).
+ * TL;DR: one flowing paragraph that summarizes opportunity + risk.
+ * Does not restate live prints (prices live in the card header) and does not
+ * use Live/Trend/Event/Watch sub-labels. Details stay in Opportunity / Risk.
  */
 export function buildOneLineTldr(args: {
   dxy: number | null
@@ -1869,117 +1908,78 @@ export function buildOneLineTldr(args: {
   risk: RankedPoint[]
 }): RankedPoint[] {
   const sourceIds: string[] = []
-  const printEn: string[] = []
-  const printZh: string[] = []
+  // Macro context ids only when those prints exist — still no price text in the paragraph.
+  if (args.dxy != null) sourceIds.push('yahoo-dxy')
+  if (args.tnx != null) sourceIds.push('yahoo-tnx')
+  if (args.venuePx != null || args.okxPx != null) {
+    sourceIds.push(args.venueLabel === 'okx' || (args.venuePx == null && args.okxPx != null) ? 'okx-ticker' : 'binance-ticker')
+  }
+  if (args.spotLive != null) sourceIds.push('gold-api')
 
-  const venuePx = args.venuePx ?? args.okxPx ?? null
-  const venue = args.venueLabel || (args.venuePx != null ? 'binance' : 'okx')
-  if (venuePx != null) {
-    if (venue === 'binance') {
-      printEn.push(`Binance XAU ${venuePx.toFixed(2)}`)
-      printZh.push(`Binance 金 ${venuePx.toFixed(2)}`)
-      sourceIds.push('binance-ticker')
-    } else {
-      printEn.push(`OKX XAU ${venuePx.toFixed(2)}`)
-      printZh.push(`OKX 金 ${venuePx.toFixed(2)}`)
-      sourceIds.push('okx-ticker')
+  const pickGists = (rows: RankedPoint[], max: number) => {
+    const out: { en: string; zh: string; ids: string[] }[] = []
+    for (const p of rows) {
+      if (out.length >= max) break
+      const en = ensureCompleteBullet(
+        gistClause(stripTldrBeatLabel(stripTldrPriceLaundry(p.en)), 96),
+      )
+      const zh = ensureCompleteBullet(
+        gistClause(stripTldrBeatLabel(stripTldrPriceLaundry(p.zh || p.en)), 96),
+      )
+      if (!en && !zh) continue
+      out.push({ en: en || zh, zh: zh || en, ids: p.sourceIds || [] })
+      sourceIds.push(...(p.sourceIds || []))
     }
-  }
-  if (args.spotLive != null) {
-    printEn.push(`spot ${args.spotLive.toFixed(2)}`)
-    printZh.push(`现货 ${args.spotLive.toFixed(2)}`)
-    sourceIds.push('gold-api')
-  }
-  if (args.dxy != null) {
-    printEn.push(`DXY ${args.dxy.toFixed(2)}`)
-    printZh.push(`美元指数 ${args.dxy.toFixed(2)}`)
-    sourceIds.push('yahoo-dxy')
-  }
-  if (args.tnx != null) {
-    printEn.push(`10Y ${args.tnx.toFixed(2)}%`)
-    printZh.push(`10Y ${args.tnx.toFixed(2)}%`)
-    sourceIds.push('yahoo-tnx')
+    return out
   }
 
-  const ranked = [...args.opportunity, ...args.risk]
-  for (const p of ranked.slice(0, 6)) sourceIds.push(...p.sourceIds)
-
-  const tape =
-    ranked.find((p) => looksLikeTapePoint(p.en) || looksLikeTapePoint(p.zh)) || null
-  const event =
-    ranked.find(
-      (p) =>
-        p !== tape &&
-        (looksLikeEventPoint(p.en) || looksLikeEventPoint(p.zh) || !looksLikeTapePoint(p.en)),
-    ) || null
-  // Prefer a clearly event-like point when several non-tape candidates exist
-  const eventPreferred =
-    ranked.find(
-      (p) => p !== tape && (looksLikeEventPoint(p.en) || looksLikeEventPoint(p.zh)),
-    ) || event
-
-  const linesEn: string[] = []
-  const linesZh: string[] = []
-
-  // 1) Live prints
-  if (printEn.length) {
-    linesEn.push(`Live: ${printEn.join(' · ')}.`)
-    linesZh.push(`即时：${printZh.join(' · ')}。`)
-  }
-
-  // 2) Trend — tape/basis gist, else a short opportunity gist (≤3 mobile lines each)
-  const trendSrc = tape || args.opportunity[0] || null
-  if (trendSrc) {
-    const gEn = gistClause(trendSrc.en)
-    const gZh = gistClause(trendSrc.zh || trendSrc.en)
-    if (gEn) linesEn.push(`Trend: ${gEn}.`)
-    if (gZh) linesZh.push(`走势：${gZh}。`)
-  }
-
-  // 3) Major event — only when we have a distinct news/macro point
-  if (eventPreferred && eventPreferred !== trendSrc) {
-    const gEn = gistClause(eventPreferred.en)
-    const gZh = gistClause(eventPreferred.zh || eventPreferred.en)
-    if (gEn) linesEn.push(`Event: ${gEn}.`)
-    if (gZh) linesZh.push(`事件：${gZh}。`)
-  }
-
-  // 4) Optional watch — top risk only if it adds a *different* event (still within 4 lines)
-  const watch = args.risk.find(
-    (p) =>
-      p !== trendSrc &&
-      p !== eventPreferred &&
-      !(trendSrc && sameMarketEvent(p, trendSrc)) &&
-      !(eventPreferred && sameMarketEvent(p, eventPreferred)),
+  // Prefer narrative / event takes; still allow one tape/basis risk if that is the desk risk.
+  const oppNarrative = args.opportunity.filter(
+    (p) => !(looksLikeTapePoint(p.en) && !looksLikeEventPoint(p.en)),
   )
-  if (watch && linesEn.length < 4) {
-    const gEn = gistClause(watch.en)
-    const gZh = gistClause(watch.zh || watch.en)
-    if (gEn) linesEn.push(`Watch: ${gEn}.`)
-    if (gZh) linesZh.push(`关注：${gZh}。`)
-  }
+  const riskNarrative = args.risk.filter(
+    (p) => !(looksLikeTapePoint(p.en) && !looksLikeEventPoint(p.en)),
+  )
+  const opp = pickGists(oppNarrative.length ? oppNarrative : args.opportunity, 2)
+  const risk = pickGists(riskNarrative.length ? riskNarrative : args.risk, 2)
 
-  // Cap beats then join into one paragraph (no bullets / line breaks in the card).
-  const clampBeat = (line: string) => {
-    const m = line.match(
-      /^(Live:|Trend:|Event:|Watch:|即时：|即時：|走势：|走勢：|事件：|关注：|關注：)\s*(.*)$/,
+  const joinZh = (parts: string[]) =>
+    parts
+      .map((s) => s.replace(/[.。]+$/u, '').trim())
+      .filter(Boolean)
+      .join('；')
+
+  let en = ''
+  let zh = ''
+  if (opp.length && risk.length) {
+    en = ensureCompleteBullet(
+      `${opp.map((p) => p.en.replace(/[.]+$/u, '')).join('; ')}. On the risk side, ${risk
+        .map((p) => p.en.replace(/^[Mm]eanwhile\s+/u, '').replace(/[.]+$/u, ''))
+        .join('; ')
+        .replace(/^./, (c) => c.toLowerCase())}.`,
     )
-    if (!m) return clampSummary(line, { maxLines: 3, maxSentences: 2 })
-    const body = clampSummary(m[2] || '', { maxLines: 3, maxSentences: 2 }).replace(/^[•\s]+/, '')
-    return `${m[1]} ${body}`.replace(/\s+/g, ' ').trim()
-  }
-  const en = linesEn.slice(0, 4).map(clampBeat)
-  const zh = linesZh.slice(0, 4).map(clampBeat)
-  if (!en.length) {
-    en.push('Trend: no live prints or ranked points this hour.')
-    zh.push('走势：本小时暂无报价或排序要点。')
+    zh = ensureCompleteBullet(
+      `${joinZh(opp.map((p) => p.zh))}。风险方面，${joinZh(risk.map((p) => p.zh))}。`,
+    )
+  } else if (opp.length) {
+    en = ensureCompleteBullet(opp.map((p) => p.en).join(' '))
+    zh = ensureCompleteBullet(`${joinZh(opp.map((p) => p.zh))}。`)
+  } else if (risk.length) {
+    en = ensureCompleteBullet(
+      `Key risks: ${risk.map((p) => p.en.replace(/[.]+$/u, '')).join('; ')}.`,
+    )
+    zh = ensureCompleteBullet(`主要风险：${joinZh(risk.map((p) => p.zh))}。`)
+  } else {
+    en =
+      'No standout opportunity or risk narrative this window; keep watching how the dollar and yields interact with gold.'
+    zh = '本窗口暂无突出的机遇或风险叙事；继续观察美元与债息对金价的传导。'
   }
 
   return [
     {
       rank: 1,
-      en: en.join(' ').replace(/\s+/g, ' ').trim(),
-      zh: toHans(zh.join(' ').replace(/\s+/g, ' ').trim()),
+      en: en.replace(/\s+/g, ' ').trim(),
+      zh: toHans(zh.replace(/\s+/g, ' ').trim()),
       sourceIds: [...new Set(sourceIds)],
     },
   ]

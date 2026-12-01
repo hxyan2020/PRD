@@ -30,7 +30,7 @@ const en: Dict = {
   navArchive: 'Archive',
   hourlyTitle: 'Hourly market scan',
   hourlySub:
-    'Auto-runs each Singapore hour. TL;DR is one paragraph (Live / Trend / Event / Watch). Opportunity / Risk: up to 4 ranked bullets with sources under each section; empty sections say so. No invented points.',
+    'Auto-runs each Singapore hour. TL;DR is one flowing paragraph summarizing opportunity and risk (no price dump, no Live/Trend labels). Opportunity / Risk: up to 4 ranked bullets with sources under each section; empty sections say so. No invented points.',
   hourlyScanNow: 'Scan now',
   hourlyScanning: 'Scanning…',
   hourlyEmpty: 'No hourly report yet — tap Scan now.',
@@ -1096,7 +1096,7 @@ const zhHans: Dict = {
   "navBriefings": "简报",
   "navArchive": "归档",
   "hourlyTitle": "小时行情扫报",
-  "hourlySub": "每个新加坡整点自动扫描。TL;DR 为一段（即时／走势／事件／关注）。机会／风险各最多 4 条，数据来源挂在对应段落下；无要点时明示，不编造。",
+  "hourlySub": "每个新加坡整点自动扫描。TL;DR 为一段完整叙述（概括机遇与风险，不重复行情数字、不用即时／走势小标题）。机会／风险各最多 4 条，数据来源挂在对应段落下；无要点时明示，不编造。",
   "hourlyScanNow": "立即扫描",
   "hourlyScanning": "扫描中…",
   "hourlyEmpty": "尚无小时报告 — 请点「立即扫描」。",

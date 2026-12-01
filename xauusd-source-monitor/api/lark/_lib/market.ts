@@ -1,6 +1,7 @@
 import {
   BINANCE_KLINE_URL,
   BITGET_KLINE_URL,
+  buildOneLineTldr,
   ensureCompleteBullet,
   fetchMarketKline,
   generateHourlyScan,
@@ -8,6 +9,7 @@ import {
   KITCO_GOLD_URL,
   OKX_KLINE_URL,
   resolveCiteUrlOrNull,
+  stripTldrPriceLaundry,
   type HourlyKlineSeries,
   type HourlyMarketReport,
   type KlineBar,
@@ -592,67 +594,67 @@ export async function dailySourceHyperlinksLive(): Promise<string> {
   return live.map((s) => `[${s.captionEn}](${s.url})`).join(' · ')
 }
 
+const TLDR_BEAT_LABEL_RE =
+  /(?:^|\s)(?:Live|Trend|Event|Watch|即时|即時|走势|走勢|事件|关注|關注)\s*[:：]/i
+
 /**
- * TL;DR beats: 即时 / 走势 / 事件 / 关注 — pad missing with stable placeholders.
- * Prefer `normalizeDailyTldrParagraph` for rendering (one flowing paragraph).
+ * @deprecated Prefer `normalizeDailyTldrParagraph`. Kept as a one-item array for callers.
  */
 export function normalizeDailyTldrBeats(snap: MarketSnapshot, lang: Lang): string[] {
+  const para = normalizeDailyTldrParagraph(snap, lang)
+  return para ? [para] : []
+}
+
+/**
+ * One flowing TL;DR paragraph: summarize opportunity + risk only.
+ * No Live/Trend/Event/Watch labels, and no restated Binance/spot/DXY/10Y prints
+ * (those already sit in the prices block above).
+ */
+export function normalizeDailyTldrParagraph(snap: MarketSnapshot, lang: Lang): string {
   const hans = lang === 'zh-Hans'
   const hant = lang === 'zh-Hant'
+  const fallback = hans
+    ? '本窗口暂无突出的机遇或风险叙事；继续观察美元与债息对金价的传导。'
+    : hant
+      ? '本窗口暫無突出的機遇或風險敘事；繼續觀察美元與債息對金價的傳導。'
+      : 'No standout opportunity or risk narrative this window; keep watching how the dollar and yields interact with gold.'
+
+  const finish = (text: string) => {
+    const cleaned = ensureCompleteBullet(stripTldrPriceLaundry(text.replace(/\s+/g, ' ').trim()))
+    if (!cleaned) return ''
+    // Reject leftover beat-label laundry even after price strip.
+    if (TLDR_BEAT_LABEL_RE.test(cleaned) && /即时|即時|Live\s*:/i.test(cleaned)) {
+      return ''
+    }
+    return cleaned
+      .replace(/(?:^|\s)(?:Live|Trend|Event|Watch)\s*[:：]\s*/gi, ' ')
+      .replace(/(?:^|\s)(?:即时|即時|走势|走勢|事件|关注|關注)\s*[:：]\s*/g, ' ')
+      .replace(/\s{2,}/g, ' ')
+      .trim()
+  }
+
   const raw = pointText(
     snap.hourly?.tldr?.[0] || { rank: 1, en: '', zh: '', sourceIds: [] },
     lang,
   )
-  const lines = raw
-    .split(/\n+/)
-    .map((x) => x.trim().replace(/^•\s*/, ''))
-    .filter(Boolean)
-
-  const findBeat = (re: RegExp) => lines.find((l) => re.test(l))
-
-  const liveFromSnap = (() => {
-    const bits: string[] = []
-    if (snap.binance) {
-      bits.push(
-        hans || hant
-          ? `Binance 金 ${snap.binance.last.toFixed(2)}`
-          : `Binance ${snap.binance.last.toFixed(2)}`,
-      )
-    } else if (snap.okx) {
-      bits.push(hans || hant ? `OKX 金 ${snap.okx.last.toFixed(2)}` : `OKX ${snap.okx.last.toFixed(2)}`)
-    }
-    if (snap.spot) bits.push(hans || hant ? `现货 ${snap.spot.last.toFixed(2)}` : `spot ${snap.spot.last.toFixed(2)}`)
-    if (!bits.length) return ''
-    if (hans) return `即时：${bits.join(' · ')}。`
-    if (hant) return `即時：${bits.join(' · ')}。`
-    return `Live: ${bits.join(' · ')}.`
-  })()
-
-  const live =
-    findBeat(/^(即时：|即時：|Live:)/i) ||
-    liveFromSnap ||
-    (hans ? '即时：报价暂缺。' : hant ? '即時：報價暫缺。' : 'Live: prints unavailable.')
-  const trend =
-    findBeat(/^(走势：|走勢：|Trend:)/i) ||
-    (hans ? '走势：本窗口暂无基差／错位要点。' : hant ? '走勢：本窗口暫無基差／錯位要點。' : 'Trend: no tape note this window.')
-  const event =
-    findBeat(/^(事件：|Event:)/i) ||
-    (hans ? '事件：本窗口暂无重大宏观要点。' : hant ? '事件：本窗口暫無重大宏觀要點。' : 'Event: no major macro note this window.')
-  const watch =
-    findBeat(/^(关注：|關注：|Watch:)/i) ||
-    (hans ? '关注：继续盯 DXY／10Y 与金价联动。' : hant ? '關注：繼續盯 DXY／10Y 與金價聯動。' : 'Watch: keep an eye on DXY / 10Y vs gold.')
-
-  return [live, trend, event, watch]
-}
-
-/** Join TL;DR beats into one paragraph (no bullets / line breaks). */
-export function normalizeDailyTldrParagraph(snap: MarketSnapshot, lang: Lang): string {
-  return normalizeDailyTldrBeats(snap, lang)
-    .map((b) => b.replace(/\s+/g, ' ').trim())
-    .filter(Boolean)
-    .join(' ')
-    .replace(/\s+/g, ' ')
-    .trim()
+  const rawHadBeatLabels = TLDR_BEAT_LABEL_RE.test(raw)
+  const fromStored = finish(raw)
+  // Accept only a flowing narrative that never used beat labels / price dumps.
+  // Legacy “即时／走势／事件／关注” blobs must be rebuilt from Opp/Risk — stripping
+  // labels alone leaves orphan fragments (“。 基差 -53.8。 Kitco…”).
+  if (fromStored && !rawHadBeatLabels && !TLDR_BEAT_LABEL_RE.test(fromStored)) {
+    return fromStored
+  }
+  // Legacy labeled TL;DR (or empty) → rebuild from Opp/Risk without prices.
+  const rebuilt = buildOneLineTldr({
+    dxy: null,
+    tnx: null,
+    venuePx: null,
+    spotLive: null,
+    opportunity: snap.hourly?.opportunity || [],
+    risk: snap.hourly?.risk || [],
+  })
+  return finish(pointText(rebuilt[0]!, lang)) || fallback
 }
 
 /**
@@ -1724,11 +1726,12 @@ export async function enrichDailyMarketWithAi(
         'Summarize ONLY the provided live sources + prices. Do not invent headlines, numbers, or URLs.',
         'Return STRICT JSON (no markdown fences) with this shape:',
         '{',
-        '  "tldrEn": "one flowing paragraph: Live / Trend / Event / Watch",',
+        '  "tldrEn": "one flowing paragraph summarizing opportunity AND risk — no sub-labels",',
         '  "tldrZh": "same meaning in Simplified Chinese",',
         '  "opportunity": [{"en":"...","zh":"...","sourceIds":["id"]}],',
         '  "risk": [{"en":"...","zh":"...","sourceIds":["id"]}]',
         '}',
+        'TL;DR rules: ONE paragraph only; weave opportunity + risk; do NOT use Live/Trend/Event/Watch (or 即时/走势/事件/关注) labels; do NOT restate Binance/spot/DXY/10Y prints (prices are shown above).',
         'Rules: ≤3 opportunity, ≤3 risk; each bullet ONE COMPLETE sentence ending with . or 。',
         'Never truncate mid-clause (bad: “…有所回吐，跌破.” / “…fell below.”). Include the level/object or drop that clause.',
         'sourceIds MUST be ids whose captions you actually used for that bullet — never pad with unused catalog ids.',
@@ -1751,9 +1754,6 @@ export async function enrichDailyMarketWithAi(
     if (!parsed) return { snap, aiUsed: false, reason: 'bad_json' }
 
     const byId = sourcesById(hourly.sources)
-    const tldrEn = String(parsed.tldrEn || '').replace(/\s+/g, ' ').trim()
-    const tldrZh = String(parsed.tldrZh || '').replace(/\s+/g, ' ').trim()
-
     const opportunity = (parsed.opportunity || [])
       .map((row, i) => aiPoint(row, i + 1, allowedIds, byId))
       .filter((p): p is RankedPoint => Boolean(p))
@@ -1767,6 +1767,32 @@ export async function enrichDailyMarketWithAi(
     const tldrIds = [
       ...new Set([...opportunity, ...risk].flatMap((p) => p.sourceIds || [])),
     ].slice(0, 6)
+    const scrubAiTldr = (s: string) =>
+      ensureCompleteBullet(
+        stripTldrPriceLaundry(
+          String(s || '')
+            .replace(/\s+/g, ' ')
+            .replace(/(?:^|\s)(?:Live|Trend|Event|Watch)\s*[:：]\s*/gi, ' ')
+            .replace(/(?:^|\s)(?:即时|即時|走势|走勢|事件|关注|關注)\s*[:：]\s*/g, ' ')
+            .replace(/\s{2,}/g, ' ')
+            .trim(),
+        ),
+      )
+    let tldrEn = scrubAiTldr(parsed.tldrEn || '')
+    let tldrZh = scrubAiTldr(parsed.tldrZh || '')
+    // If the model still emitted labeled/price laundry, rebuild from Opp/Risk.
+    if (!tldrEn && !tldrZh) {
+      const rebuilt = buildOneLineTldr({
+        dxy: null,
+        tnx: null,
+        venuePx: null,
+        spotLive: null,
+        opportunity,
+        risk,
+      })
+      tldrEn = rebuilt[0]?.en || ''
+      tldrZh = rebuilt[0]?.zh || ''
+    }
     const tldr: RankedPoint[] =
       tldrEn || tldrZh
         ? [
