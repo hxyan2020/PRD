@@ -23,6 +23,7 @@ import {
   evaluateOscillation,
   isOscDemoSlot,
   localizeOscillationNews,
+  oscGroupPushEnabled,
   shanghaiHm,
   shouldFireAlert,
   type OscillationSnapshot,
@@ -208,9 +209,27 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       ok: true,
       skipped: true,
       reason: 'no_trigger',
+      note: 'Live fire requires vol_spike (real oscillation); news/funding alone do not push',
       snap,
       day,
       hm,
+    })
+  }
+
+  // UAT pause: evaluate + heartbeat still run; do not post to the risk group
+  // until LARK_OSC_GROUP_PUSH=1. force=1 (desk) still allowed for intentional tests.
+  if (!force && !oscGroupPushEnabled()) {
+    await beat({ status: 200, outcome: 'skipped', reason: 'group_push_paused' })
+    return res.status(200).json({
+      ok: true,
+      skipped: true,
+      reason: 'group_push_paused',
+      shouldFire: shouldFireAlert(snap),
+      triggers: snap.triggers,
+      note: 'Set LARK_OSC_GROUP_PUSH=1 to resume group delivery',
+      day,
+      hm,
+      via: cron ? 'cron' : 'manual',
     })
   }
 

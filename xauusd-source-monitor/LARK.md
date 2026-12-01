@@ -60,7 +60,8 @@ If `eventsDelivered` stays `false` after messaging, the Request URL is still wro
 | `LARK_ENCRYPT_KEY` | **Do not use** until decrypt is implemented — keep Encrypt Key off |
 | `DESK_GATEWAY_TOKEN` | Protects desk smoke `/api/lark/incidents` only; unrelated to Lark chat |
 | `LARK_ADMIN_OPEN_ID` | **Required for weekly + token-usage DM / group @mention** — Yan Haixiang’s Feishu `open_id` |
-| `LARK_YAN_ONLY_PUSH` | **Default `1` (test mode)** — interactive replies / most pushes go to Yan’s `open_id` DM only. **Exempt:** scheduled **每日早报** + **震荡行情预警** still post to the risk group (`allowGroup`). Set `0` to restore group delivery for everything |
+| `LARK_YAN_ONLY_PUSH` | **Default `1` (test mode)** — interactive replies / most pushes go to Yan’s `open_id` DM only. **Exempt:** scheduled **每日早报** can still post to the risk group (`allowGroup`). Set `0` to restore group delivery for everything |
+| `LARK_OSC_GROUP_PUSH` | **Default `0` (paused)** — 震荡行情 cron still evaluates, but **does not post to the group** until set to `1` |
 | `LARK_TOKEN_USAGE_CHAT_ID` | Optional Yan DM chat for daily Token report (falls back to `LARK_MARKET_CHAT_ID`) |
 | `LARK_TOKEN_USAGE_START` | Optional override for Token report start (default `18:00` SGT) |
 | `LARK_ADMIN_EMAIL` | Optional fallback to resolve open_id via Contact API |
@@ -172,13 +173,13 @@ at `*/30` and `5,35` so one missed fire cannot mute the slot.
 - **Preview / force:** `GET ?dry=1` · `POST { "force": true }`
 - Regular Friday 16:00 weekly goes to **group + Yan** via `/api/lark/weekly-report`
 
-## Oscillation alert (vol / leverage / news)
+## Oscillation alert (real vol only)
 
 - **Cron:** every **10 min** (`*/10 * * * *`) → `/api/lark/oscillation-alert` (+ cron-tick ping keep-alive)
-- **Triggers:** Binance XAUUSDT (OKX backup) short-horizon amplitude ≫ dynamic mean, **or** |funding| ≫ historical mean (leverage crowding proxy), **or** breaking news keywords
-- **Delivery:** Feishu **group only** (no Haixiang / Yan DM); short 简体 card + sources + 连锁强平风险提示
+- **Fire condition:** **only** real price oscillation — last-6×1H mean range ≥ **1.45×** prior ~24-bar mean (Binance primary, OKX backup). Funding / breaking news are **context on the card**, not standalone triggers.
+- **Group push:** **paused by default** (`LARK_OSC_GROUP_PUSH` unset/`0` → `group_push_paused`). Set `LARK_OSC_GROUP_PUSH=1` to resume. Chat 「震荡行情」 stays preview-only.
 - **Demo:** **2026-11-25 10:00** Asia/Shanghai once (`LARK_OSC_DEMO_DAY` / `LARK_OSC_DEMO_START`); catch-up until 18:00 CST if the :00 cron is skipped
-- **Preview / force:** `GET ?dry=1` · `POST { "force": true, "demo": true }`
+- **Preview / force:** `GET ?dry=1` · `POST { "force": true, "demo": true }` (force still allowed for intentional desk tests)
 
 ## Alert nudge (3-minute silence → minute @Yan loop)
 
