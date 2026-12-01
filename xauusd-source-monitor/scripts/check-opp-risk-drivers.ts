@@ -4,9 +4,11 @@
  * Run: npx tsx scripts/check-opp-risk-drivers.ts
  */
 import {
+  alignBulletsToDollarStance,
   filterDriverBullets,
   isStaticPriceOnlyBullet,
   klineTrendPoint,
+  scrubSoftDollarPolarity,
   type KlineBar,
 } from '../src/engine/hourlyScan.ts'
 
@@ -56,6 +58,22 @@ else if (isStaticPriceOnlyBullet(`${trend.en} ${trend.zh}`)) {
   fails.push('trend point must count as a driver narrative')
 } else if (!/下行|lower|soft|谨慎|cautious|修正/i.test(`${trend.en} ${trend.zh}`)) {
   fails.push('downtrend should land as soft/cautious risk narrative')
+}
+
+const kitco =
+  'Kitco 建设性观点：债息明显下行与美元走软仍是无孳息黄金的经典利好组合，回撤至 3900 附近仍可视为长线买点。'
+const scrubbed = scrubSoftDollarPolarity(kitco)
+console.log('scrubbed', scrubbed)
+if (/美元走软/.test(scrubbed)) fails.push('scrub should drop 美元走软')
+if (!/债息明显下行/.test(scrubbed)) fails.push('scrub should keep 债息下行 driver')
+const aligned = alignBulletsToDollarStance(
+  [{ en: 'Lower yields and a softer dollar support gold.', zh: kitco, rank: 1, sourceIds: ['kitco'] }],
+  104.3,
+  'opportunity',
+)
+if (!aligned.length) fails.push('align should keep yield-support opportunity after scrub')
+if (aligned.some((p) => /美元走软|softer dollar/i.test(`${p.en} ${p.zh}`))) {
+  fails.push('aligned opportunity still has soft dollar under firm DXY')
 }
 
 if (fails.length) {

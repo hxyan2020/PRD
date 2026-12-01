@@ -1885,6 +1885,66 @@ export function filterDriverBullets<T extends { en?: string; zh?: string }>(poin
   return points.filter((p) => !isStaticPriceOnlyBullet(`${p.en || ''} ${p.zh || ''}`))
 }
 
+/** Remove soft-dollar polarity from a bullet while keeping other drivers (e.g. 债息下行). */
+export function scrubSoftDollarPolarity(text: string): string {
+  return String(text || '')
+    .replace(/[与和及、]\s*(?:美元走软|美元偏弱|美元疲软)/g, '')
+    .replace(/(?:美元走软|美元偏弱|美元疲软)\s*[与和及、]/g, '')
+    .replace(/美元走软|美元偏弱|美元疲软/g, '')
+    .replace(
+      /(?:and\s+)?(?:a\s+)?(?:weaker|softer|softening|weakening)\s+dollar/gi,
+      '',
+    )
+    .replace(/\s{2,}/g, ' ')
+    .replace(/，{2,}/g, '，')
+    .replace(/与\s*仍/g, '仍')
+    .replace(/和\s*仍/g, '仍')
+    .replace(/\band\s+and\b/gi, 'and')
+    .replace(/\s*,\s*,/g, ',')
+    .trim()
+}
+
+/** Remove strong-dollar polarity when live tape is soft. */
+export function scrubStrongDollarPolarity(text: string): string {
+  return String(text || '')
+    .replace(/[与和及、]\s*(?:美元强势|美元偏强|美元走强)/g, '')
+    .replace(/(?:美元强势|美元偏强|美元走强)\s*[与和及、]/g, '')
+    .replace(/美元强势|美元偏强|美元走强/g, '')
+    .replace(/(?:and\s+)?(?:a\s+)?strong(?:er)?\s+dollar/gi, '')
+    .replace(/dollar\s+strength|firm\s+dollar/gi, '')
+    .replace(/\s{2,}/g, ' ')
+    .replace(/，{2,}/g, '，')
+    .replace(/\band\s+and\b/gi, 'and')
+    .trim()
+}
+
+export function alignBulletsToDollarStance<T extends { en: string; zh: string }>(
+  points: T[],
+  dxy: number | null | undefined,
+  side: 'opportunity' | 'risk',
+): T[] {
+  if (dxy == null || !Number.isFinite(dxy)) return points
+  if (side === 'opportunity' && dxy >= 103) {
+    return filterDriverBullets(
+      points.map((p) => ({
+        ...p,
+        en: scrubSoftDollarPolarity(p.en),
+        zh: scrubSoftDollarPolarity(p.zh),
+      })),
+    ).filter((p) => (p.en || p.zh).replace(/\s+/g, '').length >= 12)
+  }
+  if (side === 'risk' && dxy <= 100.5) {
+    return filterDriverBullets(
+      points.map((p) => ({
+        ...p,
+        en: scrubStrongDollarPolarity(p.en),
+        zh: scrubStrongDollarPolarity(p.zh),
+      })),
+    ).filter((p) => (p.en || p.zh).replace(/\s+/g, '').length >= 12)
+  }
+  return points
+}
+
 /** Summarize 1H (or similar) bars into a directional trend narrative for Opp/Risk. */
 export function klineTrendPoint(
   bars: KlineBar[],
@@ -3021,23 +3081,12 @@ export async function generateHourlyScan(args: {
   })
 
   // Same underlying event (e.g. several Kitco Fed/gold takes) → one bullet, many sources
-  let oppForGroup = filterDriverBullets(opportunityRaw)
-  let riskForGroup = filterDriverBullets(riskRaw)
-  // Live DXY stance: do not keep soft-dollar Opportunity beside a firm dollar tape.
-  if (dxy != null && Number.isFinite(dxy)) {
-    if (dxy >= 103) {
-      oppForGroup = oppForGroup.filter(
-        (p) => !/美元走软|weaker\s+dollar|softer\s+dollar|softening\s+dollar/i.test(`${p.en} ${p.zh}`),
-      )
-    } else if (dxy <= 100.5) {
-      riskForGroup = riskForGroup.filter(
-        (p) =>
-          !/美元强势|美元偏强|strong(?:er)?\s+dollar|dollar\s+strength|firm\s+dollar/i.test(
-            `${p.en} ${p.zh}`,
-          ),
-      )
-    }
-  }
+  const oppForGroup = alignBulletsToDollarStance(
+    filterDriverBullets(opportunityRaw),
+    dxy,
+    'opportunity',
+  )
+  const riskForGroup = alignBulletsToDollarStance(filterDriverBullets(riskRaw), dxy, 'risk')
   const grouped = groupMarketEventPoints(oppForGroup, riskForGroup)
   const opportunity = rankPoints(grouped.opportunity)
   const risk = rankPoints(grouped.risk)
