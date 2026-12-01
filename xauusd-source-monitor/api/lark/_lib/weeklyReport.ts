@@ -618,8 +618,31 @@ function formatWeeklyMarkdown(args: {
 }
 
 /**
- * Weekly digest card. When `report` is passed, each optimisation gets a ✓ 采纳
- * button; accepted ids grey out as already ticked.
+ * Accept-button label: `N. 报告名` (or `✓ N. 报告名` when already accepted).
+ * Only index + report name so users can match the numbered 优化项 above.
+ */
+export function weeklyOptAcceptButtonLabel(
+  index: number,
+  text: string,
+  done = false,
+  max = 40,
+): string {
+  const raw = String(text || '').replace(/\s+/g, ' ').trim()
+  const bracket = raw.match(/【\s*([^】]{1,64})\s*】/)
+  let name = (bracket?.[1] || raw.split(/问题：|Issue:/)[0] || raw)
+    .replace(/\s+/g, ' ')
+    .trim()
+  // Drop trailing investigation date if present on the report title
+  name = name.replace(/\s*·\s*\d{4}-\d{2}-\d{2}\s*$/, '').trim() || '优化项'
+  const prefix = done ? `✓ ${index}.` : `${index}.`
+  const room = Math.max(4, max - [...prefix].length - 1)
+  if ([...name].length > room) name = `${[...name].slice(0, room - 1).join('')}…`
+  return `${prefix} ${name}`
+}
+
+/**
+ * Weekly digest card. When `report` is passed, each optimisation gets an
+ * accept button labeled with index + report name; accepted ids grey out.
  */
 export function weeklyReportCard(
   markdownOrReport: string | WeeklyReportPayload,
@@ -657,27 +680,13 @@ export function weeklyReportCard(
       text: {
         tag: 'lark_md',
         content: hans
-          ? '☑️ **勾选采纳的优化项**（采纳后写入日志，可发 **采纳日志** 查看）'
-          : '☑️ **Tick accepted optimisations** (logged; send **accepted opts** to review)',
+          ? '☑️ **点下方按钮采纳**（按钮＝序号＋报告名；可发 **采纳日志** 查看）'
+          : '☑️ **Tap a button to accept** (label = index + report name; send **accepted opts** to review)',
       },
     })
-    for (const item of items.slice(0, 12)) {
+    items.slice(0, 12).forEach((item, i) => {
       const done = accepted.has(item.id)
-      const label = done
-        ? hans
-          ? '✓ 已采纳'
-          : '✓ Accepted'
-        : hans
-          ? '✓ 采纳'
-          : '✓ Accept'
-      const preview = item.text.slice(0, 120)
-      elements.push({
-        tag: 'div',
-        text: {
-          tag: 'lark_md',
-          content: done ? `~~${preview}~~` : `• ${preview}`,
-        },
-      })
+      const label = weeklyOptAcceptButtonLabel(i + 1, item.text, done)
       elements.push({
         tag: 'action',
         actions: [
@@ -695,7 +704,7 @@ export function weeklyReportCard(
           },
         ],
       })
-    }
+    })
   }
 
   elements.push({
