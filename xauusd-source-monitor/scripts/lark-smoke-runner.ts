@@ -3262,6 +3262,20 @@ async function main() {
       cronHealthSrc.includes("touchCronHeartbeat('/api/lark/cron-health'"),
     'every cron handler records a durable beat on invoke',
   )
+  {
+    const marketLibSrc = await (await import('node:fs/promises')).readFile(
+      new URL('../api/lark/_lib/market.ts', import.meta.url),
+      'utf8',
+    )
+    record(
+      'cron.daily_market_ai_source_summary',
+      dailySrc.includes('enrichDailyMarketWithAi') &&
+        marketLibSrc.includes('export async function enrichDailyMarketWithAi') &&
+        marketLibSrc.includes('chatComplete') &&
+        dailySrc.includes('aiUsed'),
+      'morning report LLM-rewrites TL;DR/Opp/Risk and meters tokens',
+    )
+  }
   record(
     'cron.weekly_report_dual_group_and_yan',
     weeklySrc.includes('sendCardToChat') &&

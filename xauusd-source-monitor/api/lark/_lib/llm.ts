@@ -138,12 +138,26 @@ export async function chatComplete(args: {
   systemExtra?: string
   temperature?: number
 }): Promise<string | null> {
-  const key = process.env.OPENAI_API_KEY || ''
-  if (!key) return null
+  const result = await chatCompleteDetailed(args)
+  return result.text
+}
+
+/** Same as chatComplete, but returns a reason when the LLM call fails (for cron dry probes). */
+export async function chatCompleteDetailed(args: {
+  lang: Lang
+  user: string
+  systemExtra?: string
+  temperature?: number
+}): Promise<{ text: string | null; reason?: string; status?: number }> {
+  const key = (process.env.OPENAI_API_KEY || '').trim()
+  if (!key || key === '[SENSITIVE]' || key.length < 20) {
+    return { text: null, reason: 'missing_openai_key' }
+  }
   const system =
     systemFor(args.lang) +
     `\n\n${languageInstruction(args.lang)}` +
     (args.systemExtra ? `\n\nContext:\n${args.systemExtra}` : '')
+  const model = process.env.LARK_LLM_MODEL || 'gpt-4o-mini'
 
   try {
     const r = await fetch('https://api.openai.com/v1/chat/completions', {
@@ -153,7 +167,7 @@ export async function chatComplete(args: {
         Authorization: `Bearer ${key}`,
       },
       body: JSON.stringify({
-        model: process.env.LARK_LLM_MODEL || 'gpt-4o-mini',
+        model,
         temperature: args.temperature ?? 0.4,
         messages: [
           { role: 'system', content: system },
@@ -165,8 +179,15 @@ export async function chatComplete(args: {
     const data = (await r.json()) as {
       choices?: { message?: { content?: string } }[]
       usage?: { prompt_tokens?: number; completion_tokens?: number; total_tokens?: number }
+      error?: { message?: string; type?: string }
     }
-    if (!r.ok) return null
+    if (!r.ok) {
+      return {
+        text: null,
+        status: r.status,
+        reason: `openai_http_${r.status}:${String(data?.error?.type || data?.error?.message || 'error').slice(0, 80)}`,
+      }
+    }
     const raw = data.choices?.[0]?.message?.content?.trim() || ''
     const prompt = Number(data.usage?.prompt_tokens || 0)
     const completion = Number(data.usage?.completion_tokens || 0)
@@ -174,11 +195,15 @@ export async function chatComplete(args: {
       prompt: prompt || estimateTokensFromText(system, args.user),
       completion: completion || estimateTokensFromText(raw),
       source: 'lark',
-      model: process.env.LARK_LLM_MODEL || 'gpt-4o-mini',
+      model,
     })
-    return raw ? cleanLarkMd(scrubOutgoing(raw)) : null
-  } catch {
-    return null
+    if (!raw) return { text: null, reason: 'empty_completion', status: r.status }
+    return { text: cleanLarkMd(scrubOutgoing(raw)), status: r.status }
+  } catch (e) {
+    return {
+      text: null,
+      reason: `openai_fetch:${e instanceof Error ? e.message.slice(0, 80) : 'failed'}`,
+    }
   }
 }
 

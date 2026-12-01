@@ -4180,6 +4180,7 @@ async function handleMessageCore(msg: IncomingMessage): Promise<BotReply | null>
     const {
       buildMarketCard,
       dailyMarketTitle,
+      enrichDailyMarketWithAi,
       fetchMarketSnapshot,
       shanghaiDayKey,
     } = await import('./market.js')
@@ -4194,8 +4195,8 @@ async function handleMessageCore(msg: IncomingMessage): Promise<BotReply | null>
         ? [
             '📌 **触发机制**',
             '• 东八区每天 **09:00**（UTC 01:00）cron 自动推送到指定群',
-            '• 内容：过去 **24 小时** 行情摘要',
-            '• 你发「每日 24h 早报」= **即时预览**（不会因此再推群）',
+            '• 内容：过去 **24 小时** 行情摘要（**AI 总结信源** + 规则引擎底稿）',
+            '• 你发「每日 24h 早报」= **即时预览**（不会因此再推群；会计量 Token）',
             '',
             `• **今日 ${dayKey} · 东八区 ${hm}**`,
             alreadySent
@@ -4209,8 +4210,8 @@ async function handleMessageCore(msg: IncomingMessage): Promise<BotReply | null>
           ? [
               '📌 **觸發機制**',
               '• 東八區每天 **09:00**（UTC 01:00）cron 自動推送到指定群',
-              '• 內容：過去 **24 小時** 行情摘要',
-              '• 你發「每日 24h 早報」= **即時預覽**（不會因此再推群）',
+              '• 內容：過去 **24 小時** 行情摘要（**AI 總結信源** + 規則引擎底稿）',
+              '• 你發「每日 24h 早報」= **即時預覽**（不會因此再推群；會計量 Token）',
               '',
               `• **今日 ${dayKey} · 東八區 ${hm}**`,
               alreadySent
@@ -4223,8 +4224,8 @@ async function handleMessageCore(msg: IncomingMessage): Promise<BotReply | null>
           : [
               '📌 **Trigger mechanism**',
               '• Cron pushes the group daily at **09:00 Asia/Shanghai** (01:00 UTC)',
-              '• Content: past-**24h** market digest',
-              '• This command = **live preview** (does not re-push the group)',
+              '• Content: past-**24h** market digest (**AI source summary** + rule draft)',
+              '• This command = **live preview** (does not re-push the group; meters tokens)',
               '',
               `• **Today ${dayKey} · Asia/Shanghai ${hm}**`,
               alreadySent
@@ -4234,7 +4235,8 @@ async function handleMessageCore(msg: IncomingMessage): Promise<BotReply | null>
                   : '• **Today’s push:** not marked sent yet',
               '',
             ].join('\n')
-    const snap = await fetchMarketSnapshot()
+    const baseSnap = await fetchMarketSnapshot()
+    const { snap } = await enrichDailyMarketWithAi(baseSnap, lang)
     return {
       card: await buildMarketCard({
         title: dailyMarketTitle(lang),

@@ -1621,9 +1621,169 @@ function isBareMarketQuery(question: string): boolean {
   return /^(market|markets|行情|市况|市況|趋势|趨勢|gold|xau|xauusd)$/i.test(q)
 }
 
+type AiDailyDigest = {
+  tldrEn?: string
+  tldrZh?: string
+  opportunity?: { en?: string; zh?: string; sourceIds?: string[] }[]
+  risk?: { en?: string; zh?: string; sourceIds?: string[] }[]
+}
+
+function parseAiDailyDigest(raw: string): AiDailyDigest | null {
+  const text = String(raw || '')
+    .trim()
+    .replace(/^```(?:json)?\s*/i, '')
+    .replace(/\s*```$/i, '')
+  const start = text.indexOf('{')
+  const end = text.lastIndexOf('}')
+  if (start < 0 || end <= start) return null
+  try {
+    return JSON.parse(text.slice(start, end + 1)) as AiDailyDigest
+  } catch {
+    return null
+  }
+}
+
+function aiPoint(
+  row: { en?: string; zh?: string; sourceIds?: string[] } | undefined,
+  rank: number,
+  allowedIds: Set<string>,
+): RankedPoint | null {
+  if (!row) return null
+  const en = String(row.en || '').replace(/\s+/g, ' ').trim()
+  const zh = String(row.zh || '').replace(/\s+/g, ' ').trim()
+  if (!en && !zh) return null
+  const sourceIds = (Array.isArray(row.sourceIds) ? row.sourceIds : [])
+    .map((id) => String(id || '').trim())
+    .filter((id) => id && allowedIds.has(id))
+    .slice(0, 5)
+  return {
+    rank,
+    en: en || zh,
+    zh: zh || en,
+    sourceIds,
+  }
+}
+
+/**
+ * LLM pass over live desk sources → rewrite TL;DR / Opportunity / Risk.
+ * Tokens are metered inside `chatComplete`. Falls back to rule scan on failure.
+ */
+export async function enrichDailyMarketWithAi(
+  snap: MarketSnapshot,
+  lang: Lang,
+): Promise<{ snap: MarketSnapshot; aiUsed: boolean; reason?: string }> {
+  const hourly = snap.hourly
+  if (!hourly) return { snap, aiUsed: false, reason: 'no_hourly' }
+
+  const allowedIds = new Set(hourly.sources.map((s) => s.id))
+  const sourceLines = hourly.sources
+    .filter((s) => s.health !== 'down')
+    .slice(0, 28)
+    .map((s) => {
+      const cap = (s.captionEn || s.captionZh || '').replace(/\s+/g, ' ').trim().slice(0, 160)
+      return `- id=${s.id} kind=${s.kind} :: ${cap} :: ${s.url}`
+    })
+    .join('\n')
+  if (!sourceLines.trim()) return { snap, aiUsed: false, reason: 'no_sources' }
+
+  const priceBits = [
+    snap.binance ? `Binance ${snap.binance.last}` : '',
+    snap.okx ? `OKX ${snap.okx.last}` : '',
+    snap.bitget ? `Bitget ${snap.bitget.last}` : '',
+    snap.spot ? `Spot ${snap.spot.last}` : '',
+  ]
+    .filter(Boolean)
+    .join(' · ')
+
+  const ruleTldr = (hourly.tldr || [])
+    .map((p) => `EN: ${p.en}\nZH: ${p.zh}`)
+    .join('\n---\n')
+    .slice(0, 1200)
+
+  try {
+    const { chatCompleteDetailed } = await import('./llm.js')
+    const llm = await chatCompleteDetailed({
+      lang,
+      temperature: 0.25,
+      systemExtra: [
+        'You are the V Exchange gold desk editor for the daily 24h morning report.',
+        'Summarize ONLY the provided live sources + prices. Do not invent headlines, numbers, or URLs.',
+        'Return STRICT JSON (no markdown fences) with this shape:',
+        '{',
+        '  "tldrEn": "one flowing paragraph: Live / Trend / Event / Watch",',
+        '  "tldrZh": "same meaning in Simplified Chinese",',
+        '  "opportunity": [{"en":"...","zh":"...","sourceIds":["id"]}],',
+        '  "risk": [{"en":"...","zh":"...","sourceIds":["id"]}]',
+        '}',
+        'Rules: ≤3 opportunity, ≤3 risk; each bullet one sentence; sourceIds must be from the id= list; prefer article/news for Risk and venue/price for Opportunity when possible.',
+      ].join('\n'),
+      user: [
+        `Reply language preference: ${lang}`,
+        `Prices: ${priceBits || 'n/a'}`,
+        '',
+        'Live sources:',
+        sourceLines,
+        '',
+        'Rule-engine draft (optional context, may be incomplete):',
+        ruleTldr || '(none)',
+      ].join('\n'),
+    })
+    const raw = llm.text
+    if (!raw) return { snap, aiUsed: false, reason: llm.reason || 'llm_unavailable' }
+    const parsed = parseAiDailyDigest(raw)
+    if (!parsed) return { snap, aiUsed: false, reason: 'bad_json' }
+
+    const tldrEn = String(parsed.tldrEn || '').replace(/\s+/g, ' ').trim()
+    const tldrZh = String(parsed.tldrZh || '').replace(/\s+/g, ' ').trim()
+    const tldr: RankedPoint[] =
+      tldrEn || tldrZh
+        ? [
+            {
+              rank: 1,
+              en: tldrEn || tldrZh,
+              zh: tldrZh || tldrEn,
+              sourceIds: hourly.sources.slice(0, 6).map((s) => s.id),
+            },
+          ]
+        : hourly.tldr
+
+    const opportunity = (parsed.opportunity || [])
+      .map((row, i) => aiPoint(row, i + 1, allowedIds))
+      .filter((p): p is RankedPoint => Boolean(p))
+      .slice(0, 3)
+    const risk = (parsed.risk || [])
+      .map((row, i) => aiPoint(row, i + 1, allowedIds))
+      .filter((p): p is RankedPoint => Boolean(p))
+      .slice(0, 3)
+
+    if (!tldr.length && !opportunity.length && !risk.length) {
+      return { snap, aiUsed: false, reason: 'empty_ai' }
+    }
+
+    const next: MarketSnapshot = {
+      ...snap,
+      notes: [...(snap.notes || []), 'AI source summary applied for daily digest'],
+      hourly: {
+        ...hourly,
+        tldr: tldr.length ? tldr : hourly.tldr,
+        opportunity: opportunity.length ? opportunity : hourly.opportunity,
+        risk: risk.length ? risk : hourly.risk,
+      },
+    }
+    return { snap: next, aiUsed: true }
+  } catch (e) {
+    return {
+      snap,
+      aiUsed: false,
+      reason: e instanceof Error ? e.message : 'enrich_failed',
+    }
+  }
+}
+
 /**
  * Same hourly engine as the web Market desk (TL;DR / Opportunity / Risk / K-line).
  * Probes live prints + catalog; never invents empty-section points.
+ * Call `enrichDailyMarketWithAi` after this for the morning digest LLM pass.
  */
 export async function fetchMarketSnapshot(): Promise<MarketSnapshot> {
   const hourly = await generateHourlyScan({ health: [], composite: null, spot: null })
