@@ -21,6 +21,7 @@ import {
   investigationRequiredSkipPromptCard,
   investigationStepGuideCard,
   investigationSupplementAckCard,
+  investigationSupplementDoneCard,
   investigationSupplementPromptCard,
   knowledgeCatalogCard,
   nodeDetailCard,
@@ -1776,6 +1777,29 @@ function describeSupplementHelp(args: {
   return { submittedSummary, helpSummary: helps.join('\n') }
 }
 
+/** Evidence texts collected since the latest 补充信息 command. */
+function supplementRoundItems(session: InvestigationState): string[] {
+  const interactions = session.interactions || []
+  let start = 0
+  for (let i = interactions.length - 1; i >= 0; i--) {
+    const it = interactions[i]
+    if (it.kind === 'command' && String(it.text || '').startsWith('guide_step_supplement:')) {
+      start = i + 1
+      break
+    }
+  }
+  const items: string[] = []
+  for (let i = start; i < interactions.length; i++) {
+    const it = interactions[i]
+    if (it.kind !== 'evidence') continue
+    const raw = String(it.text || '')
+    const body = raw.startsWith('supplement:') ? raw.slice('supplement:'.length) : raw
+    const trimmed = body.trim()
+    if (trimmed) items.push(trimmed.length > 200 ? `${trimmed.slice(0, 197)}…` : trimmed)
+  }
+  return items
+}
+
 async function ingestSupplementEvidence(args: {
   msg: IncomingMessage
   lang: Lang
@@ -1787,6 +1811,7 @@ async function ingestSupplementEvidence(args: {
   const idx = session.pathStepIndex ?? firstPendingGuideIndex(steps)
   const step = idx >= 0 ? steps[idx] : undefined
   const fact = args.text.trim()
+  const caseId = session.lastReportId || ''
   if (!fact || !step) {
     return {
       card: investigationSupplementPromptCard({
@@ -1801,6 +1826,9 @@ async function ingestSupplementEvidence(args: {
         },
         stepIndex: Math.max(0, idx),
         totalSteps: Math.max(1, steps.length),
+        incidentId: caseId,
+        chatId: args.msg.chatId,
+        chatType: args.msg.chatType,
       }),
     }
   }
@@ -1812,7 +1840,8 @@ async function ingestSupplementEvidence(args: {
     text: `supplement:${fact.slice(0, 2000)}`,
     messageId: args.msg.messageId,
   })
-  session.stepAwaiting = 'none'
+  // Stay in supplement mode until operator taps 没有更多了 / cancel.
+  session.stepAwaiting = 'supplement'
   session.pendingPrompt = step.label
   await saveSessionDurable(args.msg.chatId, args.msg.openId, session)
 
@@ -1833,10 +1862,6 @@ async function ingestSupplementEvidence(args: {
     text: fact,
     facts: session.facts.slice(0, -1),
   })
-  const skillAction =
-    session.lastHits.find((h) => h.id === step.skillId)?.action ||
-    loadSkills().find((s) => s.id === step.skillId)?.action ||
-    ''
   return {
     card: investigationSupplementAckCard({
       lang: args.lang,
@@ -1844,10 +1869,9 @@ async function ingestSupplementEvidence(args: {
       stepIndex: idx,
       totalSteps: steps.length,
       submittedSummary,
+      collectedItems: supplementRoundItems(session),
       helpSummary,
-      incidentId: session.lastReportId,
-      escalateRoles: escalateRolesForStep(step, skillAction),
-      decisionBranches: decisionBranchesForStep(session, step.skillId),
+      incidentId: caseId,
       chatId: args.msg.chatId,
       chatType: args.msg.chatType,
     }),
@@ -2658,6 +2682,7 @@ async function handleCardActionCore(args: {
     'guide_step_done',
     'guide_step_skip',
     'guide_step_supplement',
+    'guide_step_supplement_done',
     'guide_step_escalate',
     'guide_step_cancel_await',
     'end_investigation',
@@ -3372,6 +3397,58 @@ async function handleCardActionCore(args: {
         step,
         stepIndex: idx,
         totalSteps: steps.length,
+        incidentId: incidentId || session.lastReportId || '',
+        chatId: chatId || args.chatId,
+        chatType,
+      }),
+    }
+  }
+
+  if (action === 'guide_step_supplement_done') {
+    const steps = session.pathSteps || []
+    const stepId = String(args.value.stepId || '')
+    let idx = steps.findIndex((s) => s.id === stepId)
+    if (idx < 0) idx = session.pathStepIndex ?? firstPendingGuideIndex(steps)
+    const step = idx >= 0 ? steps[idx] : undefined
+    if (!step) {
+      return {
+        card: simpleCard(
+          lang === 'zh-Hans' ? '无当前步骤' : lang === 'zh-Hant' ? '無當前步驟' : 'No current step',
+          lang === 'zh-Hans'
+            ? '请先贴告警开始排查。'
+            : lang === 'zh-Hant'
+              ? '請先貼告警開始排查。'
+              : 'Paste an alert to start investigation.',
+          'wathet',
+        ),
+      }
+    }
+    const collected = supplementRoundItems(session)
+    session.pathStepIndex = idx
+    session.stepAwaiting = 'none'
+    session.pendingPrompt = step.label
+    pushInteraction(session, {
+      role: 'user',
+      kind: 'command',
+      text: `guide_step_supplement_done:${step.id}:${collected.length}`,
+      messageId: args.messageId,
+    })
+    await saveSessionDurable(chatId || args.chatId, sessionUser, session)
+    const skillAction =
+      session.lastHits.find((h) => h.id === step.skillId)?.action ||
+      loadSkills().find((s) => s.id === step.skillId)?.action ||
+      ''
+    return {
+      card: investigationSupplementDoneCard({
+        lang,
+        step,
+        stepIndex: idx,
+        totalSteps: steps.length,
+        collectedItems: collected,
+        incidentId: incidentId || session.lastReportId || '',
+        escalateRoles: escalateRolesForStep(step, skillAction),
+        chatId: chatId || args.chatId,
+        chatType,
       }),
     }
   }

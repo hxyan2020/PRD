@@ -4816,7 +4816,10 @@ async function main() {
         suppPromptBlob.includes('補充資訊') ||
         suppPromptBlob.includes('supplementary') ||
         suppPromptBlob.includes('请补充') ||
-        suppPromptBlob.includes('請補充')) &&
+        suppPromptBlob.includes('請補充') ||
+        suppPromptBlob.includes('没有更多了') ||
+        suppPromptBlob.includes('No more')) &&
+      suppPromptBlob.includes('guide_step_supplement_done') &&
       getSession('smoke_chat', 'supplement_user').stepAwaiting === 'supplement',
     suppPromptBlob.slice(0, 160),
   )
@@ -4828,25 +4831,57 @@ async function main() {
   record(
     'turn.guide_step_supplement_ack',
     Boolean(suppAck.reply?.card) &&
-      (suppAck.blob.includes('你提交了') ||
-        suppAck.blob.includes('You submitted') ||
-        suppAck.blob.includes('已收到补充') ||
-        suppAck.blob.includes('Supplement received')) &&
-      (suppAck.blob.includes('对排查的帮助') ||
-        suppAck.blob.includes('對排查的幫助') ||
-        suppAck.blob.includes('How it helps')) &&
+      (suppAck.blob.includes('本条已收集') ||
+        suppAck.blob.includes('本條已收集') ||
+        suppAck.blob.includes('Just collected') ||
+        suppAck.blob.includes('已收集补充') ||
+        suppAck.blob.includes('Supplement collected')) &&
+      (suppAck.blob.includes('还有更多补充信息吗') ||
+        suppAck.blob.includes('還有更多補充資訊嗎') ||
+        suppAck.blob.includes('Any more supplements')) &&
       suppAck.blob.includes('12bps') &&
-      // Receipt keeps step options (补充/跳过/升级/结束 · 已完成).
-      suppAck.blob.includes('guide_step_done') &&
-      suppAck.blob.includes('guide_step_skip') &&
-      suppAck.blob.includes('guide_step_escalate') &&
-      suppAck.blob.includes('end_investigation') &&
-      suppAck.blob.includes('guide_step_supplement') &&
-      getSession('smoke_chat', 'supplement_user').stepAwaiting !== 'supplement' &&
+      suppAck.blob.includes('guide_step_supplement_done') &&
+      // Stay in collect loop until 没有更多了.
+      getSession('smoke_chat', 'supplement_user').stepAwaiting === 'supplement' &&
       (getSession('smoke_chat', 'supplement_user').pathSteps || []).some(
         (s) => s.status === 'pending',
       ),
     suppAck.blob.slice(0, 220),
+  )
+  const suppMore = await turn(
+    'supplement-evidence-2',
+    '友商 OKX 同期未出现同类告警',
+    'supplement_user',
+  )
+  record(
+    'turn.guide_step_supplement_collect_more',
+    Boolean(suppMore.reply?.card) &&
+      suppMore.blob.includes('OKX') &&
+      (suppMore.blob.includes('本轮已收集（2') ||
+        suppMore.blob.includes('本輪已收集（2') ||
+        suppMore.blob.includes('This round (2)')) &&
+      getSession('smoke_chat', 'supplement_user').stepAwaiting === 'supplement',
+    suppMore.blob.slice(0, 220),
+  )
+  const suppDone = await handleCardAction({
+    openId: 'supplement_user',
+    chatId: 'smoke_chat',
+    messageId: 'smoke_supplement_done',
+    value: { action: 'guide_step_supplement_done', stepId: suppStepId, incidentId: '' },
+  })
+  const suppDoneBlob =
+    suppDone?.text || (suppDone?.card ? JSON.stringify(suppDone.card) : '')
+  record(
+    'turn.guide_step_supplement_done',
+    Boolean(suppDone?.card) &&
+      (suppDoneBlob.includes('收集完成') ||
+        suppDoneBlob.includes('Collection complete') ||
+        suppDoneBlob.includes('collection done')) &&
+      suppDoneBlob.includes('guide_step_done') &&
+      suppDoneBlob.includes('guide_step_skip') &&
+      suppDoneBlob.includes('guide_step_supplement') &&
+      getSession('smoke_chat', 'supplement_user').stepAwaiting !== 'supplement',
+    suppDoneBlob.slice(0, 220),
   )
 
   clearSession('smoke_chat', 'end_no_report_user')

@@ -744,12 +744,15 @@ export function investigationStepGuideCard(args: {
   }
 }
 
-/** After 补充信息: guide user to send evidence (does not advance the step). */
+/** After 补充信息: guide user to send evidence (multi-collect until 没有更多了). */
 export function investigationSupplementPromptCard(args: {
   lang: Lang
   step: GuideStep
   stepIndex: number
   totalSteps: number
+  incidentId?: string
+  chatId?: string
+  chatType?: string
 }): Record<string, unknown> {
   const hans = args.lang === 'zh-Hans'
   const zh = isZh(args.lang)
@@ -760,29 +763,29 @@ export function investigationSupplementPromptCard(args: {
       : 'Add supplementary info'
   const body = hans
     ? [
-        `📎 当前第 **${args.stepIndex + 1}/${args.totalSteps}** 步仍可继续。`,
-        '',
-        `步骤：${args.step.label}`,
+        `📎 当前第 **${args.stepIndex + 1}/${args.totalSteps}** 步 — ${args.step.label}`,
         '',
         '请直接回复要补充的 **证据／截图说明／数值／核对结论**。',
-        '收到后我会说明你提交了什么、对排查有什么帮助（本步不会自动标为完成）。',
+        '',
+        '每发一条我会 **复述收集到的内容**，并再问一次「还有更多补充信息吗？」。',
+        '没有了请点下方 **没有更多了** 结束本轮收集。',
       ].join('\n')
     : zh
       ? [
-          `📎 當前第 **${args.stepIndex + 1}/${args.totalSteps}** 步仍可繼續。`,
-          '',
-          `步驟：${args.step.label}`,
+          `📎 當前第 **${args.stepIndex + 1}/${args.totalSteps}** 步 — ${args.step.label}`,
           '',
           '請直接回覆要補充的 **證據／截圖說明／數值／核對結論**。',
-          '收到後我會說明你提交了什麼、對排查有什麼幫助（本步不會自動標為完成）。',
+          '',
+          '每發一條我會 **複述收集到的內容**，並再問一次「還有更多補充資訊嗎？」。',
+          '沒有了請點下方 **沒有更多了** 結束本輪收集。',
         ].join('\n')
       : [
-          `📎 Still on step **${args.stepIndex + 1}/${args.totalSteps}**.`,
-          '',
-          `Step: ${args.step.label}`,
+          `📎 Step **${args.stepIndex + 1}/${args.totalSteps}** — ${args.step.label}`,
           '',
           'Reply with **evidence** (screenshot notes / numbers / findings).',
-          'I’ll summarize what you sent and how it helps — this step won’t auto-complete.',
+          '',
+          'Each message is collected and echoed; I’ll ask if there’s more.',
+          'Tap **No more** when you’re done collecting.',
         ].join('\n')
   return {
     config: { wide_screen_mode: true },
@@ -790,18 +793,49 @@ export function investigationSupplementPromptCard(args: {
       template: 'wathet',
       title: { tag: 'plain_text', content: title },
     },
-    elements: [{ tag: 'div', text: { tag: 'lark_md', content: body } }],
+    elements: [
+      { tag: 'div', text: { tag: 'lark_md', content: body } },
+      {
+        tag: 'action',
+        actions: [
+          {
+            tag: 'button',
+            text: {
+              tag: 'plain_text',
+              content: hans ? '没有更多了' : zh ? '沒有更多了' : 'No more',
+            },
+            type: 'primary',
+            value: {
+              action: 'guide_step_supplement_done',
+              stepId: args.step.id,
+              incidentId: args.incidentId || '',
+              ...invButtonRoute(args),
+            },
+          },
+          ...awaitingEscapeActions({
+            lang: args.lang,
+            step: args.step,
+            incidentId: args.incidentId,
+            chatId: args.chatId,
+            chatType: args.chatType,
+          }),
+        ],
+      },
+    ],
   }
 }
 
-/** Ack after user pasted supplement — what they sent + how it helps. */
+/** Ack after each supplement paste — echo + ask for more until 没有更多了. */
 export function investigationSupplementAckCard(args: {
   lang: Lang
   step: GuideStep
   stepIndex: number
   totalSteps: number
+  /** Latest paste echoed back. */
   submittedSummary: string
-  helpSummary: string
+  /** All items collected in this supplement round. */
+  collectedItems?: string[]
+  helpSummary?: string
   incidentId?: string
   escalateRoles?: string[]
   decisionBranches?: string[]
@@ -810,47 +844,69 @@ export function investigationSupplementAckCard(args: {
 }): Record<string, unknown> {
   const hans = args.lang === 'zh-Hans'
   const zh = isZh(args.lang)
+  const collected = (args.collectedItems || []).filter(Boolean)
+  const list =
+    collected.length > 0
+      ? collected.map((c, i) => `${i + 1}. ${c}`).join('\n')
+      : args.submittedSummary
   const title = hans
-    ? '已收到补充信息'
+    ? '已收集补充信息'
     : zh
-      ? '已收到補充資訊'
-      : 'Supplement received'
+      ? '已收集補充資訊'
+      : 'Supplement collected'
+  const helpBlock = args.helpSummary
+    ? hans
+      ? [`🧭 **简要说明：**`, args.helpSummary, '']
+      : zh
+        ? [`🧭 **簡要說明：**`, args.helpSummary, '']
+        : [`🧭 **Note:**`, args.helpSummary, '']
+    : []
   const body = hans
     ? [
-        `📥 **你提交了：**`,
+        `📥 **本条已收集：**`,
         args.submittedSummary,
         '',
-        `🧭 **对排查的帮助：**`,
-        args.helpSummary,
+        `📚 **本轮已收集（${collected.length || 1} 条）：**`,
+        list,
         '',
+        ...helpBlock,
         `📍 **当前仍在第 ${args.stepIndex + 1}/${args.totalSteps} 步** — ${args.step.label}`,
         '',
-        '⌨️ **继续操作：** 补充信息／升级 · 已完成此步 ｜ 跳过／结束排查',
+        '❓ **还有更多补充信息吗？**',
+        '• 有 → 继续直接发下一条',
+        '• 没有 → 点 **没有更多了**',
       ].join('\n')
     : zh
       ? [
-          `📥 **你提交了：**`,
+          `📥 **本條已收集：**`,
           args.submittedSummary,
           '',
-          `🧭 **對排查的幫助：**`,
-          args.helpSummary,
+          `📚 **本輪已收集（${collected.length || 1} 條）：**`,
+          list,
           '',
+          ...helpBlock,
           `📍 **當前仍在第 ${args.stepIndex + 1}/${args.totalSteps} 步** — ${args.step.label}`,
           '',
-          '⌨️ **繼續操作：** 補充資訊／升級 · 已完成此步 ｜ 跳過／結束排查',
+          '❓ **還有更多補充資訊嗎？**',
+          '• 有 → 繼續直接發下一條',
+          '• 沒有 → 點 **沒有更多了**',
         ].join('\n')
       : [
-          `📥 **You submitted:**`,
+          `📥 **Just collected:**`,
           args.submittedSummary,
           '',
-          `🧭 **How it helps:**`,
-          args.helpSummary,
+          `📚 **This round (${collected.length || 1}):**`,
+          list,
           '',
+          ...helpBlock,
           `📍 **Still on step ${args.stepIndex + 1}/${args.totalSteps}** — ${args.step.label}`,
           '',
-          '⌨️ **Continue:** Add info / Escalate · Done this step | Skip / End case',
+          '❓ **Any more supplements?**',
+          '• Yes → send the next message',
+          '• No → tap **No more**',
         ].join('\n')
   void args.decisionBranches
+  void args.escalateRoles
   return {
     config: { wide_screen_mode: true },
     header: {
@@ -859,8 +915,102 @@ export function investigationSupplementAckCard(args: {
     },
     elements: [
       { tag: 'div', text: { tag: 'lark_md', content: body } },
+      {
+        tag: 'action',
+        actions: [
+          {
+            tag: 'button',
+            text: {
+              tag: 'plain_text',
+              content: hans ? '没有更多了' : zh ? '沒有更多了' : 'No more',
+            },
+            type: 'primary',
+            value: {
+              action: 'guide_step_supplement_done',
+              stepId: args.step.id,
+              incidentId: args.incidentId || '',
+              ...invButtonRoute(args),
+            },
+          },
+          ...awaitingEscapeActions({
+            lang: args.lang,
+            step: args.step,
+            incidentId: args.incidentId,
+            chatId: args.chatId,
+            chatType: args.chatType,
+          }),
+        ],
+      },
+    ],
+  }
+}
+
+/** After 没有更多了 — collection closed; restore six step options. */
+export function investigationSupplementDoneCard(args: {
+  lang: Lang
+  step: GuideStep
+  stepIndex: number
+  totalSteps: number
+  collectedItems: string[]
+  incidentId?: string
+  escalateRoles?: string[]
+  chatId?: string
+  chatType?: string
+}): Record<string, unknown> {
+  const hans = args.lang === 'zh-Hans'
+  const zh = isZh(args.lang)
+  const collected = args.collectedItems || []
+  const list =
+    collected.length > 0
+      ? collected.map((c, i) => `${i + 1}. ${c}`).join('\n')
+      : hans
+        ? '_（本轮未收到新补充）_'
+        : zh
+          ? '_（本輪未收到新補充）_'
+          : '_(No new supplements this round)_'
+  const title = hans
+    ? '补充收集完成'
+    : zh
+      ? '補充收集完成'
+      : 'Collection complete'
+  const body = hans
+    ? [
+        `✅ **补充信息收集完成**（共 ${collected.length} 条）`,
+        '',
+        list,
+        '',
+        `📍 **当前仍在第 ${args.stepIndex + 1}/${args.totalSteps} 步** — ${args.step.label}`,
+        '',
+        '⌨️ **继续操作：** 补充信息／升级 · 已完成此步 ｜ 跳过／结束排查',
+      ].join('\n')
+    : zh
+      ? [
+          `✅ **補充資訊收集完成**（共 ${collected.length} 條）`,
+          '',
+          list,
+          '',
+          `📍 **當前仍在第 ${args.stepIndex + 1}/${args.totalSteps} 步** — ${args.step.label}`,
+          '',
+          '⌨️ **繼續操作：** 補充資訊／升級 · 已完成此步 ｜ 跳過／結束排查',
+        ].join('\n')
+      : [
+          `✅ **Supplement collection done** (${collected.length})`,
+          '',
+          list,
+          '',
+          `📍 **Still on step ${args.stepIndex + 1}/${args.totalSteps}** — ${args.step.label}`,
+          '',
+          '⌨️ **Continue:** Add info / Escalate · Done this step | Skip / End case',
+        ].join('\n')
+  return {
+    config: { wide_screen_mode: true },
+    header: {
+      template: 'green',
+      title: { tag: 'plain_text', content: title },
+    },
+    elements: [
+      { tag: 'div', text: { tag: 'lark_md', content: body } },
       { tag: 'hr' },
-      // Same six options as the step card — always on the receipt.
       ...stepGuideActionElements({
         lang: args.lang,
         step: args.step,
