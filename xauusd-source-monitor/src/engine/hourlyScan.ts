@@ -1379,6 +1379,10 @@ function lastClauseBreak(s: string): number {
  * Repair truncated Opp/Risk bullets: never leave “跌破.” / “on the.” style endings.
  * Prefer dropping the incomplete trailing clause over inventing the missing object.
  */
+/** “跌破 3,900” with no 后/仍/可 consequence — still a truncated predicate. */
+const BARE_BREAK_LEVEL_RE =
+  /(?:跌破|升破|下破|突破|fell\s+below|broke\s+below|break(?:ing)?\s+below)\s*\$?[\d,，]+(?:\.\d+)?$/iu
+
 export function ensureCompleteBullet(text: string): string {
   let t = text.trim().replace(/\s+/g, ' ')
   if (!t) return ''
@@ -1388,7 +1392,10 @@ export function ensureCompleteBullet(text: string): string {
   for (let i = 0; i < 6; i++) {
     const body = stripTerminal(t)
     if (!body) return ''
-    const hanging = HANGING_TAIL_RE.test(body) || EN_HANGING_TAIL_RE.test(body)
+    const hanging =
+      HANGING_TAIL_RE.test(body) ||
+      EN_HANGING_TAIL_RE.test(body) ||
+      BARE_BREAK_LEVEL_RE.test(body)
     if (!hanging) {
       return /[.。!！?？]$/u.test(t) ? t : `${body}.`
     }

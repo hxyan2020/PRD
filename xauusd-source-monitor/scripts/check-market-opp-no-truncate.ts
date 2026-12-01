@@ -28,6 +28,13 @@ console.log('ensure', bare)
 if (!bare || /跌破/.test(bare)) fails.push('ensureCompleteBullet left 跌破 or empty')
 if (!/回吐/.test(bare)) fails.push('ensureCompleteBullet should keep 回吐 clause')
 
+const bareLevel = ensureCompleteBullet(
+  'Kitco 建设性观点：债息明显下行仍是无孳息黄金的经典利好组合，长期基本面未破；即便联准会按兵不动且短线有所回吐，跌破 3,900.',
+)
+console.log('bareLevel', bareLevel)
+if (/跌破\s*3,?900/.test(bareLevel)) fails.push('bare 跌破 3,900. should be dropped as incomplete')
+if (!/基本面未破|债息明显下行/.test(bareLevel)) fails.push('should keep prior complete clauses')
+
 if (fails.length) {
   console.error('FAIL', fails)
   process.exit(1)
