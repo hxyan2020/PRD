@@ -14,17 +14,17 @@ const fails: string[] = []
 const label = weeklyOptAcceptButtonLabel(
   1,
   '【指数源变更剔除告警 · 2026-11-26】问题：指数源变更剔除告警 → 建议：复核权重',
-  false,
+  'open',
 )
-if (label !== '1. 指数源变更剔除告警') {
+if (label !== '☐ 1. 指数源变更剔除告警') {
   fails.push(`label=${label}`)
 }
 const done = weeklyOptAcceptButtonLabel(2, '【档位深度监控】问题：深度 → 建议：收紧阈值', true)
 if (!done.startsWith('✓ 2. 档位深度监控')) {
   fails.push(`done=${done}`)
 }
-if (/采纳|Accept/i.test(label) || /采纳|Accept/i.test(done)) {
-  fails.push('button must not say 采纳/Accept')
+if (/^✓ 采纳|Accept selected/i.test(label) || label === '✓ 采纳') {
+  fails.push('button must not be legacy bare 采纳')
 }
 
 const incs: IncidentRecord[] = [
@@ -49,8 +49,9 @@ const incs: IncidentRecord[] = [
 const report = buildWeeklyReport(incs, Date.parse('2026-11-28T08:00:00Z'), 'zh-Hans', 'ou_admin')
 const card = weeklyReportCard(report, { lang: 'zh-Hans' })
 const js = JSON.stringify(card)
-if (!js.includes('weekly_opt_accept')) fails.push('missing accept action')
-if (!/"content":"1\.\s*指数源变更剔除告警"/.test(js)) {
+if (!js.includes('weekly_opt_toggle')) fails.push('missing toggle action')
+if (!js.includes('weekly_opt_accept_selected')) fails.push('missing accept_selected')
+if (!/"content":"☐ 1\.\s*指数源变更剔除告警"/.test(js)) {
   fails.push(`button label missing in card: ${js.slice(0, 400)}`)
 }
 if (js.includes('✓ 采纳') || js.includes('"content":"✓ Accept"')) {

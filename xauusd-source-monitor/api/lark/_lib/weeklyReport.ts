@@ -618,15 +618,21 @@ function formatWeeklyMarkdown(args: {
 }
 
 /**
- * Accept-button label: `N. 报告名` (or `✓ N. 报告名` when already accepted).
+ * Select/accept button label: `☐/☑/✓ N. 报告名`.
  * Only index + report name so users can match the numbered 优化项 above.
  */
 export function weeklyOptAcceptButtonLabel(
   index: number,
   text: string,
-  done = false,
+  doneOrState: boolean | 'open' | 'selected' | 'done' = false,
   max = 40,
 ): string {
+  const state: 'open' | 'selected' | 'done' =
+    doneOrState === true || doneOrState === 'done'
+      ? 'done'
+      : doneOrState === 'selected'
+        ? 'selected'
+        : 'open'
   const raw = String(text || '').replace(/\s+/g, ' ').trim()
   const bracket = raw.match(/【\s*([^】]{1,64})\s*】/)
   let name = (bracket?.[1] || raw.split(/问题：|Issue:/)[0] || raw)
@@ -634,15 +640,16 @@ export function weeklyOptAcceptButtonLabel(
     .trim()
   // Drop trailing investigation date if present on the report title
   name = name.replace(/\s*·\s*\d{4}-\d{2}-\d{2}\s*$/, '').trim() || '优化项'
-  const prefix = done ? `✓ ${index}.` : `${index}.`
+  const mark = state === 'done' ? '✓' : state === 'selected' ? '☑' : '☐'
+  const prefix = `${mark} ${index}.`
   const room = Math.max(4, max - [...prefix].length - 1)
   if ([...name].length > room) name = `${[...name].slice(0, room - 1).join('')}…`
   return `${prefix} ${name}`
 }
 
 /**
- * Weekly digest card. When `report` is passed, each optimisation gets an
- * accept button labeled with index + report name; accepted ids grey out.
+ * Weekly digest card. When `report` is passed, each optimisation is a
+ * multi-select toggle (☐/☑); batch accept / accept-all sit under the list.
  */
 export function weeklyReportCard(
   markdownOrReport: string | WeeklyReportPayload,
@@ -652,6 +659,7 @@ export function weeklyReportCard(
         empty?: boolean
         lang?: Lang
         acceptedRecIds?: Iterable<string>
+        selectedRecIds?: Iterable<string>
       },
 ): Record<string, unknown> {
   const report =
@@ -667,7 +675,14 @@ export function weeklyReportCard(
   const accepted = new Set(
     [...(opts.acceptedRecIds || [])].map((x) => String(x || '').trim()).filter(Boolean),
   )
+  const selected = new Set(
+    [...(opts.selectedRecIds || [])].map((x) => String(x || '').trim()).filter(Boolean),
+  )
   const items = report?.recommendationItems || []
+  const weekKey = report?.window.weekKey || ''
+  const pending = items.filter((it) => !accepted.has(it.id))
+  const selectedPending = pending.filter((it) => selected.has(it.id))
+  const selectedCount = selectedPending.length
 
   const elements: Record<string, unknown>[] = [
     { tag: 'div', text: { tag: 'lark_md', content: markdown } },
@@ -680,30 +695,88 @@ export function weeklyReportCard(
       text: {
         tag: 'lark_md',
         content: hans
-          ? '☑️ **点下方按钮采纳**（按钮＝序号＋报告名；可发 **采纳日志** 查看）'
-          : '☑️ **Tap a button to accept** (label = index + report name; send **accepted opts** to review)',
+          ? `☑️ **先勾选多项，再点「采纳已选」**（☐ 未选 · ☑ 已选 · ✓ 已采纳；已选 **${selectedCount}** 项）\n_也可点「全部采纳」一次写入未采纳项；发 **采纳日志** 查看记录_`
+          : `☑️ **Select items, then tap Accept selected** (☐ open · ☑ selected · ✓ done; **${selectedCount}** selected)\n_Or **Accept all** pending; send **accepted opts** for the log_`,
       },
     })
     items.slice(0, 12).forEach((item, i) => {
       const done = accepted.has(item.id)
-      const label = weeklyOptAcceptButtonLabel(i + 1, item.text, done)
+      const isSelected = !done && selected.has(item.id)
+      const label = weeklyOptAcceptButtonLabel(
+        i + 1,
+        item.text,
+        done ? 'done' : isSelected ? 'selected' : 'open',
+      )
       elements.push({
         tag: 'action',
         actions: [
           {
             tag: 'button',
             text: { tag: 'plain_text', content: label },
-            type: done ? 'default' : 'primary',
-            value: {
-              action: 'weekly_opt_accept',
-              weekKey: report?.window.weekKey || '',
-              recId: item.id,
-              text: item.text.slice(0, 400),
-              lang,
-            },
+            type: done ? 'default' : isSelected ? 'primary' : 'default',
+            value: done
+              ? {
+                  action: 'weekly_opt_toggle',
+                  weekKey,
+                  recId: item.id,
+                  text: item.text.slice(0, 400),
+                  lang,
+                  done: true,
+                }
+              : {
+                  action: 'weekly_opt_toggle',
+                  weekKey,
+                  recId: item.id,
+                  text: item.text.slice(0, 400),
+                  lang,
+                },
           },
         ],
       })
+    })
+    elements.push({
+      tag: 'action',
+      actions: [
+        {
+          tag: 'button',
+          text: {
+            tag: 'plain_text',
+            content: hans
+              ? `采纳已选 · ${selectedCount}`
+              : `Accept selected · ${selectedCount}`,
+          },
+          type: selectedCount > 0 ? 'primary' : 'default',
+          value: {
+            action: 'weekly_opt_accept_selected',
+            weekKey,
+            lang,
+          },
+        },
+        {
+          tag: 'button',
+          text: {
+            tag: 'plain_text',
+            content: hans
+              ? `全部采纳 · ${pending.length}`
+              : `Accept all · ${pending.length}`,
+          },
+          type: pending.length > 0 ? 'danger' : 'default',
+          value: {
+            action: 'weekly_opt_accept_all',
+            weekKey,
+            lang,
+          },
+        },
+        {
+          tag: 'button',
+          text: {
+            tag: 'plain_text',
+            content: hans ? '采纳日志' : 'Accept log',
+          },
+          type: 'default',
+          value: { action: 'weekly_opt_log', weekKey, lang },
+        },
+      ],
     })
   }
 
@@ -713,8 +786,8 @@ export function weeklyReportCard(
       {
         tag: 'plain_text',
         content: hans
-          ? '推送对象：风控群 + Yan Haixiang · 时区：东八区 · 周期：近 7 日 · 勾选采纳写入日志'
-          : 'Group + Yan · Asia/Shanghai · last 7 days · ticks go to accept log',
+          ? '推送对象：风控群 + Yan Haixiang · 时区：东八区 · 周期：近 7 日 · 可多选后批量采纳'
+          : 'Group + Yan · Asia/Shanghai · last 7 days · multi-select then batch accept',
       },
     ],
   })
@@ -732,47 +805,71 @@ export function weeklyReportCard(
   }
 }
 
-/** Compact ack after a user ticks one optimisation. */
+/** Compact ack after a user ticks one or more optimisations. */
 export function weeklyOptAcceptAckCard(
   lang: Lang,
-  entry: WeeklyOptAcceptEntry,
+  entryOrEntries: WeeklyOptAcceptEntry | WeeklyOptAcceptEntry[],
   already: boolean,
   weekAcceptedCount: number,
 ): Record<string, unknown> {
   const hans = lang === 'zh-Hans' || lang === 'zh-Hant'
-  const when = new Date(entry.acceptedAt).toLocaleString(hans ? 'zh-CN' : 'en-SG', {
-    timeZone: 'Asia/Shanghai',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  })
-  const title = already
+  const entries = Array.isArray(entryOrEntries) ? entryOrEntries : [entryOrEntries]
+  const entry = entries[0]
+  const when = entry
+    ? new Date(entry.acceptedAt).toLocaleString(hans ? 'zh-CN' : 'en-SG', {
+        timeZone: 'Asia/Shanghai',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false,
+      })
+    : ''
+  const multi = entries.length > 1
+  const title = already && !multi
     ? hans
       ? '已在日志中'
       : 'Already logged'
     : hans
-      ? '已采纳并记录'
-      : 'Accepted & logged'
+      ? multi
+        ? `已采纳 ${entries.length} 项`
+        : '已采纳并记录'
+      : multi
+        ? `Accepted ${entries.length}`
+        : 'Accepted & logged'
   const body = [
-    hans ? `• **周期：** ${entry.weekKey}` : `• **Week:** ${entry.weekKey}`,
-    hans ? `• **内容：** ${entry.text}` : `• **Item:** ${entry.text}`,
-    hans
-      ? `• **记录时间：** ${when} CST`
-      : `• **Logged at:** ${when} CST`,
+    entry
+      ? hans
+        ? `• **周期：** ${entry.weekKey}`
+        : `• **Week:** ${entry.weekKey}`
+      : '',
+    ...(multi
+      ? entries
+          .slice(0, 8)
+          .map((e, i) => `• **${i + 1}.** ${e.text}`)
+          .concat(entries.length > 8 ? [`• … +${entries.length - 8}`] : [])
+      : entry
+        ? [hans ? `• **内容：** ${entry.text}` : `• **Item:** ${entry.text}`]
+        : []),
+    when
+      ? hans
+        ? `• **记录时间：** ${when} CST`
+        : `• **Logged at:** ${when} CST`
+      : '',
     hans
       ? `• **本周已采纳：** **${weekAcceptedCount}** 条`
       : `• **Accepted this week:** **${weekAcceptedCount}**`,
     '',
     hans
-      ? '_发送 **采纳日志** / **accepted opts** 可查看全部记录。_'
-      : '_Send **accepted opts** to review the full log._',
-  ].join('\n')
+      ? '_周报卡片仍可继续勾选；发送 **采纳日志** 查看全部记录。_'
+      : '_Weekly card stays open for more ticks; send **accepted opts** for the full log._',
+  ]
+    .filter(Boolean)
+    .join('\n')
   return {
     config: { wide_screen_mode: true },
     header: {
-      template: already ? 'grey' : 'green',
+      template: already && !multi ? 'grey' : 'green',
       title: { tag: 'plain_text', content: title },
     },
     elements: [
@@ -787,7 +884,11 @@ export function weeklyOptAcceptAckCard(
               content: hans ? '查看采纳日志' : 'View accept log',
             },
             type: 'default',
-            value: { action: 'weekly_opt_log', weekKey: entry.weekKey, lang },
+            value: {
+              action: 'weekly_opt_log',
+              weekKey: entry?.weekKey || '',
+              lang,
+            },
           },
         ],
       },
@@ -907,11 +1008,16 @@ export function weeklyEventsTrendChartElement(
  */
 export function weeklyDemoCard(
   report: WeeklyReportPayload,
-  opts?: { acceptedRecIds?: Iterable<string>; lang?: Lang },
+  opts?: {
+    acceptedRecIds?: Iterable<string>
+    selectedRecIds?: Iterable<string>
+    lang?: Lang
+  },
 ): Record<string, unknown> {
   const interactive = weeklyReportCard(report, {
     lang: opts?.lang || 'zh-Hans',
     acceptedRecIds: opts?.acceptedRecIds,
+    selectedRecIds: opts?.selectedRecIds,
   })
   const tickElements = ((interactive.elements as Record<string, unknown>[]) || []).slice(1)
   return {
