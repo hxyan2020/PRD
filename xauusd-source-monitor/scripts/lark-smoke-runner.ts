@@ -3432,6 +3432,15 @@ async function main() {
     'health: open_id first; dual chat skipped under Yan-only; else force/stale dual',
   )
   record(
+    'cron.health_includes_llm_probe',
+    cronHealthLibSrc.includes('probeLlmHealth') &&
+      cronHealthLibSrc.includes("id: 'llm'") &&
+      cronHealthLibSrc.includes('LLM 可用性') &&
+      cronHealthSrc.includes('llm: report.llm') &&
+      cronHealthSrc.includes('LLM probe'),
+    '30-min Yan health card includes live OpenAI probe',
+  )
+  record(
     'cron.health_offset_schedule',
     (vercelCrons.crons || []).filter((c) =>
       (c.path || '').includes('/api/lark/cron-health'),

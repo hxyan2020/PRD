@@ -142,6 +142,71 @@ export async function chatComplete(args: {
   return result.text
 }
 
+export type LlmHealthProbe = {
+  ok: boolean
+  model: string
+  latencyMs: number
+  reason?: string
+  status?: number
+}
+
+/**
+ * Tiny live probe of the production Lark LLM (OpenAI chat).
+ * Used by the 30-min cron-health card → Yan DM. Does not meter tokens.
+ */
+export async function probeLlmHealth(): Promise<LlmHealthProbe> {
+  const model = (process.env.LARK_LLM_MODEL || 'gpt-4o-mini').trim() || 'gpt-4o-mini'
+  const key = (process.env.OPENAI_API_KEY || '').trim()
+  if (!key || key === '[SENSITIVE]' || key.length < 20) {
+    return { ok: false, model, latencyMs: 0, reason: 'missing_openai_key' }
+  }
+  const started = Date.now()
+  try {
+    const r = await fetch('https://api.openai.com/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${key}`,
+      },
+      body: JSON.stringify({
+        model,
+        temperature: 0,
+        max_tokens: 8,
+        messages: [{ role: 'user', content: 'Reply with exactly: ok' }],
+      }),
+      signal: AbortSignal.timeout(20_000),
+    })
+    const latencyMs = Date.now() - started
+    const data = (await r.json()) as {
+      choices?: { message?: { content?: string } }[]
+      error?: { message?: string; type?: string; code?: string }
+    }
+    if (!r.ok) {
+      return {
+        ok: false,
+        model,
+        latencyMs,
+        status: r.status,
+        reason: `openai_http_${r.status}:${String(
+          data?.error?.code || data?.error?.type || data?.error?.message || 'error',
+        ).slice(0, 80)}`,
+      }
+    }
+    const raw = data.choices?.[0]?.message?.content?.trim() || ''
+    if (!raw) {
+      return { ok: false, model, latencyMs, status: r.status, reason: 'empty_completion' }
+    }
+    return { ok: true, model, latencyMs, status: r.status }
+  } catch (e) {
+    return {
+      ok: false,
+      model,
+      latencyMs: Date.now() - started,
+      reason: `openai_fetch:${e instanceof Error ? e.message.slice(0, 80) : 'failed'}`,
+    }
+  }
+}
+
 /** Same as chatComplete, but returns a reason when the LLM call fails (for cron dry probes). */
 export async function chatCompleteDetailed(args: {
   lang: Lang
