@@ -207,14 +207,33 @@ export function dailyMarketTitle(lang: Lang): string {
   return '每日 24h 行情早报'
 }
 
-export function dailyMarketIntro(lang: Lang, dayKey: string, atMarkdown: string): string {
+export function dailyMarketIntro(
+  lang: Lang,
+  dayKey: string,
+  atMarkdown: string,
+  opts?: { aiUsed?: boolean; aiReason?: string },
+): string {
+  const aiLine =
+    opts?.aiUsed === true
+      ? lang === 'zh-Hant'
+        ? '• **信源摘要：** OpenAI 已改寫 TL;DR／機會／風險'
+        : lang === 'en'
+          ? '• **Source summary:** OpenAI rewrote TL;DR / Opportunity / Risk'
+          : '• **信源摘要：** OpenAI 已改写 TL;DR／机会／风险'
+      : opts?.aiUsed === false
+        ? lang === 'zh-Hant'
+          ? `• **信源摘要：** 規則底稿（LLM 未用${opts.aiReason ? ` · ${opts.aiReason}` : ''}）`
+          : lang === 'en'
+            ? `• **Source summary:** rules draft (LLM unused${opts.aiReason ? ` · ${opts.aiReason}` : ''})`
+            : `• **信源摘要：** 规则底稿（LLM 未用${opts.aiReason ? ` · ${opts.aiReason}` : ''}）`
+        : ''
   if (lang === 'zh-Hant') {
-    return `🌅 **每日早報 · 過去 24 小時行情**（東八區每天含週末 **09:00** 自動推送 · **${dayKey}**）\n\n${atMarkdown} 早報來了\n`
+    return `🌅 **每日早報 · 過去 24 小時行情**（東八區每天含週末 **09:00** 自動推送 · **${dayKey}**）\n\n${atMarkdown} 早報來了\n${aiLine ? `\n${aiLine}\n` : ''}`
   }
   if (lang === 'en') {
-    return `🌅 **Daily brief · past 24h** (auto-push **09:00** Asia/Shanghai daily incl. weekends · **${dayKey}**)\n\n${atMarkdown} morning brief is here\n`
+    return `🌅 **Daily brief · past 24h** (auto-push **09:00** Asia/Shanghai daily incl. weekends · **${dayKey}**)\n\n${atMarkdown} morning brief is here\n${aiLine ? `\n${aiLine}\n` : ''}`
   }
-  return `🌅 **每日早报 · 过去 24 小时行情**（东八区每天含周末 **09:00** 自动推送 · **${dayKey}**）\n\n${atMarkdown} 早报来了\n`
+  return `🌅 **每日早报 · 过去 24 小时行情**（东八区每天含周末 **09:00** 自动推送 · **${dayKey}**）\n\n${atMarkdown} 早报来了\n${aiLine ? `\n${aiLine}\n` : ''}`
 }
 
 export function hourlyMarketTitle(lang: Lang): string {

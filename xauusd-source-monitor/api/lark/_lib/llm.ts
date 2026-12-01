@@ -10,6 +10,29 @@ import { estimateTokensFromText, recordTokenUsage } from './tokenUsage.js'
 import { normalizeZhScript } from '../../../src/i18n/zhScript.js'
 import type { Lang } from './types.js'
 
+/**
+ * Per-isolate flag: this request already spent real OpenAI tokens.
+ * Used so handleMessage / handleCardAction do not double-count the same
+ * reply as estimated `rules` usage after chatComplete / describeImage.
+ */
+let turnUsedRealLlm = false
+
+function markRealLlmUsed() {
+  turnUsedRealLlm = true
+}
+
+/** True if OpenAI chat/vision succeeded earlier in this request; clears the flag. */
+export function consumeRealLlmTurnFlag(): boolean {
+  const v = turnUsedRealLlm
+  turnUsedRealLlm = false
+  return v
+}
+
+export function openaiKeyConfigured(): boolean {
+  const key = (process.env.OPENAI_API_KEY || '').trim()
+  return Boolean(key && key !== '[SENSITIVE]' && key.length >= 20)
+}
+
 const SYSTEM_EN = `You are V Exchange Risk Copilot on Lark — warm, conversational, concise (like a helpful teammate, not a FAQ bot).
 Specialty: XAUUSD perpetual risk (index/Mark sources, LPs, liquidation/ADL, hedge, market monitoring, incident RCA).
 You also chat casually with the user — banter, food, movies, product Q&A are welcome. Only refuse the negative list (privacy, company secrets, abuse, politics).
@@ -214,10 +237,10 @@ export async function chatCompleteDetailed(args: {
   systemExtra?: string
   temperature?: number
 }): Promise<{ text: string | null; reason?: string; status?: number }> {
-  const key = (process.env.OPENAI_API_KEY || '').trim()
-  if (!key || key === '[SENSITIVE]' || key.length < 20) {
+  if (!openaiKeyConfigured()) {
     return { text: null, reason: 'missing_openai_key' }
   }
+  const key = (process.env.OPENAI_API_KEY || '').trim()
   const system =
     systemFor(args.lang) +
     `\n\n${languageInstruction(args.lang)}` +
@@ -263,6 +286,7 @@ export async function chatCompleteDetailed(args: {
       model,
     })
     if (!raw) return { text: null, reason: 'empty_completion', status: r.status }
+    markRealLlmUsed()
     return { text: cleanLarkMd(scrubOutgoing(raw)), status: r.status }
   } catch (e) {
     return {
@@ -278,8 +302,8 @@ export async function describeImage(args: {
   imageBase64: string
   mime?: string
 }): Promise<string | null> {
-  const key = process.env.OPENAI_API_KEY || ''
-  if (!key) return null
+  if (!openaiKeyConfigured()) return null
+  const key = (process.env.OPENAI_API_KEY || '').trim()
   const prompt = isZh(args.lang)
     ? args.lang === 'zh-Hans'
       ? '请先完整理解这张图在讲什么（不要先判定是否无关）。1) 用几句话概括主题／场景；2) 提取可见标题、正文、表格、数字、合约、时间戳；3) 最后补一句它像不像风险告警／行情监控／项目周会材料。不确定就标明。不要臆造。用简体中文。'
@@ -327,7 +351,9 @@ export async function describeImage(args: {
       source: 'vision',
       model: process.env.LARK_VISION_MODEL || 'gpt-4o-mini',
     })
-    return raw ? cleanLarkMd(scrubOutgoing(raw)) : null
+    if (!raw) return null
+    markRealLlmUsed()
+    return cleanLarkMd(scrubOutgoing(raw))
   } catch {
     return null
   }
