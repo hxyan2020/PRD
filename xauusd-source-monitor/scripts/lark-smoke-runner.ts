@@ -4611,7 +4611,9 @@ async function main() {
         escBlob.includes('已升級等待反饋') ||
         escBlob.includes('Escalated — awaiting feedback')) &&
       escBlob.includes('guide_step_cancel_await') &&
-      escBlob.includes('end_investigation'),
+      escBlob.includes('end_investigation') &&
+      escBlob.includes('Yan Haixiang') &&
+      !/升级给 \*\*RC\*\*|升级给 \*\*BIT\*\*/.test(escBlob),
     escBlob.slice(0, 160),
   )
   record(

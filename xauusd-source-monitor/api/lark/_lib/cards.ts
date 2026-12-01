@@ -502,13 +502,22 @@ function stepGuideActionElements(args: {
     },
     {
       tag: 'button',
-      text: { tag: 'plain_text', content: hans ? '升级' : zh ? '升級' : 'Escalate' },
+      text: {
+        tag: 'plain_text',
+        // Label names the unique escalatee — delivery is always Yan open_id.
+        content: hans
+          ? `升级 · ${ESCALATE_TARGET_NAME}`
+          : zh
+            ? `升級 · ${ESCALATE_TARGET_NAME}`
+            : `Escalate · ${ESCALATE_TARGET_NAME}`,
+      },
       type: 'default',
       value: {
         action: 'guide_step_escalate',
         stepId: args.step.id,
         incidentId: args.incidentId || '',
-        roles: rolesLabel,
+        roles: [rolesLabel],
+        targetName: ESCALATE_TARGET_NAME,
         ...route,
       },
     },

@@ -3473,11 +3473,25 @@ async function handleCardActionCore(args: {
       session.lastHits.find((h) => h.id === step.skillId)?.action ||
       loadSkills().find((s) => s.id === step.skillId)?.action ||
       ''
-    // SOP roles only gate whether 升级 appears; delivery is always Yan by open_id.
+    // Delivery is ALWAYS Yan Haixiang by unique open_id — ignore button roles / SOP peers.
     void args.value.roles
+    void args.value.targetName
     void escalateRolesForStep(step, skillAction)
     const resolved = await resolveEscalateOpenIds([])
     const rolesFinal = [ESCALATE_TARGET_NAME]
+    if (!resolved.targetOpenId || !resolved.openIds.length) {
+      return {
+        card: simpleCard(
+          lang === 'zh-Hans' || lang === 'zh-Hant' ? '无法升级' : 'Cannot escalate',
+          lang === 'zh-Hans'
+            ? `升级对象固定为 **${ESCALATE_TARGET_NAME}**（open_id），但未配置 \`LARK_ADMIN_OPEN_ID\`／\`LARK_YAN_OPEN_ID\`。`
+            : lang === 'zh-Hant'
+              ? `升級對象固定為 **${ESCALATE_TARGET_NAME}**（open_id），但未配置 \`LARK_ADMIN_OPEN_ID\`／\`LARK_YAN_OPEN_ID\`。`
+              : `Escalate always targets **${ESCALATE_TARGET_NAME}** by open_id — set \`LARK_ADMIN_OPEN_ID\` / \`LARK_YAN_OPEN_ID\`.`,
+          'orange',
+        ),
+      }
+    }
     const caseId = incidentId || session.lastReportId || ''
     const timeline = formatInteractionLog(
       ensureSessionInteractions(session).interactions,
@@ -3503,7 +3517,7 @@ async function handleCardActionCore(args: {
       operatorName: operatorName || undefined,
       factsMarkdown: factsMd || (lang === 'en' ? '(none)' : '（暂无）'),
       timelineMarkdown: timeline,
-      targetOpenId: resolved.targetOpenId || undefined,
+      targetOpenId: resolved.targetOpenId,
     })
     const { sendCardToOpenId } = await import('./client.js')
     let notified = 0
