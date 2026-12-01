@@ -768,7 +768,9 @@ export function SettingsSection() {
               backlog with due date set to tomorrow (SGT). No follow-up edit panel.
             </li>
             <li>
-              After three postpones, severity climbs: P3 → P2 → P1 → P0 → must do.
+              If a task is due today and still open when the SGT day rolls over, it gains{" "}
+              <strong>+1 slip</strong> and stays on Due today. After all 3 slips are used, the next
+              miss escalates P one rank: P3 → P2 → P1 → P0 → must do (same as Postpone).
             </li>
             <li>
               Check the box to complete (finished timestamp); uncheck finished rows to reopen.

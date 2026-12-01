@@ -29,7 +29,7 @@ import type {
   Severity,
   Task,
 } from "@/lib/types";
-import { applyDueDayEscalation } from "@/lib/escalation";
+import { applyMissedDueDays } from "@/lib/escalation";
 
 function groupAttachments(
   rows: AttachmentMeta[],
@@ -59,15 +59,18 @@ function normalizeEntry(row: JournalEntry): JournalEntry {
   };
 }
 
+/** Incomplete open tasks whose due day already passed (SGT): +1 slip per missed day; escalate after 3. */
 async function escalateDueTasks(owner: string, today: string) {
   const open = (
     await sql<Task>(
-      `select * from tasks where owner_key = $1 and status = 'open' and due_date <= $2 and must_do = false and is_backlog = false`,
+      `select * from tasks
+       where owner_key = $1 and status = 'open' and due_date < $2
+         and must_do = false and is_backlog = false`,
       [owner, today],
     )
   ).map(normalizeTask);
   for (const task of open) {
-    const result = applyDueDayEscalation({
+    const result = applyMissedDueDays({
       severity: task.severity,
       due_date: task.due_date,
       postpone_count: task.postpone_count,
@@ -86,6 +89,21 @@ async function escalateDueTasks(owner: string, today: string) {
         task.id,
         owner,
       ],
+    );
+    await logActivity(
+      owner,
+      result.escalated ? "task.auto_escalate" : "task.auto_slip",
+      result.message,
+      {
+        taskId: task.id,
+        title: task.title,
+        fromDue: task.due_date,
+        toDue: result.task.due_date,
+        postpone_count: result.task.postpone_count,
+        severity: result.task.severity,
+        must_do: result.task.must_do,
+        escalated: result.escalated,
+      },
     );
   }
 }
