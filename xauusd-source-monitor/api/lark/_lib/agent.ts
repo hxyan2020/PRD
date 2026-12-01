@@ -2232,6 +2232,16 @@ function normalizeGatherFact(text: string): string {
   return text.trim().replace(/\s+/g, ' ')
 }
 
+/** True alert rows for gather cards — exclude chat-history and [补充] notes. */
+function gatherAlertFacts(facts: string[]): string[] {
+  return facts.filter((f) => {
+    const t = f.trim()
+    if (!t || t.startsWith('[chat-history]')) return false
+    if (/^\[补充\]|^\[補充\]/i.test(t)) return false
+    return true
+  })
+}
+
 async function replyAlertGather(args: {
   msg: IncomingMessage
   lang: Lang
@@ -2240,13 +2250,18 @@ async function replyAlertGather(args: {
   /** Starting a brand-new case — close any abandoned open incident as 无风险. */
   freshCase?: boolean
 }): Promise<BotReply | null> {
-  if (args.freshCase && args.session.lastReportId) {
-    await closeIncidentAsInvestigatedNoRisk({
-      incidentId: args.session.lastReportId,
-      openId: args.msg.openId,
-      reason: 'new_alert_gather',
-    })
-    args.session.lastReportId = undefined
+  // Always wipe leftover facts on a fresh case (idle after 排查 / abandoned session),
+  // even when lastReportId was already cleared — otherwise durable races reintroduce
+  // old 价差/补充 rows and 「已收集 3 条」after the operator pasted only one new alert.
+  if (args.freshCase) {
+    if (args.session.lastReportId) {
+      await closeIncidentAsInvestigatedNoRisk({
+        incidentId: args.session.lastReportId,
+        openId: args.msg.openId,
+        reason: 'new_alert_gather',
+      })
+      args.session.lastReportId = undefined
+    }
     args.session.lastReportMarkdown = undefined
     args.session.facts = args.session.facts.filter((f) => f.startsWith('[chat-history]'))
     args.session.interactions = []
@@ -2290,7 +2305,7 @@ async function replyAlertGather(args: {
   args.session.pendingPrompt = undefined
   args.session.escalation = undefined
   await saveSessionDurable(args.msg.chatId, args.msg.openId, args.session)
-  const alerts = args.session.facts.filter((f) => !f.startsWith('[chat-history]'))
+  const alerts = gatherAlertFacts(args.session.facts)
   return {
     card: alertGatherCard({
       lang: args.lang,
@@ -5266,7 +5281,7 @@ async function handleMessageCore(msg: IncomingMessage): Promise<BotReply | null>
       return {
         card: alertGatherCard({
           lang,
-          alerts: session.facts.filter((f) => !f.startsWith('[chat-history]')),
+          alerts: gatherAlertFacts(session.facts),
           chatId: inbound.chatId,
           chatType: inbound.chatType,
         }),
@@ -5340,7 +5355,7 @@ async function handleMessageCore(msg: IncomingMessage): Promise<BotReply | null>
           card: gatherSupplementAckCard({
             lang,
             note: noteText,
-            alerts: session.facts.filter((f) => !f.startsWith('[chat-history]')),
+            alerts: gatherAlertFacts(session.facts),
             chatId: inbound.chatId,
             chatType: inbound.chatType,
           }),
@@ -5350,7 +5365,7 @@ async function handleMessageCore(msg: IncomingMessage): Promise<BotReply | null>
         return {
           card: alertGatherCard({
             lang,
-            alerts: session.facts.filter((f) => !f.startsWith('[chat-history]')),
+            alerts: gatherAlertFacts(session.facts),
             chatId: inbound.chatId,
             chatType: inbound.chatType,
           }),
@@ -5399,15 +5414,14 @@ async function handleMessageCore(msg: IncomingMessage): Promise<BotReply | null>
         return {
           card: alertGatherCard({
             lang,
-            alerts: session.facts.filter((f) => !f.startsWith('[chat-history]')),
+            alerts: gatherAlertFacts(session.facts),
             chatId: inbound.chatId,
             chatType: inbound.chatType,
           }),
         }
       }
-      // Idle with leftover open case (never archived) → close as 排查过 · 无风险.
-      const freshCase =
-        session.mode === 'idle' && Boolean(session.lastReportId)
+      // Idle = brand-new gather. Always fresh so stale durable facts cannot stick.
+      const freshCase = session.mode === 'idle'
       return replyAlertGather({
         msg: inbound,
         lang,
