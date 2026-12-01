@@ -917,7 +917,11 @@ select {
 .game-card .journal-actions-compact {
   position: relative;
   z-index: 2;
-  margin: 0.35rem 1.05rem 1rem;
+  /* Padding (not margin) so width:100% cannot overflow the card */
+  margin: 0.35rem 0 1rem;
+  padding-inline: 1.05rem;
+  box-sizing: border-box;
+  max-width: 100%;
 }
 
 .game-card .journal-actions-compact .journal-btn {
@@ -1954,6 +1958,7 @@ select {
   .game-card,
   .game-card-link {
     min-height: 0;
+    max-width: 100%;
   }
 
   .game-card-img::after {
@@ -1968,6 +1973,8 @@ select {
 
   .game-card-body {
     padding: 0.75rem 0.8rem 0.15rem;
+    max-width: 100%;
+    overflow-wrap: anywhere;
   }
 
   .game-card .pill {
@@ -1983,6 +1990,7 @@ select {
   .game-card .meta {
     font-size: 0.8rem;
     margin-bottom: 0.3rem;
+    overflow-wrap: anywhere;
   }
 
   .game-card .excerpt {
@@ -1998,9 +2006,13 @@ select {
 
   .game-card .journal-actions-compact {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     gap: 0.4rem;
-    margin: 0.1rem 0.8rem 0.75rem;
+    margin: 0.1rem 0 0.75rem;
+    padding-inline: 0.8rem;
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
   }
 
   .game-card .journal-actions-compact .journal-btn {
@@ -2018,6 +2030,8 @@ select {
 
   .journal-actions {
     width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
   }
 
   .journal-btn {
