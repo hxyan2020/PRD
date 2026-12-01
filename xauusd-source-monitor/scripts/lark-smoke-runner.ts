@@ -2914,8 +2914,10 @@ async function main() {
     'weekly.report_has_events_and_recs',
     weekly.incidents.length === 2 &&
       weekly.markdown.includes('周报') &&
-      weekly.markdown.includes('交易优化项') &&
+      weekly.markdown.includes('优化项') &&
       !weekly.markdown.includes('建议汇总') &&
+      !weekly.markdown.includes('交易优化项') &&
+      !weekly.markdown.includes('联系优化项') &&
       weekly.markdown.includes('<at id="ou_smoke_admin"></at>') &&
       weekly.markdown.includes('<at id="ou_smoke_owner"></at>') &&
       !weekly.markdown.includes('@_user_') &&

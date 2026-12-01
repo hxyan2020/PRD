@@ -88,23 +88,79 @@ console.log('--- events snippet ---')
 const start = md.indexOf('📋 **本周事件**')
 console.log(md.slice(start, start + 550))
 
-if (!md.includes('交易优化项') || md.includes('建议汇总')) {
-  fails.push('section title should be 交易优化项 (not 建议汇总)')
+if (md.includes('建议汇总') || md.includes('交易优化项') || md.includes('联系优化项')) {
+  fails.push('section title should be 优化项 (not 建议汇总/交易优化项/联系优化项)')
 }
-if (!report.recommendations.length) {
-  fails.push('expected trading opt lines')
+// Sample recs are probe-like ("Rec A") — no concrete lever → section omitted
+if (md.includes('🛠️ **优化项**') && !report.recommendations.length) {
+  fails.push('empty 优化项 section should be omitted')
 }
 for (const r of report.recommendations) {
   if (!/问题：/.test(r) || !/建议：/.test(r) || !/【/.test(r)) {
     fails.push(`opt missing 问题/建议 binding: ${r.slice(0, 120)}`)
   }
+  if (/决策分支|联系\s*@|Sure!|Investigation Report/i.test(r)) {
+    fails.push(`opt still has clutter: ${r.slice(0, 120)}`)
+  }
 }
-// Must reference this week's concrete cases, not a floating generic line
-if (!report.recommendations.some((r) => /funding|档位深度|深度异常/i.test(r))) {
-  fails.push('opts should cite weekly incident titles/problems')
+
+// Concrete levers from real alert titles should produce 优化项
+const withLevers: IncidentRecord[] = [
+  {
+    id: 'c',
+    chatId: 'c',
+    openId: 'ou_owner_gamma',
+    title: '【指数源变更剔除告警】· 2026-11-26',
+    facts: ['指数价格源告警：【指数源变更剔除告警】\n指数：XAU_USD'],
+    severity: 'P1',
+    skills: ['L1-13'],
+    knowledge: [],
+    summary: 'Index source excluded; Mark–Index gap elevated.',
+    recommendations: ['核对 Lark 源名称', '决策分支（需审批 · 联系 @Yan Haixiang）'],
+    status: 'archived',
+    riskVerdict: 'at_risk',
+    createdAt: Date.parse('2026-11-27T01:00:00Z'),
+    updatedAt: Date.parse('2026-11-27T01:35:00Z'),
+    lang: 'zh-Hans',
+  },
+  {
+    id: 'd',
+    chatId: 'c',
+    openId: 'ou_owner_delta',
+    title: '排查 @_user_',
+    facts: ['随便聊聊'],
+    severity: 'P3',
+    skills: [],
+    knowledge: [],
+    summary: 'Sure! Here\'s the revised investigation report based on your instructions: 📋 Investigation Report',
+    recommendations: ['决策分支（需审批 · 联系 @Yan Haixiang）立即通知 RC'],
+    status: 'open',
+    riskVerdict: 'no_risk',
+    createdAt: Date.parse('2026-11-26T02:00:00Z'),
+    updatedAt: Date.parse('2026-11-26T03:00:00Z'),
+    lang: 'zh-Hans',
+  },
+]
+const leverReport = buildWeeklyReport(
+  withLevers,
+  Date.parse('2026-11-28T08:00:00Z'),
+  'zh-Hans',
+  'ou_admin_yan',
+)
+if (!leverReport.markdown.includes('🛠️ **优化项**')) {
+  fails.push('expected 优化项 section when concrete levers exist')
+}
+if (!leverReport.recommendations.some((r) => /指数源变更剔除告警|Index|阈值|权重/i.test(r))) {
+  fails.push('expected concrete index-source opt')
+}
+if (leverReport.recommendations.some((r) => /排查\s*@|Sure!|决策分支|联系\s*@/i.test(r))) {
+  fails.push('junk cases / escalate boilerplate must not become opts')
+}
+if (leverReport.recommendations.length !== 1) {
+  fails.push(`expected exactly 1 opt (got ${leverReport.recommendations.length})`)
 }
 console.log('--- opts ---')
-for (const r of report.recommendations) console.log(r.slice(0, 200))
+for (const r of leverReport.recommendations) console.log(r.slice(0, 200))
 
 console.log(fails.length ? `FAIL ${fails.length}\n${fails.join('\n')}` : 'WEEKLY_EVENT_FORMAT_OK')
 process.exit(fails.length ? 1 : 0)
