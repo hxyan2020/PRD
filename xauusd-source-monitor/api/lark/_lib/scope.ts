@@ -124,7 +124,8 @@ export function accessUnavailableReply(lang: Lang, detail?: string): string {
 const CMD_END = '(?:\\s|$|[：:：])'
 
 const COMMAND_INVESTIGATE = new RegExp(
-  `^(?:investigate\\b|排查|开始排查|開始排查|调查|調查)${CMD_END}`,
+  // Common EN typos (incestigate / investgate / …) still mean investigate.
+  `^(?:investi[sg]ate\\b|incestigate\\b|investgate\\b|investicate\\b|invesitgate\\b|排查|开始排查|開始排查|调查|調查)${CMD_END}`,
   'i',
 )
 const COMMAND_MARKET = new RegExp(

@@ -1,6 +1,6 @@
 /**
- * After the operator sends a supplement note, reply with 收到补充信息 — not 收到告警.
- * Bare @bot must not become a supplement receipt.
+ * 收到补充信息 only after step-card「补充信息」.
+ * Gather / 复盘 / typos must NOT open the supplement window.
  */
 import { handleMessage, handleCardAction } from '../api/lark/_lib/agent.ts'
 import { clearSessionDurable, getSession, saveSession } from '../api/lark/_lib/store.ts'
@@ -16,8 +16,6 @@ function titleOf(card: unknown): string {
 
 async function main() {
   const suffix = `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`
-  const chat = `smoke_supp_ack_${suffix}`
-  const user = `supp_ack_user_${suffix}`
   const alert = `【价差预警监控】
 合约：XAU_USD
 最新成交价：3579.47
@@ -26,7 +24,9 @@ async function main() {
 阈值：>=0.1%
 触发时间：2026-11-20 18:20:51`
 
-  // 1) Gather phase + free-text note → 收到补充信息
+  // 1) Gather + free text / typo must NOT be Supplement received
+  const chat = `smoke_supp_gather_${suffix}`
+  const user = `supp_gather_${suffix}`
   await clearSessionDurable(chat, user)
   await handleMessage({
     messageId: `g1_${suffix}`,
@@ -38,8 +38,9 @@ async function main() {
     mentionedBot: true,
     rawContent: JSON.stringify({ text: alert }),
   } as any)
-  assert(getSession(chat, user).mode === 'gather_alerts', `expect gather got ${getSession(chat, user).mode}`)
-  const gNote = await handleMessage({
+  assert(getSession(chat, user).mode === 'gather_alerts', 'expect gather')
+
+  const note = await handleMessage({
     messageId: `g2_${suffix}`,
     chatId: chat,
     chatType: 'p2p',
@@ -49,18 +50,36 @@ async function main() {
     mentionedBot: true,
     rawContent: JSON.stringify({ text: '这是一条补充信息' }),
   } as any)
-  const gBlob = JSON.stringify(gNote?.card || '')
-  assert(/收到补充信息|收到補充資訊|Supplement received/.test(gBlob), `gather note title: ${titleOf(gNote?.card)}`)
-  assert(!/收到告警/.test(gBlob), 'must not re-show 收到告警')
-  assert(gBlob.includes('这是一条补充信息'), 'echo note')
-  assert(gBlob.includes('开始分析') || gBlob.includes('Start analysis'), 'keep start analysis')
+  const noteBlob = JSON.stringify(note?.card || '')
+  assert(/收到告警/.test(noteBlob), `gather free-text → 收到告警, got ${titleOf(note?.card)}`)
   assert(
-    getSession(chat, user).facts.some((f) => f.includes('[补充]') && f.includes('这是一条补充信息')),
-    'note stashed',
+    !/收到补充信息|收到補充資訊|Supplement received/.test(noteBlob),
+    'gather must not open supplement window',
   )
-  console.log('PASS gather note → 收到补充信息')
+  console.log('PASS gather free-text → 收到告警 (not supplement)')
 
-  // 1b) Bare @bot during gather must NOT become 收到补充信息
+  const typo = await handleMessage({
+    messageId: `g3_${suffix}`,
+    chatId: chat,
+    chatType: 'p2p',
+    openId: user,
+    messageType: 'text',
+    text: 'incestigate',
+    mentionedBot: true,
+    rawContent: JSON.stringify({ text: 'incestigate' }),
+  } as any)
+  const typoBlob = JSON.stringify(typo?.card || '')
+  assert(
+    !/收到补充信息|收到補充資訊|Supplement received/.test(typoBlob),
+    `incestigate must not be supplement: ${titleOf(typo?.card)}`,
+  )
+  assert(
+    /开始排查|Start investigation|已结束|Closed the unfinished/i.test(typoBlob),
+    `incestigate → new investigate prompt, got ${titleOf(typo?.card)}`,
+  )
+  console.log('PASS incestigate → investigate (not supplement)')
+
+  // 2) Bare @bot during gather → refresh 收到告警
   const chat2 = `smoke_supp_bare_${suffix}`
   const user2 = `supp_bare_${suffix}`
   await clearSessionDurable(chat2, user2)
@@ -86,17 +105,10 @@ async function main() {
   } as any)
   const bareBlob = JSON.stringify(bare?.card || '')
   assert(/收到告警/.test(bareBlob), `bare @ should refresh gather: ${titleOf(bare?.card)}`)
-  assert(
-    !/收到补充信息|收到補充資訊|Supplement received/.test(bareBlob),
-    'bare @ must not be supplement receipt',
-  )
-  assert(
-    !getSession(chat2, user2).facts.some((f) => f.includes('[补充]') && f.includes('风控助手')),
-    'bare @ not stashed as note',
-  )
+  assert(!/收到补充信息|Supplement received/.test(bareBlob), 'bare @ not supplement')
   console.log('PASS bare @mention → refresh 收到告警')
 
-  // 2) After 补充信息 button + paste → receipt
+  // 3) Step 补充信息 button + paste → 收到补充信息
   const chat3 = `smoke_supp_step_${suffix}`
   const user3 = `supp_step_${suffix}`
   await clearSessionDurable(chat3, user3)
@@ -146,7 +158,7 @@ async function main() {
   assert(getSession(chat3, user3).stepAwaiting === 'supplement', 'stay in collect loop')
   console.log('PASS step supplement → 收到补充信息')
 
-  // 3) Awaiting wiped but round still open → still receipt
+  // 4) Awaiting wiped but round still open → still receipt
   sess = getSession(chat3, user3)
   sess.stepAwaiting = 'none'
   saveSession(chat3, user3, sess)
