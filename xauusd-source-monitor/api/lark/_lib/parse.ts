@@ -88,13 +88,33 @@ export function extractAlertDateFromText(text: string, fallbackMs = Date.now()):
   return sgtDateKey(fallbackMs)
 }
 
-/** Report / incident title: `【告警名】· YYYY-MM-DD`. */
+const TITLE_NAME_DATE_RE = /^【\s*(.+?)\s*】\s*·\s*(\d{4}-\d{2}-\d{2})\s*$/
+const UNTITLED_RE = /未命名告警|Untitled alert/i
+
+/** Strip date / brackets from a stored title to recover the alert name. */
+export function extractAlertNameFromTitle(title: string): string {
+  const t = sanitizeIncidentTitle(title)
+  const m = t.match(TITLE_NAME_DATE_RE)
+  if (m?.[1] && !UNTITLED_RE.test(m[1])) return m[1].replace(/\s+/g, ' ').trim()
+  const fromText = extractAlertNameFromText(t)
+  if (fromText && !UNTITLED_RE.test(fromText) && !/^(?:排查|investigate)\b/i.test(fromText)) {
+    return fromText
+  }
+  return ''
+}
+
+/**
+ * Report / incident title: `【告警名】· YYYY-MM-DD`.
+ * Date is always the **investigation date** (SGT day of `fallbackMs` / createdAt),
+ * not the alert trigger time.
+ */
 export function alertReportTitle(
   facts: string[],
   opts?: { fallbackMs?: number; lang?: 'en' | 'zh-Hans' | 'zh-Hant' },
 ): string {
   const lang = opts?.lang || 'zh-Hans'
   const fallbackMs = opts?.fallbackMs ?? Date.now()
+  const date = sgtDateKey(fallbackMs)
   const bodies = (facts || [])
     .map((f) => f.trim())
     .filter(
@@ -108,12 +128,33 @@ export function alertReportTitle(
   for (const body of bodies) {
     const name = extractAlertNameFromText(body)
     if (!name) continue
-    const date = extractAlertDateFromText(body, fallbackMs)
     return `【${name}】· ${date}`
   }
-  const date = sgtDateKey(fallbackMs)
   if (lang === 'en') return `Untitled alert · ${date}`
   return `【未命名告警】· ${date}`
+}
+
+/**
+ * Display name for review board / web dashboard:
+ * **告警名 + 排查日期** (`【名】· YYYY-MM-DD`), rebuilt from facts when needed
+ * so older `排查 @_user_` / undated rows still show correctly.
+ */
+export function reportDisplayTitle(args: {
+  title?: string
+  facts?: string[]
+  createdAt?: number
+  lang?: 'en' | 'zh-Hans' | 'zh-Hant'
+}): string {
+  const lang = args.lang || 'zh-Hans'
+  const at = args.createdAt ?? Date.now()
+  const date = sgtDateKey(at)
+  const fromFacts = alertReportTitle(args.facts || [], { lang, fallbackMs: at })
+  if (!UNTITLED_RE.test(fromFacts)) return fromFacts
+
+  const fromTitle = extractAlertNameFromTitle(args.title || '')
+  if (fromTitle) return `【${fromTitle}】· ${date}`
+
+  return fromFacts
 }
 
 /** Our own cron / desk pushes — never treat as inbound alerts (echo loop). */

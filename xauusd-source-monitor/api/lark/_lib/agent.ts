@@ -42,6 +42,7 @@ import {
   looksLikeGroupAutoAlert,
   looksLikeOurOutboundCard,
   alertReportTitle,
+  reportDisplayTitle,
   sessionOpenIdFor,
 } from './parse.js'
 import {
@@ -1233,17 +1234,21 @@ async function persistOpenIncident(args: {
 }): IncidentRecord {
   const id = args.existingId || newIncidentId()
   const prev = args.existingId ? await getIncidentDurable(args.existingId) : undefined
-  const nextTitle = titleFromFacts(args.facts, args.lang, prev?.createdAt || Date.now())
-  // Keep a stable alert+date title once we have one; don't let Done-step facts rename it.
-  const keepPrev =
-    Boolean(prev?.title) &&
-    /【.+】·\s*\d{4}-\d{2}-\d{2}/.test(prev!.title) &&
-    (/未命名告警|Untitled alert/i.test(nextTitle) || nextTitle === prev!.title)
+  const createdAt = prev?.createdAt || Date.now()
+  const nextTitle = titleFromFacts(args.facts, args.lang, createdAt)
+  // Keep a stable alert name once set; always pin 排查日期 = investigation createdAt.
+  const title = reportDisplayTitle({
+    title:
+      /未命名告警|Untitled alert/i.test(nextTitle) && prev?.title ? prev.title : nextTitle,
+    facts: args.facts,
+    createdAt,
+    lang: args.lang,
+  })
   const rec: IncidentRecord = {
     id,
     chatId: args.chatId,
     openId: args.openId,
-    title: keepPrev ? prev!.title : nextTitle,
+    title,
     facts: args.facts,
     severity: args.severity,
     skills: args.hits.map((h) => `${h.id} · ${h.name}`),
@@ -1257,7 +1262,7 @@ async function persistOpenIncident(args: {
     riskVerdictAt: prev?.riskVerdictAt,
     riskVerdictBy: prev?.riskVerdictBy,
     status: prev?.status === 'archived' ? 'archived' : 'open',
-    createdAt: prev?.createdAt || Date.now(),
+    createdAt,
     updatedAt: Date.now(),
     lang: args.lang,
   }

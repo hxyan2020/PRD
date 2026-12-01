@@ -85,11 +85,56 @@ function deskToRow(h: DeskIncident): DashboardRow {
   }
 }
 
+/** 报告名称 = 告警名 + 排查日期（SGT day of createdAt）. */
+function larkReportTitle(h: LarkIncident): string {
+  const date = dayKeySgt(h.createdAt || Date.now())
+  const facts = (h.facts || []).map((f) => String(f || '').trim()).filter(Boolean)
+  const tagged = facts
+    .map((f) => {
+      const m =
+        f.match(/(?:告警|预警|預警|监控|監控)\s*[：:]\s*【\s*([^】]{2,48}?)\s*】/) ||
+        f.match(/【\s*([^】]{2,48}?(?:告警|预警|預警|监控|監控)[^】]{0,24}?)\s*】/) ||
+        f.match(/【\s*([^】]{2,48}?)\s*】/)
+      return m?.[1]?.replace(/\s+/g, ' ').trim() || ''
+    })
+    .find(Boolean)
+  if (tagged) return `【${tagged}】· ${date}`
+
+  const raw = String(h.title || '')
+    .replace(/\s+/g, ' ')
+    .trim()
+  const fromStored = raw.match(/^【\s*(.+?)\s*】\s*·\s*\d{4}-\d{2}-\d{2}\s*$/)
+  if (fromStored?.[1] && !/未命名告警|Untitled alert/i.test(fromStored[1])) {
+    return `【${fromStored[1].replace(/\s+/g, ' ').trim()}】· ${date}`
+  }
+  let name = raw
+    .replace(/^【\s*/, '')
+    .replace(/\s*】\s*·\s*\d{4}-\d{2}-\d{2}\s*$/, '')
+    .replace(/^(?:investigate|排查)\s*/i, '')
+    .replace(/@_user_\d+/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+  if (!name || /^(?:排查|investigate)\b/i.test(name) || /未命名告警|Untitled alert/i.test(name)) {
+    const line = facts[0] || ''
+    name = line
+      .split('\n')[0]
+      .replace(/^(?:investigate|排查)\s*/i, '')
+      .replace(/@_user_\d+/g, '')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 40)
+  }
+  if (!name || /^(?:排查|investigate)\b/i.test(name)) {
+    return h.lang === 'en' ? `Untitled alert · ${date}` : `【未命名告警】· ${date}`
+  }
+  return `【${name.slice(0, 40)}】· ${date}`
+}
+
 function larkToRow(h: LarkIncident): DashboardRow {
   return {
     id: `lark:${h.id}`,
     source: 'lark',
-    title: h.title || h.id,
+    title: larkReportTitle(h),
     severity: normalizeSeverity(h.severity),
     status: h.status === 'archived' ? 'archived' : 'open',
     riskVerdict: h.riskVerdict || 'unset',

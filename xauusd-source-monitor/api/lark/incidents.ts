@@ -7,8 +7,9 @@
 import { timingSafeEqual } from 'node:crypto'
 import type { VercelRequest, VercelResponse } from '@vercel/node'
 import { handleMessage } from './_lib/agent.js'
+import { reportDisplayTitle } from './_lib/parse.js'
 import { listIncidentsDurable } from './_lib/store.js'
-import type { IncomingMessage } from './_lib/types.js'
+import type { IncomingMessage, Lang } from './_lib/types.js'
 
 function safeEqual(a: string, b: string) {
   const aa = Buffer.from(a, 'utf8')
@@ -35,9 +36,19 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method === 'GET') {
     const status = String(req.query.status || 'all') as 'open' | 'archived' | 'all'
     const limit = Math.min(100, Number(req.query.limit || 50))
+    const incidents = await listIncidentsDurable({ status, limit })
+    // Dashboard report name = 告警名 + 排查日期 (rebuild for legacy rows).
     return res.status(200).json({
       ok: true,
-      incidents: await listIncidentsDurable({ status, limit }),
+      incidents: incidents.map((inc) => ({
+        ...inc,
+        title: reportDisplayTitle({
+          title: inc.title,
+          facts: inc.facts,
+          createdAt: inc.createdAt,
+          lang: (inc.lang as Lang) || 'zh-Hans',
+        }),
+      })),
     })
   }
 
