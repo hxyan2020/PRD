@@ -1335,55 +1335,107 @@ function hourKeySgt(ts = Date.now()): string {
   return `${parts.year}-${parts.month}-${parts.day}T${parts.hour}`
 }
 
-/** Lark mobile card ≈ chars/line (CJK wraps tighter than Latin). */
-const MOBILE_CHARS_PER_LINE_CJK = 22
-const MOBILE_CHARS_PER_LINE_LATIN = 42
+/**
+ * Lark mobile card ≈ chars/line (CJK wraps tighter than Latin).
+ * Opp/Risk bullets need room for one complete desk take (~Kitco clause) —
+ * the old 22×3=66 budget cut mid-predicate (“…有所回吐，跌破.”).
+ */
+const MOBILE_CHARS_PER_LINE_CJK = 32
+const MOBILE_CHARS_PER_LINE_LATIN = 48
+/** Default Opp/Risk / clamp lines — keep readable on phone, never mid-clause. */
+export const SUMMARY_DEFAULT_MAX_LINES = 5
 
 function mobileCharBudget(text: string, maxLines: number): number {
   const hasCjk = /[\u4e00-\u9fff]/.test(text)
   return maxLines * (hasCjk ? MOBILE_CHARS_PER_LINE_CJK : MOBILE_CHARS_PER_LINE_LATIN)
 }
 
-/** Cut to budget at a word / CJK boundary; always end with sentence punctuation. */
+/** Trailing fragments that mean the bullet was cut mid-thought. */
+const HANGING_TAIL_RE =
+  /(?:跌破|升破|下破|突破|站上|低于|高于|升至|回落至|回落|下行|上行|报于|报|降至|以及|并且|而且|并将|可能导致|使得|如果|即便|即使|虽然|尽管|的|和|与|或|及|在|为|是|将|会|并|且|但|而|若)$/u
+
+const EN_HANGING_TAIL_RE =
+  /\b(the|a|an|on|of|to|for|and|or|as|with|that|this|their|its|below|above|toward|into|from|by|at|vs|versus)\s*$/i
+
+function lastClauseBreak(s: string): number {
+  return Math.max(
+    s.lastIndexOf('。'),
+    s.lastIndexOf('！'),
+    s.lastIndexOf('？'),
+    s.lastIndexOf('. '),
+    s.lastIndexOf('! '),
+    s.lastIndexOf('? '),
+    s.lastIndexOf('；'),
+    s.lastIndexOf('; '),
+    s.lastIndexOf('，'),
+    s.lastIndexOf(', '),
+    s.lastIndexOf(' — '),
+    s.lastIndexOf(' – '),
+    s.lastIndexOf(' '),
+  )
+}
+
+/**
+ * Repair truncated Opp/Risk bullets: never leave “跌破.” / “on the.” style endings.
+ * Prefer dropping the incomplete trailing clause over inventing the missing object.
+ */
+export function ensureCompleteBullet(text: string): string {
+  let t = text.trim().replace(/\s+/g, ' ')
+  if (!t) return ''
+
+  const stripTerminal = (s: string) => s.replace(/[.。!！?？]+$/u, '').trim()
+
+  for (let i = 0; i < 6; i++) {
+    const body = stripTerminal(t)
+    if (!body) return ''
+    const hanging = HANGING_TAIL_RE.test(body) || EN_HANGING_TAIL_RE.test(body)
+    if (!hanging) {
+      return /[.。!！?？]$/u.test(t) ? t : `${body}.`
+    }
+    const at = lastClauseBreak(body)
+    if (at < 4) {
+      // Cannot salvage — return empty so callers can fall back rather than ship junk.
+      return ''
+    }
+    t = body.slice(0, at).trim()
+  }
+  const body = stripTerminal(t)
+  return body ? `${body.replace(/[,，;；:\-—–…]+$/gu, '')}.` : ''
+}
+
+/** Cut to budget at a clause boundary; always end with complete punctuation (never mid-predicate). */
 function hardCapClause(text: string, maxChars: number): string {
   const cleaned = text.trim().replace(/\s+/g, ' ')
   if (!cleaned) return ''
   if (cleaned.length <= maxChars) {
-    return /[.。!！?？]$/.test(cleaned) ? cleaned : `${cleaned.replace(/[,，;；:\-—–…]+$/g, '')}.`
+    return ensureCompleteBullet(cleaned)
   }
   const cut = cleaned.slice(0, maxChars)
-  const at = Math.max(
-    cut.lastIndexOf('. '),
-    cut.lastIndexOf('。'),
-    cut.lastIndexOf('! '),
-    cut.lastIndexOf('！'),
-    cut.lastIndexOf('? '),
-    cut.lastIndexOf('？'),
-    cut.lastIndexOf(', '),
-    cut.lastIndexOf('，'),
-    cut.lastIndexOf('；'),
-    cut.lastIndexOf('; '),
-    cut.lastIndexOf(' '),
-  )
-  let out = (at > maxChars * 0.4 ? cut.slice(0, at) : cut).trim()
+  const at = lastClauseBreak(cut)
+  let out = (at > maxChars * 0.35 ? cut.slice(0, at) : cut).trim()
   out = out
     .replace(/\b(the|a|an|on|of|to|for|and|or|as|with|that|this|their|its)\s*$/i, '')
-    .replace(/[，,;；:\-—–…]+\s*$/g, '')
+    .replace(/[，,;；:\-—–…]+\s*$/gu, '')
     .trim()
   if (!out) out = cut.trim()
-  return /[.。!！?？]$/.test(out) ? out : `${out}.`
+  const fixed = ensureCompleteBullet(out)
+  // If repair emptied the cut, step back to the previous clause break inside budget.
+  if (fixed) return fixed
+  const prev = lastClauseBreak(cut.slice(0, Math.max(0, at)))
+  if (prev > 8) return ensureCompleteBullet(cut.slice(0, prev))
+  return ensureCompleteBullet(cleaned.slice(0, Math.min(cleaned.length, maxChars)))
 }
 
 /**
  * Opportunity / Risk / TL;DR beat body:
  * - Prefer complete sentences
- * - Hard-cap ~3 mobile lines (Lark phone width) and at most 3 sentences
+ * - Soft-cap mobile width, but never truncate mid-clause
  */
 export function clampSummary(
   text: string,
   opts?: { maxChars?: number; maxSentences?: number; maxLines?: number },
 ): string {
-  const maxLines = opts?.maxLines ?? 3
+  const maxLines = opts?.maxLines ?? SUMMARY_DEFAULT_MAX_LINES
   const maxChars = opts?.maxChars ?? mobileCharBudget(text, maxLines)
   const maxSentences = opts?.maxSentences ?? 3
 
@@ -1394,12 +1446,6 @@ export function clampSummary(
     .split(/(?<=[.。!！?？])\s+/)
     .map((s) => s.trim())
     .filter(Boolean)
-
-  const finish = (s: string) => {
-    const t = s.trim()
-    if (!t) return ''
-    return /[.。!！?？]$/.test(t) ? t : `${t}.`
-  }
 
   // No clear sentence breaks — hard-cap to mobile budget (never keep a 5–7 line run-on)
   if (sentences.length <= 1) {
@@ -1421,8 +1467,8 @@ export function clampSummary(
 
   let out = picked.join(' ').trim()
   if (out.length > maxChars) out = hardCapClause(out, maxChars)
-  else if (out && !/[.。!！?？]$/.test(out)) out = `${out}.`
-  return finish(out)
+  else out = ensureCompleteBullet(out)
+  return out
 }
 
 /** Stopwords for event-similarity tokens (EN + common ZH particles). */
@@ -1759,9 +1805,9 @@ function rankPoints(
   return rows.slice(0, 4).map((r, i) => ({
     ...r,
     rank: i + 1,
-    en: clampSummary(r.en, { maxLines: 3, maxSentences: 3 }),
+    en: clampSummary(r.en, { maxLines: SUMMARY_DEFAULT_MAX_LINES, maxSentences: 3 }),
     // Kitco / Yahoo / Fed templates mix 繁體 into `zh` — store Hans only.
-    zh: toHans(clampSummary(r.zh, { maxLines: 3, maxSentences: 3 })),
+    zh: toHans(clampSummary(r.zh, { maxLines: SUMMARY_DEFAULT_MAX_LINES, maxSentences: 3 })),
   }))
 }
 

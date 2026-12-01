@@ -2426,7 +2426,7 @@ async function main() {
   )
   const longKitco =
     'Kitco: even after a Fed hold, sharply lower yields and a softer dollar — the classic support mix for non-yielding gold — prices still fell about 3% on the week below $3,900, their weakest level in over a year, as traders price higher-for-longer policy and Iran-linked oil inflation. Kitco argues the long-term fundamentals are intact and frames the selloff as frustrating short-term action that still leaves lower prices as long-term buying opportunities. Extra filler sentence one. Extra filler sentence two. Extra filler sentence three.'
-  const clamped = clampSummary(longKitco, { maxLines: 3, maxSentences: 3 })
+  const clamped = clampSummary(longKitco, { maxLines: 5, maxSentences: 3 })
   record(
     'market.opp_risk_bullet_complete',
     clamped.length > 40 &&
@@ -2434,24 +2434,38 @@ async function main() {
       !/\bon the\.$/i.test(clamped) &&
       !/\b(the|a|an|on|of|to|for|and)\.$/i.test(clamped) &&
       clamped.split(/(?<=[.。!！?？])\s+/).filter(Boolean).length <= 3 &&
-      // ≤3 Lark-mobile lines (~42 Latin chars/line)
-      clamped.length <= 3 * 42 + 12,
+      // ≤5 Lark-mobile lines (~48 Latin chars/line)
+      clamped.length <= 5 * 48 + 16,
     clamped.slice(0, 220),
   )
   const zhLong =
-    'Kitco：即便美联储按兵不动、美债收益率走低、美元偏弱本应支撑无息黄金，金价本周仍回落约3%并跌破3900美元，创一年多新低，交易员定价更高更久的利率路径以及伊朗相关的石油通胀；长期基本面仍在，回调被视为长线买点。再加一句超长填充让它超过三行手机宽度限制。'
-  const zhClamped = clampSummary(zhLong, { maxLines: 3, maxSentences: 3 })
+    'Kitco：即便美联储按兵不动、美债收益率走低、美元偏弱本应支撑无息黄金，金价本周仍回落约3%并跌破3900美元，创一年多新低，交易员定价更高更久的利率路径以及伊朗相关的石油通胀；长期基本面仍在，回调被视为长线买点。再加一句超长填充让它超过五行手机宽度限制。'
+  const zhClamped = clampSummary(zhLong, { maxLines: 5, maxSentences: 3 })
   record(
-    'market.opp_risk_zh_max_three_mobile_lines',
+    'market.opp_risk_zh_complete_no_mid_cut',
     zhClamped.length > 20 &&
-      zhClamped.length <= 3 * 22 + 8 &&
-      /[.。!！?？]$/.test(zhClamped),
+      zhClamped.length <= 5 * 32 + 16 &&
+      /[.。!！?？]$/.test(zhClamped) &&
+      !/跌破\.$/.test(zhClamped) &&
+      !/突破\.$/.test(zhClamped),
     zhClamped,
+  )
+  // Truncated mid-predicate must be repaired (never ship “跌破.”)
+  const midZh =
+    'Kitco 建设性观点：债息明显下行与美元走软仍是无孳息黄金的经典利好组合，长期基本面未破；即便联准会按兵不动且短线有所回吐，跌破'
+  const midZhFixed = clampSummary(midZh, { maxLines: 5, maxSentences: 3 })
+  record(
+    'market.opp_risk_repair_hanging_diepo',
+    midZhFixed.length > 20 &&
+      /[.。!！?？]$/.test(midZhFixed) &&
+      !/跌破\s*[.。]?$/.test(midZhFixed) &&
+      /未破|回吐/.test(midZhFixed),
+    midZhFixed,
   )
   // Never leave a half-cut last token like "on the." / hanging article
   const midCutProbe = clampSummary(
     'Traders watched the Fed hold closely while pricing higher-for-longer and oil shocks into gold this week without a clean sentence break here that goes on and on past three lines of mobile text for sure',
-    { maxLines: 3, maxSentences: 3 },
+    { maxLines: 5, maxSentences: 3 },
   )
   record(
     'market.opp_risk_no_half_sentence',
