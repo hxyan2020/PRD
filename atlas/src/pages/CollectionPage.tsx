@@ -188,6 +188,19 @@ export function CollectionPage() {
                 triggerLeading={regionLeading}
               />
             </div>
+          </div>
+
+          <div className="collection-toolbar">
+            <div className="meta-bar collection-meta">
+              <span>
+                {t("collection.showing")}{" "}
+                <strong>{filtered.length.toLocaleString()}</strong>{" "}
+                {t("collection.matches")}
+              </span>
+              <span>
+                {t("collection.page")} <strong>{safePage}</strong> / {pageCount}
+              </span>
+            </div>
             <button
               type="button"
               className="btn btn-ghost filters-reset"
@@ -199,17 +212,6 @@ export function CollectionPage() {
             >
               {t("collection.reset")}
             </button>
-          </div>
-
-          <div className="meta-bar collection-meta">
-            <span>
-              {t("collection.showing")}{" "}
-              <strong>{filtered.length.toLocaleString()}</strong>{" "}
-              {t("collection.matches")}
-            </span>
-            <span>
-              {t("collection.page")} <strong>{safePage}</strong> / {pageCount}
-            </span>
           </div>
 
           <div className="game-grid">
