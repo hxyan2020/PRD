@@ -18,7 +18,27 @@ const HELP_RE = /^(help|帮助|幫助|\?|start|开始|開始)\s*$/i
 
 /** Natural hellos / soft openers — not the full help dump. */
 const GREETING_RE =
-  /^(hi|hii+|hello|hey+|yo|howdy|sup|good\s*(morning|afternoon|evening)|morning|afternoon|evening|你好[呀啊吗嗎嘛~！!。.]?|您好[呀啊~！!。.]?|哈喽|哈囉|嗨+|早晚安|早上好|下午好|晚上好|早安|午安|晚安|在吗|在嗎|在不在|有人吗|有人嗎)\s*[!.。！？~]*\s*$/i
+  /^(hi|hii+|hello|hey+|yo|howdy|sup|good\s*(morning|afternoon|evening)|morning|afternoon|evening|ni\s*hao+|nin\s*hao+|你好[呀啊吗嗎嘛~！!。.]?|您好[呀啊~！!。.]?|哈喽|哈囉|嗨+|早晚安|早上好|下午好|晚上好|早安|午安|晚安|在吗|在嗎|在不在|有人吗|有人嗎)\s*[!.。！？~]*\s*$/i
+
+/**
+ * Free-text while a report draft is open should revise only when it looks like
+ * an edit ask — not greetings / one-word noise (e.g. pinyin「Ni Hao」).
+ */
+export function looksLikeReportEditInstruction(text: string): boolean {
+  const t = String(text || '').trim()
+  if (t.length < 2) return false
+  if (GREETING_RE.test(t) || SOFT_ACK_RE.test(t)) return false
+  // Explicit edit / verdict / structure asks
+  if (
+    /(改|修改|更新|重写|重寫|补上|補上|删|刪|加上|换成|換成|改成|改为|改為|结论|結論|判定|严重度|嚴重度|风险|風險|timeline|verdict|severity|revise|rewrite|update|change|replace|remove|add\b|fix\s+(the\s+)?(report|verdict|conclusion|severity|risk))/i.test(
+      t,
+    )
+  ) {
+    return true
+  }
+  // Longer substantive notes (≥12 chars, not pure greeting noise)
+  return t.length >= 12 && !/^(ok|yes|no|好|嗯|哦)+$/i.test(t)
+}
 
 /** Soft acks after @ — never treat real questions as greetings. */
 const SOFT_ACK_RE =

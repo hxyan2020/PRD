@@ -1696,6 +1696,31 @@ async function main() {
     ),
     greetZhBlob.slice(0, 160),
   )
+  {
+    const { looksLikeReportEditInstruction } = await import('../api/lark/_lib/scope')
+    const { syncReportBodyWithVerdict } = await import('../api/lark/_lib/riskVerdict')
+    record(
+      'intent.ni_hao_is_greeting',
+      classifyIntent('Ni Hao', {
+        inInvestigateSession: true,
+        mentionedBot: true,
+        chatType: 'p2p',
+      }) === 'greeting' &&
+        !looksLikeReportEditInstruction('Ni Hao') &&
+        looksLikeReportEditInstruction('把结论改成无风险'),
+      'pinyin hello ≠ report rewrite',
+    )
+    const synced = syncReportBodyWithVerdict(
+      'Final Determination: Undetermined\nSeverity: P2',
+      'no_risk',
+      'en',
+    )
+    record(
+      'report.sync_verdict_overrides_llm',
+      /Final Determination:.*No risk/i.test(synced) && !/Undetermined/i.test(synced),
+      synced.slice(0, 120),
+    )
+  }
   clearSession('smoke_chat', 'cmd_zh')
   const zhMarket = await turn('cmd-zh-market', '行情', 'cmd_zh')
   record(
