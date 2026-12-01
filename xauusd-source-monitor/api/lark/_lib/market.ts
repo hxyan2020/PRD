@@ -1,6 +1,7 @@
 import {
   BINANCE_KLINE_URL,
   BITGET_KLINE_URL,
+  ensureCompleteBullet,
   fetchMarketKline,
   generateHourlyScan,
   KLINE_INTERVALS,
@@ -1658,13 +1659,16 @@ function aiPoint(
   byId: Map<string, ReportSource>,
 ): RankedPoint | null {
   if (!row) return null
-  const en = String(row.en || '').replace(/\s+/g, ' ').trim()
-  const zh = String(row.zh || '').replace(/\s+/g, ' ').trim()
+  const enRaw = String(row.en || '').replace(/\s+/g, ' ').trim()
+  const zhRaw = String(row.zh || '').replace(/\s+/g, ' ').trim()
+  // Drop mid-clause AI truncations like “…有所回吐，跌破.”
+  const en = ensureCompleteBullet(enRaw)
+  const zh = ensureCompleteBullet(zhRaw)
   if (!en && !zh) return null
   const sourceIds = (Array.isArray(row.sourceIds) ? row.sourceIds : [])
     .map((id) => String(id || '').trim())
     .filter((id) => id && allowedIds.has(id))
-    .filter((id) => sourceRelevantToBullet(byId.get(id), en, zh))
+    .filter((id) => sourceRelevantToBullet(byId.get(id), en || enRaw, zh || zhRaw))
     .slice(0, 5)
   return {
     rank,
@@ -1725,7 +1729,8 @@ export async function enrichDailyMarketWithAi(
         '  "opportunity": [{"en":"...","zh":"...","sourceIds":["id"]}],',
         '  "risk": [{"en":"...","zh":"...","sourceIds":["id"]}]',
         '}',
-        'Rules: ≤3 opportunity, ≤3 risk; each bullet one sentence.',
+        'Rules: ≤3 opportunity, ≤3 risk; each bullet ONE COMPLETE sentence ending with . or 。',
+        'Never truncate mid-clause (bad: “…有所回吐，跌破.” / “…fell below.”). Include the level/object or drop that clause.',
         'sourceIds MUST be ids whose captions you actually used for that bullet — never pad with unused catalog ids.',
         'Prefer article/news for Risk and venue/price for Opportunity when those sources support the claim.',
       ].join('\n'),
