@@ -41,7 +41,7 @@ import {
 import {
   looksLikeGroupAutoAlert,
   looksLikeOurOutboundCard,
-  sanitizeIncidentTitle,
+  alertReportTitle,
   sessionOpenIdFor,
 } from './parse.js'
 import {
@@ -174,15 +174,9 @@ import type {
   PendingCommandIntent,
 } from './types.js'
 
-function titleFromFacts(facts: string[], lang: Lang): string {
-  // Prefer real alert paste over chat-history blobs (those bake @_user_N / [user]).
-  const preferred =
-    facts.find((f) => f && !f.startsWith('[chat-history]')) || facts[0] || ''
-  const first = sanitizeIncidentTitle(preferred).slice(0, 48)
-  if (first) return first
-  if (lang === 'zh-Hans') return '未命名事故'
-  if (lang === 'zh-Hant') return '未命名事故'
-  return 'Untitled incident'
+function titleFromFacts(facts: string[], lang: Lang, at = Date.now()): string {
+  // Alert name + date — never “排查 @_user_” / raw chat-history blobs.
+  return alertReportTitle(facts, { lang, fallbackMs: at })
 }
 
 /** Haixiang-only: prompt or execute wipe of all 复盘 historic cases. */
@@ -1202,11 +1196,17 @@ async function persistOpenIncident(args: {
 }): IncidentRecord {
   const id = args.existingId || newIncidentId()
   const prev = args.existingId ? await getIncidentDurable(args.existingId) : undefined
+  const nextTitle = titleFromFacts(args.facts, args.lang, prev?.createdAt || Date.now())
+  // Keep a stable alert+date title once we have one; don't let Done-step facts rename it.
+  const keepPrev =
+    Boolean(prev?.title) &&
+    /【.+】·\s*\d{4}-\d{2}-\d{2}/.test(prev!.title) &&
+    (/未命名告警|Untitled alert/i.test(nextTitle) || nextTitle === prev!.title)
   const rec: IncidentRecord = {
     id,
     chatId: args.chatId,
     openId: args.openId,
-    title: titleFromFacts(args.facts, args.lang),
+    title: keepPrev ? prev!.title : nextTitle,
     facts: args.facts,
     severity: args.severity,
     skills: args.hits.map((h) => `${h.id} · ${h.name}`),
