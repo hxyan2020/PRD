@@ -741,6 +741,17 @@ function investigationActionToast(
           en_us: 'Add info — reply with evidence',
         },
       }
+    case 'guide_step_supplement_done':
+      return {
+        type: 'success',
+        content: pick('补充收集完成', '補充收集完成', 'Supplement collection done'),
+        i18n: {
+          zh_cn: '补充收集完成',
+          zh_hk: '補充收集完成',
+          zh_tw: '補充收集完成',
+          en_us: 'Supplement collection done',
+        },
+      }
     case 'guide_step_option_locked':
       return {
         type: 'error',
