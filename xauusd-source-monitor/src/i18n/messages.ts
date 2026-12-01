@@ -238,9 +238,9 @@ const en: Dict = {
   authHytechOnly: 'Use a Hytech email (@hytech.com / @hytechc.com / @hytechpro.com).',
   authFailed: 'Email or password incorrect. Check demo credentials in README.',
   authDemoHint:
-    'Demo: ops@hytech.com / OpsDemo2026! · admin@hytech.com / AdminDemo2026! (also risk.ops@ / analyst@ with RiskDemo2026!)',
+    'Demo: ops@hytech.com / OpsDemo2026! · ops@hytechc.com / OpsDemo2026! · admin@hytech.com / AdminDemo2026! (also risk.ops@ / analyst@ with RiskDemo2026!)',
   adminOnlyWrite:
-    'Direct write is Admin (Yan Haixiang) only. You can still propose changes — submissions are routed to Haixiang for approval; you will be notified with a node link when approved.',
+    'Direct write is Admin (Yan Haixiang) or ops@hytechc.com. Other accounts can still propose changes — submissions are routed to Haixiang for approval; you will be notified with a node link when approved.',
   proposeChange: 'Propose change',
   proposeChangeHint:
     'Your draft will be sent to Yan Haixiang for approval. Once approved, you will get a link to the updated node.',
@@ -782,9 +782,9 @@ const zhHant: Dict = {
   authHytechOnly: '請使用 Hytech 郵箱（@hytech.com / @hytechc.com / @hytechpro.com）。',
   authFailed: '郵箱或密碼錯誤。請查看 README 示範帳密。',
   authDemoHint:
-    '示範：ops@hytech.com / OpsDemo2026! · admin@hytech.com / AdminDemo2026!（另有 risk.ops@ / analyst@ 密碼 RiskDemo2026!）',
+    '示範：ops@hytech.com / OpsDemo2026! · ops@hytechc.com / OpsDemo2026! · admin@hytech.com / AdminDemo2026!（另有 risk.ops@ / analyst@ 密碼 RiskDemo2026!）',
   adminOnlyWrite:
-    '直接寫入僅 Admin（Yan Haixiang）。你仍可提議修改 — 提交會路由給 Haixiang 審批；通過後會通知你並附上節點連結。',
+    '直接寫入：Admin（Yan Haixiang）或 ops@hytechc.com。其他帳號仍可提議修改 — 提交會路由給 Haixiang 審批；通過後會通知你並附上節點連結。',
   proposeChange: '提交提議',
   proposeChangeHint: '草稿會送交 Yan Haixiang 審批。通過後你會收到更新節點連結。',
   proposeSubmitted: '已提交，待 Haixiang 審批',
@@ -1291,8 +1291,8 @@ const zhHans: Dict = {
   "menuAbout": "关于本工具",
   "authHytechOnly": "请使用 Hytech 邮箱（@hytech.com / @hytechc.com / @hytechpro.com）。",
   "authFailed": "邮箱或密码错误。请查看 README 示范帐密。",
-  "authDemoHint": "示范：ops@hytech.com / OpsDemo2026! · admin@hytech.com / AdminDemo2026!（另有 risk.ops@ / analyst@ 密码 RiskDemo2026!）",
-  "adminOnlyWrite": "直接写入仅 Admin（Yan Haixiang）。你仍可提议修改 — 提交会路由给 Haixiang 审批；通过后会通知你并附上节点链接。",
+  "authDemoHint": "示范：ops@hytech.com / OpsDemo2026! · ops@hytechc.com / OpsDemo2026! · admin@hytech.com / AdminDemo2026!（另有 risk.ops@ / analyst@ 密码 RiskDemo2026!）",
+  "adminOnlyWrite": "直接写入：Admin（Yan Haixiang）或 ops@hytechc.com。其他账号仍可提议修改 — 提交会路由给 Haixiang 审批；通过后会通知你并附上节点链接。",
   "proposeChange": "提交提议",
   "proposeChangeHint": "草稿会送交 Yan Haixiang 审批。通过后你会收到更新节点链接。",
   "proposeSubmitted": "已提交，待 Haixiang 审批",

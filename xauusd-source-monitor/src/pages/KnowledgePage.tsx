@@ -64,8 +64,8 @@ function TreeNodeView({
 
 export function KnowledgePage() {
   const { t, lang } = useLocale()
-  const { isAdmin, user } = useAuth()
-  const canWrite = isAdmin
+  const { canWriteKnowledgeSkills, user } = useAuth()
+  const canWrite = canWriteKnowledgeSkills
   const [nodes, setNodes] = useState<KbNode[]>(() => loadKnowledgeTree())
   const [selectedId, setSelectedId] = useState<string | null>(() => {
     const tree = loadKnowledgeTree()

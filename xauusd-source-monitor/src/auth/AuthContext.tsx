@@ -6,7 +6,12 @@ import {
   useState,
   type ReactNode,
 } from 'react'
-import { authenticate, type DemoUser, type UserRole } from './users'
+import {
+  authenticate,
+  canDirectWriteKnowledgeSkills,
+  type DemoUser,
+  type UserRole,
+} from './users'
 
 const SESSION_KEY = 'vex_risk_tool_session_v1'
 
@@ -21,6 +26,8 @@ type AuthCtx = {
   user: AuthSession | null
   role: UserRole | null
   isAdmin: boolean
+  /** Direct write to Knowledge / Skills (admin or allowlisted ops). */
+  canWriteKnowledgeSkills: boolean
   login: (email: string, password: string) => { ok: true } | { ok: false; error: string }
   logout: () => void
 }
@@ -90,6 +97,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       user,
       role: user?.role ?? null,
       isAdmin: user?.role === 'admin',
+      canWriteKnowledgeSkills: canDirectWriteKnowledgeSkills(user?.email, user?.role),
       login,
       logout,
     }),

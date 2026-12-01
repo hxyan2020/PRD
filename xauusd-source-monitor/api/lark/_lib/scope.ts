@@ -1030,9 +1030,9 @@ export function deskFaqReply(lang: Lang, question: string): string | null {
     return [
       '🔐 **桌面权限说明**',
       '',
-      '• **直接写入：** 知识库／Skills **仅 Yan Haixiang（Admin）** 可最终写入。',
+      '• **直接写入：** 知识库／Skills — **Yan Haixiang（Admin）** 与 **ops@hytechc.com** 可最终写入。',
       '• **你可以提议修改：** 发送 **提交技能**／**提交知识库**（或桌面「提交提议」），内容会路由给 Haixiang 审批；通过后你会收到通知与节点链接。',
-      '• **只读角色：** Ops／Analyst／一般用户可 **查看** 并做 **investigate**。',
+      '• **只读角色：** 其他 Ops／Analyst／一般用户可 **查看** 并做 **investigate**。',
       '',
       '_桌面页：[知识库](https://vex-llm-proxy.vercel.app/#/knowledge) · [Skills](https://vex-llm-proxy.vercel.app/#/skills)_',
     ].join('\n')
@@ -1041,9 +1041,9 @@ export function deskFaqReply(lang: Lang, question: string): string | null {
     return [
       '🔐 **桌面權限說明**',
       '',
-      '• **直接寫入：** 知識庫／Skills **僅 Yan Haixiang（Admin）** 可最終寫入。',
+      '• **直接寫入：** 知識庫／Skills — **Yan Haixiang（Admin）** 與 **ops@hytechc.com** 可最終寫入。',
       '• **你可以提議修改：** 發送 **提交技能**／**提交知識庫**，內容會路由給 Haixiang 審批；通過後會通知你。',
-      '• **只讀角色：** Ops／Analyst／一般用戶可 **查看** 並做 **investigate**。',
+      '• **只讀角色：** 其他 Ops／Analyst／一般用戶可 **查看** 並做 **investigate**。',
       '',
       '_桌面頁：[知識庫](https://vex-llm-proxy.vercel.app/#/knowledge) · [Skills](https://vex-llm-proxy.vercel.app/#/skills)_',
     ].join('\n')
@@ -1051,9 +1051,9 @@ export function deskFaqReply(lang: Lang, question: string): string | null {
   return [
     '🔐 **Desk permissions**',
     '',
-    '• **Direct write:** Knowledge / Skills — **Yan Haixiang (Admin) only**.',
+    '• **Direct write:** Knowledge / Skills — **Yan Haixiang (Admin)** and **ops@hytechc.com**.',
     '• **You can propose:** say **submit skill** / **submit knowledge** (or use desk “Propose change”); Haixiang approves, then you get a node link.',
-    '• **Read access:** Ops / Analyst / general users can **view** and still **investigate**.',
+    '• **Read access:** other Ops / Analyst / general users can **view** and still **investigate**.',
     '',
     '_Desk: [Knowledge](https://vex-llm-proxy.vercel.app/#/knowledge) · [Skills](https://vex-llm-proxy.vercel.app/#/skills)_',
   ].join('\n')
