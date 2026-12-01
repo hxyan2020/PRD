@@ -2239,6 +2239,52 @@ function gatherAlertFacts(facts: string[]): string[] {
   })
 }
 
+/** Wipe case evidence so the next paste cannot show prior alerts. */
+function clearCaseEvidence(session: InvestigationState) {
+  session.facts = session.facts.filter((f) => f.startsWith('[chat-history]'))
+  session.interactions = []
+  session.checkedSteps = []
+  session.lastHits = []
+  session.lastKb = []
+  session.lastSeverity = undefined
+  session.pathSteps = undefined
+  session.pathStepIndex = undefined
+  session.stepAwaiting = 'none'
+  session.pendingPrompt = undefined
+  session.escalation = undefined
+}
+
+/**
+ * After 排查已结束 / 排查 forgo, leftover gather rows must not concatenate with the
+ * next alert. Idle always fresh; also fresh when the latest command closed the case
+ * (durable race may leave mode=gather_alerts with old facts).
+ */
+function gatherNeedsFreshCase(session: InvestigationState): boolean {
+  if (session.mode === 'idle') return true
+  if (session.mode !== 'gather_alerts') return false
+  if (session.pathSteps?.length) return false
+  const interactions = session.interactions || []
+  for (let i = interactions.length - 1; i >= 0; i--) {
+    const it = interactions[i]
+    const t = String(it?.text || '')
+    if (it?.kind === 'command') {
+      if (
+        t === 'end_without_report' ||
+        t.startsWith('end_and_report') ||
+        t.startsWith('explicit_new_investigate') ||
+        t === 'archive' ||
+        t.startsWith('closeIncident')
+      ) {
+        return true
+      }
+      // Other commands (start_analysis etc.) — continue accumulate.
+      return false
+    }
+    if (it?.kind === 'evidence') return false
+  }
+  return false
+}
+
 async function replyAlertGather(args: {
   msg: IncomingMessage
   lang: Lang
@@ -3376,12 +3422,6 @@ async function handleCardActionCore(args: {
 
   if (action === 'end_without_report') {
     const endedId = incidentId || session.lastReportId || ''
-    pushInteraction(session, {
-      role: 'user',
-      kind: 'command',
-      text: 'end_without_report',
-      messageId: args.messageId,
-    })
     // Mid-exit: record as investigated · 无风险 (no formal archive-after-report).
     await closeIncidentAsInvestigatedNoRisk({
       incidentId: endedId,
@@ -3389,13 +3429,16 @@ async function handleCardActionCore(args: {
       reason: 'end_without_report',
     })
     session.mode = 'idle'
-    session.pathSteps = undefined
-    session.pathStepIndex = undefined
-    session.stepAwaiting = 'none'
-    session.pendingPrompt = undefined
-    session.escalation = undefined
     session.lastReportId = undefined
     session.lastReportMarkdown = undefined
+    // Drop prior alerts so the next paste cannot show「已收集 2 条」with this case.
+    clearCaseEvidence(session)
+    pushInteraction(session, {
+      role: 'user',
+      kind: 'command',
+      text: 'end_without_report',
+      messageId: args.messageId,
+    })
     await saveSessionDurable(chatId || args.chatId, sessionUser, session)
     const title =
       lang === 'zh-Hans'
@@ -5419,8 +5462,8 @@ async function handleMessageCore(msg: IncomingMessage): Promise<BotReply | null>
           }),
         }
       }
-      // Idle = brand-new gather. Always fresh so stale durable facts cannot stick.
-      const freshCase = session.mode === 'idle'
+      // Idle / post-end leftovers = brand-new gather (never concatenate prior case).
+      const freshCase = gatherNeedsFreshCase(session)
       return replyAlertGather({
         msg: inbound,
         lang,
