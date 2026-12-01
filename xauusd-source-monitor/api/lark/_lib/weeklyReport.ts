@@ -96,68 +96,137 @@ function dedupeLines(lines: string[], max = 12): string[] {
   return out
 }
 
-/** Drop investigation-path chatter that is not a trading/ops lever. */
+/** Drop investigation-path chatter that is not a real ops optimisation. */
 function looksLikeGenericProbeStep(text: string): boolean {
   const t = text.replace(/\s+/g, ' ').trim()
-  if (!t || t.length < 6) return true
+  if (!t || t.length < 8) return true
   // Pure skill navigation / “open desk” noise
   if (/^(打开|打開|查看|前往|点击|點擊).{0,12}(看板|桌面|技能|知识库|知識庫)/i.test(t)) return true
-  if (/仅作记录|僅作記錄|无需操作|無需操作|继续观察|繼續觀察$/i.test(t) && t.length < 18) {
+  if (/仅作记录|僅作記錄|无需操作|無需操作|继续观察|繼續觀察$/i.test(t) && t.length < 24) {
+    return true
+  }
+  // Runbook / escalate boilerplate — not a product optimisation
+  if (/决策分支|決策分支|需审批|需審批|联系\s*@|聯繫\s*@|Runbook|立即通知\s*RC|通知\s*RC/i.test(t)) {
+    return true
+  }
+  if (/^(读|讀|核对|核對|查看|打开|打開|前往).{0,20}(Lark|后管|後管|前端)/i.test(t) && t.length < 40) {
+    return true
+  }
+  // LLM / report fluff
+  if (/Sure!|revised investigation report|Based on Conversat|排查过程报告|Investigation Report/i.test(t)) {
     return true
   }
   return false
 }
 
-function compactProblem(inc: IncidentRecord): string {
-  const summary = (inc.summary || '')
-    .replace(/\s+/g, ' ')
-    .replace(/\s*\([^)]{0,40}\)\s*$/g, '') // drop trailing assist tags
-    .trim()
-  if (summary && summary.length >= 12) return summary.slice(0, 120)
-  const title = sanitizeIncidentTitle(inc.title)
-  return title.slice(0, 80) || '本周排查事件'
+/** True when text looks like a real threshold/routing/weight change — not a probe step. */
+function looksLikeConcreteOptimisation(text: string): boolean {
+  const t = text.replace(/\s+/g, ' ').trim()
+  if (!t || looksLikeGenericProbeStep(t)) return false
+  return /(阈值|閾值|threshold|权重|權重|weight|降频|降頻|放宽|放寬|收紧|收緊|切换|切換|限流|冷却|冷卻|clamp|基础费率|基礎費率|路由|备用源|備用源|回测|回測|backtest|参数|參數)/i.test(
+    t,
+  )
+}
+
+/** Strip LLM greeting / report-draft pollution from problem text. */
+function scrubProblemNoise(text: string): string {
+  let t = String(text || '').replace(/\s+/g, ' ').trim()
+  t = t.replace(
+    /^(Sure[!！]?\s*)?(Here'?s|Here is).{0,80}(report|instructions?)[:：]?\s*/i,
+    '',
+  )
+  t = t.replace(/^📋\s*(Investigation Report|排查过程报告|排查報告)[^\n]*[:：]?\s*/i, '')
+  t = t.replace(/Based on Conversat\w*[^\n]*/gi, '')
+  t = t.replace(/已摄入事实[／/]证据[：:]\s*\d+\s*[·•]?\s*/gi, '')
+  t = t.replace(/命中\s*Skill[：:]\s*/gi, '')
+  t = t.replace(/📩\s*用户告警[／/]截图[／/]转发[^\n]*/gi, '')
+  return t.replace(/\s+/g, ' ').trim()
 }
 
 /**
- * Concrete trading lever when the case has no stored recommendation lines.
- * Keyworded off this week's incident title/summary — never a vague “加强监控”.
+ * Short real problem for an opt line — alert/title signal only.
+ * Returns '' when we cannot state a concrete problem (skip the item).
+ */
+function compactProblem(inc: IncidentRecord): string {
+  const title = sanitizeIncidentTitle(inc.title).replace(/\s+/g, ' ').trim()
+  // Prefer bracketed alert name from title
+  const tagged = title.match(/【\s*([^】]{2,40})\s*】/)
+  if (tagged?.[1] && !/排查\s*@|未命名|Untitled/i.test(tagged[1])) {
+    return tagged[1].replace(/\s+/g, ' ').trim().slice(0, 40)
+  }
+  // First fact line that looks like an alert paste
+  for (const raw of inc.facts || []) {
+    const line = scrubProblemNoise(String(raw || '').split('\n')[0] || '')
+    if (!line || line.length < 6) continue
+    if (/Sure!|Investigation Report|排查过程报告|值班人员已完成|Operator marked/i.test(line)) {
+      continue
+    }
+    const factTag =
+      line.match(/【\s*([^】]{2,40})\s*】/) ||
+      line.match(/(?:告警|预警|預警|监控|監控)\s*[：:]\s*([^\n]{2,40})/)
+    if (factTag?.[1]) return factTag[1].replace(/\s+/g, ' ').trim().slice(0, 40)
+    if (/告警|预警|預警|监控|監控|Mark|Index|Funding|深度|价差|價差|bps/i.test(line)) {
+      return line.slice(0, 48)
+    }
+  }
+  const summary = scrubProblemNoise(inc.summary || '')
+  if (
+    summary.length >= 8 &&
+    !/Sure!|Investigation Report|排查过程报告|已摄入事实|命中 Skill/i.test(summary) &&
+    /告警|预警|預警|偏差|超阈|超閾|断流|斷流|拒单|拒單|Funding|Mark|Index|深度|价差|價差/i.test(
+      summary,
+    )
+  ) {
+    return summary.slice(0, 48)
+  }
+  if (title && !/排查\s*@|未命名|Untitled/i.test(title)) {
+    return title.replace(/^【|】$/g, '').slice(0, 40)
+  }
+  return ''
+}
+
+/**
+ * Concrete opt only when the case clearly points at a trading/ops lever.
+ * Returns '' when we should not invent advice (caller must skip the item).
  */
 function deriveConcreteAdvice(inc: IncidentRecord, hans: boolean): string {
-  const blob = `${inc.title}\n${inc.summary}\n${(inc.skills || []).join(' ')}`
-  if (/Mark\s*vs\s*Index|指数|指數|IDX-|无有效源|無有效源/i.test(blob)) {
+  const blob = `${inc.title}\n${inc.summary}\n${(inc.facts || []).slice(0, 3).join('\n')}\n${(inc.skills || []).join(' ')}`
+  // No-risk / unclear with no concrete lever → skip
+  if (inc.riskVerdict === 'no_risk' && !/(阈值|閾值|权重|權重|Funding|深度|价差|價差|拒单|拒單)/i.test(blob)) {
+    return ''
+  }
+  if (/Mark\s*vs\s*Index|指数源|指數源|IDX-|无有效源|無有效源|源变更|源變更/i.test(blob)) {
     return hans
-      ? '核对当日被剔除的 Index 源与权重；评估是否临时放宽 Mark–Index 阈值或降频整合，直至源恢复并回放当根 K 线偏差'
-      : 'Verify which Index source was excluded and its weight; consider temporarily widening Mark–Index thresholds or slowing aggregation until the feed recovers, then replay the affected bars'
+      ? '复核被剔除 Index 源与权重；必要时临时放宽 Mark–Index 阈值或降频，源恢复后回放偏差 K 线'
+      : 'Review excluded Index source/weight; temporarily widen Mark–Index threshold or slow aggregation if needed, then replay bars after recovery'
   }
   if (/Funding|资金费率|資金費率|Premium|Clamp/i.test(blob)) {
     return hans
-      ? '对照 OKX／Bybit 同周期 Funding／Premium 参数，确认平台费率公式与 clamp；超阈档位做人工复核后再决定是否改基础费率'
-      : 'Diff OKX/Bybit same-window Funding/Premium params vs our formula and clamp; manually review breached buckets before changing the base rate'
+      ? '对照友商同周期 Funding／Premium 与 clamp；超阈档人工复核后再改基础费率'
+      : 'Diff peer Funding/Premium/clamp; manually review breached buckets before changing the base rate'
   }
   if (/深度|档位|檔位|盘口|盤口|Bid|Ask|Spread|价差|價差/i.test(blob)) {
     return hans
-      ? '按合约＋方向复核当日报警阈值与窗口；对比主备 LP 报价质量，必要时单独收紧该合约档位／价差阈值并做 1h 回测'
-      : 'Re-check that contract+side threshold/window vs the day\'s alert; compare primary/backup LP quote quality and tighten that contract\'s depth/spread threshold with a 1h backtest if needed'
+      ? '按合约＋方向复核阈值／窗口，对比主备 LP；必要时收紧该合约档位或价差阈值并做短窗回测'
+      : 'Re-check contract+side threshold/window vs LP quotes; tighten depth/spread threshold with a short backtest if needed'
   }
   if (/LP|接仓|路由|拒单|拒單/i.test(blob)) {
     return hans
-      ? '限流或切换主 LP，统计备用通道延迟／拒单码；核对 API key、IP 白名单后观察 30 分钟接仓成功率'
-      : 'Throttle or fail over the primary LP; track backup latency/reject codes; verify API key/IP allowlist then watch fill success for 30 minutes'
+      ? '限流或切换主 LP，核对备用延迟／拒单码与白名单后观察接仓成功率'
+      : 'Throttle or fail over primary LP; verify backup latency/rejects/allowlist, then watch fill success'
   }
   if (/Kitco|现货|現貨|断流|斷流|源健康/i.test(blob)) {
     return hans
-      ? '临时降低该现货锚点权重并盯健康分；源恢复后回放断流窗口，确认是否需加备用源或告警冷却'
-      : 'Temporarily lower that spot-anchor weight and watch health; after recovery, replay the outage window and decide on a backup feed or alert cooldown'
+      ? '临时降低该现货锚点权重；恢复后回放断流窗，评估备用源或告警冷却'
+      : 'Temporarily lower that spot-anchor weight; after recovery, replay the outage window and decide on backup feed or alert cooldown'
   }
-  const title = sanitizeIncidentTitle(inc.title).slice(0, 36)
-  return hans
-    ? `针对「${title}」复盘根因后，给出可落地的阈值／路由／源权重调整，并用当周数据回测验证再上线`
-    : `After root-causing「${title}」, propose a concrete threshold/routing/weight change and backtest it on this week’s data before ship`
+  // No clear lever → do not invent
+  return ''
 }
 
 /**
- * One trading-opt line per weekly incident: specific problem + concrete advice.
- * Prefer stored recommendations (filtered); otherwise derive from this case.
+ * Opt lines only when both a real problem and a concrete suggestion exist.
+ * Skip the item entirely otherwise (no filler).
  */
 export function buildTradingOptimisations(
   incidents: IncidentRecord[],
@@ -174,26 +243,32 @@ export function buildTradingOptimisations(
     let title = sanitizeIncidentTitle(inc.title).trim()
     const tagged = title.match(/^【([^】]+)】\s*(.*)$/)
     if (tagged) {
-      title = `${tagged[1]}${tagged[2] ? ` · ${tagged[2].trim()}` : ''}`
+      const rest = tagged[2].replace(/^[·•.\-\s]+/, '').trim()
+      title = `${tagged[1]}${rest ? ` · ${rest}` : ''}`
     }
     title = title.replace(/\s+/g, ' ').slice(0, 36)
-    if (!title) continue
+    if (!title || /排查\s*@/i.test(title)) continue
+
     const problem = compactProblem(inc)
+    if (!problem) continue
+
     const stored = dedupeLines(
-      (inc.recommendations || []).filter((r) => !looksLikeGenericProbeStep(r)),
-      3,
+      (inc.recommendations || []).filter((r) => looksLikeConcreteOptimisation(r)),
+      2,
     )
     const advice =
       stored.length > 0
-        ? stored.map((r) => r.replace(/\s+/g, ' ').trim().slice(0, 100)).join('；')
+        ? stored.map((r) => r.replace(/\s+/g, ' ').trim().slice(0, 80)).join('；')
         : deriveConcreteAdvice(inc, hans)
+    if (!advice) continue
+
     const line = hans
       ? `【${title}】问题：${problem} → 建议：${advice}`
       : `【${title}】Issue: ${problem} → Action: ${advice}`
     const key = line.toLowerCase().slice(0, 96)
     if (seen.has(key)) continue
     seen.add(key)
-    out.push(line.slice(0, 280))
+    out.push(line.slice(0, 220))
   }
   return out
 }
@@ -474,14 +549,23 @@ function formatWeeklyMarkdown(args: {
             .join('\n')
         })
 
-  const recLines =
+  // Only emit 优化项 when we have real suggestions — never a filler empty section.
+  const optBlock =
     args.recommendations.length === 0
-      ? [
-          hans
-            ? '_暂无交易优化项 — 本周事件尚未形成可落地的阈值／路由／源权重建议。_'
-            : '_No trading optimisations yet — no concrete threshold/routing/weight actions from this week’s cases._',
-        ]
-      : args.recommendations.map((r, i) => `${i + 1}. ${r.slice(0, 280)}`)
+      ? []
+      : hans
+        ? [
+            '',
+            '🛠️ **优化项**',
+            '',
+            ...args.recommendations.map((r, i) => `${i + 1}. ${r.slice(0, 220)}`),
+          ]
+        : [
+            '',
+            '🛠️ **Optimisations**',
+            '',
+            ...args.recommendations.map((r, i) => `${i + 1}. ${r.slice(0, 220)}`),
+          ]
 
   if (hans) {
     return [
@@ -501,10 +585,7 @@ function formatWeeklyMarkdown(args: {
       '',
       // Blank line between events for mobile readability
       eventLines.join('\n\n'),
-      '',
-      '🛠️ **交易优化项**（每条对应本周具体问题＋可执行建议）',
-      '',
-      ...recLines,
+      ...optBlock,
       '',
       '🔗 **看板：** https://vex-llm-proxy.vercel.app/#/reports',
       '',
@@ -528,10 +609,7 @@ function formatWeeklyMarkdown(args: {
     '📋 **Events this week**',
     '',
     eventLines.join('\n\n'),
-    '',
-    '🛠️ **Trading optimisations** (each ties to a concrete weekly issue + action)',
-    '',
-    ...recLines,
+    ...optBlock,
     '',
     '🔗 **Board:** https://vex-llm-proxy.vercel.app/#/reports',
     '',
@@ -579,8 +657,8 @@ export function weeklyReportCard(
       text: {
         tag: 'lark_md',
         content: hans
-          ? '☑️ **勾选采纳的交易优化项**（采纳后写入日志，可发 **采纳日志** 查看）'
-          : '☑️ **Tick accepted trading optimisations** (logged; send **accepted opts** to review)',
+          ? '☑️ **勾选采纳的优化项**（采纳后写入日志，可发 **采纳日志** 查看）'
+          : '☑️ **Tick accepted optimisations** (logged; send **accepted opts** to review)',
       },
     })
     for (const item of items.slice(0, 12)) {
