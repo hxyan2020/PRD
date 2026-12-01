@@ -33,6 +33,7 @@ import {
   resolveBotOpenId,
   verifyToken,
 } from './_lib/client.js'
+import { plainCard } from './_lib/plain.js'
 import { claimOnce, claimOnceDurable, dedupeKey } from './_lib/dedupe.js'
 import { logInbound, readInbound } from './_lib/inboundLog.js'
 import { parseIncomingEvent, shouldRespond } from './_lib/parse.js'
@@ -307,10 +308,10 @@ async function handleCardActionRequest(
     // Fall through to toast + waitUntil multi-card dispatch below.
   }
 
-  // 「结束排查」: Feishu error 200341 if callback >3s. Building/sending the
-  // ask-report card after durable session IO used to blow the limit. Toast-ack
-  // immediately with a sync ask-report card (from button value); persist +
-  // re-send in waitUntil (same pattern as start_analysis / K-line TF).
+  // 「结束排查」: Feishu error 200341 if callback >3s; error **200672** if the
+  // sync response embeds a bare card JSON (must be `{ type:"raw", data }`).
+  // Toast-ack immediately; replace the step card via callback token in waitUntil
+  // (prefer in-place update; send a new message only if token update fails).
   if (actionName === 'end_investigation') {
     const endLang: 'zh-Hans' | 'zh-Hant' | 'en' =
       toastLang === 'zh-Hant' || toastLang === 'en'
@@ -353,37 +354,43 @@ async function handleCardActionRequest(
           const { updateCardByCallbackToken, sendCardToChat, sendCardToOpenId } =
             await import('./_lib/client.js')
           let via = 'none'
-          try {
-            if (chatId) {
-              await sendCardToChat(chatId, card)
-              via = 'new_ask_report'
-            } else if (openId.startsWith('ou_')) {
-              await sendCardToOpenId(openId, card)
-              via = 'new_ask_report_open_id'
-            }
-          } catch (sendErr) {
-            if (openId.startsWith('ou_')) {
-              try {
-                await sendCardToOpenId(openId, card)
-                via = 'new_ask_report_open_id_fallback'
-              } catch {
-                await dispatchReply(messageId, chatId, reply || { card })
-                via = `dispatch_after_send_fail:${sendErr instanceof Error ? sendErr.message : 'err'}`
-              }
-            } else {
-              await dispatchReply(messageId, chatId, reply || { card })
-              via = 'dispatch_fallback'
-            }
-          }
+          // Prefer in-place replace of the step card (avoids duplicate ask-report).
           if (callbackToken) {
             try {
               await new Promise((r) => setTimeout(r, 150))
               await updateCardByCallbackToken(callbackToken, card, {
                 openIds: openId.startsWith('ou_') ? [openId] : [],
               })
-              via = `${via}+callback_token`
-            } catch {
-              /* non-fatal — ask-report already posted */
+              via = 'callback_token'
+            } catch (tokenErr) {
+              via = `token_fail:${tokenErr instanceof Error ? tokenErr.message : 'err'}`
+            }
+          }
+          if (via === 'none' || via.startsWith('token_fail')) {
+            try {
+              if (chatId) {
+                await sendCardToChat(chatId, card)
+                via = `${via}+new_ask_report`
+              } else if (openId.startsWith('ou_')) {
+                await sendCardToOpenId(openId, card)
+                via = `${via}+new_ask_report_open_id`
+              } else {
+                await dispatchReply(messageId, chatId, reply || { card })
+                via = `${via}+dispatch`
+              }
+            } catch (sendErr) {
+              if (openId.startsWith('ou_')) {
+                try {
+                  await sendCardToOpenId(openId, card)
+                  via = `${via}+open_id_fallback`
+                } catch {
+                  await dispatchReply(messageId, chatId, reply || { card })
+                  via = `${via}+dispatch_after_send_fail:${sendErr instanceof Error ? sendErr.message : 'err'}`
+                }
+              } else {
+                await dispatchReply(messageId, chatId, reply || { card })
+                via = `${via}+dispatch_fallback`
+              }
             }
           }
           await typing.stop()
@@ -417,9 +424,10 @@ async function handleCardActionRequest(
       messageId,
       result: 'ok:end_investigation:toast_ack',
     })
+    // Toast + correctly wrapped card (bare `card: askCard` → Feishu 200672).
     return res.status(200).json({
       toast: investigationActionToast('end_investigation', toastLang),
-      card: askCard,
+      card: wrapCallbackCard(askCard),
     })
   }
 
@@ -474,7 +482,8 @@ async function handleCardActionRequest(
         })
         return res.status(200).json({
           toast: investigationActionToast('guide_step_option_locked', toastLang),
-          ...(card ? { card } : {}),
+          // Bare card JSON → Feishu 200672; wrap for card.action.trigger.
+          ...(card ? { card: wrapCallbackCard(card) } : {}),
         })
       }
     } catch (e) {
@@ -677,6 +686,18 @@ async function handleCardActionRequest(
   // Feishu expects a toast (or card) on card callback — not only {ok:true}.
   // Per-action copy so every investigation tap shows the right feedback.
   return res.status(200).json({ toast: investigationActionToast(actionName, toastLang) })
+}
+
+/**
+ * Feishu card.action.trigger response `card` must be `{ type: "raw", data }` —
+ * returning a bare header/elements object yields client error **200672** while
+ * waitUntil work may still succeed (operators see error toast + correct next card).
+ */
+export function wrapCallbackCard(card: Record<string, unknown>): {
+  type: 'raw'
+  data: Record<string, unknown>
+} {
+  return { type: 'raw', data: plainCard(card) }
 }
 
 /**
