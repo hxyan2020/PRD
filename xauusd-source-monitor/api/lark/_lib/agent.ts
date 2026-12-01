@@ -51,6 +51,7 @@ import {
   riskVerdictLabel,
   hasOperatorStepEvidence,
   suggestRiskVerdict,
+  scrubReportMarkdown,
   syncReportBodyWithVerdict,
 } from './riskVerdict.js'
 import { chatComplete, consumeRealLlmTurnFlag, describeImage } from './llm.js'
@@ -897,10 +898,10 @@ async function buildProceedInvestigationReport(args: {
   const llm = await enrichWithLlm({
     lang: args.lang,
     question: hans
-      ? '根据完整互动日志写一份「排查过程报告」。必须含：1) 时间线摘要 2) 摄入告警／证据 3) 已完成步骤 4) 当前判断与未决问题 5) 建议下一步。只依据给定日志，勿编造未出现的菜单／字段／结论。最终判定必须与 RISK_VERDICT 完全一致，禁止另写尚不明确／未判定。用简体中文，emoji 小标题。'
+      ? '根据完整互动日志写一份「排查过程报告」。必须含：1) 时间线摘要 2) 摄入告警／证据 3) 已完成步骤 4) 当前判断与未决问题 5) 建议下一步。只依据给定日志，勿编造未出现的菜单／字段／结论。最终判定必须与 RISK_VERDICT 完全一致，禁止另写尚不明确／未判定。用简体中文，emoji 小标题；各 section 之间空一行。只输出报告正文 markdown，禁止开场白（禁止 Sure!／这是改写后的报告／根据您的要求 等）。'
       : hant
-        ? '根據完整互動日誌寫一份「排查過程報告」。必須含：時間線摘要、攝入告警／證據、已完成步驟、當前判斷與未決問題、建議下一步。只依據日誌，勿編造。最終判定必須與 RISK_VERDICT 完全一致。用繁體中文。'
-        : 'Write a proceed-based investigation report from the interaction log. Include: timeline, alerts/evidence, completed steps, current judgment & open questions, recommended next steps. Use only the log — do not invent. Final verdict MUST match RISK_VERDICT exactly (do not invent Unclear/Undetermined). English, emoji section headers.',
+        ? '根據完整互動日誌寫一份「排查過程報告」。必須含：時間線摘要、攝入告警／證據、已完成步驟、當前判斷與未決問題、建議下一步。只依據日誌，勿編造。最終判定必須與 RISK_VERDICT 完全一致。用繁體中文；各 section 之間空一行。只輸出報告正文，禁止開場白。'
+        : 'Write a proceed-based investigation report from the interaction log. Include: timeline, alerts/evidence, completed steps, current judgment & open questions, recommended next steps. Use only the log — do not invent. Final verdict MUST match RISK_VERDICT exactly. English, emoji section headers, blank line between sections. Output ONLY the report markdown — no preamble (no “Sure!” / “Here’s the revised report”).',
     context: [
       `SEVERITY=${severity}`,
       `RISK_VERDICT=${verdictLine}`,
@@ -908,6 +909,7 @@ async function buildProceedInvestigationReport(args: {
       `FACTS:\n${factBlock || '(none)'}`,
       `CHECKED_STEPS:\n${stepBlock}`,
       `INTERACTION_LOG:\n${log}`,
+      'OUTPUT: report body only. No draft-tip UI copy. Blank line between sections.',
     ].join('\n\n'),
     temperature: 0.2,
   })
@@ -1154,20 +1156,21 @@ async function reviseReportDraft(args: {
     lang,
     question:
       lang === 'zh-Hans'
-        ? '按用户修改意见改写排查报告全文。保留原有结构与事实，勿编造未出现的菜单／字段。最终判定必须与 RISK_VERDICT 完全一致（除非用户明确要求改判定）。输出完整报告 markdown。'
+        ? '按用户修改意见改写排查报告全文。保留原有结构与事实，勿编造未出现的菜单／字段。最终判定必须与 RISK_VERDICT 完全一致（除非用户明确要求改判定）。各 section 之间空一行。只输出完整报告 markdown，禁止 Sure!／这是改写后的报告／开场白，禁止复述草稿提示文案。'
         : lang === 'zh-Hant'
-          ? '按用戶修改意見改寫排查報告全文。保留結構與事實，勿編造。最終判定必須與 RISK_VERDICT 完全一致（除非用戶明確要求改判定）。輸出完整報告 markdown。'
-          : 'Revise the full investigation report per the user instruction. Keep structure and facts; do not invent. Final verdict MUST match RISK_VERDICT unless the user explicitly changes it. Output the full report markdown.',
+          ? '按用戶修改意見改寫排查報告全文。保留結構與事實，勿編造。最終判定必須與 RISK_VERDICT 完全一致（除非用戶明確要求改判定）。各 section 之間空一行。只輸出完整報告 markdown，禁止開場白與草稿提示文案。'
+          : 'Revise the full investigation report per the user instruction. Keep structure and facts; do not invent. Final verdict MUST match RISK_VERDICT unless the user explicitly changes it. Blank line between sections. Output ONLY the full report markdown — no “Sure!” / “Here’s the revised report” / draft-tip UI copy.',
     context: [
       `RISK_VERDICT=${verdictLock}`,
-      `CURRENT_REPORT:\n${current.slice(0, 8000)}`,
+      `CURRENT_REPORT:\n${scrubReportMarkdown(current).slice(0, 8000)}`,
       `USER_EDIT:\n${args.instruction.slice(0, 1500)}`,
+      'OUTPUT: report body only.',
     ].join('\n\n'),
     temperature: 0.2,
   })
   const revisedRaw =
-    llmRevised ||
-    `${current}\n\n---\n\n✏️ **${
+    scrubReportMarkdown(llmRevised || '') ||
+    `${scrubReportMarkdown(current)}\n\n---\n\n✏️ **${
       lang === 'en'
         ? 'Edit note (LLM unavailable — appended only)'
         : lang === 'zh-Hant'
@@ -4065,23 +4068,24 @@ async function handleMessageCore(msg: IncomingMessage): Promise<BotReply | null>
         instruction: workingText.trim(),
       })
     } else if (workingText.trim()) {
-      // Short noise / greetings while a draft is open — keep the draft, soft tip.
-      const tip =
-        lang === 'zh-Hans'
-          ? '当前仍在 **排查报告草稿**。若要改报告，请直接说修改意见（例如「把结论改成无风险」）；确认后点 **归档并完成复盘**。打招呼不会改写报告。'
-          : lang === 'zh-Hant'
-            ? '目前仍在 **排查報告草稿**。若要改報告，請直接說修改意見；確認後點 **歸檔並完成複盤**。打招呼不會改寫報告。'
-            : 'Still on an **investigation report draft**. Send a real edit (e.g. “change conclusion to no risk”); tap **Archive & finish review** when done. Greetings do not rewrite the report.'
+      // Short noise / greetings / bare「排查」while a draft is open — keep the
+      // draft. Card tip already explains how to edit; do NOT prepend tip into body
+      // (that duplicated instructions and polluted LLM revisions).
+      const cleanBody = scrubReportMarkdown(session.lastReportMarkdown || '')
+      if (cleanBody !== (session.lastReportMarkdown || '').trim()) {
+        session.lastReportMarkdown = cleanBody
+        await saveSessionDurable(inbound.chatId, inbound.openId, session)
+      }
       return {
         card: investigationReportDraftCard({
           lang,
           title:
             lang === 'zh-Hans'
-              ? '排查报告草稿'
+              ? '排查过程报告'
               : lang === 'zh-Hant'
-                ? '排查報告草稿'
-                : 'Investigation report draft',
-          body: `${tip}\n\n---\n\n${(session.lastReportMarkdown || '').slice(0, 9000)}`,
+                ? '排查過程報告'
+                : 'Investigation report',
+          body: cleanBody.slice(0, 9000),
           incidentId: session.lastReportId || '',
           riskVerdict: session.lastReportId
             ? (await getIncidentDurable(session.lastReportId))?.riskVerdict
