@@ -356,7 +356,7 @@ export function retrieveRag(text: string): { hits: SkillHit[]; kb: KbHit[]; seve
   const all = loadSkills()
   const l1Pool = all.filter((s) => s.level === 'L1')
   const l2Pool = all.filter((s) => s.level === 'L2')
-  // matchSkills already returns alert-name/code winners (≤2) or a tight soft top (≤3)
+  // matchSkills returns the single best name/code winner, or the single best soft match.
   // One alert → exactly one skill: best L1, else best L2 when no L1 matches.
   const l1Hits = matchSkills(text, l1Pool)
   const hits = l1Hits.length ? l1Hits.slice(0, 1) : matchSkills(text, l2Pool).slice(0, 1)
