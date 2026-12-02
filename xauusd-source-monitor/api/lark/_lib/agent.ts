@@ -2453,6 +2453,7 @@ async function runInvestigation(args: {
 }): Promise<BotReply> {
   const session = await getSessionDurable(args.msg.chatId, args.msg.openId)
   session.mode = 'investigate'
+  const prevPathStepIndex = session.pathStepIndex
   // Questions / confusion unlock reasoning; evidence pastes stay Skills-path only.
   const questionMode =
     !args.markStepDone &&
@@ -2557,6 +2558,15 @@ async function runInvestigation(args: {
           })
           .map((s) => s.id)
   session.pathStepIndex = firstPendingGuideIndex(session.pathSteps, preferIds)
+  // A question must not move the operator's current step (card still says 第 N 步).
+  if (
+    questionMode &&
+    typeof prevPathStepIndex === 'number' &&
+    prevPathStepIndex >= 0 &&
+    prevPathStepIndex < session.pathSteps.length
+  ) {
+    session.pathStepIndex = prevPathStepIndex
+  }
   session.stepAwaiting = session.stepAwaiting || 'none'
   if (session.pathStepIndex < 0) {
     session.pendingPrompt = undefined
@@ -3489,6 +3499,8 @@ async function handleCardActionCore(args: {
   }
 
   if (action === 'end_investigation') {
+    closeOpenSupplementRound(session, 'end_investigation', args.messageId)
+    session.stepAwaiting = 'none'
     pushInteraction(session, {
       role: 'user',
       kind: 'command',
@@ -4651,6 +4663,22 @@ async function handleMessageCore(msg: IncomingMessage): Promise<BotReply | null>
       chatType: inbound.chatType,
     })
 
+  // Open 补充信息 round: soft command matches (e.g. 12bps → market) are supplement evidence.
+  // Explicit commands, questions and life chat still route normally.
+  if (
+    !forcedIntent &&
+    session.mode === 'investigate' &&
+    session.stepAwaiting === 'supplement' &&
+    workingText.trim() &&
+    !isExplicitCommand(workingText.trim()) &&
+    !looksLikeInvestigationQuestion(workingText) &&
+    !looksLikePureChat(workingText) &&
+    !isCasualChat(workingText) &&
+    !/^(?:取消补充|取消補充|取消|cancel|返回步骤|返回步驟|back)\s*$/i.test(workingText.trim())
+  ) {
+    intent = 'followup'
+  }
+
   if (looksForwardedEvidence && (intent === 'greeting' || intent === 'ack_mention' || !workingText.trim())) {
     intent = 'investigate'
   }
@@ -5511,10 +5539,14 @@ async function handleMessageCore(msg: IncomingMessage): Promise<BotReply | null>
           }
         }
       }
-      // Question / chat / non-evidence after awaiting wipe: close trap and fall through.
-      closeOpenSupplementRound(session, 'chat_escape', inbound.messageId)
-      session.stepAwaiting = 'none'
-      await saveSessionDurable(inbound.chatId, inbound.openId, session)
+      // Question / chat while the round is open: answer it, but keep collecting.
+      // The round only ends via 没有更多了 / 返回 / cancel (the card promises this).
+      // Closing here made the next 补充 paste fall into general chat.
+      if (openOnlyByArchaeology) {
+        closeOpenSupplementRound(session, 'chat_escape', inbound.messageId)
+        session.stepAwaiting = 'none'
+        await saveSessionDurable(inbound.chatId, inbound.openId, session)
+      }
     } else {
       // Restore awaiting if durable race cleared it but evidence continues the round.
       if (session.stepAwaiting !== 'supplement') session.stepAwaiting = 'supplement'

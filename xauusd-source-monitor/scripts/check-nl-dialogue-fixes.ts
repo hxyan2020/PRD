@@ -253,9 +253,24 @@ seedInvestigate({ supplementOpen: true })
 {
   const r = await handleMessage(msg('今天中午吃什么？', 'sup1'))
   const s = getSession(chat, user)
-  assert(s.stepAwaiting === 'none' || s.stepAwaiting === undefined, '#2 chat clears supplement awaiting')
+  assert(s.stepAwaiting === 'supplement', '#2 chat answers but keeps the 补充 round open (ends only via 没有更多了 / 返回)')
   const blob = JSON.stringify(r?.card || {})
   assert(!/收到补充|supplement received|已记入补充/i.test(blob), '#2 chat not swallowed as supplement')
+  const after = await handleMessage(msg('这是一条补充信息', 'sup_after_chat'))
+  assert(/收到补充信息|Supplement received/.test(JSON.stringify(after?.card || {})), '#2 supplement text after a chat/question is still evidence')
+}
+seedInvestigate({ supplementOpen: true })
+{
+  const r = await handleMessage(msg('为什么要看后管？', 'sup_q_keep'))
+  const s = getSession(chat, user)
+  assert(s.pathStepIndex === 0, '#2 a question must not move the current step (was jumping to step 4)')
+  assert(s.stepAwaiting === 'supplement', '#2 question keeps supplement round open')
+  void r
+}
+seedInvestigate({ supplementOpen: true })
+{
+  const r = await handleMessage(msg('证据A 12bps', 'sup_bps'))
+  assert(/收到补充信息|Supplement received/.test(JSON.stringify(r?.card || {})), '#2 soft-intent text (12bps) in supplement round is evidence, not market')
 }
 
 seedInvestigate({ awaiting: 'required_skip_reply' })
