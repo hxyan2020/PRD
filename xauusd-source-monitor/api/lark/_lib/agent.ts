@@ -141,6 +141,7 @@ import {
   timezoneReply,
   COMMAND_AMBIGUOUS_COMPLETE,
   SOFT_ACK_RE,
+  isBareBotMention,
   isInvReportCommand,
   isStepDoneCommand,
   looksLikeClearMarketAsk,
@@ -4447,10 +4448,11 @@ async function handleMessageCore(msg: IncomingMessage): Promise<BotReply | null>
     session.lastAttachmentSummary = attachmentDigest.slice(0, 2000)
     session.lastAttachmentKind = attachmentKind
   }
-  // Soft acks / bare commands must not flip preferredLang mid-case (EN↔ZH stickiness).
+  // Only language-free messages (empty @, bare mention, soft ack) keep the session language.
+  // Command keywords like「排查」/「investigate」 are explicit language switches — follow them.
   const softLangNoise =
     SOFT_ACK_RE.test(workingText.trim()) ||
-    isGatherInstructionOnly(workingText) ||
+    isBareBotMention(workingText) ||
     (!workingText.trim() && inbound.mentionedBot)
   if (!softLangNoise || !session.preferredLang) {
     session.preferredLang = lang
