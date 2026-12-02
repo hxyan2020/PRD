@@ -1554,6 +1554,7 @@ export type GuideStepOptionLock =
 export function guideStepOptionLock(
   session: InvestigationState,
   stepId: string,
+  action = '',
 ): GuideStepOptionLock {
   const steps = session.pathSteps || []
   const id = (stepId || '').trim()
@@ -1567,6 +1568,10 @@ export function guideStepOptionLock(
     return { locked: true, reason: 'resolved' }
   }
   const awaiting = session.stepAwaiting || 'none'
+  // 补充信息 while a supplement round is already open on this step re-shows the prompt.
+  if (action === 'guide_step_supplement' && awaiting === 'supplement') {
+    return { locked: false }
+  }
   if (awaiting !== 'none') {
     const awaitId =
       session.escalation?.stepId ||
@@ -1655,7 +1660,11 @@ export async function peekGuideStepOptionLock(args: {
       session = found.state
     }
   }
-  const lock = guideStepOptionLock(session, String(args.value.stepId || ''))
+  const lock = guideStepOptionLock(
+    session,
+    String(args.value.stepId || ''),
+    String(args.value.action || ''),
+  )
   if (!lock.locked) return { locked: false, lang }
   return {
     locked: true,
@@ -3740,7 +3749,7 @@ async function handleCardActionCore(args: {
   if (action === 'guide_step_supplement') {
     const steps = session.pathSteps || []
     const stepId = String(args.value.stepId || '')
-    const optionLock = guideStepOptionLock(session, stepId)
+    const optionLock = guideStepOptionLock(session, stepId, action)
     if (optionLock.locked) return forbiddenGuideStepOptionReply(lang, optionLock)
     const idx = resolveGuideStepIndex(session, stepId)
     const step = idx >= 0 ? steps[idx] : undefined

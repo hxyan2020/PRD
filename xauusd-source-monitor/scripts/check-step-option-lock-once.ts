@@ -145,6 +145,21 @@ else {
     },
   })
   if (!peek.locked) fails.push('peek should lock after supplement')
+  const reSupp = await handleCardAction({
+    openId,
+    chatId,
+    messageId: 'm_supp_again',
+    value: {
+      action: 'guide_step_supplement',
+      stepId: s0.id,
+      incidentId: sess.lastReportId || '',
+      lang: 'zh-Hans',
+    },
+  })
+  const reSuppBlob = JSON.stringify(reSupp?.card || {})
+  if (/本步已选过操作|already used/i.test(reSuppBlob) || !/请补充信息|补充/.test(reSuppBlob)) {
+    fails.push(`re-tap 补充 while supplement open should re-show prompt: ${reSuppBlob.slice(0, 160)}`)
+  }
   const blockedDone = await handleCardAction({
     openId,
     chatId,
