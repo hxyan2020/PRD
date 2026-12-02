@@ -191,12 +191,9 @@ async function runAutoCapture() {
     mentionedBot: false,
     rawContent: JSON.stringify({ text: alertText }),
   } as Msg
-  check(shouldRespond(m), '[group autocapture] an alert post without @ must be answered')
-  const reply = await handleMessage(m)
-  const body = JSON.stringify(reply?.card || reply?.text || '')
-  check(Boolean(reply) && body.length > 0, '[group autocapture] alert post must get a card')
-  const s = await getSessionDurable(chat, sessionUser)
-  check(s.facts.some((f) => f.includes('价差预警监控')), '[group autocapture] alert must be collected into the shared group case')
+  check(!shouldRespond(m), '[group] a person who did not @ the bot gets no reply, even on an alert paste')
+  const card: Msg = { ...m, messageId: 'group_autocapture_card', messageType: 'interactive', text: `[forwarded_card]\n${alertText}` }
+  check(shouldRespond(card), '[group] an unattended alert card may still open a case')
   await clearSessionDurable(chat, sessionUser)
 }
 

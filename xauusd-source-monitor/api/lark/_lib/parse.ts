@@ -531,16 +531,23 @@ export function parseIncomingEvent(event: Record<string, unknown>): IncomingMess
   }
 }
 
+/** A monitoring card / forward, not a person typing in the group. */
+function isUnattendedAlertCard(msg: IncomingMessage): boolean {
+  return (
+    msg.messageType === 'interactive' ||
+    msg.messageType === 'merge_forward' ||
+    /\[(forwarded_card|merge_forward|replied_alert)\]/i.test(msg.text || '')
+  )
+}
+
 export function shouldRespond(msg: IncomingMessage): boolean {
   // Always respond in DM
   if (msg.chatType === 'p2p') return true
-  // Groups: @ our bot (not @another person).
-  // Intentional product rule (#7 NL audit): mid-investigation chat/Q in groups
-  // stays silent unless @bot — avoids every teammate advancing a shared case.
-  // Auto-alert capture below is the only @-free group path.
+  // Groups: a person who did not @ this bot gets no reply, even when the text
+  // says 告警 and @mentions someone else. That used to open「检测到新告警」.
   if (msg.mentionedBot) return true
-  // Multi-participant groups: auto-capture alert posts → investigation
-  if (looksLikeGroupAutoAlert(msg)) return true
+  // Other apps' alert cards may still open a case without an @.
+  if (isUnattendedAlertCard(msg) && looksLikeGroupAutoAlert(msg)) return true
   // Ops override (not recommended)
   if (process.env.LARK_REPLY_ALL_GROUP === '1') return true
   return false
