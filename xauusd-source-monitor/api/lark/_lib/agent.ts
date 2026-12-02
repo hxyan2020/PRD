@@ -1189,7 +1189,7 @@ async function reviseReportDraft(args: {
     return replyProceedInvestigationReport({
       session,
       lang,
-      chatId: chatId || args.chatId,
+      chatId: args.chatId,
       openId: args.openId,
       messageId: args.messageId,
     })
@@ -4855,12 +4855,14 @@ async function handleMessageCore(msg: IncomingMessage): Promise<BotReply | null>
     }
   }
 
-  // Forwarded / replied alert markers must never fall through to greeting.
-  const looksForwardedEvidence =
+  // Forwarded cards / alert markers must never fall through to greeting.
+  const looksForwardedCard =
     inbound.messageType === 'interactive' ||
     inbound.messageType === 'merge_forward' ||
-    Boolean(inbound.parentId || inbound.rootId) ||
     /\[(forwarded_card|merge_forward|replied_alert)\]/i.test(workingText)
+  // A reply or thread message is not evidence by itself: group users reply to bot cards all
+  // day, so only the text decides (commands and greetings keep their intent).
+  const replyToMessage = Boolean(inbound.parentId || inbound.rootId)
 
   let intent =
     forcedIntent ||
@@ -4889,13 +4891,17 @@ async function handleMessageCore(msg: IncomingMessage): Promise<BotReply | null>
     intent = 'followup'
   }
 
-  if (looksForwardedEvidence && (intent === 'greeting' || intent === 'ack_mention' || !workingText.trim())) {
+  if (
+    (looksForwardedCard && (intent === 'greeting' || intent === 'ack_mention' || !workingText.trim())) ||
+    (replyToMessage && !workingText.trim())
+  ) {
     intent = 'investigate'
   }
   if (
-    looksForwardedEvidence &&
+    (looksForwardedCard || replyToMessage) &&
     intent !== 'investigate' &&
     intent !== 'followup' &&
+    !isExplicitCommand(workingText.trim(), intent) &&
     looksLikeIncidentEvidence(workingText)
   ) {
     intent = 'investigate'
@@ -5094,8 +5100,8 @@ async function handleMessageCore(msg: IncomingMessage): Promise<BotReply | null>
   }
 
   if (intent === 'greeting' || intent === 'ack_mention') {
-    // Empty @mention / hi only — never greet on a forwarded or reply-to alert.
-    if (looksForwardedEvidence) {
+    // Empty @mention / hi only — never greet on a forwarded alert card.
+    if (looksForwardedCard) {
       const title =
         lang === 'zh-Hans' ? '开始排查' : lang === 'zh-Hant' ? '開始排查' : 'Start investigation'
       const body =
@@ -5107,7 +5113,9 @@ async function handleMessageCore(msg: IncomingMessage): Promise<BotReply | null>
       return { card: simpleCard(title, body, 'orange') }
     }
     // Mid-case bare @ / empty open — re-show context instead of capabilities greeting (#15).
-    if (session.mode === 'investigate' && (session.pathSteps?.length || 0) > 0) {
+    // A typed greeting (你好) gets the greeting card and leaves the case where it is.
+    const reshowContext = !workingText.trim() || intent === 'ack_mention'
+    if (reshowContext && session.mode === 'investigate' && (session.pathSteps?.length || 0) > 0) {
       const steps = session.pathSteps || []
       const idx = resolveGuideStepIndex(session, '')
       const step = idx >= 0 ? steps[idx] : undefined
@@ -5132,6 +5140,7 @@ async function handleMessageCore(msg: IncomingMessage): Promise<BotReply | null>
       }
     }
     if (
+      reshowContext &&
       session.mode === 'gather_alerts' &&
       session.facts.some((f) => !f.startsWith('[chat-history]'))
     ) {
@@ -5144,7 +5153,7 @@ async function handleMessageCore(msg: IncomingMessage): Promise<BotReply | null>
         }),
       }
     }
-    if (session.mode === 'report_draft' && session.lastReportMarkdown) {
+    if (reshowContext && session.mode === 'report_draft' && session.lastReportMarkdown) {
       return {
         card: investigationReportDraftCard({
           lang,
