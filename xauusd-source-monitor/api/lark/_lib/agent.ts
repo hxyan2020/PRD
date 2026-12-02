@@ -44,6 +44,7 @@ import {
   type EscalationPending,
 } from './escalate.js'
 import {
+  isUnattendedAlertCard,
   looksLikeGroupAutoAlert,
   looksLikeOurOutboundCard,
   alertReportTitle,
@@ -4580,36 +4581,22 @@ async function handleMessageCore(msg: IncomingMessage): Promise<BotReply | null>
     inbound = { ...inbound, openId: sessionUser }
   }
 
-  // Group silence nudge: arm on alert; cancel arm on human (non-alert) reply before first nudge.
+  // Group silence nudge: only an unattended alert card (other app / forward) arms it.
+  // A person's text, including one that mentions 告警, never starts the 3-minute timer.
   {
     const ct = (inbound.chatType || '').toLowerCase()
     const isGroup = ct === 'group' || ct === 'topic' || ct === 'topic_group'
-    if (isGroup && inbound.chatId) {
+    if (isGroup && inbound.chatId && isUnattendedAlertCard(inbound) && looksLikeGroupAutoAlert(inbound)) {
       try {
-        const {
-          armAlertNudgeFromGroupAlert,
-          noteGroupHumanResponseDurable,
-          looksLikeNudgeAck,
-        } = await import('./alertNudge.js')
+        const { armAlertNudgeFromGroupAlert } = await import('./alertNudge.js')
         const { resolveAdminOpenId } = await import('./client.js')
-        const text = (inbound.text || '').trim()
-        if (looksLikeGroupAutoAlert(inbound)) {
-          const admin = await resolveAdminOpenId({ preferChatId: inbound.chatId })
-          await armAlertNudgeFromGroupAlert({
-            chatId: inbound.chatId,
-            openId: admin.openId,
-            alertAt: Date.now(),
-            alertPreview: text.slice(0, 200),
-          })
-        } else if (
-          text &&
-          !looksLikeOurOutboundCard(text) &&
-          !looksLikeNudgeAck(text) &&
-          realOpenId &&
-          realOpenId.startsWith('ou_')
-        ) {
-          await noteGroupHumanResponseDurable({ chatId: inbound.chatId })
-        }
+        const admin = await resolveAdminOpenId({ preferChatId: inbound.chatId })
+        await armAlertNudgeFromGroupAlert({
+          chatId: inbound.chatId,
+          openId: admin.openId,
+          alertAt: Date.now(),
+          alertPreview: (inbound.text || '').trim().slice(0, 200),
+        })
       } catch {
         /* nudge arming must not block the main reply */
       }

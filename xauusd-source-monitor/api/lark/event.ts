@@ -36,7 +36,12 @@ import {
 import { plainCard } from './_lib/plain.js'
 import { claimOnce, claimOnceDurable, dedupeKey } from './_lib/dedupe.js'
 import { logInbound, readInbound } from './_lib/inboundLog.js'
-import { parseIncomingEvent, shouldRespond } from './_lib/parse.js'
+import {
+  isUnattendedAlertCard,
+  looksLikeOurOutboundCard,
+  parseIncomingEvent,
+  shouldRespond,
+} from './_lib/parse.js'
 import { dispatchReplyWithTypingEffect, startTypingSession } from './_lib/typing.js'
 
 const APP_ID = process.env.LARK_APP_ID || ''
@@ -1164,7 +1169,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         // Also claim event_id so mixed-key retries collapse when message_id was missing once.
         const eventId = String(header.event_id || '').trim()
         if (eventId && key.startsWith('msg:')) void claimOnceDurable(`evt:${eventId}`)
-        if (!shouldRespond(msg)) {
+        const { applyGroupNudgeGate } = await import('./_lib/alertNudge.js')
+        const nudgeAckInGroup = await applyGroupNudgeGate(msg)
+        if (!nudgeAckInGroup && !shouldRespond(msg)) {
           logInbound({
             at: new Date().toISOString(),
             kind: 'message',

@@ -5,6 +5,8 @@
  * On ack, report alert→ack latency to the @mentioned person.
  */
 import { shanghaiDayKey } from './market.js'
+import { extractAlertNameFromText, isUnattendedAlertCard, looksLikeOurOutboundCard } from './parse.js'
+import type { IncomingMessage } from './types.js'
 import { readDurableJson, readTmpJson, writeDurableJson, writeTmpJson } from './durableJson.js'
 
 export const DEFAULT_ALERT_NUDGE_CHAT_ID = 'oc_eb8eba24ff99a2c3ea3c9439750d65cd'
@@ -138,19 +140,31 @@ export function formatDurationMs(ms: number): string {
   return `${s} 秒`
 }
 
+/** Alert name for the nudge card: the 【名称】 / 告警： form, else the first line. */
+export function nudgeAlertName(preview?: string): string {
+  const clean = (preview || '').replace(/\[(forwarded_card|merge_forward|replied_alert)\]/gi, '').trim()
+  if (!clean) return ''
+  const name = extractAlertNameFromText(clean)
+  if (name) return name
+  return clean.split('\n')[0].replace(/\s+/g, ' ').trim().slice(0, 40)
+}
+
 export function buildAlertNudgeCard(args: {
   openId: string
   message: string
   sendCount: number
   alertAt?: number
+  alertPreview?: string
 }): Record<string, unknown> {
   const at =
     args.openId && args.openId.startsWith('ou_')
       ? `<at id="${args.openId}"></at>`
       : '**@Yan Haixiang**'
   const silenceMin = Math.round(ALERT_NUDGE_SILENCE_MS / 60_000)
+  const alertName = nudgeAlertName(args.alertPreview)
   const body = [
     `🚨 **新告警无人响应提醒**（第 **${args.sendCount}** 次）`,
+    ...(alertName ? [`• 告警名称：**${alertName}**`] : []),
     '',
     `${at} ${args.message}`,
     args.alertAt
@@ -675,4 +689,23 @@ export function formatNudgeExplainReply(
   ]
     .filter(Boolean)
     .join('\n')
+}
+
+/**
+ * Group gate, run before routing. A person's text cancels an armed timer (it is a human reply).
+ * 知道了 stops an active timer, so it returns true and must reach the handler without an @.
+ */
+export async function applyGroupNudgeGate(msg: IncomingMessage): Promise<boolean> {
+  if ((msg.chatType || '').toLowerCase() === 'p2p') return false
+  if (looksLikeNudgeAck(msg.text)) return isNudgeArmedOrActiveDurable()
+  if (
+    msg.text &&
+    !msg.senderIsApp &&
+    msg.openId.startsWith('ou_') &&
+    !isUnattendedAlertCard(msg) &&
+    !looksLikeOurOutboundCard(msg.text)
+  ) {
+    await noteGroupHumanResponseDurable({ chatId: msg.chatId })
+  }
+  return false
 }

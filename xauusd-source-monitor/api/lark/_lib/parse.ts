@@ -184,7 +184,7 @@ export function reportDisplayTitle(args: {
 
 /** Our own cron / desk pushes — never treat as inbound alerts (echo loop). */
 export function looksLikeOurOutboundCard(text: string): boolean {
-  return /小时行情|小時行情|Half-hourly market|每日\s*24h|每日早报|每日早報|Cron 健康|震荡行情|震盪行情|每周复盘|每週複盤|告警提醒|知道了|已升级等待反馈|已升級等待反饋|Investigation escalate|排查升级|排查升級|V Exchange Risk Copilot/i.test(
+  return /小时行情|小時行情|Half-hourly market|每日\s*24h|每日早报|每日早報|Cron 健康|震荡行情|震盪行情|每周复盘|每週複盤|告警提醒|新告警来啦|新告警來啦|新告警无人响应|新告警無人響應|检测到新告警|檢測到新告警|知道了|已升级等待反馈|已升級等待反饋|Investigation escalate|排查升级|排查升級|V Exchange Risk Copilot/i.test(
     text,
   )
 }
@@ -528,15 +528,17 @@ export function parseIncomingEvent(event: Record<string, unknown>): IncomingMess
     rawContent,
     parentId,
     rootId,
+    senderIsApp: isAppOrBot,
   }
 }
 
-/** A monitoring card / forward, not a person typing in the group. */
-function isUnattendedAlertCard(msg: IncomingMessage): boolean {
+/** A monitoring card, a forward, or another app's post — not a person typing. */
+export function isUnattendedAlertCard(msg: IncomingMessage): boolean {
   return (
+    Boolean(msg.senderIsApp) ||
     msg.messageType === 'interactive' ||
     msg.messageType === 'merge_forward' ||
-    /\[(forwarded_card|merge_forward|replied_alert)\]/i.test(msg.text || '')
+    /\[(forwarded_card|merge_forward)\]/i.test(msg.text || '')
   )
 }
 

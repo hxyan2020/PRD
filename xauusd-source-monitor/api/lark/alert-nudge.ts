@@ -154,6 +154,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       message: ALERT_NUDGE_MESSAGE,
       sendCount: previewCount,
       alertAt: state?.alertAt,
+      alertPreview: state?.alertPreview,
     })
     return res.status(200).json({
       ok: true,
@@ -249,6 +250,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     message: claim.state.message || ALERT_NUDGE_MESSAGE,
     sendCount: claim.sendCount,
     alertAt: claim.state.alertAt,
+    alertPreview: claim.state.alertPreview,
   })
 
   try {
