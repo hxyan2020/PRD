@@ -135,17 +135,17 @@ async function handleCardActionRequest(
     messageId,
     `${messageId}:${String(value.action || '')}:${String(value.incidentId || '')}:${String(value.bar || '')}`,
   )
-  // end_investigation: claim AFTER successful card send so Feishu retries still deliver buttons.
-  const deferDedupe = String(value.action || '') === 'end_investigation'
-  // New-alert confirm must be claimed across instances: a duplicate callback landing on
-  // another isolate would otherwise find the stash consumed and overwrite the result.
-  const crossInstanceClaim = /^new_alert_/.test(String(value.action || ''))
-  const claimed =
-    !key || deferDedupe
-      ? true
-      : crossInstanceClaim
-        ? await claimOnceDurable(key)
-        : claimOnce(key)
+  // Claim before the response. end_investigation used to defer the claim so a retry
+  // could redeliver the buttons, but the response already carries the card, so a
+  // retry posted a second「结束排查」prompt.
+  const crossInstanceClaim =
+    /^new_alert_/.test(String(value.action || '')) ||
+    String(value.action || '') === 'end_investigation'
+  const claimed = !key
+    ? true
+    : crossInstanceClaim
+      ? await claimOnceDurable(key)
+      : claimOnce(key)
   if (!claimed) {
     logInbound({
       at: new Date().toISOString(),
@@ -319,8 +319,8 @@ async function handleCardActionRequest(
 
   // 「结束排查」: Feishu error 200341 if callback >3s; error **200672** if the
   // sync response embeds a bare card JSON (must be `{ type:"raw", data }`).
-  // Toast-ack immediately; replace the step card via callback token in waitUntil
-  // (prefer in-place update; send a new message only if token update fails).
+  // The wrapped card in this response is the only delivery. waitUntil only
+  // updates the session — a second send was a duplicate prompt.
   if (actionName === 'end_investigation') {
     const endLang: 'zh-Hans' | 'zh-Hant' | 'en' =
       toastLang === 'zh-Hant' || toastLang === 'en'
@@ -341,68 +341,16 @@ async function handleCardActionRequest(
     })
     waitUntil(
       (async () => {
-        const typing = startTypingSession(messageId)
+        // Session bookkeeping only. The ask-report card is already in the HTTP
+        // response; posting it again made a second「结束排查」bubble.
         try {
-          if (key && !claimOnce(key)) {
-            logInbound({
-              at: new Date().toISOString(),
-              kind: 'card_action',
-              eventType: args.eventType,
-              messageId,
-              result: 'end_investigation:retry_after_claim',
-            })
-          }
-          const reply = await handleCardAction({
+          await handleCardAction({
             openId,
             chatId,
             messageId,
             value,
             chatType: endChatType === 'group' || endChatType === 'p2p' ? endChatType : 'p2p',
           })
-          const card = reply?.card || askCard
-          const { updateCardByCallbackToken, sendCardToChat, sendCardToOpenId } =
-            await import('./_lib/client.js')
-          let via = 'none'
-          // Prefer in-place replace of the step card (avoids duplicate ask-report).
-          if (callbackToken) {
-            try {
-              await new Promise((r) => setTimeout(r, 150))
-              await updateCardByCallbackToken(callbackToken, card, {
-                openIds: openId.startsWith('ou_') ? [openId] : [],
-              })
-              via = 'callback_token'
-            } catch (tokenErr) {
-              via = `token_fail:${tokenErr instanceof Error ? tokenErr.message : 'err'}`
-            }
-          }
-          if (via === 'none' || via.startsWith('token_fail')) {
-            try {
-              if (chatId) {
-                await sendCardToChat(chatId, card)
-                via = `${via}+new_ask_report`
-              } else if (openId.startsWith('ou_')) {
-                await sendCardToOpenId(openId, card)
-                via = `${via}+new_ask_report_open_id`
-              } else {
-                await dispatchReply(messageId, chatId, reply || { card })
-                via = `${via}+dispatch`
-              }
-            } catch (sendErr) {
-              if (openId.startsWith('ou_')) {
-                try {
-                  await sendCardToOpenId(openId, card)
-                  via = `${via}+open_id_fallback`
-                } catch {
-                  await dispatchReply(messageId, chatId, reply || { card })
-                  via = `${via}+dispatch_after_send_fail:${sendErr instanceof Error ? sendErr.message : 'err'}`
-                }
-              } else {
-                await dispatchReply(messageId, chatId, reply || { card })
-                via = `${via}+dispatch_fallback`
-              }
-            }
-          }
-          await typing.stop()
           logInbound({
             at: new Date().toISOString(),
             kind: 'card_action',
@@ -410,10 +358,9 @@ async function handleCardActionRequest(
             openId,
             chatId,
             messageId,
-            result: `ok:end_investigation:${via}`,
+            result: 'ok:end_investigation:session_only',
           })
         } catch (e) {
-          await typing.stop()
           logInbound({
             at: new Date().toISOString(),
             kind: 'card_action',
