@@ -106,10 +106,11 @@ async function ensureIncidentsDurable(): Promise<void> {
 /**
  * Warm serverless instances live for minutes; a one-shot remote read left them
  * serving stale sessions (e.g. gather_alerts after another instance had moved
- * the case to a 补充 round), so supplement text got the「收到告警」card.
- * Re-read the shared store at most this often.
+ * the case to a 补充 round, or a 排查 forgo that cleared the case), so a new alert
+ * was appended to the old gather ("I pasted 1, it shows 2").
+ * Every session read re-reads the shared store; a remote copy only replaces a
+ * local one when strictly newer, so in-flight local edits are not overwritten.
  */
-const SESSIONS_REFRESH_MS = 1500
 let sessionsRefreshedAt = 0
 let sessionsRefreshing: Promise<void> | null = null
 
@@ -147,9 +148,7 @@ async function ensureSessionsDurable(): Promise<void> {
     })()
   }
   await sessionsDurableReady
-  if (Date.now() - sessionsRefreshedAt > SESSIONS_REFRESH_MS) {
-    await refreshSessionsFromRemote()
-  }
+  await refreshSessionsFromRemote()
 }
 
 async function flushIncidentsDurable(): Promise<void> {
