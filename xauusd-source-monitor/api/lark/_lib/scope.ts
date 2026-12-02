@@ -221,7 +221,7 @@ export function parseDeleteSubmissionId(text: string): string | null {
 }
 
 const COMMAND_SKILLS = new RegExp(
-  `^(?:skills?\\b|skill\\s*list\\b|技能|技能库|技能庫|场景|場景|查看\\s*skills?|看\\s*skills?)${CMD_END}` +
+  `^(?:skills?\\b|skill\\s*list\\b|技能(?:列表|目录|目錄|清单|清單)?|技能库|技能庫|场景|場景|查看\\s*skills?|看\\s*skills?)${CMD_END}` +
     `|(?:有哪些|列出|查看|打开|打開).{0,8}(?:排查场景|排查場景|skills?|技能)|(?:排查场景|排查場景|技能目录|技能目錄)\\s*(?:有哪些|列表|目录|目錄)?\\s*$`,
   'i',
 )
@@ -256,7 +256,7 @@ const COMMAND_MEMORY_QUEUE =
 
 /** Skills/KB approval log (admin). */
 const COMMAND_MEMORY_LOG =
-  /^(?:submission\s*log|approval\s*log|approvals?\s*log|审批日志|審批日誌|提交日志|提交日誌)\s*$/i
+  /^(?:submission\s*log|approval\s*log|approvals?\s*log|memory\s*log|审批日志|審批日誌|提交日志|提交日誌|记忆日志|記憶日誌|审批记录|審批記錄)\s*$/i
 
 /**
  * Oscillation / leverage / breaking-news alert status (cron every 10m).
