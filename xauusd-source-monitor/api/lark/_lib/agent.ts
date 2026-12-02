@@ -5012,7 +5012,7 @@ async function handleMessageCore(msg: IncomingMessage): Promise<BotReply | null>
               '• 粘贴告警原文／截图／表格',
               '• 或简述：合约、指标、阈值、时间、现象',
               '',
-              '_发 **investigate** + 内容，或直接贴告警即可。_',
+              '_发 **排查** + 内容，或直接贴告警即可。_',
             ].join('\n')
           : lang === 'zh-Hant'
             ? [
@@ -5021,7 +5021,7 @@ async function handleMessageCore(msg: IncomingMessage): Promise<BotReply | null>
                 '• 貼上告警原文／截圖／表格',
                 '• 或簡述：合約、指標、閾值、時間、現象',
                 '',
-                '_發 **investigate** + 內容，或直接貼告警即可。_',
+                '_發 **排查** + 內容，或直接貼告警即可。_',
               ].join('\n')
             : [
                 'Please specify the issue first, for example:',
@@ -6205,7 +6205,7 @@ async function handleMessageCore(msg: IncomingMessage): Promise<BotReply | null>
                 '• 粘贴告警原文／截图／表格',
                 '• 或简述：合约、指标、阈值、时间、现象',
                 '',
-                '_发 **investigate** + 内容，或直接贴告警即可。_',
+                '_发 **排查** + 内容，或直接贴告警即可。_',
               ].join('\n')
             : lang === 'zh-Hant'
               ? [
@@ -6214,7 +6214,7 @@ async function handleMessageCore(msg: IncomingMessage): Promise<BotReply | null>
                   '• 貼上告警原文／截圖／表格',
                   '• 或簡述：合約、指標、閾值、時間、現象',
                   '',
-                  '_發 **investigate** + 內容，或直接貼告警即可。_',
+                  '_發 **排查** + 內容，或直接貼告警即可。_',
                 ].join('\n')
               : [
                   'Please specify the issue first, for example:',
