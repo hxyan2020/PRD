@@ -496,6 +496,14 @@ export function parseIncomingEvent(event: Record<string, unknown>): IncomingMess
 
   // Resolve @_user_1 → @DisplayName (Feishu keys); never leave raw placeholders.
   text = resolveMentionPlaceholders(text, mentions).trim()
+  // Our own @mention is addressing, not content: its display name (e.g. "UAT") must not
+  // reach intent matching, or every group command is misread. Other @people stay.
+  for (const m of mentions) {
+    if (!mentionIsOurBot(m, botOpenId)) continue
+    const name = String(m.name || '').trim()
+    if (name) text = text.split(`@${name}`).join(' ')
+  }
+  text = text.replace(/\s{2,}/g, ' ').trim()
 
   const isAppOrBot = senderType === 'bot' || senderType === 'app'
   if (isAppOrBot) {
