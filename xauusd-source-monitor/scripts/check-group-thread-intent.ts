@@ -46,6 +46,11 @@ check(s.mode === 'gather_alerts' && s.facts.length === 1, `setup needs an open a
 const opt = await handleMessage(msg('告警优化', 'thr_opt', true))
 check(titleOf(opt) === '告警优化', `reply 告警优化 must open alert optimize, got ${titleOf(opt)}`)
 
+// The command overwrote the collection; reopen it for the greeting and bare @ steps.
+await handleMessage(msg(alertText, 'thr_paste2', false))
+s = await getSessionDurable(chat, sessUser)
+check(s.mode === 'gather_alerts' && s.facts.length === 1, `reopened collection needed, got ${s.mode} ${s.facts.length}`)
+
 // Reply with a greeting during an open collection: greeting card, collection unchanged.
 const greet = await handleMessage(msg('你好', 'thr_greet', true))
 check(/Risk Copilot/.test(titleOf(greet)), `reply 你好 must get the greeting, got ${titleOf(greet)}`)

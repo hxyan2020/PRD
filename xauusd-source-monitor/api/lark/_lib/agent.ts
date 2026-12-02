@@ -173,6 +173,7 @@ import { logInbound } from './inboundLog.js'
 import {
   clearAllIncidentsDurable,
   clearSessionDurable,
+  overwriteSessionFlow,
   ensureSessionInteractions,
   findRecentGatherSession,
   findRecentInvestigateSession,
@@ -4905,6 +4906,21 @@ async function handleMessageCore(msg: IncomingMessage): Promise<BotReply | null>
     looksLikeIncidentEvidence(workingText)
   ) {
     intent = 'investigate'
+  }
+  // A keyword command typed by the user overwrites whatever flow is open (gather,
+  // investigation, report draft, supplement round) and then routes as a fresh command.
+  // Archive and report requests need the open case, so they are not overwrites.
+  if (
+    !forcedIntent &&
+    intent !== 'archive' &&
+    intent !== 'inv_report' &&
+    isExplicitCommand(workingText.trim(), intent) &&
+    (session.mode !== 'idle' || session.facts.length > 0 || Boolean(session.pendingCommandText))
+  ) {
+    if (session.mode !== 'idle') {
+      await clearEscalationsForCase(inbound.chatId)
+    }
+    await overwriteSessionFlow(session, inbound.chatId, inbound.openId)
   }
   // Multi-participant group: alert post without @ → always open investigation.
   if (

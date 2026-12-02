@@ -323,6 +323,24 @@ export function clearSession(chatId: string, openId: string) {
   void flushSessionsDurable()
 }
 
+/**
+ * Overwrite the live flow of a session in place (gather / investigate / report draft /
+ * supplement round). Language preference survives; everything else starts blank.
+ */
+export async function overwriteSessionFlow(
+  state: InvestigationState,
+  chatId: string,
+  openId: string,
+): Promise<void> {
+  const fresh = blankSession()
+  fresh.preferredLang = state.preferredLang || fresh.preferredLang
+  for (const key of Object.keys(state) as (keyof InvestigationState)[]) {
+    delete state[key]
+  }
+  Object.assign(state, fresh)
+  await saveSessionDurable(chatId, openId, state)
+}
+
 export async function clearSessionDurable(chatId: string, openId: string): Promise<void> {
   await ensureSessionsDurable()
   memSessions[sessionKey(chatId, openId)] = blankSession()
