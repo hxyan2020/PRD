@@ -1276,25 +1276,11 @@ function marketFooterBlock(
     else lines.push(`❓ **On your question:** “${question.slice(0, 120)}”`, '')
   }
   if (lang === 'zh-Hans') {
-    lines.push(
-      mode === 'daily'
-        ? '• **解读：** 价格观察（bps／基差）≠ 新闻／宏观原因。值班排查请贴告警或私聊机器人发 **排查**。'
-        : '• **解读：** 价格观察（bps／基差）≠ 新闻／宏观原因。事故排查请贴告警或发 **investigate**。',
-      '',
-      `• [打开网页 Market](${DESK_MARKET})`,
-    )
+    lines.push(`• [打开网页 Market](${DESK_MARKET})`)
   } else if (lang === 'zh-Hant') {
-    lines.push(
-      '• **解讀：** 價格觀察（bps／基差）≠ 新聞／宏觀原因。事故排查請貼告警或發 **investigate**。',
-      '',
-      `• [打開網頁 Market](${DESK_MARKET})`,
-    )
+    lines.push(`• [打開網頁 Market](${DESK_MARKET})`)
   } else {
-    lines.push(
-      '• **Guidance:** price observations (bps / basis) ≠ news/macro causes. For an incident, paste the alert or type **investigate**.',
-      '',
-      `• [Open web Market](${DESK_MARKET})`,
-    )
+    lines.push(`• [Open web Market](${DESK_MARKET})`)
   }
   return lines.join('\n')
 }
