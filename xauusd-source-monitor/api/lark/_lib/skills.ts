@@ -200,11 +200,9 @@ function matchSkills(text: string, pool: SkillRec[]): SkillHit[] {
     .sort((a, b) => b.score - a.score)
 
   if (strong.length) {
-    // Keep only name/code winners near the top — typically one alert → one L1 skill.
-    const best = strong[0]!.score
+    // One alert → one skill: the single best name/code winner.
     return strong
-      .filter((x) => x.score >= best - 40)
-      .slice(0, 2)
+      .slice(0, 1)
       .map(({ deterministic: _d, ...hit }) => hit)
   }
 
@@ -214,16 +212,11 @@ function matchSkills(text: string, pool: SkillRec[]): SkillHit[] {
     .filter((x) => x.score > 4)
     .sort((a, b) => b.score - a.score)
   if (!soft.length) return []
-  const bestSoft = soft[0]!.score
-  const secondSoft = soft[1]?.score ?? 0
-  if (bestSoft >= secondSoft + 5) {
-    return soft.slice(0, 1).map(({ deterministic: _d, ...hit }) => ({
-      ...hit,
-      // Promote clear soft leaders so callers treat them as alert-name matches.
-      score: Math.max(hit.score, 100),
-    }))
-  }
-  return soft.slice(0, 3).map(({ deterministic: _d, ...hit }) => hit)
+  // Ambiguous soft matches still resolve to a single skill (one alert → one skill).
+  return soft.slice(0, 1).map(({ deterministic: _d, ...hit }) => ({
+    ...hit,
+    score: Math.max(hit.score, 100),
+  }))
 }
 
 /**
@@ -364,36 +357,9 @@ export function retrieveRag(text: string): { hits: SkillHit[]; kb: KbHit[]; seve
   const l1Pool = all.filter((s) => s.level === 'L1')
   const l2Pool = all.filter((s) => s.level === 'L2')
   // matchSkills already returns alert-name/code winners (≤2) or a tight soft top (≤3)
+  // One alert → exactly one skill: best L1, else best L2 when no L1 matches.
   const l1Hits = matchSkills(text, l1Pool)
-  const ids = new Set(l1Hits.map((h) => h.id))
-  const deterministicL1 = l1Hits.length > 0 && l1Hits[0]!.score >= 100
-
-  const linkedL2 = l2Pool
-    .map((s) => ({
-      s,
-      score: s.linkedL1.split(/\s+/).filter((id) => ids.has(id)).length,
-    }))
-    .filter((o) => o.score > 0)
-    .sort((a, b) => b.score - a.score)
-    .slice(0, deterministicL1 ? 1 : 2)
-    .map((o) => ({
-      id: o.s.id,
-      name: o.s.name,
-      level: 'L2' as const,
-      severity: o.s.severity,
-      check: o.s.check,
-      action: o.s.action,
-      score: o.score + 2,
-    }))
-
-  // When L1 is determined by alert name/code, do not soft-pull unrelated L2.
-  const directL2 = deterministicL1
-    ? []
-    : matchSkills(text, l2Pool)
-        .filter((h) => !linkedL2.some((x) => x.id === h.id))
-        .slice(0, 1)
-
-  const hits = [...l1Hits, ...linkedL2, ...directL2]
+  const hits = l1Hits.length ? l1Hits.slice(0, 1) : matchSkills(text, l2Pool).slice(0, 1)
 
   const queryLower = text.toLowerCase()
   const queryTokens = tokenize(text)
