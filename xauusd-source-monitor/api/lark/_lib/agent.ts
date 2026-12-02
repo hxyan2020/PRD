@@ -5378,7 +5378,8 @@ async function handleMessageCore(msg: IncomingMessage): Promise<BotReply | null>
     intent === 'memory_queue' ||
     intent === 'memory_log'
   ) {
-    const gate = await isLarkAdminUser(inbound.openId, {
+    // Group turns rewrite inbound.openId to the shared session key; admin gates need the sender.
+    const gate = await isLarkAdminUser(realOpenId, {
       preferChatId: inbound.chatId,
     })
     if (!gate.ok) {
@@ -5407,14 +5408,14 @@ async function handleMessageCore(msg: IncomingMessage): Promise<BotReply | null>
       return {
         card: await buildAdminConsoleCard({
           lang,
-          openId: inbound.openId,
+          openId: realOpenId,
         }),
       }
     }
     if (intent === 'cron_health') {
       const { buildCronHealthReport } = await import('./cronHealth.js')
       const report = await buildCronHealthReport({
-        adminOpenId: inbound.openId,
+        adminOpenId: realOpenId,
       })
       return { card: report.card }
     }
