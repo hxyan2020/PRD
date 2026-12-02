@@ -37,7 +37,9 @@ const adminOnly: [string, RegExp][] = [
 for (const [cmd, want] of adminOnly) {
   for (const chatType of ['group', 'p2p'] as const) {
     const admin = await ask(chatType, 'ou_group_admin', cmd)
-    if (!want.test(admin.title) || /权限不足/.test(admin.title)) {
+    // In a group the admin result goes to the admin's DM; the group sees the 管理员功能 notice.
+    const expected = chatType === 'group' ? /管理员功能/ : want
+    if (!expected.test(admin.title) || /权限不足/.test(admin.title)) {
       fails.push(`${chatType} admin ${cmd} denied: title=${admin.title}`)
     }
     const other = await ask(chatType, 'ou_group_member', cmd)

@@ -1098,6 +1098,49 @@ async function closeIncidentAsInvestigatedNoRisk(args: {
 }
 
 /** Report + Archive: keep user ruling (有风险 / 无风险). Prompt if missing. */
+/**
+ * Admin-only results in a shared group go to the admin's DM; the group sees only a notice,
+ * so ops data (cron, token spend, approval queues) is not visible to other members.
+ */
+async function routeAdminOnlyReply(args: {
+  card: Record<string, unknown>
+  chatType: string
+  openId: string
+  lang: Lang
+}): Promise<BotReply> {
+  if (args.chatType !== 'group') return { card: args.card }
+  const hans = args.lang === 'zh-Hans'
+  const hant = args.lang === 'zh-Hant'
+  let sent = false
+  if (args.openId.startsWith('ou_')) {
+    try {
+      const { sendCardToOpenId } = await import('./client.js')
+      await sendCardToOpenId(args.openId, args.card)
+      sent = true
+    } catch {
+      sent = false
+    }
+  }
+  const body = sent
+    ? hans
+      ? '结果已私信给管理员，不在群内展示。'
+      : hant
+        ? '結果已私信給管理員，不在群內展示。'
+        : 'The result was sent to the admin by DM, not posted in the group.'
+    : hans
+      ? '管理员私信发送失败，结果未在群内展示，请稍后重试。'
+      : hant
+        ? '管理員私訊發送失敗，結果未在群內展示，請稍後重試。'
+        : 'The DM to the admin failed; the result is not shown in the group. Try again shortly.'
+  return {
+    card: simpleCard(
+      hans ? '管理员功能' : hant ? '管理員功能' : 'Admin-only',
+      body,
+      'wathet',
+    ),
+  }
+}
+
 async function archiveIncidentAndShowReview(args: {
   lang: Lang
   chatId: string
@@ -3123,6 +3166,18 @@ async function handleCardActionCore(args: {
     action === 'weekly_opt_accept_selected' ||
     action === 'weekly_opt_accept_all'
   ) {
+    const optGate = await isLarkAdminUser(args.openId, {
+      preferChatId: chatId || args.chatId,
+    })
+    if (!optGate.ok) {
+      return {
+        card: simpleCard(
+          lang === 'en' ? 'Permission denied' : '权限不足',
+          adminOnlyDeniedReply(lang, '周报采纳'),
+          'orange',
+        ),
+      }
+    }
     const weekKey =
       String(args.value.weekKey || '').trim() || shanghaiWeekKey()
     const hans = lang === 'zh-Hans' || lang === 'zh-Hant'
@@ -5403,32 +5458,30 @@ async function handleMessageCore(msg: IncomingMessage): Promise<BotReply | null>
         ),
       }
     }
+    let adminCard: Record<string, unknown>
     if (intent === 'admin_console') {
       const { buildAdminConsoleCard } = await import('./adminConsole.js')
-      return {
-        card: await buildAdminConsoleCard({
-          lang,
-          openId: realOpenId,
-        }),
-      }
-    }
-    if (intent === 'cron_health') {
+      adminCard = await buildAdminConsoleCard({ lang, openId: realOpenId })
+    } else if (intent === 'cron_health') {
       const { buildCronHealthReport } = await import('./cronHealth.js')
-      const report = await buildCronHealthReport({
-        adminOpenId: realOpenId,
-      })
-      return { card: report.card }
-    }
-    if (intent === 'token_usage') {
+      const report = await buildCronHealthReport({ adminOpenId: realOpenId })
+      adminCard = report.card as Record<string, unknown>
+    } else if (intent === 'token_usage') {
       const { buildTokenUsageCard } = await import('./tokenUsage.js')
-      return { card: await buildTokenUsageCard(lang) }
-    }
-    if (intent === 'memory_queue') {
+      adminCard = await buildTokenUsageCard(lang)
+    } else if (intent === 'memory_queue') {
       const { buildSubmissionQueueCard } = await import('./adminConsole.js')
-      return { card: await buildSubmissionQueueCard(lang) }
+      adminCard = await buildSubmissionQueueCard(lang)
+    } else {
+      const { buildSubmissionLogCard } = await import('./adminConsole.js')
+      adminCard = await buildSubmissionLogCard(lang)
     }
-    const { buildSubmissionLogCard } = await import('./adminConsole.js')
-    return { card: await buildSubmissionLogCard(lang) }
+    return routeAdminOnlyReply({
+      card: adminCard,
+      chatType: inbound.chatType,
+      openId: realOpenId,
+      lang,
+    })
   }
 
   if (intent === 'oscillation') {
