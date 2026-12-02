@@ -47,7 +47,7 @@ const inc: IncidentRecord = {
 const body = JSON.stringify(incidentDetailCard({ lang: 'zh-Hans', incident: inc }))
 if (/建议动作|Preferred/.test(body)) fails.push('建议动作 section still shown')
 if (/用户告警／截图／转发/.test(body)) fails.push('truncated 用户告警 block still shown')
-if ((body.match(/DB账户长时间持仓预警/g) || []).length !== 1) {
+if (body.split(alert).length - 1 !== 1) {
   fails.push('alert text is not listed exactly once')
 }
 if (!body.includes('摄入告警／证据')) fails.push('full facts section missing')

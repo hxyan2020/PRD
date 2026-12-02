@@ -55,27 +55,49 @@ export function sgtDateKey(ms = Date.now()): string {
  * Pull the alert name from a paste — prefer 【…告警／监控】 tags.
  * Examples: `指数价格源告警：【指数源变更剔除告警】` → `指数源变更剔除告警`
  */
+/**
+ * A bracket or first-line token that holds a reading (`10`, `-1 USD`, `3607.5%`)
+ * is a value inside the alert, never the alert's name.
+ */
+export function isValueLikeAlertName(name: string): boolean {
+  const s = String(name || '').replace(/\s+/g, ' ').trim()
+  if (!s) return true
+  return /^[-+]?\d[\d.,]*\s*[A-Za-z%]{0,6}$/.test(s)
+}
+
+function cleanAlertName(name: string | undefined): string {
+  const s = String(name || '').replace(/\s+/g, ' ').trim()
+  return s && !isValueLikeAlertName(s) ? s : ''
+}
+
 export function extractAlertNameFromText(text: string): string {
   const raw = String(text || '')
-  const tagged =
-    raw.match(
-      /(?:告警|预警|預警|监控|監控)\s*[：:]\s*【\s*([^】]{2,48}?)\s*】/,
-    ) ||
-    raw.match(
-      /【\s*([^】]{2,48}?(?:告警|预警|預警|监控|監控|开始|開始|结束|結束)[^】]{0,24}?)\s*】/,
-    ) ||
-    raw.match(/【\s*([^】]{2,48}?)\s*】/)
-  if (tagged?.[1]) {
-    return tagged[1].replace(/\s+/g, ' ').trim()
-  }
+  const tagged = raw.match(/(?:告警|预警|預警|监控|監控)\s*[：:]\s*【\s*([^】]{2,48}?)\s*】/)
+  const taggedName = cleanAlertName(tagged?.[1])
+  if (taggedName) return taggedName
+  const keywordBracket = raw.match(
+    /【\s*([^】]{2,48}?(?:告警|预警|預警|监控|監控|开始|開始|结束|結束)[^】]{0,24}?)\s*】/,
+  )
+  const keywordName = cleanAlertName(keywordBracket?.[1])
+  if (keywordName) return keywordName
   // English / unbracketed first line
   const line = sanitizeIncidentTitle(raw.split('\n')[0] || raw)
     .replace(/^(?:investigate|排查|group chat history|群聊记录|群聊記錄)\s*/i, '')
     .replace(/\s+/g, ' ')
     .trim()
   if (!line || /^(?:排查|investigate)\b/i.test(line)) return ''
+  // 「DB账户权益预警：净值低于…」 → the leading alert phrase, not the reading after it
+  const leadingAlert = line.match(
+    /^([^\s：:，,。【】\[\]()（）@]{2,30}?(?:告警|预警|預警|监控|監控))(?=\s|[：:，,。]|$)/,
+  )
+  const leadingName = cleanAlertName(leadingAlert?.[1])
+  if (leadingName) return leadingName
+  for (const m of raw.matchAll(/【\s*([^】]{2,48}?)\s*】/g)) {
+    const name = cleanAlertName(m[1])
+    if (name) return name
+  }
   // Keep a short alert-ish phrase
-  return line.slice(0, 40)
+  return cleanAlertName(line.replace(/[【】\[\]]/g, '').trim().slice(0, 40))
 }
 
 /** Prefer 触发时间 date; else SGT day of `fallbackMs`. */
@@ -95,7 +117,10 @@ const UNTITLED_RE = /未命名告警|Untitled alert/i
 export function extractAlertNameFromTitle(title: string): string {
   const t = sanitizeIncidentTitle(title)
   const m = t.match(TITLE_NAME_DATE_RE)
-  if (m?.[1] && !UNTITLED_RE.test(m[1])) return m[1].replace(/\s+/g, ' ').trim()
+  if (m) {
+    const stored = m[1].replace(/\s+/g, ' ').trim()
+    return UNTITLED_RE.test(stored) || isValueLikeAlertName(stored) ? '' : stored
+  }
   const fromText = extractAlertNameFromText(t)
   if (fromText && !UNTITLED_RE.test(fromText) && !/^(?:排查|investigate)\b/i.test(fromText)) {
     return fromText
