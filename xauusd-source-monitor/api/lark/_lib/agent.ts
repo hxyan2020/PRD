@@ -1855,7 +1855,7 @@ function supplementRoundItems(session: InvestigationState): string[] {
   return items
 }
 
-/** True when 补充信息 was opened and not closed by 没有更多了 (even if awaiting was wiped). */
+/** True when 补充信息 was opened and not closed by 补充完成 (even if awaiting was wiped). */
 function isOpenSupplementRound(session: InvestigationState): boolean {
   if (session.stepAwaiting === 'supplement') return true
   const interactions = session.interactions || []
@@ -1911,7 +1911,7 @@ async function ingestSupplementEvidence(args: {
     text: `supplement:${fact.slice(0, 2000)}`,
     messageId: args.msg.messageId,
   })
-  // Stay in supplement mode until operator taps 没有更多了 / cancel.
+  // Stay in supplement mode until operator taps 补充完成 / cancel.
   session.stepAwaiting = 'supplement'
   session.pendingPrompt = step.label
   await saveSessionDurable(args.msg.chatId, args.msg.openId, session)
@@ -5540,7 +5540,7 @@ async function handleMessageCore(msg: IncomingMessage): Promise<BotReply | null>
         }
       }
       // Question / chat while the round is open: answer it, but keep collecting.
-      // The round only ends via 没有更多了 / 返回 / cancel (the card promises this).
+      // The round only ends via 补充完成 / 返回 / cancel (the card promises this).
       // Closing here made the next 补充 paste fall into general chat.
       if (openOnlyByArchaeology) {
         closeOpenSupplementRound(session, 'chat_escape', inbound.messageId)

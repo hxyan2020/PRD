@@ -368,7 +368,7 @@ async function main() {
       helpReply('zh-Hant').includes('關鍵詞') &&
       /Risk Copilot/.test(greetingReply('en')) &&
       !/关键词|關鍵詞/.test(greetingReply('en')) &&
-      greetingReply('zh-Hans').includes('我是') &&
+      greetingReply('zh-Hans').includes('V Exchange Risk Copilot') &&
       greetingReply('zh-Hant').includes('關鍵詞'),
     '',
   )
@@ -1094,18 +1094,28 @@ async function main() {
     'smoke_chat',
     { keepGather: true },
   )
+  // Mid-case alert paste asks first (replace / add as supplement / cancel); confirming replaces.
+  const midConfirmOffered =
+    secondInv.blob.includes('new_alert_replace_confirm') &&
+    getSession('smoke_chat', 'hint_first_zh').mode === 'investigate'
+  await handleCardAction({
+    openId: 'hint_first_zh',
+    chatId: 'smoke_chat',
+    messageId: `smoke_new_alert_replace_${Date.now()}`,
+    value: { action: 'new_alert_replace_confirm', chatId: 'smoke_chat', chatType: 'p2p', lang: 'zh-Hans' },
+    chatType: 'p2p',
+  })
   const secondSess = getSession('smoke_chat', 'hint_first_zh')
   const secondAlerts = secondSess.facts.filter((f) => !f.startsWith('[chat-history]'))
   record(
     'turn.investigate_mid_new_alert_starts_solo_gather',
+    midConfirmOffered &&
     secondSess.mode === 'gather_alerts' &&
       secondAlerts.length === 1 &&
       /Funding/i.test(secondAlerts[0] || '') &&
       !/Mark 偏离 48bps|IDX-01/.test(secondAlerts.join('\n')) &&
-      (secondInv.blob.includes('start_analysis') ||
-        secondInv.blob.includes('已收集') ||
-        secondInv.blob.includes('Alert received')),
-    `mode=${secondSess.mode};n=${secondAlerts.length};blob=${secondInv.blob.slice(0, 120)}`,
+      secondSess.facts.some((f) => /Funding/i.test(f)),
+    `confirm=${midConfirmOffered};mode=${secondSess.mode};n=${secondAlerts.length};blob=${secondInv.blob.slice(0, 120)}`,
   )
   // Gather-phase second paste DOES bundle for one analysis.
   const bundled = await turn(
@@ -1427,7 +1437,11 @@ async function main() {
   record('cmd.zh_skills', classifyIntent('技能', {}) === 'skills', '')
   record('cmd.zh_knowledge', classifyIntent('知识库', {}) === 'knowledge', '')
   record('cmd.zh_help', classifyIntent('帮助', {}) === 'help', '')
-  record('cmd.zh_done', classifyIntent('完成', {}) === 'archive', '')
+  record(
+    'cmd.zh_done',
+    classifyIntent('结束排查', {}) === 'archive' && classifyIntent('完成', {}) !== 'archive',
+    'bare 完成 is ambiguous (step-done vs end case); 结束排查 ends the case',
+  )
   record('cmd.zh_weekly', classifyIntent('周报', {}) === 'weekly', '')
   record('cmd.zh_review', classifyIntent('复盘', {}) === 'review', '')
   record(
@@ -1509,7 +1523,7 @@ async function main() {
       },
       { en: 'help', zh: '帮助', hant: '幫助', intent: 'help' },
       { en: 'guide', zh: '说明', hant: '說明', intent: 'help' },
-      { en: 'done', zh: '完成', hant: '結束排查', intent: 'archive' },
+      { en: 'done', zh: '结束排查', hant: '結束排查', intent: 'archive' },
       { en: 'finish', zh: '重置', hant: '結束排查', intent: 'archive' },
       { en: 'skills', zh: '技能', hant: '技能庫', intent: 'skills' },
       { en: 'knowledge', zh: '知识库', hant: '知識庫', intent: 'knowledge' },
@@ -4601,7 +4615,8 @@ async function main() {
           done.blob.includes('最终判定') ||
           done.blob.includes('最終判定') ||
           done.blob.includes('Final risk verdict') ||
-          done.blob.includes('set_risk_verdict')),
+          done.blob.includes('set_risk_verdict') ||
+          done.blob.includes('end_and_report')),
     ),
     done.blob.slice(0, 120),
   )
@@ -4845,6 +4860,9 @@ async function main() {
     '前端核对 Index/Mark 与告警一致，偏差已回落',
     'card_user',
   )
+  // Free text that reads like an alert is confirmed (replace / supplement / cancel) instead of
+  // silently closing the open case; otherwise it advances / refreshes the guide.
+  const evidenceSess = getSession('smoke_chat', 'card_user')
   record(
     'turn.guide_evidence_advances_step',
     Boolean(evidenceAfterDone.reply?.card) &&
@@ -4852,7 +4870,10 @@ async function main() {
         evidenceAfterDone.blob.includes('Investigation step') ||
         evidenceAfterDone.blob.includes('排查链路已走完') ||
         evidenceAfterDone.blob.includes('path complete') ||
-        evidenceAfterDone.blob.includes('最终判定')),
+        evidenceAfterDone.blob.includes('最终判定') ||
+        (evidenceAfterDone.blob.includes('new_alert_as_supplement') &&
+          evidenceSess.mode === 'investigate' &&
+          (evidenceSess.pathSteps || []).length > 0)),
     evidenceAfterDone.blob.slice(0, 120),
   )
   const pendingSkipId =
@@ -4902,8 +4923,8 @@ async function main() {
         suppPromptBlob.includes('supplementary') ||
         suppPromptBlob.includes('请补充') ||
         suppPromptBlob.includes('請補充') ||
-        suppPromptBlob.includes('没有更多了') ||
-        suppPromptBlob.includes('No more')) &&
+        suppPromptBlob.includes('补充完成') ||
+        suppPromptBlob.includes('Supplement done')) &&
       suppPromptBlob.includes('guide_step_supplement_done') &&
       getSession('smoke_chat', 'supplement_user').stepAwaiting === 'supplement',
     suppPromptBlob.slice(0, 160),
@@ -4929,7 +4950,7 @@ async function main() {
         suppAck.blob.includes('Any more supplements')) &&
       suppAck.blob.includes('12bps') &&
       suppAck.blob.includes('guide_step_supplement_done') &&
-      // Stay in collect loop until 没有更多了.
+      // Stay in collect loop until 补充完成.
       getSession('smoke_chat', 'supplement_user').stepAwaiting === 'supplement' &&
       (getSession('smoke_chat', 'supplement_user').pathSteps || []).some(
         (s) => s.status === 'pending',

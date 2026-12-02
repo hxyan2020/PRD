@@ -253,7 +253,7 @@ seedInvestigate({ supplementOpen: true })
 {
   const r = await handleMessage(msg('今天中午吃什么？', 'sup1'))
   const s = getSession(chat, user)
-  assert(s.stepAwaiting === 'supplement', '#2 chat answers but keeps the 补充 round open (ends only via 没有更多了 / 返回)')
+  assert(s.stepAwaiting === 'supplement', '#2 chat answers but keeps the 补充 round open (ends only via 补充完成 / 返回)')
   const blob = JSON.stringify(r?.card || {})
   assert(!/收到补充|supplement received|已记入补充/i.test(blob), '#2 chat not swallowed as supplement')
   const after = await handleMessage(msg('这是一条补充信息', 'sup_after_chat'))
