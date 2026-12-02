@@ -4922,10 +4922,8 @@ async function main() {
         suppPromptBlob.includes('補充資訊') ||
         suppPromptBlob.includes('supplementary') ||
         suppPromptBlob.includes('请补充') ||
-        suppPromptBlob.includes('請補充') ||
-        suppPromptBlob.includes('补充完成') ||
-        suppPromptBlob.includes('Supplement done')) &&
-      suppPromptBlob.includes('guide_step_supplement_done') &&
+        suppPromptBlob.includes('請補充')) &&
+      !suppPromptBlob.includes('guide_step_supplement_done') &&
       getSession('smoke_chat', 'supplement_user').stepAwaiting === 'supplement',
     suppPromptBlob.slice(0, 160),
   )

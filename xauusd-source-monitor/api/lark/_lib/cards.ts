@@ -852,8 +852,8 @@ export function investigationSupplementPromptCard(args: {
         '',
         '请直接回复要补充的 **证据／截图说明／数值／核对结论**。',
         '',
-        '每发一条我会 **复述收集到的内容**，并再问一次「还有更多补充信息吗？」。',
-        '补充完了请点下方 **补充完成** 结束本轮收集。',
+        '发出后我会 **复述收集到的内容**，并问你还有没有更多。',
+        '**补充完成** 会在你发出第一条补充之后才出现。',
       ].join('\n')
     : zh
       ? [
@@ -861,16 +861,16 @@ export function investigationSupplementPromptCard(args: {
           '',
           '請直接回覆要補充的 **證據／截圖說明／數值／核對結論**。',
           '',
-          '每發一條我會 **複述收集到的內容**，並再問一次「還有更多補充資訊嗎？」。',
-          '補充完了請點下方 **補充完成** 結束本輪收集。',
+          '發出後我會 **複述收集到的內容**，並問你還有沒有更多。',
+          '**補充完成** 會在你發出第一條補充之後才出現。',
         ].join('\n')
       : [
           `📎 Step **${args.stepIndex + 1}/${args.totalSteps}** — ${args.step.label}`,
           '',
           'Reply with **evidence** (screenshot notes / numbers / findings).',
           '',
-          'Each message is collected and echoed; I’ll ask if there’s more.',
-          'Tap **Supplement done** when you’re done collecting.',
+          'After you send one, I’ll echo it and ask if there’s more.',
+          '**Supplement done** appears only after that first message.',
         ].join('\n')
   return {
     config: { wide_screen_mode: true },
@@ -880,26 +880,6 @@ export function investigationSupplementPromptCard(args: {
     },
     elements: [
       { tag: 'div', text: { tag: 'lark_md', content: body } },
-      {
-        tag: 'action',
-        actions: [
-          {
-            tag: 'button',
-            text: {
-              tag: 'plain_text',
-              content: hans ? '补充完成' : zh ? '補充完成' : 'Supplement done',
-            },
-            type: 'primary',
-            value: {
-              action: 'guide_step_supplement_done',
-              stepId: args.step.id,
-              incidentId: args.incidentId || '',
-              ...invButtonRoute(args),
-            },
-          },
-        ],
-      },
-      { tag: 'hr' },
       {
         tag: 'action',
         actions: awaitingEscapeActions({

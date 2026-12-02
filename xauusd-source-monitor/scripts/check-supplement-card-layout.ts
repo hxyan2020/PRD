@@ -1,6 +1,6 @@
 /**
- * Supplement cards: 补充完成 button, divider before the other two options,
- * 结束排查 in the default (non-blue) style.
+ * First 补充信息 prompt has no 补充完成. That button appears on the ack
+ * after the user sends a supplement, alone above a divider. 结束排查 stays default.
  * Run: npx tsx scripts/check-supplement-card-layout.ts
  */
 import {
@@ -54,11 +54,23 @@ function checkLayout(name: string, lang: Lang, card: Record<string, unknown>) {
 }
 
 for (const lang of ['zh-Hans', 'zh-Hant', 'en'] as Lang[]) {
-  checkLayout(
-    'prompt',
+  const prompt = investigationSupplementPromptCard({
     lang,
-    investigationSupplementPromptCard({ lang, step, stepIndex: 0, totalSteps: 4, incidentId: 'inc1', chatId: 'c', chatType: 'p2p' }),
-  )
+    step,
+    stepIndex: 0,
+    totalSteps: 4,
+    incidentId: 'inc1',
+    chatId: 'c',
+    chatType: 'p2p',
+  })
+  const promptActions = ((prompt.elements || []) as El[]).flatMap((e) => e.actions || [])
+  const promptActs = promptActions.map((b) => b.value?.action)
+  if (promptActs.includes('guide_step_supplement_done')) {
+    fails.push(`${lang}: prompt still has supplement_done`)
+  }
+  if (!promptActs.includes('guide_step_cancel_await') || !promptActs.includes('end_investigation')) {
+    fails.push(`${lang}: prompt should keep 返回 / 结束排查, got ${JSON.stringify(promptActs)}`)
+  }
   checkLayout(
     'ack',
     lang,
