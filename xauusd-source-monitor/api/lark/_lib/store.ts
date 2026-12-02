@@ -69,12 +69,19 @@ function mergeIncidentMaps(local: IncidentMap, remote: IncidentMap | null | unde
   }
 }
 
-function mergeSessionMaps(local: SessionMap, remote: SessionMap | null | undefined) {
+function mergeSessionMaps(
+  local: SessionMap,
+  remote: SessionMap | null | undefined,
+  /** Refresh path: only a strictly newer remote copy may replace a live local one. */
+  strictNewer = false,
+) {
   if (!remote || typeof remote !== 'object') return
   for (const [key, state] of Object.entries(remote)) {
     if (!state || typeof state !== 'object') continue
     const cur = local[key]
-    if (!cur || (state.updatedAt || 0) >= (cur.updatedAt || 0)) {
+    const remoteAt = state.updatedAt || 0
+    const localAt = cur?.updatedAt || 0
+    if (!cur || (strictNewer ? remoteAt > localAt : remoteAt >= localAt)) {
       local[key] = state
     }
   }
@@ -96,6 +103,34 @@ async function ensureIncidentsDurable(): Promise<void> {
   await incidentsDurableReady
 }
 
+/**
+ * Warm serverless instances live for minutes; a one-shot remote read left them
+ * serving stale sessions (e.g. gather_alerts after another instance had moved
+ * the case to a 补充 round), so supplement text got the「收到告警」card.
+ * Re-read the shared store at most this often.
+ */
+const SESSIONS_REFRESH_MS = 1500
+let sessionsRefreshedAt = 0
+let sessionsRefreshing: Promise<void> | null = null
+
+async function refreshSessionsFromRemote(): Promise<void> {
+  if (!sessionsRefreshing) {
+    sessionsRefreshing = (async () => {
+      try {
+        const remote = await readDurableJson<SessionMap>(SESSIONS_DURABLE)
+        mergeSessionMaps(memSessions, remote, true)
+        persistSessions()
+      } catch {
+        /* keep mem/tmp */
+      } finally {
+        sessionsRefreshedAt = Date.now()
+        sessionsRefreshing = null
+      }
+    })()
+  }
+  await sessionsRefreshing
+}
+
 async function ensureSessionsDurable(): Promise<void> {
   hydrate()
   if (!sessionsDurableReady) {
@@ -106,10 +141,15 @@ async function ensureSessionsDurable(): Promise<void> {
         persistSessions()
       } catch {
         /* keep mem/tmp */
+      } finally {
+        sessionsRefreshedAt = Date.now()
       }
     })()
   }
   await sessionsDurableReady
+  if (Date.now() - sessionsRefreshedAt > SESSIONS_REFRESH_MS) {
+    await refreshSessionsFromRemote()
+  }
 }
 
 async function flushIncidentsDurable(): Promise<void> {
@@ -143,7 +183,13 @@ export function getSession(chatId: string, openId: string): InvestigationState {
   const key = sessionKey(chatId, openId)
   const existing = memSessions[key]
   if (existing) return existing
-  const fresh: InvestigationState = {
+  const fresh = blankSession()
+  memSessions[key] = fresh
+  return fresh
+}
+
+function blankSession(): InvestigationState {
+  return {
     mode: 'idle',
     facts: [],
     checkedSteps: [],
@@ -155,8 +201,6 @@ export function getSession(chatId: string, openId: string): InvestigationState {
     preferredLang: 'zh-Hans',
     updatedAt: Date.now(),
   }
-  memSessions[key] = fresh
-  return fresh
 }
 
 /** Prefer durable session when present (cross-instance). */
@@ -267,16 +311,22 @@ export async function saveSessionDurable(
   await flushSessionsDurable()
 }
 
+/**
+ * Clearing writes a blank idle session with a fresh timestamp instead of deleting
+ * the key. A deleted key was merged straight back from the shared store (and a
+ * warm instance kept its stale copy), so ended cases came back as ghost
+ * gather / 补充 sessions. The newer blank copy wins the merge everywhere.
+ */
 export function clearSession(chatId: string, openId: string) {
   hydrate()
-  delete memSessions[sessionKey(chatId, openId)]
+  memSessions[sessionKey(chatId, openId)] = blankSession()
   persistSessions()
   void flushSessionsDurable()
 }
 
 export async function clearSessionDurable(chatId: string, openId: string): Promise<void> {
   await ensureSessionsDurable()
-  delete memSessions[sessionKey(chatId, openId)]
+  memSessions[sessionKey(chatId, openId)] = blankSession()
   await flushSessionsDurable()
 }
 
