@@ -2231,9 +2231,16 @@ export function incidentDetailCard(args: {
       .filter((f) => f && !f.startsWith('[chat-history]'))
       .map((f, i) => `${i + 1}. ${f.replace(/\s+/g, ' ').trim().slice(0, 500)}`)
       .join('\n') || (hans || zh ? '（无）' : '(none)')
-  const recs =
-    (inc.recommendations || []).map((r) => `• ${r}`).join('\n') ||
-    (hans || zh ? '• （无）' : '• (none)')
+  // Summary already quotes the first alerts under 用户告警. The card lists every
+  // fact once below, so drop that quoted block (and the skills-path tag).
+  const summaryText = (inc.summary || '')
+    .replace(/\s*\(skills-path(?:·soft)?\)\s*$/g, '')
+    .replace(
+      /\n*📥 \*\*(?:用户告警／截图／转发|使用者告警／截圖／轉發|User alert \/ screenshot \/ forward)\*\*\n(?:\n|(?:\d+\. .*(?:\n|$)))*/g,
+      '\n',
+    )
+    .trim()
+  const summaryAlreadyListsFacts = /摄入告警|攝入告警|Alerts \/ evidence/.test(summaryText)
   const skills = (inc.skills || []).join(', ') || (hans || zh ? '尚未匹配' : 'none')
   const kb = (inc.knowledge || []).slice(0, 5).join(', ') || (hans || zh ? '无' : 'none')
   const interactions = Array.isArray(inc.interactions) ? inc.interactions : []
@@ -2279,14 +2286,9 @@ export function incidentDetailCard(args: {
         `• **更新：** ${when} SGT`,
         '',
         '📋 **完整摘要**',
-        inc.summary || '（无）',
+        summaryText || '（无）',
         '',
-        '📥 **摄入告警／证据**',
-        facts,
-        '',
-        '⚡ **Preferred / 建议动作**',
-        recs,
-        '',
+        ...(summaryAlreadyListsFacts ? [] : ['📥 **摄入告警／证据**', facts, '']),
         `🧩 **Skills：** ${skills}`,
         `📚 **知识库：** ${kb}`,
         '',
@@ -2304,14 +2306,9 @@ export function incidentDetailCard(args: {
           `• **更新：** ${when} SGT`,
           '',
           '📋 **完整摘要**',
-          inc.summary || '（無）',
+          summaryText || '（無）',
           '',
-          '📥 **攝入告警／證據**',
-          facts,
-          '',
-          '⚡ **Preferred / 建議動作**',
-          recs,
-          '',
+          ...(summaryAlreadyListsFacts ? [] : ['📥 **攝入告警／證據**', facts, '']),
           `🧩 **Skills：** ${skills}`,
           `📚 **知識庫：** ${kb}`,
           '',
@@ -2328,14 +2325,9 @@ export function incidentDetailCard(args: {
           `• **Updated:** ${when} SGT`,
           '',
           '📋 **Full summary**',
-          inc.summary || '(none)',
+          summaryText || '(none)',
           '',
-          '📥 **Alerts / evidence**',
-          facts,
-          '',
-          '⚡ **Preferred actions**',
-          recs,
-          '',
+          ...(summaryAlreadyListsFacts ? [] : ['📥 **Alerts / evidence**', facts, '']),
           `🧩 **Skills:** ${skills}`,
           `📚 **Knowledge:** ${kb}`,
           '',
