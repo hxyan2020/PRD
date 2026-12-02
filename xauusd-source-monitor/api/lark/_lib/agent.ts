@@ -3534,7 +3534,11 @@ async function handleCardActionCore(args: {
     action === 'new_alert_as_supplement' ||
     action === 'new_alert_replace_cancel'
   ) {
-    const stashed = String(session.pendingCommandText || '').trim()
+    // The button carries a copy of the alert: a stale / duplicate callback must not
+    // lose the paste just because another instance already consumed the session stash.
+    const stashed =
+      String(session.pendingCommandText || '').trim() ||
+      String(args.value.alertText || '').trim()
     session.pendingCommand = undefined
     session.pendingCommandText = undefined
     session.pendingCommandAt = undefined
@@ -3563,9 +3567,53 @@ async function handleCardActionCore(args: {
         ),
       }
     }
+    const alreadyGathered = (): boolean => {
+      if (session.mode !== 'gather_alerts') return false
+      const have = new Set(
+        session.facts
+          .filter((f) => !f.startsWith('[chat-history]'))
+          .map((f) => normalizeGatherFact(f)),
+      )
+      const chunks = splitGatherAlerts(stashed)
+      return chunks.length > 0 && chunks.every((c) => have.has(normalizeGatherFact(c)))
+    }
+    if (action === 'new_alert_replace_confirm' && alreadyGathered()) {
+      // Duplicate tap: the first callback already replaced the case — show the same gather card.
+      await saveSessionDurable(chatId || args.chatId, sessionUser, session)
+      return {
+        card: alertGatherCard({
+          lang,
+          alerts: gatherAlertFacts(session.facts),
+          chatId: chatId || args.chatId,
+          chatType: chatType === 'group' ? 'group' : 'p2p',
+        }),
+      }
+    }
     if (action === 'new_alert_as_supplement') {
+      const supplementKey = `supplement:${stashed.slice(0, 2000)}`
+      const alreadySupplemented = (session.interactions || []).some(
+        (i) => i.kind === 'evidence' && i.text === supplementKey,
+      )
       session.stepAwaiting = 'supplement'
       await saveSessionDurable(chatId || args.chatId, sessionUser, session)
+      if (alreadySupplemented) {
+        // Duplicate tap: do not double-count the evidence; re-show the open supplement prompt.
+        return ingestSupplementEvidence({
+          msg: {
+            messageId: args.messageId,
+            chatId: chatId || args.chatId,
+            chatType: chatType === 'group' ? 'group' : 'p2p',
+            openId: args.openId,
+            messageType: 'text',
+            text: '',
+            mentionedBot: true,
+            rawContent: '',
+          },
+          lang,
+          session,
+          text: '',
+        })
+      }
       return ingestSupplementEvidence({
         msg: {
           messageId: args.messageId,
@@ -5836,6 +5884,7 @@ async function handleMessageCore(msg: IncomingMessage): Promise<BotReply | null>
                     chatId: inbound.chatId,
                     chatType: inbound.chatType,
                     lang,
+                    alertText: fact.slice(0, 3000),
                   },
                 },
                 {
@@ -5850,6 +5899,7 @@ async function handleMessageCore(msg: IncomingMessage): Promise<BotReply | null>
                     chatId: inbound.chatId,
                     chatType: inbound.chatType,
                     lang,
+                    alertText: fact.slice(0, 3000),
                   },
                 },
                 {

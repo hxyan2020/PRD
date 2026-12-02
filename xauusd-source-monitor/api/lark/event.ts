@@ -137,7 +137,16 @@ async function handleCardActionRequest(
   )
   // end_investigation: claim AFTER successful card send so Feishu retries still deliver buttons.
   const deferDedupe = String(value.action || '') === 'end_investigation'
-  if (key && !deferDedupe && !claimOnce(key)) {
+  // New-alert confirm must be claimed across instances: a duplicate callback landing on
+  // another isolate would otherwise find the stash consumed and overwrite the result.
+  const crossInstanceClaim = /^new_alert_/.test(String(value.action || ''))
+  const claimed =
+    !key || deferDedupe
+      ? true
+      : crossInstanceClaim
+        ? await claimOnceDurable(key)
+        : claimOnce(key)
+  if (!claimed) {
     logInbound({
       at: new Date().toISOString(),
       kind: 'card_action',
