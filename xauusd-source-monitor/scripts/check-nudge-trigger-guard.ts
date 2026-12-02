@@ -26,7 +26,8 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
 }) as typeof fetch
 
 const { handleMessage } = await import('../api/lark/_lib/agent.ts')
-const { parseIncomingEvent, shouldRespond } = await import('../api/lark/_lib/parse.ts')
+const { looksLikeGroupAutoAlert, parseIncomingEvent, shouldRespond } = await import('../api/lark/_lib/parse.ts')
+import type { IncomingMessage } from '../api/lark/_lib/types.ts'
 const { loadNudgeState, saveNudgeState, applyGroupNudgeGate, buildAlertNudgeCard } = await import(
   '../api/lark/_lib/alertNudge.ts'
 )
@@ -146,6 +147,24 @@ await saveNudgeState({
 })
 const ackActive = groupMsg({ id: 'om_ack_active', text: '知道了' })
 check(ackActive ? (await applyGroupNudgeGate(ackActive)) === true : false, '知道了 without an @ stops an active nudge')
+
+// A person's reply that quotes Kenny's question (the 18:42 nudge in production).
+await resetNudge()
+const quotedReply: IncomingMessage = {
+  messageId: 'om_quoted_reply',
+  chatId: chat,
+  chatType: 'group',
+  openId: 'ou_yan_reply',
+  messageType: 'text',
+  text: '@Kenny Huang 这个是私信测试时候报出来的 也推到了群里。我把添加告警名称这个作优化项\n\n[replied_alert]\nHi @Yan Haixiang 想問一下這個新告警是指什麼告警啊？之後會寫告警的名稱嗎？',
+  mentionedBot: true,
+  rawContent: '',
+  parentId: 'om_kenny_q',
+}
+check(looksLikeGroupAutoAlert(quotedReply), 'precondition: the reply matches the old 告警 text trigger')
+await handleMessage(quotedReply)
+st = await loadNudgeState()
+check(!st?.armed && !st?.active, 'a person reply quoting an alert, sent with @bot, does not start the nudge')
 
 const cardOut = buildAlertNudgeCard({
   openId: 'ou_nudge_admin',
