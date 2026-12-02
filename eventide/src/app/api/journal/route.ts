@@ -29,6 +29,7 @@ import type {
   Severity,
   Task,
 } from "@/lib/types";
+import { backlogDueActivation } from "@/lib/backlog-due";
 import { applyMissedDueDays } from "@/lib/escalation";
 
 function groupAttachments(
@@ -57,6 +58,41 @@ function normalizeEntry(row: JournalEntry): JournalEntry {
     created_at: asTimestamp(row.created_at) ?? String(row.created_at ?? ""),
     updated_at: asTimestamp(row.updated_at) ?? String(row.updated_at ?? ""),
   };
+}
+
+/** Parked tasks whose due day arrived return to Due today (or Before work if flagged). */
+async function activateDueBacklog(owner: string, today: string) {
+  const parked = (
+    await sql<Task>(
+      `select * from tasks
+       where owner_key = $1 and status = 'open' and is_backlog = true
+         and must_do = false and due_date <= $2`,
+      [owner, today],
+    )
+  ).map(normalizeTask);
+  for (const task of parked) {
+    const next = backlogDueActivation(task, today);
+    if (!next) continue;
+    await sql(
+      `update tasks set is_backlog = false, due_date = $1, updated_at = now()
+       where id = $2 and owner_key = $3`,
+      [next.due_date, task.id, owner],
+    );
+    await logActivity(
+      owner,
+      "task.backlog_due",
+      task.before_work
+        ? "Backlog task is due — moved to Before work."
+        : "Backlog task is due — moved to Due today.",
+      {
+        taskId: task.id,
+        title: task.title,
+        fromDue: task.due_date,
+        toDue: next.due_date,
+        before_work: task.before_work,
+      },
+    );
+  }
 }
 
 /** Incomplete open tasks whose due day already passed (SGT): +1 slip per missed day; escalate after 3. */
@@ -130,6 +166,7 @@ export async function GET(request: Request) {
 
   const today = sgtDateString();
   const categories = await ensureCategories(auth.owner);
+  await activateDueBacklog(auth.owner, today);
   await escalateDueTasks(auth.owner, today);
 
   const url = new URL(request.url);

@@ -51,7 +51,7 @@ async function spawnNextOccurrence(task: Task): Promise<Task | null> {
       nextDue,
       task.due_time,
       isBacklog,
-      Boolean(task.before_work) && !isBacklog,
+      Boolean(task.before_work),
       recurrence,
       task.repeat_date,
       seriesId,
@@ -441,7 +441,7 @@ export async function PATCH(request: Request) {
     await sql(
       `update tasks
        set severity = $1, due_date = $2, postpone_count = $3, must_do = $4,
-           is_backlog = $5, before_work = false, updated_at = now()
+           is_backlog = $5, updated_at = now()
        where id = $6 and owner_key = $7`,
       [
         result.task.severity,

@@ -768,6 +768,11 @@ export function SettingsSection() {
               backlog with due date set to tomorrow (SGT). No follow-up edit panel.
             </li>
             <li>
+              When a Backlog or postponed task&apos;s due day arrives, it moves back to{" "}
+              <strong>Due today</strong> (or <strong>Before work</strong> if it was flagged) — no
+              slip is added for time spent parked.
+            </li>
+            <li>
               If a task is due today and still open when the SGT day rolls over, it gains{" "}
               <strong>+1 slip</strong> and stays on Due today. After all 3 slips are used, the next
               miss escalates P one rank: P3 → P2 → P1 → P0 → must do (same as Postpone).
