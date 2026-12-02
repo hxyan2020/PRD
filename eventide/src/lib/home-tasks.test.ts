@@ -57,6 +57,22 @@ describe("home-tasks", () => {
     expect(tomorrowTasks.map((t) => t.id)).toEqual(["tmr"]);
   });
 
+  it("ignores unscheduled backlog tasks with no due date", () => {
+    const unscheduled = task({ id: "later", due_date: null, is_backlog: true });
+    const { todayTasks, tomorrowTasks } = partitionTodayTomorrow(
+      [unscheduled, task({ id: "today", due_date: "2026-11-30" })],
+      "2026-11-30",
+    );
+    expect(todayTasks.map((t) => t.id)).toEqual(["today"]);
+    expect(tomorrowTasks).toEqual([]);
+    expect(groupOpenTasksByDueDate([unscheduled]).size).toBe(0);
+    expect(
+      sortTasksChronological([unscheduled, task({ id: "dated", due_date: "2026-12-05" })]).map(
+        (t) => t.id,
+      ),
+    ).toEqual(["dated", "later"]);
+  });
+
   it("groups open tasks by due date", () => {
     const map = groupOpenTasksByDueDate([
       task({ id: "1", due_date: "2026-11-30" }),

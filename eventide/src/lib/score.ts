@@ -79,7 +79,7 @@ export function computeDailyScore(
     if (task.status !== "open") return false;
     if (task.must_do) return true;
     if (task.is_backlog) return false;
-    return String(task.due_date).slice(0, 10) <= todaySgt;
+    return Boolean(task.due_date) && String(task.due_date).slice(0, 10) <= todaySgt;
   });
 
   let earned = 0;

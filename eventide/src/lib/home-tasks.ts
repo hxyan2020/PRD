@@ -60,8 +60,9 @@ export function currentWeekMonday(today = sgtDateString()): string {
   return mondayOfWeek(today);
 }
 
+/** YYYY-MM-DD, or "" for tasks with no due date (unscheduled backlog). */
 function dueKey(task: Task): string {
-  return String(task.due_date).slice(0, 10);
+  return task.due_date ? String(task.due_date).slice(0, 10) : "";
 }
 
 function dueTimeKey(task: Task): string {
@@ -71,7 +72,7 @@ function dueTimeKey(task: Task): string {
 /** Chronological: due date, then due time (unset last), then created_at. */
 export function sortTasksChronological(tasks: Task[]): Task[] {
   return [...tasks].sort((a, b) => {
-    const due = dueKey(a).localeCompare(dueKey(b));
+    const due = (dueKey(a) || "9999-12-31").localeCompare(dueKey(b) || "9999-12-31");
     if (due !== 0) return due;
     const time = dueTimeKey(a).localeCompare(dueTimeKey(b));
     if (time !== 0) return time;
@@ -81,7 +82,7 @@ export function sortTasksChronological(tasks: Task[]): Task[] {
 
 /**
  * Open tasks for Home: due today or earlier → Today; due tomorrow → Tomorrow.
- * Includes backlog rows that still have a due date in that window (e.g. postponed).
+ * Unscheduled backlog tasks (no due date) never appear here.
  */
 export function partitionTodayTomorrow(
   openTasks: Task[],
@@ -93,6 +94,7 @@ export function partitionTodayTomorrow(
   for (const task of openTasks) {
     if (task.status !== "open") continue;
     const due = dueKey(task);
+    if (!due) continue;
     if (due <= today) todayTasks.push(task);
     else if (due === tomorrow) tomorrowTasks.push(task);
   }
@@ -108,6 +110,7 @@ export function groupOpenTasksByDueDate(openTasks: Task[]): Map<string, Task[]> 
   for (const task of openTasks) {
     if (task.status !== "open") continue;
     const due = dueKey(task);
+    if (!due) continue;
     const list = map.get(due) ?? [];
     list.push(task);
     map.set(due, list);

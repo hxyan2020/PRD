@@ -49,17 +49,17 @@ type Props = {
   onCancel?: () => void;
 };
 
-function emptyDraft(categories: CategoryRow[], today: string): Draft {
+function emptyDraft(categories: CategoryRow[]): Draft {
   return {
     title: "",
     category: categories[0]?.slug ?? "freedom",
     severity: "P1",
-    dueDate: today,
+    dueDate: "",
     dueTime: "",
     isBacklog: false,
     beforeWork: false,
     recurrence: "none",
-    repeatDate: today,
+    repeatDate: "",
   };
 }
 
@@ -71,7 +71,7 @@ function draftFromTask(task: Task, categories: CategoryRow[], today: string): Dr
       ? task.kind
       : (categories[0]?.slug ?? task.kind),
     severity: task.severity,
-    dueDate: String(task.due_date).slice(0, 10) || today,
+    dueDate: task.due_date ? String(task.due_date).slice(0, 10) : "",
     dueTime: task.due_time ? String(task.due_time).slice(0, 5) : "",
     isBacklog: Boolean(task.is_backlog),
     beforeWork: Boolean(task.before_work),
@@ -97,7 +97,7 @@ export function TaskComposer({
 }: Props) {
   const editing = Boolean(task);
   const [draft, setDraft] = useState<Draft>(() =>
-    task ? draftFromTask(task, categories, today) : emptyDraft(categories, today),
+    task ? draftFromTask(task, categories, today) : emptyDraft(categories),
   );
   const [pending, setPending] = useState<PendingFile[]>([]);
 
@@ -112,11 +112,6 @@ export function TaskComposer({
       return { ...prev, category: categories[0]?.slug ?? prev.category };
     });
   }, [task, categories, today]);
-
-  useEffect(() => {
-    if (task) return;
-    setDraft((prev) => (prev.dueDate ? prev : { ...prev, dueDate: today, repeatDate: today }));
-  }, [today, task]);
 
   async function saveTask() {
     onBusy(true);
@@ -161,7 +156,7 @@ export function TaskComposer({
         setPending([]);
       }
       onToast(json.message || (editing ? "Task updated." : "Task added."));
-      if (!editing) setDraft(emptyDraft(categories, today));
+      if (!editing) setDraft(emptyDraft(categories));
       await onCreated();
       onSaved?.();
     } finally {
@@ -196,7 +191,7 @@ export function TaskComposer({
       </label>
       <div className="field-row">
         <label className="field">
-          <span>Due date</span>
+          <span>{draft.isBacklog ? "Due date (optional)" : "Due date (empty = today)"}</span>
           <TemporalInput
             type="date"
             value={draft.dueDate}
@@ -204,7 +199,7 @@ export function TaskComposer({
           />
         </label>
         <label className="field">
-          <span>Time</span>
+          <span>Time (optional)</span>
           <TemporalInput
             type="time"
             value={draft.dueTime}

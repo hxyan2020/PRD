@@ -37,9 +37,13 @@ export function parseDueTime(value: unknown): string | null {
 }
 
 /** Display due date, optionally with time (SGT clock). */
-export function formatDueWhen(dueDate: string | Date, dueTime?: string | null): string {
-  const date = formatDisplayDate(dueDate);
+export function formatDueWhen(
+  dueDate: string | Date | null | undefined,
+  dueTime?: string | null,
+): string {
   const time = asTimeString(dueTime ?? null);
+  if (!dueDate) return time ?? "";
+  const date = formatDisplayDate(dueDate);
   return time ? `${date}, ${time}` : date;
 }
 

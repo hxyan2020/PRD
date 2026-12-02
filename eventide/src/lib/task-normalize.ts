@@ -7,7 +7,7 @@ export function normalizeTask(row: Task): Task {
   return {
     ...row,
     kind: migrateLegacyKind(String(row.kind)),
-    due_date: asDateString(row.due_date),
+    due_date: row.due_date ? asDateString(row.due_date) : null,
     due_time: asTimeString(row.due_time),
     is_backlog: Boolean(row.is_backlog),
     must_do: Boolean(row.must_do),

@@ -749,10 +749,10 @@ export function SettingsSection() {
           <ul>
             <li>
               <strong>Start</strong> holds open journals, backlog, and the full task composer (title,
-              category, P level, due date, repeats, backlog / before work, attachments). Completing a
-              recurring task parks the next occurrence in <strong>Backlog</strong> with its next due
-              date (when that due is still ahead). Old Evening / Intentions / Backlog links redirect
-              here.
+              category, P level, optional due date and time, repeats, backlog / before work,
+              attachments). Completing a recurring task schedules the next occurrence under{" "}
+              <strong>Upcoming</strong> with its next due date. Old Evening / Intentions / Backlog
+              links redirect here.
             </li>
             <li>
               Start shows four boxes — <strong>Before work</strong>, <strong>Due today</strong>,{" "}
@@ -764,13 +764,15 @@ export function SettingsSection() {
               group ahead of due today.
             </li>
             <li>
-              The circle <strong>Postpone</strong> icon (with edit / delete) moves the task to
-              backlog with due date set to tomorrow (SGT). No follow-up edit panel.
+              The circle <strong>Postpone</strong> icon (with edit / delete) moves the task to{" "}
+              <strong>Upcoming</strong> with its due date set to tomorrow (SGT), adding a slip. On
+              that day it returns to <strong>Due today</strong> (or <strong>Before work</strong> if
+              flagged).
             </li>
             <li>
-              When a Backlog or postponed task&apos;s due day arrives, it moves back to{" "}
-              <strong>Due today</strong> (or <strong>Before work</strong> if it was flagged) — no
-              slip is added for time spent parked.
+              <strong>Backlog</strong> is only for tasks you tick &ldquo;Save as backlog&rdquo;.
+              Date and time are optional, backlog tasks have no slips, and they never move on their
+              own — edit one to give it a date and un-tick backlog when you are ready.
             </li>
             <li>
               If a task is due today and still open when the SGT day rolls over, it gains{" "}

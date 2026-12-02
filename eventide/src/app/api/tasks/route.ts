@@ -30,11 +30,10 @@ export const dynamic = "force-dynamic";
 async function spawnNextOccurrence(task: Task): Promise<Task | null> {
   const recurrence = parseRecurrence(task.recurrence);
   if (recurrence === "none" || !task.repeat_date) return null;
-  const nextDue = nextDueDate(task.due_date, recurrence, task.repeat_date);
-  const today = sgtDateString();
-  // Future occurrences wait in Backlog with their next due date visible.
-  // Same-day (or overdue) next dues stay in open journals.
-  const isBacklog = nextDue > today;
+  const nextDue = nextDueDate(task.due_date ?? sgtDateString(), recurrence, task.repeat_date);
+  // Backlog is only for tasks the user ticks; future occurrences show under Upcoming
+  // and become Due today (or Before work) when their day arrives.
+  const isBacklog = false;
   const id = crypto.randomUUID();
   const seriesId = task.series_id || task.id;
   await sql(
@@ -105,7 +104,8 @@ export async function POST(request: Request) {
     return privateJson({ error: "Select a repeating date for recurring tasks." }, 400);
   }
 
-  let dueDate: string;
+  // Date is optional: unscheduled backlog tasks keep no due date; other tasks default to today.
+  let dueDate: string | null;
   if (recurrence !== "none" && repeatDate) {
     dueDate =
       body.dueDate && /^\d{4}-\d{2}-\d{2}$/.test(body.dueDate)
@@ -114,7 +114,7 @@ export async function POST(request: Request) {
   } else if (body.dueDate && /^\d{4}-\d{2}-\d{2}$/.test(body.dueDate)) {
     dueDate = body.dueDate;
   } else {
-    dueDate = isBacklog ? today : addDays(today, 1);
+    dueDate = isBacklog ? null : today;
   }
 
   const dueTimeResult = readDueTime(body.dueTime);
@@ -268,8 +268,12 @@ export async function PATCH(request: Request) {
       return privateJson({ error: "Valid category is required." }, 400);
     }
     const severity = body.severity ?? task.severity;
-    const dueDate =
-      body.dueDate && /^\d{4}-\d{2}-\d{2}$/.test(body.dueDate) ? body.dueDate : task.due_date;
+    const isBacklog = body.isBacklog ?? task.is_backlog;
+    let dueDate: string | null;
+    if (body.dueDate === undefined) dueDate = task.due_date;
+    else if (/^\d{4}-\d{2}-\d{2}$/.test(String(body.dueDate))) dueDate = String(body.dueDate);
+    else dueDate = null;
+    if (!isBacklog && !dueDate) dueDate = sgtDateString();
     let dueTime = task.due_time;
     if (body.dueTime !== undefined) {
       const dueTimeResult = readDueTime(body.dueTime);
@@ -278,7 +282,6 @@ export async function PATCH(request: Request) {
       }
       dueTime = dueTimeResult.value;
     }
-    const isBacklog = body.isBacklog ?? task.is_backlog;
     const mustDo = body.mustDo ?? task.must_do;
     const beforeWork = body.beforeWork ?? task.before_work;
     const recurrence =
@@ -347,9 +350,7 @@ export async function PATCH(request: Request) {
       task: next,
       nextOccurrence: nextSpawn,
       message: nextSpawn
-        ? nextSpawn.is_backlog
-          ? `Task updated. Next ${recurrence} in backlog · due ${nextSpawn.due_date}.`
-          : `Task updated. Next ${recurrence} due ${nextSpawn.due_date}.`
+        ? `Task updated. Next ${recurrence} due ${nextSpawn.due_date}.`
         : "Task updated.",
     });
   }
@@ -401,9 +402,7 @@ export async function PATCH(request: Request) {
       task: done,
       nextOccurrence,
       message: nextOccurrence
-        ? nextOccurrence.is_backlog
-          ? `Marked complete. Next ${done.recurrence} in backlog · due ${nextOccurrence.due_date}.`
-          : `Marked complete. Next ${done.recurrence} due ${nextOccurrence.due_date}.`
+        ? `Marked complete. Next ${done.recurrence} due ${nextOccurrence.due_date}.`
         : "Marked complete.",
       dailyScore: scored.dailyScore,
       scoreHistory: scored.scoreHistory,
@@ -432,34 +431,35 @@ export async function PATCH(request: Request) {
   }
 
   if (body.action === "postpone") {
+    if (task.is_backlog) {
+      return privateJson({ error: "Backlog tasks are unscheduled and do not slip." }, 400);
+    }
     const today = sgtDateString();
     const result = applyPostpone({ ...task, today });
     if (!result.ok) return privateJson({ error: result.reason }, 400);
 
-    // Move to backlog with due tomorrow; must-do escalations stay in open journals.
-    const toBacklog = !result.task.must_do;
+    // Due tomorrow (shows under Upcoming, then Due today / Before work on that day).
+    // Backlog is only for tasks the user ticks, so postponing never parks a task there.
     await sql(
       `update tasks
        set severity = $1, due_date = $2, postpone_count = $3, must_do = $4,
-           is_backlog = $5, updated_at = now()
-       where id = $6 and owner_key = $7`,
+           is_backlog = false, updated_at = now()
+       where id = $5 and owner_key = $6`,
       [
         result.task.severity,
         result.task.due_date,
         result.task.postpone_count,
         result.task.must_do,
-        toBacklog,
         task.id,
         owner,
       ],
     );
 
     const updated = await sql<Task>(`select * from tasks where id = $1`, [task.id]);
-    await logActivity(owner, "task.postpone", `Postponed to backlog: ${task.title}`, {
+    await logActivity(owner, "task.postpone", `Postponed to tomorrow: ${task.title}`, {
       id: task.id,
       escalated: result.escalated,
       due_date: result.task.due_date,
-      is_backlog: toBacklog,
     });
     return privateJson({
       task: normalizeTask(updated[0]),

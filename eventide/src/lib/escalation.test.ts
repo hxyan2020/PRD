@@ -21,7 +21,7 @@ describe("applyPostpone", () => {
     expect(result.task.due_date).toBe("2026-03-21");
     expect(result.task.postpone_count).toBe(1);
     expect(result.escalated).toBe(false);
-    expect(result.message).toMatch(/Moved to backlog/);
+    expect(result.message).toMatch(/Moved to tomorrow/);
   });
 
   it("uses today + 1 when today is provided, even if due_date is further out", () => {

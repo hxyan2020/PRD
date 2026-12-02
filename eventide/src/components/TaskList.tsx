@@ -147,7 +147,7 @@ export function TaskList({
                         onEdit={canManage ? () => setEditingId(task.id) : undefined}
                         onRemove={canManage ? () => void removeTask(task.id) : undefined}
                         onPostpone={
-                          !finished && !task.must_do
+                          !finished && !task.must_do && !task.is_backlog
                             ? () => onAction(task.id, "postpone")
                             : undefined
                         }
@@ -164,20 +164,16 @@ export function TaskList({
                         </span>
                       </li>
                       {task.is_backlog && !finished ? <li>backlog</li> : null}
-                      <li>
-                        {task.is_backlog &&
-                        !finished &&
-                        task.recurrence &&
-                        task.recurrence !== "none"
-                          ? "next due "
-                          : "due "}
-                        {formatDueWhen(task.due_date, task.due_time)}
-                      </li>
+                      {task.due_date || task.due_time ? (
+                        <li>due {formatDueWhen(task.due_date, task.due_time)}</li>
+                      ) : null}
                       {task.before_work && !finished ? <li>before work</li> : null}
                       {task.recurrence && task.recurrence !== "none" ? (
                         <li>{recurrenceLabel(task.recurrence, task.repeat_date)}</li>
                       ) : null}
-                      {!finished ? <li>slips {task.postpone_count}/3</li> : null}
+                      {!finished && !task.is_backlog ? (
+                        <li>slips {task.postpone_count}/3</li>
+                      ) : null}
                       <li>Created {formatSgtTimestamp(task.created_at)} SGT</li>
                       {finished && task.finished_at ? (
                         <li>Finished {formatSgtTimestamp(task.finished_at)} SGT</li>

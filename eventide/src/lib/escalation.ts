@@ -1,5 +1,5 @@
 import type { PostponeResult, Severity } from "./types";
-import { addDays, daysBetween } from "./time";
+import { addDays, daysBetween, sgtDateString } from "./time";
 
 export const MAX_POSTPONES_BEFORE_ESCALATION = 3;
 
@@ -55,7 +55,7 @@ function applyOneSlip(state: SlipState): SlipState & { escalated: boolean } {
 
 /**
  * Postpone by one day (due date → tomorrow from `today`, else due_date + 1).
- * Moves the task to backlog unless it escalates to must-do.
+ * Backlog tasks never slip; callers must not pass them.
  * After 3 slips are used, the next postpone escalates:
  *   P0 → must do (cannot slip further)
  *   P1 → P0, postpone count resets
@@ -64,7 +64,7 @@ function applyOneSlip(state: SlipState): SlipState & { escalated: boolean } {
  */
 export function applyPostpone(input: {
   severity: Severity;
-  due_date: string;
+  due_date: string | null;
   postpone_count: number;
   must_do: boolean;
   status: string;
@@ -78,7 +78,7 @@ export function applyPostpone(input: {
     return { ok: false, reason: "Must-do tasks cannot be postponed." };
   }
 
-  const nextDue = addDays(input.today ?? input.due_date, 1);
+  const nextDue = addDays(input.today ?? input.due_date ?? sgtDateString(), 1);
   const slipped = applyOneSlip({
     severity: input.severity,
     postpone_count: input.postpone_count,
@@ -89,7 +89,7 @@ export function applyPostpone(input: {
     return {
       ok: true,
       escalated: false,
-      message: `Moved to backlog · due ${nextDue} (${slipped.postpone_count}/${MAX_POSTPONES_BEFORE_ESCALATION} slips used).`,
+      message: `Moved to tomorrow · due ${nextDue} (${slipped.postpone_count}/${MAX_POSTPONES_BEFORE_ESCALATION} slips used).`,
       task: {
         severity: slipped.severity,
         due_date: nextDue,
@@ -116,7 +116,7 @@ export function applyPostpone(input: {
   return {
     ok: true,
     escalated: true,
-    message: `${input.severity} used all 3 slips — escalated to ${slipped.severity}, moved to backlog · due ${nextDue}.`,
+    message: `${input.severity} used all 3 slips — escalated to ${slipped.severity}, moved to tomorrow · due ${nextDue}.`,
     task: {
       severity: slipped.severity,
       due_date: nextDue,
@@ -134,13 +134,13 @@ export function applyPostpone(input: {
  */
 export function applyMissedDueDays(input: {
   severity: Severity;
-  due_date: string;
+  due_date: string | null;
   postpone_count: number;
   must_do: boolean;
   status: string;
   today: string;
 }): PostponeResult | null {
-  if (input.status !== "open" || input.must_do) return null;
+  if (input.status !== "open" || input.must_do || !input.due_date) return null;
   if (input.due_date >= input.today) return null;
 
   const missed = daysBetween(input.due_date, input.today);
@@ -191,7 +191,7 @@ export function applyMissedDueDays(input: {
 /** @deprecated Prefer applyMissedDueDays — kept for tests/callers that only escalate at 3 slips. */
 export function applyDueDayEscalation(input: {
   severity: Severity;
-  due_date: string;
+  due_date: string | null;
   postpone_count: number;
   must_do: boolean;
   status: string;
@@ -199,6 +199,7 @@ export function applyDueDayEscalation(input: {
 }): PostponeResult | null {
   // Legacy: escalate only when already at 3 slips and due ≤ today.
   // New path applies slips for each missed day via applyMissedDueDays.
+  if (!input.due_date) return null;
   if (input.due_date < input.today) {
     return applyMissedDueDays(input);
   }

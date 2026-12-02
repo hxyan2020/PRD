@@ -35,7 +35,8 @@ export type Task = {
   kind: Category;
   title: string;
   severity: Severity;
-  due_date: string;
+  /** YYYY-MM-DD; null only for backlog tasks the user did not schedule. */
+  due_date: string | null;
   /** Optional due clock time in SGT as HH:MM, or null when unset. */
   due_time: string | null;
   postpone_count: number;

@@ -447,7 +447,7 @@ export function DusklineProvider({ children }: { children: ReactNode }) {
       setToast(
         json.message ||
           (action === "postpone"
-            ? "Moved to backlog."
+            ? "Moved to tomorrow."
             : action === "reopen"
               ? "Reopened."
               : "Done."),
@@ -461,19 +461,12 @@ export function DusklineProvider({ children }: { children: ReactNode }) {
 
   const openTasks = (data?.tasks ?? []).filter((t) => !t.is_backlog || t.must_do);
   const mustDos = openTasks.filter((t) => t.must_do);
-  const beforeWork = openTasks.filter((t) => !t.must_do && t.before_work);
-  const dueToday = openTasks.filter(
-    (t) =>
-      !t.must_do &&
-      !t.before_work &&
-      String(t.due_date).slice(0, 10) <= (data?.today ?? ""),
-  );
-  const upcoming = openTasks.filter(
-    (t) =>
-      !t.must_do &&
-      !t.before_work &&
-      String(t.due_date).slice(0, 10) > (data?.today ?? ""),
-  );
+  const todayKey = data?.today ?? "";
+  const isDueByToday = (t: Task) =>
+    Boolean(t.due_date) && String(t.due_date).slice(0, 10) <= todayKey;
+  const beforeWork = openTasks.filter((t) => !t.must_do && t.before_work && isDueByToday(t));
+  const dueToday = openTasks.filter((t) => !t.must_do && !t.before_work && isDueByToday(t));
+  const upcoming = openTasks.filter((t) => !t.must_do && !isDueByToday(t));
   const backlog = data?.backlog ?? [];
   const finished = data?.finished ?? [];
   const activeGratitudes = data?.activeGratitudes ?? [];
