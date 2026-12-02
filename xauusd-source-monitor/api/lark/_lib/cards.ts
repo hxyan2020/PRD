@@ -2241,9 +2241,15 @@ export function incidentDetailCard(args: {
     )
     .trim()
   const summaryAlreadyListsFacts = /摄入告警|攝入告警|Alerts \/ evidence/.test(summaryText)
+  // One timeline per report: the summary's own timeline wins; the raw log is only a fallback.
+  const summaryHasTimeline =
+    /时间线摘要|時間線摘要|Timeline summary|互动时间线|互動時間線|Interaction timeline/.test(summaryText)
   const skills = (inc.skills || []).join(', ') || (hans || zh ? '尚未匹配' : 'none')
   const kb = (inc.knowledge || []).slice(0, 5).join(', ') || (hans || zh ? '无' : 'none')
-  const interactions = Array.isArray(inc.interactions) ? inc.interactions : []
+  // The bot's own saved reports are kind `report`; their text already carries a timeline.
+  const interactions = (Array.isArray(inc.interactions) ? inc.interactions : []).filter(
+    (it) => it.kind !== 'report' && it.kind !== 'report_request',
+  )
   const timeline =
     interactions.length === 0
       ? hans || zh
@@ -2292,9 +2298,7 @@ export function incidentDetailCard(args: {
         `🧩 **Skills：** ${skills}`,
         `📚 **知识库：** ${kb}`,
         '',
-        '🕒 **互动时间线**',
-        timeline,
-        '',
+        ...(summaryHasTimeline ? [] : ['🕒 **互动时间线**', timeline, '']),
         `[打开复盘桌面页](${DASHBOARD_URL})`,
       ].join('\n')
     : zh
@@ -2312,9 +2316,7 @@ export function incidentDetailCard(args: {
           `🧩 **Skills：** ${skills}`,
           `📚 **知識庫：** ${kb}`,
           '',
-          '🕒 **互動時間線**',
-          timeline,
-          '',
+          ...(summaryHasTimeline ? [] : ['🕒 **互動時間線**', timeline, '']),
           `[打開複盤桌面頁](${DASHBOARD_URL})`,
         ].join('\n')
       : [
@@ -2331,9 +2333,7 @@ export function incidentDetailCard(args: {
           `🧩 **Skills:** ${skills}`,
           `📚 **Knowledge:** ${kb}`,
           '',
-          '🕒 **Interaction timeline**',
-          timeline,
-          '',
+          ...(summaryHasTimeline ? [] : ['🕒 **Interaction timeline**', timeline, '']),
           `[Open review desk](${DASHBOARD_URL})`,
         ].join('\n')
 

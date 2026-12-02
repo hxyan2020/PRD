@@ -850,10 +850,12 @@ function classifyUserInteractionKind(text: string): string {
 }
 
 function formatInteractionLog(interactions: InvestigationInteraction[], lang: Lang): string {
-  if (!interactions.length) {
+  // Saved reports are logged as kind `report`; quoting them back repeats their timeline.
+  const events = interactions.filter((it) => it.kind !== 'report' && it.kind !== 'report_request')
+  if (!events.length) {
     return lang === 'en' ? '(no interactions recorded)' : '（尚无互动记录）'
   }
-  return interactions
+  return events
     .map((it, i) => {
       const who =
         it.role === 'user'
