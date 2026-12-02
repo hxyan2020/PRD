@@ -32,9 +32,11 @@ import {
 } from './cards.js'
 import {
   clearEscalationPending,
+  clearEscalationsForCase,
   clearEscalationsForOperator,
   ESCALATE_TARGET_NAME,
   escalateRolesForStep,
+  findEscalationForOperatorCase,
   getEscalationPending,
   patchEscalationPending,
   rememberEscalationPending,
@@ -153,7 +155,7 @@ import {
   splitOwnTextAndRepliedAlert,
   stripInvestigateCommandPrefix,
 } from './scope.js'
-import { looksLikeShareOrFileMeta, stickSessionLangOnEvidence } from './lang.js'
+import { isZh, looksLikeShareOrFileMeta, stickSessionLangOnEvidence } from './lang.js'
 import {
   attachmentLooksRiskRelated,
   extractDocUrlOrToken,
@@ -2024,7 +2026,6 @@ async function advanceGuideAfterUserInput(args: {
         : fact,
     messageId: args.msg.messageId,
   })
-  await clearEscalationsForOperator(args.msg.chatId, args.msg.openId)
   await saveSessionDurable(args.msg.chatId, args.msg.openId, session)
 
   const newFact =
@@ -2072,6 +2073,90 @@ async function deliverCardsToOperator(
     } catch {
       /* best-effort */
     }
+  }
+}
+
+function escalationStepKey(session: InvestigationState): string | null {
+  const steps = session.pathSteps || []
+  const idx = session.pathStepIndex ?? -1
+  const step = idx >= 0 ? steps[idx] : undefined
+  if (!step) return null
+  return `${idx}:${steps.length}:${step.id}`
+}
+
+/**
+ * Operator moved to a new step on an escalated case: tell the escalatee which step
+ * is current and ask for their feedback on it. Without this the escalatee only ever
+ * saw the first briefing.
+ */
+async function mirrorEscalationStepToEscalatee(args: {
+  operatorChatId: string
+  operatorOpenId: string
+  force?: boolean
+}): Promise<void> {
+  if (!args.operatorChatId) return
+  const found = await findEscalationForOperatorCase(args.operatorChatId, args.operatorOpenId)
+  if (!found) return
+  const { escalateeOpenId, pending } = found
+  const { opSessionUser } = operatorSessionKeys(pending)
+  const opSession = await getSessionDurable(pending.operatorChatId, opSessionUser)
+  if (opSession.mode !== 'investigate' && opSession.mode !== 'report_draft') return
+  const key = escalationStepKey(opSession)
+  if (!key) return
+  if (!args.force && pending.mirroredStepKey === key) return
+  const steps = opSession.pathSteps || []
+  const idx = opSession.pathStepIndex ?? 0
+  const step = steps[idx]!
+  const lang = pending.lang || 'zh-Hans'
+  const card = escalateeStepUpdateCard({
+    lang,
+    stepLabel: step.label,
+    stepIndex: idx,
+    totalSteps: steps.length,
+  })
+  const { sendCardToOpenId } = await import('./client.js')
+  try {
+    await sendCardToOpenId(escalateeOpenId, card)
+  } catch {
+    return
+  }
+  await patchEscalationPending(escalateeOpenId, {
+    awaitingFeedback: true,
+    mirroredStepKey: key,
+  })
+}
+
+function escalateeStepUpdateCard(args: {
+  lang: Lang
+  stepLabel: string
+  stepIndex: number
+  totalSteps: number
+}): Record<string, unknown> {
+  const hans = args.lang === 'zh-Hans'
+  const zh = isZh(args.lang)
+  const pos = `${args.stepIndex + 1}/${args.totalSteps}`
+  const title = hans ? '升级案件进展' : zh ? '升級案件進展' : 'Escalated case update'
+  const body = hans
+    ? `当前第 **${pos}** 步：${args.stepLabel}\n\n请直接回复你对本步的结论／反馈，我会记入排查并推进。`
+    : zh
+      ? `當前第 **${pos}** 步：${args.stepLabel}\n\n請直接回覆你對本步的結論／反饋，我會記入排查並推進。`
+      : `Current step **${pos}**: ${args.stepLabel}\n\nReply with your conclusion or feedback for this step; I’ll log it on the case and advance.`
+  return simpleCard(title, body, 'wathet')
+}
+
+/** Operator's reply carries a current-step card → keep the escalatee on the same step. */
+async function mirrorIfStepCardReply(
+  reply: BotReply | null,
+  chatId: string,
+  openId: string,
+): Promise<void> {
+  if (!reply || !chatId || !openId) return
+  const blob = JSON.stringify([reply.card || null, reply.followUpCards || []])
+  if (!blob.includes('"guide_step_done"')) return
+  try {
+    await mirrorEscalationStepToEscalatee({ operatorChatId: chatId, operatorOpenId: openId })
+  } catch {
+    /* mirroring is best-effort; the operator's reply already went out */
   }
 }
 
@@ -2238,6 +2323,10 @@ async function ingestEscalateeFeedback(args: {
     if (advanced.card) cards.push(advanced.card)
     for (const c of advanced.followUpCards || []) cards.push(c)
     await deliverCardsToOperator(pending, cards)
+    await mirrorEscalationStepToEscalatee({
+      operatorChatId: pending.operatorChatId,
+      operatorOpenId: opSessionUser,
+    })
   } else {
     pushInteraction(opSession, {
       role: 'user',
@@ -2248,7 +2337,8 @@ async function ingestEscalateeFeedback(args: {
     await saveSessionDurable(pending.operatorChatId, opSessionUser, opSession)
   }
 
-  await clearEscalationPending(args.escalateeOpenId)
+  // Keep the row: the case is still open, and the next step will be mirrored to them.
+  await patchEscalationPending(args.escalateeOpenId, { awaitingFeedback: false })
   return {
     card: simpleCard(
       pending.lang === 'en' ? 'Feedback sent' : '反馈已回传',
@@ -2916,6 +3006,11 @@ export async function handleCardAction(args: {
   chatType?: string
 }): Promise<BotReply> {
   const reply = await handleCardActionCore(args)
+  await mirrorIfStepCardReply(
+    reply,
+    String(args.value.chatId || args.value.openChatId || args.chatId || ''),
+    args.openId,
+  )
   // Real OpenAI spend is already metered inside llm.ts — skip estimated double-count.
   if (!consumeRealLlmTurnFlag()) {
     const { recordAgentTurnUsage } = await import('./tokenUsage.js')
@@ -3470,6 +3565,7 @@ async function handleCardActionCore(args: {
 
   if (action === 'archive') {
     const id = incidentId || session.lastReportId
+    await clearEscalationsForCase(chatId || args.chatId)
     if (!id) {
       // No case id — treat any leftover open case as mid-exit · 无风险, then clear.
       await closeIncidentAsInvestigatedNoRisk({
@@ -3661,6 +3757,7 @@ async function handleCardActionCore(args: {
   }
 
   if (action === 'end_without_report') {
+    await clearEscalationsForCase(chatId || args.chatId)
     const endedId = incidentId || session.lastReportId || ''
     // Mid-exit: record as investigated · 无风险 (no formal archive-after-report).
     await closeIncidentAsInvestigatedNoRisk({
@@ -3785,7 +3882,6 @@ async function handleCardActionCore(args: {
       text: `guide_step_cancel_await:${step.id}`,
       messageId: args.messageId,
     })
-    await clearEscalationsForOperator(chatId || args.chatId, sessionUser)
     await saveSessionDurable(chatId || args.chatId, sessionUser, session)
     const skillAction =
       session.lastHits.find((h) => h.id === step.skillId)?.action ||
@@ -4234,6 +4330,8 @@ async function handleCardActionCore(args: {
           at: Date.now(),
           factsPreview: factsMd.slice(0, 2000),
           timelinePreview: timeline.slice(0, 3500),
+          awaitingFeedback: true,
+          mirroredStepKey: `${idx}:${steps.length}:${step.id}`,
         })
         notified += 1
       } catch {
@@ -4259,6 +4357,8 @@ async function handleCardActionCore(args: {
           at: Date.now(),
           factsPreview: factsMd.slice(0, 2000),
           timelinePreview: timeline.slice(0, 3500),
+          awaitingFeedback: true,
+          mirroredStepKey: `${idx}:${steps.length}:${step.id}`,
         })
         notified = 1
       } catch {
@@ -4376,6 +4476,7 @@ async function handleCardActionCore(args: {
 
 export async function handleMessage(msg: IncomingMessage): Promise<BotReply | null> {
   const reply = await handleMessageCore(msg)
+  await mirrorIfStepCardReply(reply, msg.chatId, msg.openId)
   if (reply) {
     // Real OpenAI spend is already metered inside llm.ts — skip estimated double-count.
     if (!consumeRealLlmTurnFlag()) {
@@ -4536,7 +4637,11 @@ async function handleMessageCore(msg: IncomingMessage): Promise<BotReply | null>
   let skipEscalateeIngest = false
   if (inbound.openId) {
     const escPendingEarly = await getEscalationPending(inbound.openId)
-    if (escPendingEarly) {
+    // After they reply, the row stays for mirroring; their plain DMs are chat until the next step.
+    const escalateeAwaiting =
+      Boolean(escPendingEarly) &&
+      (escPendingEarly!.awaitingFeedback !== false || Boolean(escPendingEarly!.awaitingEvidence))
+    if (escPendingEarly && escalateeAwaiting) {
       const escTextEarly = workingText
         .replace(/\[(forwarded_card|merge_forward|replied_alert)\]\s*/gi, '')
         .trim()
@@ -5531,7 +5636,6 @@ async function handleMessageCore(msg: IncomingMessage): Promise<BotReply | null>
       }
       session.stepAwaiting = 'none'
       session.escalation = undefined
-      await clearEscalationsForOperator(inbound.chatId, inbound.openId)
       await saveSessionDurable(inbound.chatId, inbound.openId, session)
       // Fall through to normal intent routing (investigate → start/re-gather).
     }
@@ -5645,7 +5749,6 @@ async function handleMessageCore(msg: IncomingMessage): Promise<BotReply | null>
       if (/取消|cancel|返回/i.test(awaitingText)) {
         session.stepAwaiting = 'none'
         session.escalation = undefined
-        await clearEscalationsForOperator(inbound.chatId, inbound.openId)
         await saveSessionDurable(inbound.chatId, inbound.openId, session)
         {
           const steps = session.pathSteps || []

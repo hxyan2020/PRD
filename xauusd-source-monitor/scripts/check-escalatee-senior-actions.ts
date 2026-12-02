@@ -196,7 +196,9 @@ async function main() {
     nextBlob.includes('反馈已回传') || nextBlob.includes('Feedback sent') || nextBlob.includes('进入下一步'),
     `next ack: ${nextBlob.slice(0, 120)}`,
   )
-  assert(!(await getEscalationPending(senior)), 'pending cleared after next')
+  const afterNext = await getEscalationPending(senior)
+  assert(Boolean(afterNext), 'escalatee row stays while the case is open')
+  assert(afterNext?.awaitingFeedback === false, 'after next, escalatee is not awaiting feedback')
   console.log('PASS next step')
 
   // 3) Close — reseed
