@@ -193,6 +193,7 @@ at `*/30` and `5,35` so one missed fire cannot mute the slot.
 - **Cancel before first nudge:** any human (non-alert) group message clears the arm
 - **Cron:** `* * * * *` → `/api/lark/alert-nudge`
 - **Chat:** alert’s group chat id (fallback `LARK_ALERT_NUDGE_CHAT_ID` / `LARK_DAILY_MARKET_CHAT_ID`)
+- **Switch:** `LARK_ALERT_NUDGE` is off unless set to `1`. While off, no 新告警来啦 nudge is armed, and the cron stops any nudge still running.
 - **Delivery:** default **group**; optional private DM demo (`delivery=p2p`)
 - **Demo:** `demo=group` / `demo=p2p` are **idempotent** while active (do not reset sendCount)
 - **Preview / force / demo:** `GET ?dry=1` · `POST { "force": true }` · `POST { "demo": "group" }` · `POST { "demo": "p2p" }`

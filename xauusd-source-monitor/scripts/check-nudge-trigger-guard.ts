@@ -9,6 +9,7 @@ process.env.LARK_APP_SECRET = 'test_secret'
 process.env.LARK_ADMIN_OPEN_ID = 'ou_nudge_admin'
 process.env.LARK_YAN_ONLY_PUSH = '0'
 process.env.LARK_BOT_OPEN_ID = 'ou_nudge_bot'
+process.env.LARK_ALERT_NUDGE = '1'
 
 const realFetch = globalThis.fetch
 globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -28,9 +29,13 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
 const { handleMessage } = await import('../api/lark/_lib/agent.ts')
 const { looksLikeGroupAutoAlert, parseIncomingEvent, shouldRespond } = await import('../api/lark/_lib/parse.ts')
 import type { IncomingMessage } from '../api/lark/_lib/types.ts'
-const { loadNudgeState, saveNudgeState, applyGroupNudgeGate, buildAlertNudgeCard } = await import(
-  '../api/lark/_lib/alertNudge.ts'
-)
+const {
+  loadNudgeState,
+  saveNudgeState,
+  applyGroupNudgeGate,
+  buildAlertNudgeCard,
+  stopAlertNudgeDurable,
+} = await import('../api/lark/_lib/alertNudge.ts')
 
 const fails: string[] = []
 const check = (cond: boolean, msg: string) => {
@@ -180,6 +185,29 @@ const noPreview = JSON.stringify(buildAlertNudgeCard({ openId: 'ou_x', message: 
 check(!noPreview.includes('告警名称'), 'no alert name line when there is no preview')
 
 await resetNudge()
+
+process.env.LARK_ALERT_NUDGE = ''
+await resetNudge()
+const cardWhileOff = groupMsg({ id: 'om_card_off', openId: 'ou_ops', text: '', type: 'interactive' })
+if (cardWhileOff) await deliver(cardWhileOff)
+st = await loadNudgeState()
+check(!st?.armed && !st?.active, 'with LARK_ALERT_NUDGE off, even an alert card does not arm the nudge')
+
+await saveNudgeState({
+  dayKey: '2026-12-04',
+  chatId: chat,
+  openId: 'ou_nudge_admin',
+  message: '',
+  armed: false,
+  active: true,
+  acked: false,
+  alertAt: Date.now() - 600_000,
+  sendCount: 1,
+})
+await stopAlertNudgeDurable('system:disabled')
+st = await loadNudgeState()
+check(Boolean(st?.acked) && !st?.active, 'stopping a running nudge clears it without a 知道了 card')
+process.env.LARK_ALERT_NUDGE = '1'
 
 if (fails.length) {
   console.error('NUDGE_TRIGGER_GUARD_FAIL', fails.length)

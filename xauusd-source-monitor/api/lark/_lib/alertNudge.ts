@@ -335,6 +335,31 @@ export async function isNudgeArmedOrActiveDurable(): Promise<boolean> {
   return Boolean(s && !s.acked && (s.armed || s.active))
 }
 
+/** The 新告警来啦 nudge is paused unless `LARK_ALERT_NUDGE=1`. */
+export function isAlertNudgeEnabled(): boolean {
+  return (process.env.LARK_ALERT_NUDGE || '').trim() === '1'
+}
+
+/** Clear an armed or active nudge without sending the 知道了 confirmation. */
+export async function stopAlertNudgeDurable(
+  reason: string,
+  now = Date.now(),
+): Promise<AlertNudgeState | null> {
+  const cur = await loadNudgeState()
+  if (!cur || cur.acked || (!cur.armed && !cur.active)) return cur
+  const next: AlertNudgeState = {
+    ...cur,
+    armed: false,
+    active: false,
+    acked: true,
+    ackedAt: now,
+    ackedBy: reason,
+    ackLatencyMs: cur.alertAt ? Math.max(0, now - cur.alertAt) : undefined,
+  }
+  await saveNudgeState(next)
+  return next
+}
+
 /**
  * Arm (or re-arm) after a group alert. Resets the 3-minute silence clock.
  * If already actively nudging, keep the loop (do not reset sendCount).
@@ -348,6 +373,7 @@ export async function armAlertNudgeFromGroupAlert(args: {
 }): Promise<AlertNudgeState> {
   const now = args.alertAt || Date.now()
   const cur = await loadNudgeState()
+  if (!isAlertNudgeEnabled()) return cur ?? emptyState({ chatId: args.chatId, openId: args.openId })
   if (cur?.active && !cur.acked) {
     // Keep nudging; refresh preview only.
     const next: AlertNudgeState = {
