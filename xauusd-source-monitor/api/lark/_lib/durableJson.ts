@@ -61,7 +61,14 @@ export async function readDurableJson<T>(name: string): Promise<T | null> {
   const token = blobToken()
   if (token) {
     try {
-      const result = await get(blobPathname(name), { access: 'private', token })
+      // Blob reads default to the CDN cache, which can serve a copy minutes old. Card
+      // callbacks run in one region and message events in another, so a stale read here
+      // made the second instance miss session state written seconds earlier.
+      const result = await get(blobPathname(name), {
+        access: 'private',
+        token,
+        useCache: false,
+      })
       if (result?.statusCode === 200 && result.stream) {
         const text = await new Response(result.stream).text()
         const data = JSON.parse(text) as T

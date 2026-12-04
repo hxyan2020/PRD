@@ -36,7 +36,12 @@ import {
 import { plainCard } from './_lib/plain.js'
 import { claimOnce, claimOnceDurable, dedupeKey } from './_lib/dedupe.js'
 import { logInbound, readInbound } from './_lib/inboundLog.js'
-import { parseIncomingEvent, shouldRespond } from './_lib/parse.js'
+import {
+  isUnattendedAlertCard,
+  looksLikeOurOutboundCard,
+  parseIncomingEvent,
+  shouldRespond,
+} from './_lib/parse.js'
 import { dispatchReplyWithTypingEffect, startTypingSession } from './_lib/typing.js'
 
 const APP_ID = process.env.LARK_APP_ID || ''
@@ -135,9 +140,18 @@ async function handleCardActionRequest(
     messageId,
     `${messageId}:${String(value.action || '')}:${String(value.incidentId || '')}:${String(value.bar || '')}`,
   )
-  // end_investigation: claim AFTER successful card send so Feishu retries still deliver buttons.
-  const deferDedupe = String(value.action || '') === 'end_investigation'
-  if (key && !deferDedupe && !claimOnce(key)) {
+  // Claim before the response. end_investigation used to defer the claim so a retry
+  // could redeliver the buttons, but the response already carries the card, so a
+  // retry posted a second「结束排查」prompt.
+  const crossInstanceClaim =
+    /^new_alert_/.test(String(value.action || '')) ||
+    String(value.action || '') === 'end_investigation'
+  const claimed = !key
+    ? true
+    : crossInstanceClaim
+      ? await claimOnceDurable(key)
+      : claimOnce(key)
+  if (!claimed) {
     logInbound({
       at: new Date().toISOString(),
       kind: 'card_action',
@@ -310,8 +324,8 @@ async function handleCardActionRequest(
 
   // 「结束排查」: Feishu error 200341 if callback >3s; error **200672** if the
   // sync response embeds a bare card JSON (must be `{ type:"raw", data }`).
-  // Toast-ack immediately; replace the step card via callback token in waitUntil
-  // (prefer in-place update; send a new message only if token update fails).
+  // The wrapped card in this response is the only delivery. waitUntil only
+  // updates the session — a second send was a duplicate prompt.
   if (actionName === 'end_investigation') {
     const endLang: 'zh-Hans' | 'zh-Hant' | 'en' =
       toastLang === 'zh-Hant' || toastLang === 'en'
@@ -332,68 +346,16 @@ async function handleCardActionRequest(
     })
     waitUntil(
       (async () => {
-        const typing = startTypingSession(messageId)
+        // Session bookkeeping only. The ask-report card is already in the HTTP
+        // response; posting it again made a second「结束排查」bubble.
         try {
-          if (key && !claimOnce(key)) {
-            logInbound({
-              at: new Date().toISOString(),
-              kind: 'card_action',
-              eventType: args.eventType,
-              messageId,
-              result: 'end_investigation:retry_after_claim',
-            })
-          }
-          const reply = await handleCardAction({
+          await handleCardAction({
             openId,
             chatId,
             messageId,
             value,
             chatType: endChatType === 'group' || endChatType === 'p2p' ? endChatType : 'p2p',
           })
-          const card = reply?.card || askCard
-          const { updateCardByCallbackToken, sendCardToChat, sendCardToOpenId } =
-            await import('./_lib/client.js')
-          let via = 'none'
-          // Prefer in-place replace of the step card (avoids duplicate ask-report).
-          if (callbackToken) {
-            try {
-              await new Promise((r) => setTimeout(r, 150))
-              await updateCardByCallbackToken(callbackToken, card, {
-                openIds: openId.startsWith('ou_') ? [openId] : [],
-              })
-              via = 'callback_token'
-            } catch (tokenErr) {
-              via = `token_fail:${tokenErr instanceof Error ? tokenErr.message : 'err'}`
-            }
-          }
-          if (via === 'none' || via.startsWith('token_fail')) {
-            try {
-              if (chatId) {
-                await sendCardToChat(chatId, card)
-                via = `${via}+new_ask_report`
-              } else if (openId.startsWith('ou_')) {
-                await sendCardToOpenId(openId, card)
-                via = `${via}+new_ask_report_open_id`
-              } else {
-                await dispatchReply(messageId, chatId, reply || { card })
-                via = `${via}+dispatch`
-              }
-            } catch (sendErr) {
-              if (openId.startsWith('ou_')) {
-                try {
-                  await sendCardToOpenId(openId, card)
-                  via = `${via}+open_id_fallback`
-                } catch {
-                  await dispatchReply(messageId, chatId, reply || { card })
-                  via = `${via}+dispatch_after_send_fail:${sendErr instanceof Error ? sendErr.message : 'err'}`
-                }
-              } else {
-                await dispatchReply(messageId, chatId, reply || { card })
-                via = `${via}+dispatch_fallback`
-              }
-            }
-          }
-          await typing.stop()
           logInbound({
             at: new Date().toISOString(),
             kind: 'card_action',
@@ -401,10 +363,9 @@ async function handleCardActionRequest(
             openId,
             chatId,
             messageId,
-            result: `ok:end_investigation:${via}`,
+            result: 'ok:end_investigation:session_only',
           })
         } catch (e) {
-          await typing.stop()
           logInbound({
             at: new Date().toISOString(),
             kind: 'card_action',
@@ -704,7 +665,7 @@ export function wrapCallbackCard(card: Record<string, unknown>): {
  * Immediate toast for investigation (and related) card buttons.
  * `content` follows the user's language (button/session lang); i18n covers clients that pick locale.
  */
-function investigationActionToast(
+export function investigationActionToast(
   action: string,
   langHint = 'zh-Hans',
 ): {
@@ -886,6 +847,39 @@ function investigationActionToast(
           zh_hk: '開始分析',
           zh_tw: '開始分析',
           en_us: 'Starting analysis',
+        },
+      }
+    case 'new_alert_replace_confirm':
+      return {
+        type: 'info',
+        content: pick('结束本案并采集新告警', '結束本案並採集新告警', 'Ending case — gathering new alert'),
+        i18n: {
+          zh_cn: '结束本案并采集新告警',
+          zh_hk: '結束本案並採集新告警',
+          zh_tw: '結束本案並採集新告警',
+          en_us: 'Ending case — gathering new alert',
+        },
+      }
+    case 'new_alert_as_supplement':
+      return {
+        type: 'info',
+        content: pick('已记入本步补充', '已記入本步補充', 'Added as step supplement'),
+        i18n: {
+          zh_cn: '已记入本步补充',
+          zh_hk: '已記入本步補充',
+          zh_tw: '已記入本步補充',
+          en_us: 'Added as step supplement',
+        },
+      }
+    case 'new_alert_replace_cancel':
+      return {
+        type: 'info',
+        content: pick('已取消，继续当前排查', '已取消，繼續當前排查', 'Cancelled — continue current case'),
+        i18n: {
+          zh_cn: '已取消，继续当前排查',
+          zh_hk: '已取消，繼續當前排查',
+          zh_tw: '已取消，繼續當前排查',
+          en_us: 'Cancelled — continue current case',
         },
       }
     case 'set_risk_verdict':
@@ -1175,7 +1169,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         // Also claim event_id so mixed-key retries collapse when message_id was missing once.
         const eventId = String(header.event_id || '').trim()
         if (eventId && key.startsWith('msg:')) void claimOnceDurable(`evt:${eventId}`)
-        if (!shouldRespond(msg)) {
+        const { applyGroupNudgeGate } = await import('./_lib/alertNudge.js')
+        const nudgeAckInGroup = await applyGroupNudgeGate(msg)
+        if (!nudgeAckInGroup && !shouldRespond(msg)) {
           logInbound({
             at: new Date().toISOString(),
             kind: 'message',

@@ -43,6 +43,14 @@ export type EscalationPending = {
    * Cleared after the evidence is logged, or on next/close/revert.
    */
   awaitingEvidence?: boolean
+  /**
+   * Escalatee should reply to the step we last sent them. Stays on the row while
+   * the case is open; false after a reply until the operator's next step is mirrored.
+   * Rows written before this field existed are treated as awaiting.
+   */
+  awaitingFeedback?: boolean
+  /** Operator step last mirrored to the escalatee (`idx:total:stepId`). */
+  mirroredStepKey?: string
 }
 
 type PendingStore = Record<string, EscalationPending>
@@ -156,6 +164,35 @@ export async function patchEscalationPending(
   map[id] = next
   await writeDurableJson(PENDING_NAME, map)
   return next
+}
+
+/** Escalatee row for an operator's open case (group cases match any presser). */
+export async function findEscalationForOperatorCase(
+  operatorChatId: string,
+  operatorOpenId: string,
+): Promise<{ escalateeOpenId: string; pending: EscalationPending } | null> {
+  const map = await readPending()
+  for (const [escalateeOpenId, pending] of Object.entries(map)) {
+    if (!pending || pending.operatorChatId !== operatorChatId) continue
+    if (pending.operatorOpenId !== operatorOpenId && pending.operatorSessionUser !== '__group__') {
+      continue
+    }
+    return { escalateeOpenId, pending }
+  }
+  return null
+}
+
+/** Case ended (archive / no-report exit): stop mirroring to the escalatee. */
+export async function clearEscalationsForCase(operatorChatId: string): Promise<void> {
+  const map = await readPending()
+  let changed = false
+  for (const [k, v] of Object.entries(map)) {
+    if (v?.operatorChatId === operatorChatId) {
+      delete map[k]
+      changed = true
+    }
+  }
+  if (changed) await writeDurableJson(PENDING_NAME, map)
 }
 
 /** Clear all pending rows pointing at this operator case (after feedback). */

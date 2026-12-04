@@ -216,4 +216,6 @@ export interface IncomingMessage {
   parentId?: string
   /** Root message id of a reply thread, when present. */
   rootId?: string
+  /** Sent by another bot/app (alert feeds), not a person. */
+  senderIsApp?: boolean
 }

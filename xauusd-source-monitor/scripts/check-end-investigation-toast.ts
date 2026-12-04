@@ -40,9 +40,18 @@ if (!endBlock) {
   if (!/wrapCallbackCard\(\s*askCard\s*\)/.test(block)) {
     fails.push('end_investigation must wrap askCard (avoid Feishu 200672)')
   }
+  if (/sendCardToChat|sendCardToOpenId|updateCardByCallbackToken|dispatchReply/.test(block)) {
+    fails.push('end_investigation posts a second card after the response (duplicate prompt)')
+  }
   if (/card:\s*askCard\b/.test(block) && !/wrapCallbackCard\(\s*askCard\s*\)/.test(block)) {
     fails.push('end_investigation returns bare askCard (200672)')
   }
+}
+if (/deferDedupe/.test(eventSrc)) {
+  fails.push('end_investigation still defers the claim, so a retry returns another card')
+}
+if (!/action \|\| ''\) === 'end_investigation'/.test(eventSrc)) {
+  fails.push('end_investigation is not claimed before the response')
 }
 
 // Card build itself must be sync + fast

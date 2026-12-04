@@ -20,6 +20,8 @@ import {
   DEFAULT_ALERT_NUDGE_CHAT_ID,
   ackAlertNudgeDurable,
   armAlertNudgeGroupDemo,
+  isAlertNudgeEnabled,
+  stopAlertNudgeDurable,
   armAlertNudgeP2pDemo,
   buildAlertNudgeCard,
   claimNudgeSendSlot,
@@ -121,6 +123,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   // End yesterday / 6h+ stuck loops before they re-spam the group.
   await expireStaleNudgeDurable(now)
 
+  if (!isAlertNudgeEnabled() && !demoP2p && !demoGroup) {
+    const state = dry ? await loadNudgeState() : await stopAlertNudgeDurable('system:disabled', now)
+    if (cron && !dry) await touchNudgeLastCron(now)
+    return res.status(200).json({ ok: true, skipped: true, reason: 'disabled', state })
+  }
+
   let state = await loadNudgeState()
 
   // Demo: activate immediately (skips 3min silence). p2p → DM Yan; group → chat card.
@@ -154,6 +162,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       message: ALERT_NUDGE_MESSAGE,
       sendCount: previewCount,
       alertAt: state?.alertAt,
+      alertPreview: state?.alertPreview,
     })
     return res.status(200).json({
       ok: true,
@@ -249,6 +258,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     message: claim.state.message || ALERT_NUDGE_MESSAGE,
     sendCount: claim.sendCount,
     alertAt: claim.state.alertAt,
+    alertPreview: claim.state.alertPreview,
   })
 
   try {

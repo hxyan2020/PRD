@@ -829,7 +829,7 @@ export function investigationStepGuideCard(args: {
   }
 }
 
-/** After 补充信息: guide user to send evidence (multi-collect until 没有更多了). */
+/** After 补充信息: guide user to send evidence (multi-collect until 补充完成). */
 export function investigationSupplementPromptCard(args: {
   lang: Lang
   step: GuideStep
@@ -852,8 +852,8 @@ export function investigationSupplementPromptCard(args: {
         '',
         '请直接回复要补充的 **证据／截图说明／数值／核对结论**。',
         '',
-        '每发一条我会 **复述收集到的内容**，并再问一次「还有更多补充信息吗？」。',
-        '没有了请点下方 **没有更多了** 结束本轮收集。',
+        '发出后我会 **复述收集到的内容**，并问你还有没有更多。',
+        '**补充完成** 会在你发出第一条补充之后才出现。',
       ].join('\n')
     : zh
       ? [
@@ -861,16 +861,16 @@ export function investigationSupplementPromptCard(args: {
           '',
           '請直接回覆要補充的 **證據／截圖說明／數值／核對結論**。',
           '',
-          '每發一條我會 **複述收集到的內容**，並再問一次「還有更多補充資訊嗎？」。',
-          '沒有了請點下方 **沒有更多了** 結束本輪收集。',
+          '發出後我會 **複述收集到的內容**，並問你還有沒有更多。',
+          '**補充完成** 會在你發出第一條補充之後才出現。',
         ].join('\n')
       : [
           `📎 Step **${args.stepIndex + 1}/${args.totalSteps}** — ${args.step.label}`,
           '',
           'Reply with **evidence** (screenshot notes / numbers / findings).',
           '',
-          'Each message is collected and echoed; I’ll ask if there’s more.',
-          'Tap **No more** when you’re done collecting.',
+          'After you send one, I’ll echo it and ask if there’s more.',
+          '**Supplement done** appears only after that first message.',
         ].join('\n')
   return {
     config: { wide_screen_mode: true },
@@ -882,35 +882,19 @@ export function investigationSupplementPromptCard(args: {
       { tag: 'div', text: { tag: 'lark_md', content: body } },
       {
         tag: 'action',
-        actions: [
-          {
-            tag: 'button',
-            text: {
-              tag: 'plain_text',
-              content: hans ? '没有更多了' : zh ? '沒有更多了' : 'No more',
-            },
-            type: 'primary',
-            value: {
-              action: 'guide_step_supplement_done',
-              stepId: args.step.id,
-              incidentId: args.incidentId || '',
-              ...invButtonRoute(args),
-            },
-          },
-          ...awaitingEscapeActions({
-            lang: args.lang,
-            step: args.step,
-            incidentId: args.incidentId,
-            chatId: args.chatId,
-            chatType: args.chatType,
-          }),
-        ],
+        actions: awaitingEscapeActions({
+          lang: args.lang,
+          step: args.step,
+          incidentId: args.incidentId,
+          chatId: args.chatId,
+          chatType: args.chatType,
+        }),
       },
     ],
   }
 }
 
-/** Ack after each supplement paste — echo + ask for more until 没有更多了. */
+/** Ack after each supplement paste — echo + ask for more until 补充完成. */
 export function investigationSupplementAckCard(args: {
   lang: Lang
   step: GuideStep
@@ -959,7 +943,7 @@ export function investigationSupplementAckCard(args: {
         '',
         '❓ **还有更多补充信息吗？**',
         '• 有 → 继续直接发下一条',
-        '• 没有 → 点 **没有更多了**',
+        '• 没有 → 点 **补充完成**',
       ].join('\n')
     : zh
       ? [
@@ -974,7 +958,7 @@ export function investigationSupplementAckCard(args: {
           '',
           '❓ **還有更多補充資訊嗎？**',
           '• 有 → 繼續直接發下一條',
-          '• 沒有 → 點 **沒有更多了**',
+          '• 沒有 → 點 **補充完成**',
         ].join('\n')
       : [
           `📥 **Just collected:**`,
@@ -988,7 +972,7 @@ export function investigationSupplementAckCard(args: {
           '',
           '❓ **Any more supplements?**',
           '• Yes → send the next message',
-          '• No → tap **No more**',
+          '• No → tap **Supplement done**',
         ].join('\n')
   void args.decisionBranches
   void args.escalateRoles
@@ -1007,7 +991,7 @@ export function investigationSupplementAckCard(args: {
             tag: 'button',
             text: {
               tag: 'plain_text',
-              content: hans ? '没有更多了' : zh ? '沒有更多了' : 'No more',
+              content: hans ? '补充完成' : zh ? '補充完成' : 'Supplement done',
             },
             type: 'primary',
             value: {
@@ -1017,20 +1001,24 @@ export function investigationSupplementAckCard(args: {
               ...invButtonRoute(args),
             },
           },
-          ...awaitingEscapeActions({
-            lang: args.lang,
-            step: args.step,
-            incidentId: args.incidentId,
-            chatId: args.chatId,
-            chatType: args.chatType,
-          }),
         ],
+      },
+      { tag: 'hr' },
+      {
+        tag: 'action',
+        actions: awaitingEscapeActions({
+          lang: args.lang,
+          step: args.step,
+          incidentId: args.incidentId,
+          chatId: args.chatId,
+          chatType: args.chatType,
+        }),
       },
     ],
   }
 }
 
-/** After 没有更多了 — collection closed; restore six step options. */
+/** After 补充完成 — collection closed; restore six step options. */
 export function investigationSupplementDoneCard(args: {
   lang: Lang
   step: GuideStep
@@ -1140,7 +1128,7 @@ function awaitingEscapeActions(args: {
         tag: 'plain_text',
         content: hans ? '结束排查' : zh ? '結束排查' : 'End case',
       },
-      type: 'primary',
+      type: 'default',
       value: {
         action: 'end_investigation',
         stepId: args.step.id,
@@ -2243,12 +2231,25 @@ export function incidentDetailCard(args: {
       .filter((f) => f && !f.startsWith('[chat-history]'))
       .map((f, i) => `${i + 1}. ${f.replace(/\s+/g, ' ').trim().slice(0, 500)}`)
       .join('\n') || (hans || zh ? '（无）' : '(none)')
-  const recs =
-    (inc.recommendations || []).map((r) => `• ${r}`).join('\n') ||
-    (hans || zh ? '• （无）' : '• (none)')
+  // Summary already quotes the first alerts under 用户告警. The card lists every
+  // fact once below, so drop that quoted block (and the skills-path tag).
+  const summaryText = (inc.summary || '')
+    .replace(/\s*\(skills-path(?:·soft)?\)\s*$/g, '')
+    .replace(
+      /\n*📥 \*\*(?:用户告警／截图／转发|使用者告警／截圖／轉發|User alert \/ screenshot \/ forward)\*\*\n(?:\n|(?:\d+\. .*(?:\n|$)))*/g,
+      '\n',
+    )
+    .trim()
+  const summaryAlreadyListsFacts = /摄入告警|攝入告警|Alerts \/ evidence/.test(summaryText)
+  // One timeline per report: the summary's own timeline wins; the raw log is only a fallback.
+  const summaryHasTimeline =
+    /时间线摘要|時間線摘要|Timeline summary|互动时间线|互動時間線|Interaction timeline/.test(summaryText)
   const skills = (inc.skills || []).join(', ') || (hans || zh ? '尚未匹配' : 'none')
   const kb = (inc.knowledge || []).slice(0, 5).join(', ') || (hans || zh ? '无' : 'none')
-  const interactions = Array.isArray(inc.interactions) ? inc.interactions : []
+  // The bot's own saved reports are kind `report`; their text already carries a timeline.
+  const interactions = (Array.isArray(inc.interactions) ? inc.interactions : []).filter(
+    (it) => it.kind !== 'report' && it.kind !== 'report_request',
+  )
   const timeline =
     interactions.length === 0
       ? hans || zh
@@ -2291,20 +2292,13 @@ export function incidentDetailCard(args: {
         `• **更新：** ${when} SGT`,
         '',
         '📋 **完整摘要**',
-        inc.summary || '（无）',
+        summaryText || '（无）',
         '',
-        '📥 **摄入告警／证据**',
-        facts,
-        '',
-        '⚡ **Preferred / 建议动作**',
-        recs,
-        '',
+        ...(summaryAlreadyListsFacts ? [] : ['📥 **摄入告警／证据**', facts, '']),
         `🧩 **Skills：** ${skills}`,
         `📚 **知识库：** ${kb}`,
         '',
-        '🕒 **互动时间线**',
-        timeline,
-        '',
+        ...(summaryHasTimeline ? [] : ['🕒 **互动时间线**', timeline, '']),
         `[打开复盘桌面页](${DASHBOARD_URL})`,
       ].join('\n')
     : zh
@@ -2316,20 +2310,13 @@ export function incidentDetailCard(args: {
           `• **更新：** ${when} SGT`,
           '',
           '📋 **完整摘要**',
-          inc.summary || '（無）',
+          summaryText || '（無）',
           '',
-          '📥 **攝入告警／證據**',
-          facts,
-          '',
-          '⚡ **Preferred / 建議動作**',
-          recs,
-          '',
+          ...(summaryAlreadyListsFacts ? [] : ['📥 **攝入告警／證據**', facts, '']),
           `🧩 **Skills：** ${skills}`,
           `📚 **知識庫：** ${kb}`,
           '',
-          '🕒 **互動時間線**',
-          timeline,
-          '',
+          ...(summaryHasTimeline ? [] : ['🕒 **互動時間線**', timeline, '']),
           `[打開複盤桌面頁](${DASHBOARD_URL})`,
         ].join('\n')
       : [
@@ -2340,20 +2327,13 @@ export function incidentDetailCard(args: {
           `• **Updated:** ${when} SGT`,
           '',
           '📋 **Full summary**',
-          inc.summary || '(none)',
+          summaryText || '(none)',
           '',
-          '📥 **Alerts / evidence**',
-          facts,
-          '',
-          '⚡ **Preferred actions**',
-          recs,
-          '',
+          ...(summaryAlreadyListsFacts ? [] : ['📥 **Alerts / evidence**', facts, '']),
           `🧩 **Skills:** ${skills}`,
           `📚 **Knowledge:** ${kb}`,
           '',
-          '🕒 **Interaction timeline**',
-          timeline,
-          '',
+          ...(summaryHasTimeline ? [] : ['🕒 **Interaction timeline**', timeline, '']),
           `[Open review desk](${DASHBOARD_URL})`,
         ].join('\n')
 
