@@ -1,28 +1,29 @@
 {
-  "day": "2026-12-04",
-  "scannedAt": "2026-12-04T11:21:40.710Z",
+  "day": "2026-12-05",
+  "scannedAt": "2026-12-05T03:58:03.137Z",
   "timezone": "Asia/Shanghai",
   "todaySlugs": [
     "cognition-devin",
-    "linear-issue-ops",
-    "saigon-microgrid-coops",
-    "cuecraft-ads",
-    "meshpay-remit",
-    "brex-finance",
-    "resend-email-api",
-    "heaptrace-observability",
-    "yassir-maghreb",
-    "sylvera-carbon",
-    "fjord-battery-secondlife",
-    "playpane-classroom",
-    "watershed-climate",
-    "mercado-voice-pos",
-    "runway-ml",
-    "hanok-energy-retrofit",
-    "antora-heat-battery",
-    "iron-dome-devsecops",
+    "elevenlabs-voice",
+    "nightshift-nursing-ai",
+    "ledgerlane-freight",
     "attio-crm",
-    "clerk-auth"
+    "mercury-banking",
+    "playpane-classroom",
+    "incident-ops",
+    "meshpay-remit",
+    "motherduck-analytics",
+    "mercado-voice-pos",
+    "fi-money",
+    "cursor-coding",
+    "abridge-clinical",
+    "tabby-bnpl-gcc",
+    "cape-clinic-triage",
+    "synthesis-school",
+    "perplexity-answer",
+    "bushfire-mesh-sensors",
+    "neon-serverless-postgres",
+    "atelier-carbon-ledger"
   ],
   "headlineCount": 40,
   "feedsOk": 5,
@@ -32,6 +33,24 @@
     {
       "id": "techcrunch-0",
       "sourceId": "techcrunch",
+      "title": "India gives global startup investors a clearer tax playbook after Tiger Global setback",
+      "url": "https://techcrunch.com/2026/12/04/india-gives-global-startup-investors-a-clearer-tax-playbook-after-tiger-global-setback/",
+      "excerpt": "Months of industry lobbying have led to clarity on how overseas investors claim tax treaty benefits in India.",
+      "publishedAt": "Fri, 04 Dec 2026 20:51:06 +0000",
+      "matchedSlugs": []
+    },
+    {
+      "id": "techcrunch-1",
+      "sourceId": "techcrunch",
+      "title": "A former textile factory in Lithuania aims to become Europe&#8217;s largest tech campus",
+      "url": "https://techcrunch.com/2026/12/04/a-former-textile-factory-in-lithuania-aims-to-become-europes-largest-tech-campus/",
+      "excerpt": "Tech Zity Vilnius has officially opened its first two buildings in a former textile factory, as Lithuania's startup scene produces bigger companies in need of room to grow.",
+      "publishedAt": "Fri, 04 Dec 2026 08:50:43 +0000",
+      "matchedSlugs": []
+    },
+    {
+      "id": "techcrunch-2",
+      "sourceId": "techcrunch",
       "title": "T. Rowe Price raises $880M for late-stage startups",
       "url": "https://techcrunch.com/2026/12/03/t-rowe-price-raises-880m-for-late-stage-startups/",
       "excerpt": "T. Rowe Price, the 89-year-old firm best known for mutual funds, just raised about $880 million to buy into big startups like Anthropic and Databricks before they go public.",
@@ -39,16 +58,16 @@
       "matchedSlugs": []
     },
     {
-      "id": "techcrunch-1",
+      "id": "techcrunch-3",
       "sourceId": "techcrunch",
       "title": "Inference startup Baseten raises $3B at $30B valuation",
       "url": "https://techcrunch.com/2026/12/03/inference-startup-baseten-raises-3b-at-30b-valuation/",
-      "excerpt": "This latest raise comes just six months after its last mega raise and represents more than double a bump in valuation.",
+      "excerpt": "This latest raise comes just six months after its last mega-raise and represents more than double a bump in valuation.",
       "publishedAt": "Thu, 03 Dec 2026 23:49:46 +0000",
       "matchedSlugs": []
     },
     {
-      "id": "techcrunch-2",
+      "id": "techcrunch-4",
       "sourceId": "techcrunch",
       "title": "Vibe-coding startups look to advertising for growth, but spam risks loom",
       "url": "https://techcrunch.com/2026/12/03/vibe-coding-startups-look-to-advertising-for-growth-but-spam-risks-loom/",
@@ -57,7 +76,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "techcrunch-3",
+      "id": "techcrunch-5",
       "sourceId": "techcrunch",
       "title": "Cognition reaches $78B valuation just 3 months after hitting $48B",
       "url": "https://techcrunch.com/2026/12/03/cognition-reaches-78b-valuation-just-3-months-after-hitting-48b/",
@@ -68,25 +87,88 @@
       ]
     },
     {
-      "id": "techcrunch-4",
-      "sourceId": "techcrunch",
-      "title": "YouTube TV&#8217;s base plan price is increasing by $7",
-      "url": "https://techcrunch.com/2026/12/03/youtube-tvs-base-plan-price-is-increasing-by-7/",
-      "excerpt": "The Google-owned company last raised YouTube TV’s monthly price two years ago, when the cost went from $72.99 to $82.99.",
-      "publishedAt": "Thu, 03 Dec 2026 19:10:41 +0000",
+      "id": "crunchbase-news-6",
+      "sourceId": "crunchbase-news",
+      "title": "The Week’s 10 Biggest Funding Rounds: Pair Of $3B AI Megadeals Lead Busy Lineup",
+      "url": "https://news.crunchbase.com/venture/biggest-startup-rounds-cognition-baseten/",
+      "excerpt": "This week brought a bevy of ultra-large funding rounds, primarily for startups with an AI bent.",
+      "publishedAt": "Fri, 04 Dec 2026 18:40:01 +0000",
       "matchedSlugs": []
     },
     {
-      "id": "techcrunch-5",
-      "sourceId": "techcrunch",
-      "title": "Aikido quadruples its valuation to $4B, becoming Europe&#8217;s most valuable cybersecurity startup",
-      "url": "https://techcrunch.com/2026/12/03/aikido-quadruples-its-valuation-to-4b-becoming-europes-most-valuable-cybersecurity-startup/",
-      "excerpt": "Aikido's revenue has grown 400% in 10 months to about $100 million.",
-      "publishedAt": "Thu, 03 Dec 2026 16:27:49 +0000",
+      "id": "crunchbase-news-7",
+      "sourceId": "crunchbase-news",
+      "title": "Biotech Startup Funding Hits Highest Level In Four Years",
+      "url": "https://news.crunchbase.com/health-wellness-biotech/startup-funding-2026-ai-isomorphic-data/",
+      "excerpt": "Companies at the intersection of biotech and AI have raised about $15 billion this year. That’s more than double last year’s total, and the highest on record by a long shot.",
+      "publishedAt": "Fri, 04 Dec 2026 12:00:39 +0000",
       "matchedSlugs": []
     },
     {
-      "id": "sifted-6",
+      "id": "crunchbase-news-8",
+      "sourceId": "crunchbase-news",
+      "title": "Exclusive: Brazil’s Fly Media Raises $10M To Bring Its Animated Characters To The U.S.",
+      "url": "https://news.crunchbase.com/media-entertainment/fly-media-brazil-malu-sinistra-ai-youtube-influencers/",
+      "excerpt": "Malu Sinistra’s bid to become Brazil’s biggest influencer began in a series of short videos. Her animated soap opera now runs for half an hour or more each week on YouTube, and fans ask about her clothes and her life, according to Fly Media co-founder and CEO Victor “Eagle” Trind",
+      "publishedAt": "Thu, 03 Dec 2026 14:30:51 +0000",
+      "matchedSlugs": []
+    },
+    {
+      "id": "crunchbase-news-9",
+      "sourceId": "crunchbase-news",
+      "title": "11 Companies Raised More Than Half Of November’s $50B In Startup Funding",
+      "url": "https://news.crunchbase.com/venture/november-2026-global-startup-funding-anthropic-ipo-numbers/",
+      "excerpt": "Global venture funding rose 18% year over year to $50 billion in November, Crunchbase data shows. More than half of that money went to just 11 AI-related companies, each of which raised at least $500 million after already raising capital earlier this year. While the month&#8217;s",
+      "publishedAt": "Thu, 03 Dec 2026 12:00:32 +0000",
+      "matchedSlugs": []
+    },
+    {
+      "id": "crunchbase-news-10",
+      "sourceId": "crunchbase-news",
+      "title": "Biotech Megarounds Are On The Rise, Boosted By AI",
+      "url": "https://news.crunchbase.com/health-wellness-biotech/ai-megarounds-big-deals-data/",
+      "excerpt": "This year has delivered a record-setting biotech round, and eight of the largest biotech funding rounds in the Crunchbase dataset closed in 2026 or 2025.",
+      "publishedAt": "Wed, 02 Dec 2026 12:00:59 +0000",
+      "matchedSlugs": []
+    },
+    {
+      "id": "crunchbase-news-11",
+      "sourceId": "crunchbase-news",
+      "title": "If Your Startup Can&#8217;t Survive Your Week Off, You Built A Job, Not A Company",
+      "url": "https://news.crunchbase.com/workplace/startup-founder-leadership-advice-how-to-take-a-december-vacation/",
+      "excerpt": "A company that can run for a week without its founder is worth more than one that can't.",
+      "publishedAt": "Wed, 02 Dec 2026 12:00:04 +0000",
+      "matchedSlugs": []
+    },
+    {
+      "id": "crunchbase-news-12",
+      "sourceId": "crunchbase-news",
+      "title": "Crunchbase Predicts: From OpenAI To Oura, 15 Companies To Watch For A 2027 IPO",
+      "url": "https://news.crunchbase.com/public/ipo/startup-predictions-2027-openai-anduril-oura-whoop-discord/",
+      "excerpt": "Anthropic beat OpenAI to the public markets in 2026. Could 2027 be the ChatGPT maker’s turn on Wall Street? OpenAI has already submitted a confidential draft registration statement for an initial public offering, and its president, Greg Brockman, said in November that he expects ",
+      "publishedAt": "Tue, 01 Dec 2026 12:00:43 +0000",
+      "matchedSlugs": []
+    },
+    {
+      "id": "crunchbase-news-13",
+      "sourceId": "crunchbase-news",
+      "title": "A Venture Investor On What It Takes For AI To Earn More Enterprise Spending",
+      "url": "https://news.crunchbase.com/ai/enterprise-ai-roi-pilots-spending-predictions-madrona-matt-mcilwain/",
+      "excerpt": "When venture firm Madrona asked 150 senior executives about their companies’ AI budgets, 74% said they expected to spend more over the next year. Yet 83% said their companies had put fewer than half of their AI pilots into everyday use over the previous year. Those findings, from",
+      "publishedAt": "Mon, 30 Nov 2026 12:00:05 +0000",
+      "matchedSlugs": []
+    },
+    {
+      "id": "sifted-14",
+      "sourceId": "sifted",
+      "title": "Exclusive: VC firm Dawn Capital scraps plans for next fund",
+      "url": "https://sifted.eu/articles/dawn-capital-scraps-next-fund-departures/",
+      "excerpt": "",
+      "publishedAt": "Fri, 04 Dec 2026 16:00:53 GMT",
+      "matchedSlugs": []
+    },
+    {
+      "id": "sifted-15",
       "sourceId": "sifted",
       "title": "Can the market sustain the neolabs? Benevolent Capital’s Chris Corbishley on Europe’s billion-dollar AI seed rounds",
       "url": "https://sifted.eu/articles/ai-neolabs-benevolent-capital-podcast/",
@@ -95,7 +177,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "sifted-7",
+      "id": "sifted-16",
       "sourceId": "sifted",
       "title": "AI rollup Aries Global eyes US acquisitions after $500m raise",
       "url": "https://sifted.eu/articles/ai-rollup-aries-us-acquisitions-cybersecurity-fundraise/",
@@ -104,7 +186,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "sifted-8",
+      "id": "sifted-17",
       "sourceId": "sifted",
       "title": "Vinted aims to double valuation to €16bn, reports say",
       "url": "https://sifted.eu/articles/vinted-funding-valuation-raise-app/",
@@ -113,7 +195,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "sifted-9",
+      "id": "sifted-18",
       "sourceId": "sifted",
       "title": "The Lord of the Rings-inspired startup aiming to use robots to rebuild stone cities",
       "url": "https://sifted.eu/articles/gondor-stone-masonry-robot-rebuild-exclusive/",
@@ -122,7 +204,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "sifted-10",
+      "id": "sifted-19",
       "sourceId": "sifted",
       "title": "Exclusive: Balderton and Vsquared back Suprema in €25m seed round",
       "url": "https://sifted.eu/articles/suprema-25m-seed-round-balderton/",
@@ -131,7 +213,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "sifted-11",
+      "id": "sifted-20",
       "sourceId": "sifted",
       "title": "Planet A shifts focus with new €200m fund — here’s what it’s after",
       "url": "https://sifted.eu/articles/planet-a-second-fund-200m/",
@@ -140,7 +222,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "sifted-12",
+      "id": "sifted-21",
       "sourceId": "sifted",
       "title": "Initiativ raises €4m to give commodity trading its 'Revolut moment'",
       "url": "https://sifted.eu/articles/initiativ-e4m-seed/",
@@ -149,7 +231,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "sifted-13",
+      "id": "sifted-22",
       "sourceId": "sifted",
       "title": "Reonic raises €40m Series B to supercharge green energy rollout with AI",
       "url": "https://sifted.eu/articles/exclusive-reonic-raises-40-million-in-series-b-backed-by-lazard-elaia-capital-and-acton-capital/",
@@ -158,7 +240,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "sifted-14",
+      "id": "sifted-23",
       "sourceId": "sifted",
       "title": "Exclusive: Atomico, Plural, Thomas Wolf back Sunrise Robotics in $40m round",
       "url": "https://sifted.eu/articles/atomico-thomas-wolf-sunrise-robotics/",
@@ -167,7 +249,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "sifted-15",
+      "id": "sifted-24",
       "sourceId": "sifted",
       "title": "The ‘weird’ vanishing of UK seed investors",
       "url": "https://sifted.eu/articles/the-weird-vanishing-of-uk-seed-investors/",
@@ -176,16 +258,52 @@
       "matchedSlugs": []
     },
     {
-      "id": "sifted-16",
-      "sourceId": "sifted",
-      "title": "Nvidia and AMD back quantum startup Riverlane in $140m Series D",
-      "url": "https://sifted.eu/articles/riverlane-series-d-nvidia-amd/",
-      "excerpt": "",
-      "publishedAt": "Mon, 30 Nov 2026 09:00:15 GMT",
+      "id": "techinasia-25",
+      "sourceId": "techinasia",
+      "title": "Vietnam&#8217;s ThinkZone Ventures invests in EV startup AVES",
+      "url": "https://www.techinasia.com/news/vietnams-thinkzone-ventures-invests-ev-startup-aves",
+      "excerpt": "AVES had previously raised US$1.6 million in total and was targeting a 2027 EV launch.",
+      "publishedAt": "Sat, 05 Dec 2026 02:53:25 +0000",
       "matchedSlugs": []
     },
     {
-      "id": "techinasia-17",
+      "id": "techinasia-26",
+      "sourceId": "techinasia",
+      "title": "Oyo parent Prism targets December listing, moves up timeline",
+      "url": "https://www.techinasia.com/news/oyo-parent-prism-targets-december-listing-moves-timeline",
+      "excerpt": "OYO previously withdrew its IPO papers twice, most recently in May 2024.",
+      "publishedAt": "Sat, 05 Dec 2026 02:25:24 +0000",
+      "matchedSlugs": []
+    },
+    {
+      "id": "techinasia-27",
+      "sourceId": "techinasia",
+      "title": "Mapping Japan&#8217;s notable fintech startups",
+      "url": "https://www.techinasia.com/visual-story/japan-fintech-map",
+      "excerpt": "Mapping Japan’s fintech sector: Key players, top investors, and funding insights in one report.",
+      "publishedAt": "Sat, 05 Dec 2026 02:00:00 +0000",
+      "matchedSlugs": []
+    },
+    {
+      "id": "techinasia-28",
+      "sourceId": "techinasia",
+      "title": "So what makes an AI company?",
+      "url": "https://www.techinasia.com/so-what-makes-an-ai-company",
+      "excerpt": "Re-Leased, Altair Semiconductor, Astrobase, and more raised funds this week.",
+      "publishedAt": "Sat, 05 Dec 2026 00:30:18 +0000",
+      "matchedSlugs": []
+    },
+    {
+      "id": "techinasia-29",
+      "sourceId": "techinasia",
+      "title": "Mapping India’s key education startups",
+      "url": "https://www.techinasia.com/visual-story/india-education-landscape-map",
+      "excerpt": "Mapping India’s education sector: Key players, top investors, and funding insights in one report.",
+      "publishedAt": "Sat, 05 Dec 2026 00:00:00 +0000",
+      "matchedSlugs": []
+    },
+    {
+      "id": "techinasia-30",
       "sourceId": "techinasia",
       "title": "25 rising startups in the Philippines",
       "url": "https://www.techinasia.com/50-rising-startups-philippines",
@@ -194,7 +312,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "techinasia-18",
+      "id": "techinasia-31",
       "sourceId": "techinasia",
       "title": "This startup builds AI characters that remember your life",
       "url": "https://www.techinasia.com/startup-builds-ai-characters-remember-life",
@@ -203,7 +321,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "techinasia-19",
+      "id": "techinasia-32",
       "sourceId": "techinasia",
       "title": "A Gen Z founder&#8217;s guide to raising from US investors",
       "url": "https://www.techinasia.com/gen-founders-guide-raising-investors",
@@ -212,7 +330,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "techinasia-20",
+      "id": "techinasia-33",
       "sourceId": "techinasia",
       "title": "Can Maya bank on an IPO in 2027?",
       "url": "https://www.techinasia.com/can-maya-bank-on-an-ipo-in-2027",
@@ -221,7 +339,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "techinasia-21",
+      "id": "techinasia-34",
       "sourceId": "techinasia",
       "title": "Mapping SEA&#8217;s leading cleantech players",
       "url": "https://www.techinasia.com/visual-story/mapping-sea-cleantech",
@@ -230,7 +348,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "techinasia-22",
+      "id": "techinasia-35",
       "sourceId": "techinasia",
       "title": "Vietnam&#8217;s VNG weighs US IPO to raise at least $300m",
       "url": "https://www.techinasia.com/news/vietnams-vng-weighs-ipo-raise-300m",
@@ -239,7 +357,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "techinasia-23",
+      "id": "techinasia-36",
       "sourceId": "techinasia",
       "title": "RTP Global leads $3.5m seed in AI agent startup Isomorph",
       "url": "https://www.techinasia.com/news/rtp-global-leads-35m-seed-ai-agent-startup-isomorph",
@@ -248,7 +366,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "techinasia-24",
+      "id": "techinasia-37",
       "sourceId": "techinasia",
       "title": "25 rising startups in Thailand",
       "url": "https://www.techinasia.com/50-rising-startups-thailand",
@@ -257,138 +375,21 @@
       "matchedSlugs": []
     },
     {
-      "id": "techinasia-25",
-      "sourceId": "techinasia",
-      "title": "PSG Equity leads $370m round for cybersecurity firm Aikido",
-      "url": "https://www.techinasia.com/news/psg-equity-leads-370m-cybersecurity-firm-aikido",
-      "excerpt": "Aikido said Asia Pacific accounted for about 10% of its customers.",
-      "publishedAt": "Thu, 03 Dec 2026 07:24:44 +0000",
-      "matchedSlugs": []
-    },
-    {
-      "id": "techinasia-26",
-      "sourceId": "techinasia",
-      "title": "Billease completes $15.6m funding for banking unit",
-      "url": "https://www.techinasia.com/news/billease-completes-156m-funding-banking-unit",
-      "excerpt": "Billease plans to launch app-based banking services in early 2027.",
-      "publishedAt": "Thu, 03 Dec 2026 06:41:56 +0000",
-      "matchedSlugs": []
-    },
-    {
-      "id": "techinasia-27",
-      "sourceId": "techinasia",
-      "title": "Flipkart names PhonePe chair as CEO ahead of IPO",
-      "url": "https://www.techinasia.com/news/walmarts-flipkart-names-phonepe-chair-ceo-ipo",
-      "excerpt": "Krishnamurthy’s last day is December 4, 2026, ending more than a decade at Flipkart.",
-      "publishedAt": "Thu, 03 Dec 2026 05:34:09 +0000",
-      "matchedSlugs": []
-    },
-    {
-      "id": "techinasia-28",
-      "sourceId": "techinasia",
-      "title": "Airwallex names former Google X executive as chief AI officer",
-      "url": "https://www.techinasia.com/news/airwallex-hires-google-x-alum-as-first-chief-ai-officer",
-      "excerpt": "Airwallex was valued at US$11 billion after its series H funding round.",
-      "publishedAt": "Thu, 03 Dec 2026 04:37:41 +0000",
-      "matchedSlugs": []
-    },
-    {
-      "id": "techinasia-29",
-      "sourceId": "techinasia",
-      "title": "Maya&#8217;s IPO dream faces a GCash-shaped shadow",
-      "url": "https://www.techinasia.com/mayas-ipo-dream-faces-gcashshaped-shadow",
-      "excerpt": "If it lists in the Philippines, Maya must offer a unique growth narrative that can distinguish it from GCash to appeal to local investors.",
-      "publishedAt": "Thu, 03 Dec 2026 04:20:01 +0000",
-      "matchedSlugs": []
-    },
-    {
-      "id": "techinasia-30",
-      "sourceId": "techinasia",
-      "title": "Indian agritech firm FarMart secures $35m in series C",
-      "url": "https://www.techinasia.com/news/indian-agritech-firm-farmart-secures-35m-series",
-      "excerpt": "FarMart was founded in 2016 and is led by co-founder and CEO Alekh Sanghera.",
-      "publishedAt": "Thu, 03 Dec 2026 03:21:31 +0000",
-      "matchedSlugs": []
-    },
-    {
-      "id": "yourstory-31",
+      "id": "yourstory-38",
       "sourceId": "yourstory",
-      "title": "Startup news and updates: daily roundup (December 04, 2026)",
-      "url": "https://yourstory.com/2026/12/startup-news-and-updates-daily-roundup-december-04-2026",
-      "excerpt": "YourStory presents the daily news roundup from the Indian startup ecosystem and beyond. Here's the roundup for Friday, December 04, 2026.",
-      "publishedAt": "Fri, 04 Dec 2026 08:07:22 GMT",
+      "title": "[Weekly funding roundup Nov 28 - Dec 4] VC inflows into Indian startups see modest rise",
+      "url": "https://yourstory.com/2026/12/weekly-funding-roundup-nov-28-dec-4-vc-inflows-indian-startups-modest-rise",
+      "excerpt": "The month of December has begun on a modest note, with venture capital funding into Indian startups remaining relatively subdued despite a slight uptick in inflows.",
+      "publishedAt": "Fri, 04 Dec 2026 13:41:08 GMT",
       "matchedSlugs": []
     },
     {
-      "id": "yourstory-32",
+      "id": "yourstory-39",
       "sourceId": "yourstory",
-      "title": "Startup news and updates: Daily roundup (December 3, 2026)",
-      "url": "https://yourstory.com/2026/12/startup-news-and-updates-daily-roundup-december-3-2026",
-      "excerpt": "YourStory presents the daily news roundup from the Indian startup ecosystem and beyond. Here's the roundup for Thursday, December 3, 2026.",
-      "publishedAt": "Thu, 03 Dec 2026 12:59:27 GMT",
-      "matchedSlugs": []
-    },
-    {
-      "id": "yourstory-33",
-      "sourceId": "yourstory",
-      "title": "Razorpay files updated DRHP, plans to raise Rs 2,700 Cr through fresh issue",
-      "url": "https://yourstory.com/2026/12/razorpay-updated-drhp-to-raise-rs-2700-cr-fresh-issue",
-      "excerpt": "Razorpay's proposed IPO will see existing investors including Tiger Global and Lightspeed and the promoters tendering their shares.",
-      "publishedAt": "Thu, 03 Dec 2026 10:59:02 GMT",
-      "matchedSlugs": []
-    },
-    {
-      "id": "inc42-34",
-      "sourceId": "inc42",
-      "title": "Travelstack IPO Subscribed 15% On Day 1 Till Now",
-      "url": "https://inc42.com/buzz/travelstack-ipo-subscribed-15-on-day-1-till-now/",
-      "excerpt": "FabHotels’ parent Travelstack Tech’s IPO opened today to a muted reception from investors. The ₹662.65 Cr IPO was subscribed just&#8230;",
-      "publishedAt": "Fri, 04 Dec 2026 10:50:22 +0000",
-      "matchedSlugs": []
-    },
-    {
-      "id": "inc42-35",
-      "sourceId": "inc42",
-      "title": "Gaurav Munjal’s New Consumer AI Startup Magic Raises $11 Mn At $55 Mn Valuation",
-      "url": "https://inc42.com/buzz/gaurav-munjals-new-consumer-ai-startup-magic-raises-11-mn-at-55-mn-valuation-_/",
-      "excerpt": "Unacademy cofounder Gaurav Munjal has secured $11 Mn (about ₹102 Cr) for his new consumer AI venture Magic Inc at&#8230;",
-      "publishedAt": "Fri, 04 Dec 2026 09:56:31 +0000",
-      "matchedSlugs": []
-    },
-    {
-      "id": "inc42-36",
-      "sourceId": "inc42",
-      "title": "OYO Parent PRISM To Launch IPO Next Week",
-      "url": "https://inc42.com/buzz/oyo-parent-prism-to-launch-ipo-next-week/",
-      "excerpt": "PRISM, the parent company of hospitality unicorn OYO, plans on launching its much awaited initial public offering (IPO) within next&#8230;",
-      "publishedAt": "Fri, 04 Dec 2026 08:52:28 +0000",
-      "matchedSlugs": []
-    },
-    {
-      "id": "inc42-37",
-      "sourceId": "inc42",
-      "title": "Inside Razorpay’s IPO: Major Shareholders, Stake Sales, And Leadership",
-      "url": "https://inc42.com/buzz/razorpay-files-udrhp-i-for-%e2%82%b92700-cr-ipo-tiger-global-to-sell-11-45-cr-shares/",
-      "excerpt": "Fintech major Razorpay has filed its updated draft red herring prospectus (UDRHP-I) for its proposed initial public offering (IPO), comprising&#8230;",
-      "publishedAt": "Fri, 04 Dec 2026 07:34:19 +0000",
-      "matchedSlugs": []
-    },
-    {
-      "id": "inc42-38",
-      "sourceId": "inc42",
-      "title": "ITC In Talks To Acquire Wellness Brand Vahdam At ₹1,200 Cr Valuation: Report",
-      "url": "https://inc42.com/buzz/itc-in-talks-to-acquire-wellness-brand-vahdam-at-%e2%82%b91200-cr-valuation-report/",
-      "excerpt": "FMCG major ITC is in advanced talks to acquire premium tea and wellness brand Vahdam India at a valuation of&#8230;",
-      "publishedAt": "Fri, 04 Dec 2026 07:13:59 +0000",
-      "matchedSlugs": []
-    },
-    {
-      "id": "inc42-39",
-      "sourceId": "inc42",
-      "title": "SUK-M Bags Funding To Develop Nuclear Power For Industrial Users",
-      "url": "https://inc42.com/startups/suk-m-bags-funding-to-develop-nuclear-power-for-industrial-users/",
-      "excerpt": "India’s ambition to generate electricity from its thorium resources dates back to Homi J Bhabha’s three-stage nuclear programme. But turning&#8230;",
-      "publishedAt": "Fri, 04 Dec 2026 04:48:44 +0000",
+      "title": "OYO parent PRISM to file RHP next week, pre-pones IPO launch to December: Sources",
+      "url": "https://yourstory.com/2026/12/oyo-parent-prism-rhp-next-week-prepones-ipo-launch-december",
+      "excerpt": "The Initial Public Offering (IPO) will comprise a fresh issue of up to Rs 3,350 crore, with no Offer For Sale (OFS) by existing shareholders.",
+      "publishedAt": "Fri, 04 Dec 2026 12:06:42 GMT",
       "matchedSlugs": []
     }
   ]
