@@ -90,6 +90,16 @@ export function sortTasksByCreatedDesc(tasks: Task[]): Task[] {
 }
 
 /**
+ * Keep tasks whose `kind` is in `categorySlugs`.
+ * Empty / missing slugs = no filter (return a shallow copy).
+ */
+export function filterTasksByCategories(tasks: Task[], categorySlugs: string[]): Task[] {
+  if (categorySlugs.length === 0) return [...tasks];
+  const allowed = new Set(categorySlugs);
+  return tasks.filter((t) => allowed.has(t.kind));
+}
+
+/**
  * Open tasks for Home: due today or earlier → Today; due tomorrow → Tomorrow.
  * Unscheduled backlog tasks (no due date) never appear here.
  */

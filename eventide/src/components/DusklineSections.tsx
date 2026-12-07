@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { isBlankHtml } from "@/lib/rich-text";
 import { AttachmentsPanel, EMPTY_ATTACHMENTS } from "./AttachmentsPanel";
+import { CategoryFilter } from "./CategoryFilter";
 import { CategoryManager } from "./CategoryManager";
 import { CheerUps } from "./CheerUps";
 import { DayJournal } from "./DayJournal";
@@ -18,6 +19,7 @@ import { useDuskline } from "./DusklineProvider";
 import { SeverityPicker } from "./duskline-ui";
 import { TaskList } from "./TaskList";
 import { GRATITUDE_SEVERITIES, type ActiveGratitude } from "@/lib/gratitude";
+import { filterTasksByCategories } from "@/lib/home-tasks";
 import { sgtDateString } from "@/lib/time";
 import type { GratitudeSeverity, Task } from "@/lib/types";
 import { HomeWeeklyReport } from "./HomeWeeklyReport";
@@ -154,16 +156,58 @@ function StartTaskBox({
 }
 
 function StartTaskBoxes() {
-  const { mustDos, beforeWork, dueToday, upcoming, backlog } = useDuskline();
+  const { mustDos, beforeWork, dueToday, upcoming, backlog, categories } = useDuskline();
   const listProps = useTaskListProps();
+  const [categoryFilter, setCategoryFilter] = useState<string[]>([]);
+
+  // Deep-link to a task: clear the filter so the row can mount and scroll into view.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    if (!window.location.hash.startsWith("#task-")) return;
+    setCategoryFilter([]);
+  }, []);
+
+  const filteredMust = useMemo(
+    () => filterTasksByCategories(mustDos, categoryFilter),
+    [mustDos, categoryFilter],
+  );
+  const filteredBefore = useMemo(
+    () => filterTasksByCategories(beforeWork, categoryFilter),
+    [beforeWork, categoryFilter],
+  );
+  const filteredToday = useMemo(
+    () => filterTasksByCategories(dueToday, categoryFilter),
+    [dueToday, categoryFilter],
+  );
+  const filteredUpcoming = useMemo(
+    () => filterTasksByCategories(upcoming, categoryFilter),
+    [upcoming, categoryFilter],
+  );
+  const filteredBacklog = useMemo(
+    () => filterTasksByCategories(backlog, categoryFilter),
+    [backlog, categoryFilter],
+  );
+
+  const filterActive = categoryFilter.length > 0;
+  const emptyFor = (base: string) =>
+    filterActive ? "No tasks in the selected categories." : base;
+
   return (
     <div className="start-task-boxes">
+      {categories.length > 0 ? (
+        <CategoryFilter
+          categories={categories}
+          selected={categoryFilter}
+          onChange={setCategoryFilter}
+          label="Filter by category"
+        />
+      ) : null}
       {mustDos.length > 0 ? (
         <StartTaskBox
           title="Must do"
-          count={mustDos.length}
-          empty="No must-do journals."
-          tasks={mustDos}
+          count={filteredMust.length}
+          empty={emptyFor("No must-do journals.")}
+          tasks={filteredMust}
           listProps={listProps}
           tone="must"
         />
@@ -171,33 +215,33 @@ function StartTaskBoxes() {
       <div className="start-task-boxes-grid">
         <StartTaskBox
           title="Before work"
-          count={beforeWork.length}
-          empty="Nothing before work."
-          tasks={beforeWork}
+          count={filteredBefore.length}
+          empty={emptyFor("Nothing before work.")}
+          tasks={filteredBefore}
           listProps={listProps}
           tone="before"
         />
         <StartTaskBox
           title="Due today"
-          count={dueToday.length}
-          empty="Nothing due today."
-          tasks={dueToday}
+          count={filteredToday.length}
+          empty={emptyFor("Nothing due today.")}
+          tasks={filteredToday}
           listProps={listProps}
           tone="today"
         />
         <StartTaskBox
           title="Upcoming"
-          count={upcoming.length}
-          empty="Nothing upcoming."
-          tasks={upcoming}
+          count={filteredUpcoming.length}
+          empty={emptyFor("Nothing upcoming.")}
+          tasks={filteredUpcoming}
           listProps={listProps}
           tone="upcoming"
         />
         <StartTaskBox
           title="Backlog"
-          count={backlog.length}
-          empty="Backlog is empty."
-          tasks={backlog}
+          count={filteredBacklog.length}
+          empty={emptyFor("Backlog is empty.")}
+          tasks={filteredBacklog}
           listProps={listProps}
           tone="backlog"
         />

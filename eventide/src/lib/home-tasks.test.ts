@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   filterFinishedByRange,
+  filterTasksByCategories,
   finishedGroupsByDate,
   groupOpenTasksByDueDate,
   partitionTodayTomorrow,
@@ -51,6 +52,20 @@ describe("home-tasks", () => {
       task({ id: "mid", due_date: "2026-12-01", created_at: "2026-11-29T12:00:00.000Z" }),
     ]);
     expect(sorted.map((t) => t.id)).toEqual(["new", "mid", "old"]);
+  });
+
+  it("filters tasks by category slugs (empty = all)", () => {
+    const rows = [
+      task({ id: "a", due_date: "2026-11-30", kind: "work_learn" }),
+      task({ id: "b", due_date: "2026-11-30", kind: "health" }),
+      task({ id: "c", due_date: "2026-11-30", kind: "relationship" }),
+    ];
+    expect(filterTasksByCategories(rows, []).map((t) => t.id)).toEqual(["a", "b", "c"]);
+    expect(filterTasksByCategories(rows, ["health"]).map((t) => t.id)).toEqual(["b"]);
+    expect(filterTasksByCategories(rows, ["work_learn", "relationship"]).map((t) => t.id)).toEqual([
+      "a",
+      "c",
+    ]);
   });
 
   it("puts overdue and today under Today, tomorrow under Tomorrow", () => {
