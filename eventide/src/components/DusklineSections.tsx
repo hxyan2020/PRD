@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { isBlankHtml } from "@/lib/rich-text";
 import { AttachmentsPanel, EMPTY_ATTACHMENTS } from "./AttachmentsPanel";
 import { CategoryManager } from "./CategoryManager";
@@ -24,6 +24,8 @@ import { HomeWeeklyReport } from "./HomeWeeklyReport";
 import { LandingPage } from "./LandingPage";
 import { AccountPassword } from "./AccountPassword";
 import { SettingsWeights } from "./SettingsWeights";
+
+const HOME_GRATITUDE_ROTATE_MS = 5_000;
 
 function NeedSignIn({ area }: { area: string }) {
   return (
@@ -70,7 +72,7 @@ export function HomeSection() {
         title="Gratitude"
         today={today}
         attachmentsByJournalId={data?.attachmentsByJournalId}
-        limit={1}
+        rotate
         href="/gratitude"
       />
 
@@ -429,6 +431,7 @@ function GratitudeNotesPreview({
   attachmentsByJournalId,
   className = "",
   limit,
+  rotate = false,
   href,
 }: {
   entries: ActiveGratitude[];
@@ -438,6 +441,8 @@ function GratitudeNotesPreview({
   className?: string;
   /** When set, only the N most recent notes are shown. */
   limit?: number;
+  /** Cycle one card at a time through every active/cooling note. */
+  rotate?: boolean;
   /** When set, the preview navigates here on tap (actions hidden). */
   href?: string;
 }) {
@@ -446,7 +451,31 @@ function GratitudeNotesPreview({
     const sorted = sortActiveByRecent(entries);
     return typeof limit === "number" ? sorted.slice(0, Math.max(0, limit)) : sorted;
   }, [entries, limit]);
+  const entryIds = useMemo(() => recentFirst.map((e) => e.id).join("\0"), [recentFirst]);
+  const [index, setIndex] = useState(0);
+  /** Bumps when the user picks a dot so the auto-advance timer restarts. */
+  const [rotateEpoch, setRotateEpoch] = useState(0);
+
+  useEffect(() => {
+    setIndex(0);
+  }, [entryIds]);
+
+  useEffect(() => {
+    if (!rotate || recentFirst.length <= 1) return;
+    if (typeof window === "undefined") return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const id = window.setInterval(() => {
+      setIndex((i) => (i + 1) % recentFirst.length);
+    }, HOME_GRATITUDE_ROTATE_MS);
+    return () => window.clearInterval(id);
+  }, [rotate, recentFirst.length, entryIds, rotateEpoch]);
+
   if (recentFirst.length === 0) return null;
+
+  const shown = rotate
+    ? [recentFirst[Math.min(index, recentFirst.length - 1)!]!]
+    : recentFirst;
+  const shownKey = shown[0]?.id ?? "none";
 
   const panel = (
     <div className="start-morning-panel notes-box">
@@ -454,35 +483,59 @@ function GratitudeNotesPreview({
         <h4>{title}</h4>
         {href ? <span className="home-gratitude-open-hint">Open</span> : null}
       </div>
-      <GratitudeNoteList
-        entries={recentFirst}
-        attachmentsByJournalId={attachmentsByJournalId}
-        today={today}
-        busy={busy}
-        onBusy={setBusy}
-        onError={setError}
-        onToast={setToast}
-        onChanged={refresh}
-        mode="cooling"
-        hideActions={Boolean(href)}
-      />
+      <div key={shownKey} className={rotate ? "home-gratitude-rotate-pane" : undefined}>
+        <GratitudeNoteList
+          entries={shown}
+          attachmentsByJournalId={attachmentsByJournalId}
+          today={today}
+          busy={busy}
+          onBusy={setBusy}
+          onError={setError}
+          onToast={setToast}
+          onChanged={refresh}
+          mode="cooling"
+          hideActions={Boolean(href)}
+        />
+      </div>
     </div>
   );
 
+  const dots =
+    rotate && recentFirst.length > 1 ? (
+      <div className="home-gratitude-dots" role="tablist" aria-label="Active gratitudes">
+        {recentFirst.map((entry, i) => (
+          <button
+            key={entry.id}
+            type="button"
+            role="tab"
+            aria-label={`Show gratitude ${i + 1} of ${recentFirst.length}`}
+            aria-selected={i === index}
+            className={i === index ? "is-active" : undefined}
+            onClick={() => {
+              setIndex(i);
+              setRotateEpoch((n) => n + 1);
+            }}
+          />
+        ))}
+      </div>
+    ) : null;
+
   if (href) {
     return (
-      <Link
-        href={href}
-        className={`start-morning-gratitude expanded home-gratitude-link ${className}`.trim()}
-        aria-label="Open Gratitude"
-      >
-        {panel}
-      </Link>
+      <div className={`start-morning-gratitude expanded home-gratitude-rotate ${className}`.trim()}>
+        <Link href={href} className="home-gratitude-link" aria-label="Open Gratitude">
+          {panel}
+        </Link>
+        {dots}
+      </div>
     );
   }
 
   return (
-    <div className={`start-morning-gratitude expanded ${className}`.trim()}>{panel}</div>
+    <div className={`start-morning-gratitude expanded ${className}`.trim()}>
+      {panel}
+      {dots}
+    </div>
   );
 }
 

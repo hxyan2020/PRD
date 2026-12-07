@@ -523,6 +523,67 @@ a.home-gratitude-link:focus-visible {
   color: color-mix(in srgb, #7a2e12 75%, #c45a28);
 }
 
+.home-gratitude-rotate {
+  display: grid;
+  gap: 0.55rem;
+}
+
+.home-gratitude-rotate-pane {
+  animation: home-gratitude-fade 0.45s ease both;
+}
+
+@keyframes home-gratitude-fade {
+  from {
+    opacity: 0;
+    transform: translateY(0.35rem);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.home-gratitude-dots {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0 0.15rem;
+}
+
+.home-gratitude-dots button {
+  width: 0.48rem;
+  height: 0.48rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: color-mix(in srgb, #c45a28 35%, transparent);
+  cursor: pointer;
+  transition: transform 0.18s ease, background 0.18s ease, width 0.18s ease;
+}
+
+.home-gratitude-dots button.is-active {
+  width: 1.05rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, #c45a28 82%, #5a220e);
+  transform: scale(1.05);
+}
+
+.home-gratitude-dots button:focus-visible {
+  outline: 2px solid color-mix(in srgb, #e07a3a 70%, transparent);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-gratitude-rotate-pane {
+    animation: none;
+  }
+
+  .home-gratitude-dots button {
+    transition: none;
+  }
+}
+
 .home-weekly-report {
   position: relative;
   display: grid;
