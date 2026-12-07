@@ -80,6 +80,15 @@ export function sortTasksChronological(tasks: Task[]): Task[] {
   });
 }
 
+/** Newest created first (within a Start box or a Home day list). */
+export function sortTasksByCreatedDesc(tasks: Task[]): Task[] {
+  return [...tasks].sort((a, b) => {
+    const byCreated = String(b.created_at ?? "").localeCompare(String(a.created_at ?? ""));
+    if (byCreated !== 0) return byCreated;
+    return String(b.id).localeCompare(String(a.id));
+  });
+}
+
 /**
  * Open tasks for Home: due today or earlier → Today; due tomorrow → Tomorrow.
  * Unscheduled backlog tasks (no due date) never appear here.
@@ -99,8 +108,8 @@ export function partitionTodayTomorrow(
     else if (due === tomorrow) tomorrowTasks.push(task);
   }
   return {
-    todayTasks: sortTasksChronological(todayTasks),
-    tomorrowTasks: sortTasksChronological(tomorrowTasks),
+    todayTasks: sortTasksByCreatedDesc(todayTasks),
+    tomorrowTasks: sortTasksByCreatedDesc(tomorrowTasks),
   };
 }
 
@@ -116,7 +125,7 @@ export function groupOpenTasksByDueDate(openTasks: Task[]): Map<string, Task[]> 
     map.set(due, list);
   }
   for (const [date, list] of map) {
-    map.set(date, sortTasksChronological(list));
+    map.set(date, sortTasksByCreatedDesc(list));
   }
   return map;
 }

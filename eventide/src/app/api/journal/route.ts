@@ -150,7 +150,7 @@ export async function GET(request: Request) {
     await sql<Task>(
       `select * from tasks
        where owner_key = $1 and status = 'open'
-       order by must_do desc, before_work desc, is_backlog asc, severity asc, due_date asc nulls last, due_time asc nulls last`,
+       order by created_at desc, must_do desc, before_work desc, is_backlog asc, severity asc, due_date asc nulls last, due_time asc nulls last`,
       [auth.owner],
     )
   ).map(normalizeTask);

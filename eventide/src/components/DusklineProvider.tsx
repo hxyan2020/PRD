@@ -17,6 +17,7 @@ import type { AttachmentMeta } from "@/lib/attachments";
 import type { ActiveGratitude } from "@/lib/gratitude";
 import type { ScoreJournalEntry } from "@/lib/score-history";
 import { computeDailyScore, type DailyScore } from "@/lib/score";
+import { sortTasksByCreatedDesc } from "@/lib/home-tasks";
 import { DEFAULT_OWNER_SETTINGS, type OwnerSettings } from "@/lib/settings";
 import { isBlankHtml, sanitizeHtml } from "@/lib/rich-text";
 import { addDays, msUntilNextSgtMidnight, sgtDateString } from "@/lib/time";
@@ -460,14 +461,18 @@ export function DusklineProvider({ children }: { children: ReactNode }) {
   }
 
   const openTasks = (data?.tasks ?? []).filter((t) => !t.is_backlog || t.must_do);
-  const mustDos = openTasks.filter((t) => t.must_do);
   const todayKey = data?.today ?? "";
   const isDueByToday = (t: Task) =>
     Boolean(t.due_date) && String(t.due_date).slice(0, 10) <= todayKey;
-  const beforeWork = openTasks.filter((t) => !t.must_do && t.before_work && isDueByToday(t));
-  const dueToday = openTasks.filter((t) => !t.must_do && !t.before_work && isDueByToday(t));
-  const upcoming = openTasks.filter((t) => !t.must_do && !isDueByToday(t));
-  const backlog = data?.backlog ?? [];
+  const mustDos = sortTasksByCreatedDesc(openTasks.filter((t) => t.must_do));
+  const beforeWork = sortTasksByCreatedDesc(
+    openTasks.filter((t) => !t.must_do && t.before_work && isDueByToday(t)),
+  );
+  const dueToday = sortTasksByCreatedDesc(
+    openTasks.filter((t) => !t.must_do && !t.before_work && isDueByToday(t)),
+  );
+  const upcoming = sortTasksByCreatedDesc(openTasks.filter((t) => !t.must_do && !isDueByToday(t)));
+  const backlog = sortTasksByCreatedDesc(data?.backlog ?? []);
   const finished = data?.finished ?? [];
   const activeGratitudes = data?.activeGratitudes ?? [];
   const coolingGratitudes = data?.coolingGratitudes ?? [];

@@ -4,6 +4,7 @@ import {
   finishedGroupsByDate,
   groupOpenTasksByDueDate,
   partitionTodayTomorrow,
+  sortTasksByCreatedDesc,
   sortTasksChronological,
 } from "./home-tasks";
 import type { Task } from "./types";
@@ -43,17 +44,34 @@ describe("home-tasks", () => {
     expect(sorted.map((t) => t.id)).toEqual(["e", "d", "c", "a", "b"]);
   });
 
+  it("sorts each bucket by created_at newest first", () => {
+    const sorted = sortTasksByCreatedDesc([
+      task({ id: "old", due_date: "2026-11-30", created_at: "2026-11-28T01:00:00.000Z" }),
+      task({ id: "new", due_date: "2026-11-30", created_at: "2026-11-30T09:00:00.000Z" }),
+      task({ id: "mid", due_date: "2026-12-01", created_at: "2026-11-29T12:00:00.000Z" }),
+    ]);
+    expect(sorted.map((t) => t.id)).toEqual(["new", "mid", "old"]);
+  });
+
   it("puts overdue and today under Today, tomorrow under Tomorrow", () => {
     const { todayTasks, tomorrowTasks } = partitionTodayTomorrow(
       [
-        task({ id: "overdue", due_date: "2026-11-29" }),
-        task({ id: "today", due_date: "2026-11-30" }),
+        task({
+          id: "overdue",
+          due_date: "2026-11-29",
+          created_at: "2026-11-28T01:00:00.000Z",
+        }),
+        task({
+          id: "today",
+          due_date: "2026-11-30",
+          created_at: "2026-11-30T08:00:00.000Z",
+        }),
         task({ id: "tmr", due_date: "2026-12-01", is_backlog: true }),
         task({ id: "later", due_date: "2026-12-05" }),
       ],
       "2026-11-30",
     );
-    expect(todayTasks.map((t) => t.id)).toEqual(["overdue", "today"]);
+    expect(todayTasks.map((t) => t.id)).toEqual(["today", "overdue"]);
     expect(tomorrowTasks.map((t) => t.id)).toEqual(["tmr"]);
   });
 
@@ -73,13 +91,13 @@ describe("home-tasks", () => {
     ).toEqual(["dated", "later"]);
   });
 
-  it("groups open tasks by due date", () => {
+  it("groups open tasks by due date, newest created first within a day", () => {
     const map = groupOpenTasksByDueDate([
-      task({ id: "1", due_date: "2026-11-30" }),
+      task({ id: "1", due_date: "2026-11-30", created_at: "2026-11-30T01:00:00.000Z" }),
       task({ id: "2", due_date: "2026-11-30", created_at: "2026-11-29T00:00:00.000Z" }),
       task({ id: "3", due_date: "2026-12-01" }),
     ]);
-    expect(map.get("2026-11-30")?.map((t) => t.id)).toEqual(["2", "1"]);
+    expect(map.get("2026-11-30")?.map((t) => t.id)).toEqual(["1", "2"]);
     expect(map.get("2026-12-01")?.map((t) => t.id)).toEqual(["3"]);
   });
 
