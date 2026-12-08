@@ -211,7 +211,7 @@ export default function App() {
           <Route path="/knowledge" element={<KnowledgePage />} />
           <Route path="/investigate" element={<InvestigatePage />} />
           <Route path="/alert-optimize" element={<AlertOptimizePage />} />
-          <Route path="/price-alarm" element={<PriceAlarmPage />} />
+          <Route path="/price-alarm/*" element={<PriceAlarmPage />} />
           <Route path="/lp-quality" element={<LpQualityPage />} />
           <Route path="/risk-discovery" element={<RiskDiscoveryPage />} />
           <Route path="/reports" element={<ReportsDashboardPage />} />
