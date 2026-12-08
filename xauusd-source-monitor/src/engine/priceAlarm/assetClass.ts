@@ -81,22 +81,32 @@ const EQUITY_KNOWN = new Set([
 ])
 
 /**
+ * Drop everything after the first `.` (无后缀商品).
+ * Examples: AUDCAD.c → AUDCAD, AAPL.US → AAPL, FOO.BAR.BAZ → FOO
+ */
+export function bareSymbol(symbol: string): string {
+  const s = symbol.trim()
+  if (!s) return ''
+  const i = s.indexOf('.')
+  return (i >= 0 ? s.slice(0, i) : s).trim()
+}
+
+/**
  * Normalize broker / CFD symbol noise before classification.
  * Examples: XAU_USD → XAUUSD, AUDCAD.c → AUDCAD, #AAPL → AAPL, AAPL.US → AAPL
  */
 export function normalizeSymbol(symbol: string): string {
-  let s = symbol.trim().toUpperCase()
+  let s = bareSymbol(symbol).toUpperCase()
   s = s.replace(/^#/, '')
   s = s.replace(/[_/\s\-]+/g, '')
-  s = s.replace(
-    /\.(CASH|SPOT|PRO|RAW|US|HK|CN|UK|EU|JP|AU|C|M|MINI|MICRO)$/i,
-    '',
-  )
   s = s.replace(/\+$/g, '')
-  s = s.replace(/(\.C|\.CASH|\.SPOT|\.PRO|\.RAW|\+|\#)$/i, '')
   if (ALIASES[s]) s = ALIASES[s]
-  // GOLD / SILVER alone already aliased; keep metal roots for pair builders
   return s
+}
+
+/** Prefer row.baseSymbol when present; otherwise derive from symbol. */
+export function matchSymbol(row: { symbol: string; baseSymbol?: string }): string {
+  return (row.baseSymbol || bareSymbol(row.symbol) || row.symbol).trim()
 }
 
 /** @deprecated prefer normalizeSymbol — kept for existing imports */

@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { NavLink, useLocation } from 'react-router-dom'
-import { assetClassLabel, classifyAsset } from '../engine/priceAlarm/assetClass'
+import {
+  assetClassLabel,
+  bareSymbol,
+  classifyAsset,
+  matchSymbol,
+} from '../engine/priceAlarm/assetClass'
 import { configKeyForRow, crawlQuoteServers } from '../engine/priceAlarm/crawlServers'
 import { SAMPLE_API_URL, SAMPLE_QUOTE_SUMMARY } from '../engine/priceAlarm/fixture'
 import { fetchSourceMid } from '../engine/priceAlarm/liveQuotes'
@@ -102,6 +107,10 @@ function displaySymbol(r: QuoteRow): string {
   return r.symbol
 }
 
+function displayBaseSymbol(r: QuoteRow): string {
+  return r.baseSymbol || bareSymbol(r.symbol) || r.symbol
+}
+
 function toImmediateBreach(
   e: SpreadLogEntry,
   priceTimeLabel?: string,
@@ -177,13 +186,17 @@ export function PriceAlarmPage() {
     return rows.filter((r) => {
       const key = configKeyForRow(r)
       const cfg = state.configs[key]
-      if (classFilter !== 'all' && (cfg?.assetClass || classifyAsset(r.symbol)) !== classFilter) {
+      if (
+        classFilter !== 'all' &&
+        (cfg?.assetClass || classifyAsset(matchSymbol(r))) !== classFilter
+      ) {
         return false
       }
       if (serverFilter !== 'all' && String(r.serverUno ?? '') !== serverFilter) return false
       if (
         q &&
         !r.symbol.toUpperCase().includes(q) &&
+        !displayBaseSymbol(r).toUpperCase().includes(q) &&
         !(r.serverName || '').toUpperCase().includes(q)
       ) {
         return false
@@ -554,7 +567,7 @@ export function PriceAlarmPage() {
             }
             continue
           }
-          const res = await fetchSourceMid(r.symbol, srcId)
+          const res = await fetchSourceMid(matchSymbol(r), srcId)
           // Primary compare: API mid (bid+ask)/2 vs similar market mid
           const spreadPct =
             res.mid != null && Number.isFinite(res.mid) && apiMid > 0
@@ -725,7 +738,7 @@ export function PriceAlarmPage() {
   const rowViews: RowView[] = filtered.map((r) => {
     const key = configKeyForRow(r)
     const cfg = state.configs[key]
-    const ac = cfg?.assetClass || classifyAsset(r.symbol)
+    const ac = cfg?.assetClass || classifyAsset(matchSymbol(r))
     const src = findSource(cfg?.sourceId)
     const L = live[key]
     const thr = thresholdFor(cfg, state.globalThresholdPct)
@@ -962,6 +975,7 @@ export function PriceAlarmPage() {
             <tr>
               <th>{t('paColServer')}</th>
               <th>{t('paColSymbol')}</th>
+              <th>{t('paColBaseSymbol')}</th>
               <th>{t('paColClass')}</th>
               <th>{t('paColBidAsk')}</th>
               <th>{t('paColPriceTime')}</th>
@@ -975,7 +989,7 @@ export function PriceAlarmPage() {
           <tbody>
             {!rowViews.length && (
               <tr>
-                <td colSpan={10} className="muted">
+                <td colSpan={11} className="muted">
                   {t('paEmpty')}
                 </td>
               </tr>
@@ -1000,6 +1014,9 @@ export function PriceAlarmPage() {
                 <td>
                   <code>{displaySymbol(v.r)}</code>
                   {v.over && <span className="pa-dot" title={t('paAlarmActive')} />}
+                </td>
+                <td>
+                  <code>{displayBaseSymbol(v.r)}</code>
                 </td>
                 <td>
                   {v.ac === 'unmatched' ? (
@@ -1069,6 +1086,12 @@ export function PriceAlarmPage() {
               </span>
             </header>
             <dl className="pa-card-grid">
+              <div>
+                <dt>{t('paColBaseSymbol')}</dt>
+                <dd>
+                  <code>{displayBaseSymbol(v.r)}</code>
+                </dd>
+              </div>
               <div>
                 <dt>{t('paColBidAsk')}</dt>
                 <dd className="mono">
@@ -1772,10 +1795,11 @@ export function PriceAlarmPage() {
                 className="archive-btn"
                 onClick={() => {
                   const rawSym = reviewSymParts?.symbol || reviewSym
-                  const ac = classifyAsset(rawSym)
+                  const matchSym = bareSymbol(rawSym) || rawSym
+                  const ac = classifyAsset(matchSym)
                   updateConfig(reviewSym, {
                     assetClass: ac,
-                    sourceId: suggestSourceId(rawSym, ac),
+                    sourceId: suggestSourceId(matchSym, ac),
                     needsReview: false,
                   })
                 }}

@@ -1,3 +1,4 @@
+import { bareSymbol } from './assetClass'
 import type { QuoteRow } from './types'
 
 type RawPayload = {
@@ -84,6 +85,7 @@ export function parseQuoteApiPayload(raw: unknown): QuoteRow[] {
     const serverName = iName >= 0 ? String(item[iName] ?? '').trim() : undefined
     rows.push({
       symbol,
+      baseSymbol: bareSymbol(symbol) || symbol,
       bid: blank ? 0 : bid,
       ask: blank ? 0 : ask,
       priceTime,

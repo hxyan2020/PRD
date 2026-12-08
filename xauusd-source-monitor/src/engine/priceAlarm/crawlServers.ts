@@ -1,3 +1,4 @@
+import { bareSymbol } from './assetClass'
 import { maxPriceTimeKey, parseQuoteApiPayload } from './parseQuoteApi'
 import {
   QUOTE_SERVERS,
@@ -46,6 +47,7 @@ function tagRows(rows: QuoteRow[], serverUno: number, serverName: string): Quote
     serverName,
     // Keep display symbol; config uses rowKey separately
     symbol: r.symbol,
+    baseSymbol: r.baseSymbol || bareSymbol(r.symbol) || r.symbol,
   }))
 }
 

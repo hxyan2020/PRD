@@ -1,8 +1,16 @@
-import { classifyAsset } from './assetClass'
+import { bareSymbol, classifyAsset, matchSymbol } from './assetClass'
 import { configKeyForRow } from './crawlServers'
 import { DEFAULT_QUOTE_BASE } from './quoteServers'
 import { suggestSourceId } from './quoteSources'
 import type { ArchiveSnap, PriceAlarmState, QuoteRow, SymbolConfig } from './types'
+
+/** Fill baseSymbol on rows restored from older localStorage / archive. */
+export function hydrateQuoteRow(r: QuoteRow): QuoteRow {
+  return {
+    ...r,
+    baseSymbol: r.baseSymbol || bareSymbol(r.symbol) || r.symbol,
+  }
+}
 
 const KEY = 'cfd-desk-price-alarm-v1'
 const ARCHIVE_MAX = 48
@@ -33,9 +41,16 @@ export function loadState(): PriceAlarmState {
     const raw = localStorage.getItem(KEY)
     if (!raw) return defaultState()
     const parsed = JSON.parse(raw) as PriceAlarmState
+    const lastLive = parsed.lastLive?.map(hydrateQuoteRow) ?? null
+    const archive = (parsed.archive || []).map((a) => ({
+      ...a,
+      rows: (a.rows || []).map(hydrateQuoteRow),
+    }))
     return {
       ...defaultState(),
       ...parsed,
+      lastLive,
+      archive,
       configs: parsed.configs || {},
       scanLogs: parsed.scanLogs || [],
       spreadLogs: parsed.spreadLogs || [],
@@ -83,8 +98,9 @@ export function ensureConfigs(rows: QuoteRow[], existing: Record<string, SymbolC
   const next = { ...existing }
   for (const r of rows) {
     const key = configKeyForRow(r)
-    const assetClass = classifyAsset(r.symbol)
-    const sourceId = suggestSourceId(r.symbol, assetClass)
+    const matchSym = matchSymbol(r)
+    const assetClass = classifyAsset(matchSym)
+    const sourceId = suggestSourceId(matchSym, assetClass)
     const cur = next[key]
     if (!cur) {
       next[key] = {

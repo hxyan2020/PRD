@@ -10,6 +10,11 @@ export type SourceKind = 'exchange' | 'broker' | 'lp' | 'data_vendor' | 'aggrega
 
 export interface QuoteRow {
   symbol: string
+  /**
+   * Symbol with everything after the first `.` removed (无后缀商品).
+   * Used for asset-class + peer-market matching.
+   */
+  baseSymbol: string
   bid: number
   ask: number
   /** Raw priceTime from API (e.g. 20261208061800) */

@@ -1,4 +1,4 @@
-import { COVERAGE_CLASSES, classifyAsset } from './assetClass'
+import { COVERAGE_CLASSES, classifyAsset, matchSymbol } from './assetClass'
 import { configKeyForRow } from './crawlServers'
 import { findSource, sourcesForClass, suggestSourceId } from './quoteSources'
 import type { AssetClass, QuoteRow, QuoteSourceMeta, SymbolConfig } from './types'
@@ -47,7 +47,7 @@ export function buildSourceCoverage(
   for (const r of rows) {
     const key = configKeyForRow(r)
     const cfg = configs[key]
-    const ac = cfg?.assetClass ?? classifyAsset(r.symbol)
+    const ac = cfg?.assetClass ?? classifyAsset(matchSymbol(r))
     const bucket = byClass.get(ac) ?? byClass.get('unmatched')!
     bucket.push(r)
   }
@@ -124,8 +124,9 @@ export function rematchConfigs(
   for (const r of rows) {
     const key = configKeyForRow(r)
     const cur = next[key]
-    const assetClass = classifyAsset(r.symbol)
-    const sourceId = suggestSourceId(r.symbol, assetClass)
+    const matchSym = matchSymbol(r)
+    const assetClass = classifyAsset(matchSym)
+    const sourceId = suggestSourceId(matchSym, assetClass)
     if (!cur) {
       next[key] = {
         symbol: key,
