@@ -10,11 +10,27 @@ function src(
 export const SOURCES_BY_CLASS: Record<Exclude<AssetClass, 'unmatched'>, QuoteSourceMeta[]> = {
   forex: [
     src({
+      id: 'fx-yahoo',
+      name: 'Yahoo Finance FX',
+      nameZh: 'Yahoo 外匯',
+      kind: 'aggregator',
+      popularity: 1,
+      introEn: 'Public FX mid via Yahoo (EURUSD=X). Live peer check for majors.',
+      introZh: 'Yahoo 公開外匯中間價（EURUSD=X）。主流貨幣對可即時對照。',
+      publicApi: 'https://query1.finance.yahoo.com/v8/finance/chart/',
+      sessionHours: 'Near 24×5',
+      closedWhen: 'Weekend / thin liquidity',
+      weekendHoliday: 'Last mid held / wider',
+      feeTier: 'Free',
+      quoteFrequency: 'Minutes',
+      liveFetch: 'yahoo',
+    }),
+    src({
       id: 'fx-lmax',
       name: 'LMAX Exchange',
       nameZh: 'LMAX 交易所',
       kind: 'exchange',
-      popularity: 1,
+      popularity: 2,
       introEn: 'Institutional FX MTF; primary reference for many CFD desks.',
       introZh: '機構級外匯 MTF，許多 CFD 台的主參考價。',
       publicApi: '',
@@ -29,7 +45,7 @@ export const SOURCES_BY_CLASS: Record<Exclude<AssetClass, 'unmatched'>, QuoteSou
       name: 'Refinitiv / LSEG FX',
       nameZh: 'Refinitiv / LSEG FX',
       kind: 'data_vendor',
-      popularity: 2,
+      popularity: 3,
       introEn: 'Composite & contributed FX from LSEG terminals.',
       introZh: 'LSEG 終端綜合與貢獻報價。',
       publicApi: '',
@@ -44,7 +60,7 @@ export const SOURCES_BY_CLASS: Record<Exclude<AssetClass, 'unmatched'>, QuoteSou
       name: 'Bloomberg BGN / BFIX',
       nameZh: 'Bloomberg BGN / BFIX',
       kind: 'data_vendor',
-      popularity: 3,
+      popularity: 4,
       introEn: 'Bloomberg generic & fixings used for valuation.',
       introZh: '彭博綜合與定盤，常用於估值。',
       publicApi: '',
@@ -423,12 +439,12 @@ export const SOURCES_BY_CLASS: Record<Exclude<AssetClass, 'unmatched'>, QuoteSou
     }),
     src({
       id: 'cm-kitco-yahoo',
-      name: 'Yahoo Finance metals',
-      nameZh: 'Yahoo Finance 金屬',
+      name: 'Yahoo Finance commodities',
+      nameZh: 'Yahoo Finance 商品',
       kind: 'aggregator',
       popularity: 6,
-      introEn: 'Public delayed GC=F / SI=F style quotes.',
-      introZh: '公開延遲期貨類報價。',
+      introEn: 'Public delayed futures (GC=F / SI=F / CL=F / BZ=F / NG=F…).',
+      introZh: '公開延遲期貨價（金銀原油天然氣等）。',
       publicApi: 'https://query1.finance.yahoo.com/v8/finance/chart/GC=F',
       sessionHours: 'Follows futures session',
       closedWhen: 'Market closed → last close',
@@ -436,7 +452,6 @@ export const SOURCES_BY_CLASS: Record<Exclude<AssetClass, 'unmatched'>, QuoteSou
       feeTier: 'Free (delayed)',
       quoteFrequency: '~1 min delayed',
       liveFetch: 'yahoo',
-      symbolHint: 'GC=F',
     }),
     src({
       id: 'cm-reuters-cmdty',
@@ -773,7 +788,6 @@ export const SOURCES_BY_CLASS: Record<Exclude<AssetClass, 'unmatched'>, QuoteSou
       feeTier: 'Free',
       quoteFrequency: '~1 min',
       liveFetch: 'yahoo',
-      symbolHint: '^GSPC',
     }),
     src({
       id: 'ix-investing',
@@ -822,55 +836,64 @@ export function findSource(id: string | null | undefined): QuoteSourceMeta | nul
   return null
 }
 
+function firstLive(list: QuoteSourceMeta[]): QuoteSourceMeta | undefined {
+  return list.find((s) => s.liveFetch && s.liveFetch !== 'none')
+}
+
 /**
- * Auto-pick default source for a symbol. Conservative:
- * - crypto → Binance if we can map a pair, else first popular with no claim of live match
- * - forex → ECB/Frankfurter only for pure fiat daily (else LMAX as catalog default, no live)
- * - commodity XAU* → Yahoo GC=F
- * - else top popularity source as suggested catalog match (not a fabricated price)
+ * Auto-pick default peer source for a symbol.
+ * Prefer a live-capable public feed so vs-source spreads can actually run
+ * (Yahoo / Binance / OKX / Frankfurter). Fall back to top catalog entry.
  */
 export function suggestSourceId(symbol: string, assetClass: AssetClass): string | null {
   if (assetClass === 'unmatched') return null
   const list = sourcesForClass(assetClass)
   if (!list.length) return null
 
-  const base = symbol.trim().toUpperCase().replace(/(\.C|\.CASH|\.SPOT|\.PRO|\.RAW|\+|\#)$/i, '')
+  const base = normalizeBase(symbol)
 
   if (assetClass === 'crypto') {
-    return list.find((s) => s.id === 'cr-binance')?.id ?? list[0].id
+    // JPY-quoted crypto rarely on Binance spot — prefer OKX when present
+    if (base.endsWith('JPY')) {
+      return list.find((s) => s.id === 'cr-okx')?.id ?? firstLive(list)?.id ?? list[0].id
+    }
+    return list.find((s) => s.id === 'cr-binance')?.id ?? firstLive(list)?.id ?? list[0].id
   }
   if (assetClass === 'forex') {
-    // Daily reference only as live-capable default; still assign LMAX as primary catalog match
-    return list.find((s) => s.id === 'fx-lmax')?.id ?? list[0].id
+    // Yahoo FX mid for live peer check; ECB as secondary live
+    return (
+      list.find((s) => s.id === 'fx-yahoo')?.id ??
+      list.find((s) => s.id === 'fx-ecb')?.id ??
+      firstLive(list)?.id ??
+      list[0].id
+    )
   }
   if (assetClass === 'commodity') {
     if (base.startsWith('XAU') || base.includes('GOLD')) {
-      return list.find((s) => s.id === 'cm-kitco-yahoo')?.id ?? list[0].id
+      return list.find((s) => s.id === 'cm-kitco-yahoo')?.id ?? firstLive(list)?.id ?? list[0].id
     }
     if (base.startsWith('XAG') || base.includes('SILVER')) {
-      return list.find((s) => s.id === 'cm-kitco-yahoo')?.id ?? list[0].id
+      return list.find((s) => s.id === 'cm-kitco-yahoo')?.id ?? firstLive(list)?.id ?? list[0].id
     }
-    if (base.includes('WTI') || base.startsWith('CL')) {
-      return list.find((s) => s.id === 'cm-nymex')?.id ?? list[0].id
-    }
-    if (base.includes('BRENT')) {
-      return list.find((s) => s.id === 'cm-ice-brent')?.id ?? list[0].id
-    }
-    return list[0].id
+    // Prefer Yahoo-backed live over catalog-only NYMEX/ICE labels
+    return list.find((s) => s.id === 'cm-kitco-yahoo')?.id ?? firstLive(list)?.id ?? list[0].id
   }
   if (assetClass === 'equity') {
-    return list.find((s) => s.id === 'eq-yahoo')?.id ?? list[0].id
+    return list.find((s) => s.id === 'eq-yahoo')?.id ?? firstLive(list)?.id ?? list[0].id
   }
   if (assetClass === 'index') {
-    if (/US500|SPX/.test(base)) return list.find((s) => s.id === 'ix-cme-es')?.id ?? list[0].id
-    if (/US100|NAS|NDX/.test(base)) return list.find((s) => s.id === 'ix-cme-nq')?.id ?? list[0].id
-    if (/GER|DAX|DE40/.test(base)) return list.find((s) => s.id === 'ix-eurex-dax')?.id ?? list[0].id
-    if (/UK100|FTSE/.test(base)) return list.find((s) => s.id === 'ix-ice-ftse')?.id ?? list[0].id
-    if (/JP225|NI225|NK/.test(base)) return list.find((s) => s.id === 'ix-ose-nk')?.id ?? list[0].id
-    if (/HK50|HSI/.test(base)) return list.find((s) => s.id === 'ix-hkex-hsi')?.id ?? list[0].id
-    return list[0].id
+    return list.find((s) => s.id === 'ix-yahoo')?.id ?? firstLive(list)?.id ?? list[0].id
   }
-  return list[0].id
+  return firstLive(list)?.id ?? list[0].id
+}
+
+function normalizeBase(symbol: string): string {
+  return symbol
+    .trim()
+    .toUpperCase()
+    .replace(/^#/, '')
+    .replace(/[_/\s\-]+/g, '')
+    .replace(/(\.CASH|\.SPOT|\.PRO|\.RAW|\.US|\.HK|\.C|\+|\#)$/i, '')
 }
 
 export function kindLabel(kind: QuoteSourceMeta['kind'], zh: boolean): string {

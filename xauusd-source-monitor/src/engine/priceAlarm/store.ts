@@ -83,19 +83,32 @@ export function ensureConfigs(rows: QuoteRow[], existing: Record<string, SymbolC
   const next = { ...existing }
   for (const r of rows) {
     const key = configKeyForRow(r)
-    if (next[key]) continue
     const assetClass = classifyAsset(r.symbol)
     const sourceId = suggestSourceId(r.symbol, assetClass)
-    next[key] = {
-      symbol: key,
-      assetClass,
-      sourceId,
-      thresholdPct: null,
-      notes: '',
-      alarmDismissed: false,
-      needsReview: false,
-      serverUno: r.serverUno,
-      serverName: r.serverName,
+    const cur = next[key]
+    if (!cur) {
+      next[key] = {
+        symbol: key,
+        assetClass,
+        sourceId,
+        thresholdPct: null,
+        notes: '',
+        alarmDismissed: false,
+        needsReview: false,
+        serverUno: r.serverUno,
+        serverName: r.serverName,
+      }
+      continue
+    }
+    // Upgrade stale unmatched / empty source using improved classifier
+    if (cur.assetClass === 'unmatched' || !cur.sourceId) {
+      next[key] = {
+        ...cur,
+        assetClass: assetClass !== 'unmatched' ? assetClass : cur.assetClass,
+        sourceId: cur.sourceId || sourceId,
+        serverUno: r.serverUno ?? cur.serverUno,
+        serverName: r.serverName ?? cur.serverName,
+      }
     }
   }
   return next

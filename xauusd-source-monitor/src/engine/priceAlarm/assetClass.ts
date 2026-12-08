@@ -1,18 +1,38 @@
 import type { AssetClass } from './types'
 
-/** Strip common CFD / broker suffixes before matching */
-export function stripSymbolSuffix(symbol: string): string {
-  let s = symbol.trim().toUpperCase()
-  // Trailing micro / cash / spot markers
-  s = s.replace(/(\.C|\.CASH|\.SPOT|\.PRO|\.RAW|\+|\#)$/i, '')
-  // Some feeds use trailing lowercase letter after strip above
-  return s
+/** Alias map applied after normalize (left → right). */
+const ALIASES: Record<string, string> = {
+  USOIL: 'WTIUSD',
+  UKOIL: 'BRENTUSD',
+  CRUDEOIL: 'WTIUSD',
+  BRENTOIL: 'BRENTUSD',
+  NGAS: 'NATGAS',
+  GAS: 'NATGAS',
+  CLOIL: 'WTIUSD',
+  DE40: 'GER40',
+  DE30: 'GER40',
+  EU50: 'STOXX50',
+  ESP35: 'IBEX35',
+  FRA40: 'CAC40',
+  AUS200: 'AU200',
+  NASDAQ: 'NAS100',
+  NASDAQ100: 'NAS100',
+  SP500: 'US500',
+  SPX: 'US500',
+  DJI: 'US30',
+  DJ30: 'US30',
+  NK225: 'JP225',
+  NI225: 'JP225',
+  HSI: 'HK50',
+  GOLD: 'XAUUSD',
+  SILVER: 'XAGUSD',
 }
 
 const FIAT = new Set([
   'USD', 'EUR', 'GBP', 'JPY', 'AUD', 'NZD', 'CAD', 'CHF', 'CNH', 'CNY',
   'HKD', 'SGD', 'SEK', 'NOK', 'DKK', 'ZAR', 'MXN', 'TRY', 'PLN', 'HUF',
-  'CZK', 'THB', 'INR', 'KRW', 'TWD', 'AED', 'SAR', 'ILS', 'RUB',
+  'CZK', 'THB', 'INR', 'KRW', 'TWD', 'AED', 'SAR', 'ILS', 'RUB', 'BRL',
+  'CLP', 'COP', 'PHP', 'IDR', 'MYR', 'RON', 'BGN', 'HRK', 'ISK',
 ])
 
 const CRYPTO_BASE = new Set([
@@ -23,7 +43,10 @@ const CRYPTO_BASE = new Set([
   'BNB', 'OKB', 'HT', 'FTT', 'LEO', 'CRO', 'HBAR', 'VET', 'XTZ', 'EOS',
   'XMR', 'ZEC', 'DASH', 'WAVES', 'NEO', 'QTUM', 'IOTA', 'MIOTA', 'KSM',
   'RUNE', 'INJ', 'TIA', 'SEI', 'WLD', 'FET', 'RNDR', 'RENDER', 'GRT',
-  'SAND', 'MANA', 'AXS', 'IMX', 'BLUR', 'LDO', 'STX', 'ORDI',
+  'SAND', 'MANA', 'AXS', 'IMX', 'BLUR', 'LDO', 'STX', 'ORDI', 'ENA',
+  'W', 'JUP', 'PYTH', 'STRK', 'ZK', 'TAO', 'BOME', 'NOT', 'TONCOIN',
+  'XRP', 'BCH', 'BSV', 'EGLD', 'FLOW', 'CHZ', 'ENJ', 'BAT', 'ZIL', 'ONE',
+  'GMT', 'APE', 'LUNC', 'USTC', 'CFX', 'MASK', 'DYDX', 'GALA', 'ROSE',
 ])
 
 const COMMODITY = new Set([
@@ -31,18 +54,55 @@ const COMMODITY = new Set([
   'WTI', 'BRENT', 'BRENTOIL', 'CRUDE', 'CL', 'NG', 'NATGAS', 'GAS',
   'COPPER', 'HG', 'CORN', 'WHEAT', 'SOY', 'SOYBEAN', 'COCOA', 'COFFEE',
   'SUGAR', 'COTTON', 'XCU', 'XNI', 'XZN', 'XAL', 'XPB', 'XSN',
+  'PLAT', 'PALL', 'PALLADIUM', 'PLATINUM',
 ])
 
 const INDEX = new Set([
   'US30', 'US100', 'US500', 'NAS100', 'SPX500', 'SPX', 'NDX', 'DJI', 'DJ30',
-  'UK100', 'GER40', 'GER30', 'FRA40', 'EU50', 'JP225', 'NI225', 'HK50', 'AUS200',
-  'CHINA50', 'VIX', 'DAX', 'FTSE', 'CAC40', 'STOXX50',
+  'UK100', 'GER40', 'GER30', 'DE40', 'DE30', 'FRA40', 'CAC40', 'EU50', 'STOXX50',
+  'JP225', 'NI225', 'NK225', 'HK50', 'HSI', 'AUS200', 'AU200',
+  'CHINA50', 'VIX', 'DAX', 'FTSE', 'IBEX35', 'IT40', 'NL25', 'CH20',
+  'SG20', 'TWIT', 'KOSPI', 'RUS2000', 'US2000',
 ])
 
+/** Widely traded cash equities / ADRs seen on CFD books */
 const EQUITY_KNOWN = new Set([
-  'AAPL', 'MSFT', 'GOOGL', 'GOOG', 'AMZN', 'META', 'NVDA', 'TSLA', 'NFLX',
-  'BABA', 'TSM', 'ORCL', 'AMD', 'INTC', 'JPM', 'BAC', 'V', 'MA',
+  'AAPL', 'MSFT', 'GOOGL', 'GOOG', 'AMZN', 'META', 'FB', 'NVDA', 'TSLA', 'NFLX',
+  'BABA', 'TSM', 'ORCL', 'AMD', 'INTC', 'JPM', 'BAC', 'V', 'MA', 'UNH',
+  'XOM', 'CVX', 'JNJ', 'WMT', 'PG', 'HD', 'COST', 'ABBV', 'MRK', 'KO',
+  'PEP', 'AVGO', 'LLY', 'CRM', 'ADBE', 'CSCO', 'ACN', 'TXN', 'QCOM', 'IBM',
+  'DIS', 'NKE', 'MCD', 'SBUX', 'BA', 'CAT', 'GE', 'GM', 'F', 'UBER',
+  'LYFT', 'SQ', 'SHOP', 'PYPL', 'COIN', 'HOOD', 'PLTR', 'SNOW', 'NET', 'DDOG',
+  'ZM', 'U', 'RBLX', 'SPOT', 'ABNB', 'BKNG', 'SNAP', 'PINS', 'TWTR', 'X',
+  'NIO', 'XPEV', 'LI', 'JD', 'PDD', 'BIDU', 'NTES', 'TME', 'BILI',
+  '0700', '9988', '3690', '1810', '9618', '1024', '2015', '9888',
+  'ASML', 'SAP', 'SIE', 'AIR', 'MC', 'OR', 'TTE', 'BP', 'SHEL', 'RIO',
+  'BHP', 'VALE', 'SONY', 'TM', 'HMC', 'SMFG', 'MUFG',
 ])
+
+/**
+ * Normalize broker / CFD symbol noise before classification.
+ * Examples: XAU_USD → XAUUSD, AUDCAD.c → AUDCAD, #AAPL → AAPL, AAPL.US → AAPL
+ */
+export function normalizeSymbol(symbol: string): string {
+  let s = symbol.trim().toUpperCase()
+  s = s.replace(/^#/, '')
+  s = s.replace(/[_/\s\-]+/g, '')
+  s = s.replace(
+    /\.(CASH|SPOT|PRO|RAW|US|HK|CN|UK|EU|JP|AU|C|M|MINI|MICRO)$/i,
+    '',
+  )
+  s = s.replace(/\+$/g, '')
+  s = s.replace(/(\.C|\.CASH|\.SPOT|\.PRO|\.RAW|\+|\#)$/i, '')
+  if (ALIASES[s]) s = ALIASES[s]
+  // GOLD / SILVER alone already aliased; keep metal roots for pair builders
+  return s
+}
+
+/** @deprecated prefer normalizeSymbol — kept for existing imports */
+export function stripSymbolSuffix(symbol: string): string {
+  return normalizeSymbol(symbol)
+}
 
 function isFxPair(base: string): boolean {
   if (base.length !== 6) return false
@@ -52,7 +112,6 @@ function isFxPair(base: string): boolean {
 }
 
 function isCryptoPair(base: string): boolean {
-  // XXXUSD / XXXUSDT / XXXBTC / ADAJPY etc.
   for (const quote of ['USDT', 'USDC', 'BUSD', 'USD', 'EUR', 'JPY', 'GBP', 'BTC', 'ETH']) {
     if (base.endsWith(quote) && base.length > quote.length) {
       const left = base.slice(0, base.length - quote.length)
@@ -65,7 +124,6 @@ function isCryptoPair(base: string): boolean {
 
 function isCommodity(base: string): boolean {
   if (COMMODITY.has(base)) return true
-  // XAUUSD / XAGUSD / WTIUSD
   for (const q of ['USD', 'EUR', 'GBP', 'JPY', 'AUD']) {
     if (base.endsWith(q) && base.length > q.length) {
       const left = base.slice(0, base.length - q.length)
@@ -75,19 +133,30 @@ function isCommodity(base: string): boolean {
   return false
 }
 
+function isLikelyEquity(base: string): boolean {
+  if (EQUITY_KNOWN.has(base)) return true
+  // Numeric HK / CN share codes (4 digits)
+  if (/^\d{4}$/.test(base)) return true
+  // Plain ticker: 1–5 letters, not a fiat code / crypto base alone ambiguity handled upstream
+  if (/^[A-Z]{1,5}$/.test(base) && !FIAT.has(base) && !CRYPTO_BASE.has(base) && !COMMODITY.has(base)) {
+    return true
+  }
+  return false
+}
+
 /**
- * Conservative classifier: only return a class when the symbol clearly matches
- * a known pattern. Never invent a class for ambiguous names.
+ * Classify a quote symbol into an asset class.
+ * Prefer explicit patterns; fall back to equity ticker heuristic for CFD books.
  */
 export function classifyAsset(symbol: string): AssetClass {
-  const base = stripSymbolSuffix(symbol)
+  const base = normalizeSymbol(symbol)
   if (!base) return 'unmatched'
 
   if (isFxPair(base)) return 'forex'
   if (isCommodity(base)) return 'commodity'
   if (INDEX.has(base)) return 'index'
-  if (EQUITY_KNOWN.has(base)) return 'equity'
   if (isCryptoPair(base)) return 'crypto'
+  if (isLikelyEquity(base)) return 'equity'
 
   return 'unmatched'
 }
@@ -103,3 +172,12 @@ export function assetClassLabel(c: AssetClass, lang: 'en' | 'zh'): string {
   }
   return map[c][lang]
 }
+
+/** Classes we always surface in the peer-source coverage panel */
+export const COVERAGE_CLASSES: Array<Exclude<AssetClass, 'unmatched'>> = [
+  'forex',
+  'crypto',
+  'equity',
+  'commodity',
+  'index',
+]
