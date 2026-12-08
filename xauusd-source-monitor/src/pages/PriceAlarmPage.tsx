@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { NavLink, useLocation } from 'react-router-dom'
 import { assetClassLabel, classifyAsset } from '../engine/priceAlarm/assetClass'
 import { configKeyForRow, crawlQuoteServers } from '../engine/priceAlarm/crawlServers'
 import { SAMPLE_API_URL, SAMPLE_QUOTE_SUMMARY } from '../engine/priceAlarm/fixture'
@@ -136,8 +137,19 @@ function toImmediateBreach(
   }
 }
 
+type PaTab = 'monitor' | 'ingest' | 'sources' | 'logs'
+
+function paTabFromPath(pathname: string): PaTab {
+  if (pathname.includes('/price-alarm/ingest')) return 'ingest'
+  if (pathname.includes('/price-alarm/sources')) return 'sources'
+  if (pathname.includes('/price-alarm/logs')) return 'logs'
+  return 'monitor'
+}
+
 export function PriceAlarmPage() {
   const { lang, t, tf, setLang, langLabel, zh, larkLang } = useLocale()
+  const location = useLocation()
+  const tab = paTabFromPath(location.pathname)
 
   const [state, setState] = useState<PriceAlarmState>(() => loadState())
   const [busy, setBusy] = useState(false)
@@ -150,7 +162,6 @@ export function PriceAlarmPage() {
   const [live, setLive] = useState<LiveMap>({})
   const [liveBusy, setLiveBusy] = useState(false)
   const [alarmsOnly, setAlarmsOnly] = useState(false)
-  const [ingestOpen, setIngestOpen] = useState(true)
   const [larkBusy, setLarkBusy] = useState(false)
   const [larkOut, setLarkOut] = useState<string | null>(null)
   const [crawlProgress, setCrawlProgress] = useState<string | null>(null)
@@ -160,12 +171,6 @@ export function PriceAlarmPage() {
   useEffect(() => {
     saveState(state)
   }, [state])
-
-  useEffect(() => {
-    // After first accepted snapshot, collapse ingest on narrow screens to free vertical space
-    if (!state.lastLiveAt || typeof window === 'undefined') return
-    if (window.matchMedia('(max-width: 720px)').matches) setIngestOpen(false)
-  }, [state.lastLiveAt])
 
   const rows = state.lastLive || []
 
@@ -817,367 +822,70 @@ export function PriceAlarmPage() {
         </div>
       )}
 
-      <section className={`pa-ingest cardish${ingestOpen ? ' open' : ' collapsed'}`}>
-        <div className="pa-ingest-head">
-          <h3>{t('paIngestTitle')}</h3>
+      <div className="subnav-scroll" data-scroll-hint="1">
+        <div className="subnav" role="tablist" aria-label={t('paTabAria')}>
+          <NavLink to="/price-alarm" end>
+            {t('paTabMonitor')}
+            {alarmCount > 0 ? ` (${alarmCount})` : ''}
+          </NavLink>
+          <NavLink to="/price-alarm/ingest">{t('paTabIngest')}</NavLink>
+          <NavLink to="/price-alarm/sources">
+            {t('paTabSources')}
+            {sourceCoverage.unmatchedCount > 0 ? ` (${sourceCoverage.unmatchedCount})` : ''}
+          </NavLink>
+          <NavLink to="/price-alarm/logs">{t('paTabLogs')}</NavLink>
+        </div>
+      </div>
+
+      {tab === 'monitor' && (
+      <>
+      <div className="pa-monitor-strip cardish">
+        <div className="pa-monitor-strip-main">
+          <span className="muted">{t('paMonitorStrip')}</span>
+          {state.lastScanSummary ? (
+            <span className="pa-meta">
+              {new Date(state.lastScanSummary.scannedAt).toLocaleString(zh ? 'zh-HK' : 'en-SG', {
+                timeZone: 'Asia/Singapore',
+                hour12: false,
+              })}{' '}
+              SGT · {state.lastScanSummary.symbolCount} {t('paSymbols')}
+              <span className="pa-chip-inline pa-chip-noprice">
+                {' '}
+                · {t('paScanNoPrice')} {state.lastScanSummary.noPriceCount}
+              </span>
+              <span className="pa-chip-inline pa-chip-stale">
+                {' '}
+                · {t('paScanNotUpdated')} {state.lastScanSummary.notUpdatedCount}
+              </span>
+              <span
+                className={`pa-chip-inline ${
+                  state.lastScanSummary.unhealthyServerCount > 0
+                    ? 'pa-chip-health is-bad'
+                    : 'pa-chip-health is-ok'
+                }`}
+              >
+                {' '}
+                · {state.lastScanSummary.healthyServerCount}/{state.lastScanSummary.serverCount} srv
+              </span>
+            </span>
+          ) : (
+            <span className="muted">{t('paEmpty')}</span>
+          )}
+        </div>
+        <div className="pa-row-actions">
+          <NavLink to="/price-alarm/ingest" className="archive-btn primary-archive">
+            {t('paMonitorGoIngest')}
+          </NavLink>
           <button
             type="button"
-            className="archive-btn pa-ingest-toggle mobile-only-flex"
-            aria-expanded={ingestOpen}
-            onClick={() => setIngestOpen((v) => !v)}
+            className="archive-btn"
+            disabled={busy}
+            onClick={() => void onPull()}
           >
-            {ingestOpen ? t('paIngestHide') : t('paIngestShow')}
-          </button>
-        </div>
-        {!ingestOpen && state.lastLiveAt && (
-          <div className="pa-ingest-summary mobile-only-flex">
-            <p className="muted pa-meta">
-              {state.lastScanSummary ? (
-                <>
-                  {new Date(state.lastScanSummary.scannedAt).toLocaleTimeString(
-                    zh ? 'zh-HK' : 'en-SG',
-                    { timeZone: 'Asia/Singapore', hour12: false },
-                  )}{' '}
-                  · {state.lastScanSummary.symbolCount} {t('paSymbols')}
-                  <span className="pa-chip-inline pa-chip-noprice">
-                    {' '}
-                    · {t('paScanNoPrice')} {state.lastScanSummary.noPriceCount}
-                  </span>
-                  <span className="pa-chip-inline pa-chip-stale">
-                    {' '}
-                    · {t('paScanNotUpdated')} {state.lastScanSummary.notUpdatedCount}
-                  </span>
-                  <span
-                    className={`pa-chip-inline ${
-                      state.lastScanSummary.unhealthyServerCount > 0
-                        ? 'pa-chip-health is-bad'
-                        : 'pa-chip-health is-ok'
-                    }`}
-                  >
-                    {' '}
-                    · {state.lastScanSummary.healthyServerCount}/
-                    {state.lastScanSummary.serverCount} srv
-                  </span>
-                </>
-              ) : (
-                <>
-                  {rows.length} {t('paSymbols')} · {state.globalThresholdPct.toFixed(2)}% ·{' '}
-                  <code>{state.lastAcceptedMaxPriceTime || '—'}</code>
-                </>
-              )}
-            </p>
-            <div className="pa-row-actions pa-ingest-quick">
-              <button
-                type="button"
-                className="archive-btn primary-archive"
-                disabled={busy}
-                onClick={() => void onPull()}
-              >
-                {busy ? t('paPulling') : t('paPull')}
-              </button>
-              <button type="button" className="archive-btn" onClick={onLoadSample}>
-                {t('paLoadSample')}
-              </button>
-            </div>
-          </div>
-        )}
-        <div className="pa-ingest-body">
-          <p className="muted pa-hint desktop-copy">{t('paIngestHint')}</p>
-          <p className="muted pa-hint mobile-copy">{t('paIngestHintShort')}</p>
-        <label className="ao-field">
-          <span>{t('paApiUrl')}</span>
-          <input
-            value={state.apiUrl}
-            onChange={(e) => setState((s) => ({ ...s, apiUrl: e.target.value }))}
-            placeholder={DEFAULT_QUOTE_BASE}
-            spellCheck={false}
-            inputMode="url"
-            autoCapitalize="off"
-            autoCorrect="off"
-          />
-        </label>
-        <label className="pa-check pa-crawl-all">
-          <input
-            type="checkbox"
-            checked={state.crawlAllServers !== false}
-            onChange={(e) => setState((s) => ({ ...s, crawlAllServers: e.target.checked }))}
-          />
-          {t('paCrawlAll')} ({QUOTE_SERVERS.length})
-        </label>
-        <div className="pa-row-actions">
-          <button type="button" className="archive-btn primary-archive" disabled={busy} onClick={onPull}>
             {busy ? t('paPulling') : t('paPull')}
           </button>
-          <button type="button" className="archive-btn" onClick={() => setPasteOpen((v) => !v)}>
-            {t('paPasteJson')}
-          </button>
-          <button type="button" className="archive-btn" onClick={onLoadSample}>
-            {t('paLoadSample')}
-          </button>
-          <label className="pa-thresh">
-            <span>{t('paGlobalThreshold')}</span>
-            <input
-              type="number"
-              min={0.01}
-              step={0.01}
-              inputMode="decimal"
-              value={state.globalThresholdPct}
-              onChange={(e) =>
-                setState((s) => ({
-                  ...s,
-                  globalThresholdPct: Math.max(0.01, Number(e.target.value) || DEFAULT_THRESHOLD_PCT),
-                }))
-              }
-            />
-            <span>%</span>
-          </label>
         </div>
-        {crawlProgress && <p className="muted pa-meta">{crawlProgress}</p>}
-          {pasteOpen && (
-            <div className="pa-paste">
-              <textarea
-                rows={6}
-                value={pasteText}
-                onChange={(e) => setPasteText(e.target.value)}
-                placeholder='{"header":["sym","bid","ask","priceTime"],"data":[...]}'
-                spellCheck={false}
-              />
-              <button type="button" className="archive-btn primary-archive" onClick={onPasteApply}>
-                {t('paApplyPaste')}
-              </button>
-            </div>
-          )}
-          {err && <p className="ao-error">{err}</p>}
-          {state.lastScanSummary && (
-            <div className="pa-scan-summary" role="status" aria-live="polite">
-              <div className="pa-scan-chips">
-                <span className="pa-chip pa-chip-time">
-                  <em>{t('paScanAt')}</em>
-                  <strong>
-                    {new Date(state.lastScanSummary.scannedAt).toLocaleString(
-                      zh ? 'zh-HK' : 'en-SG',
-                      { timeZone: 'Asia/Singapore', hour12: false },
-                    )}{' '}
-                    SGT
-                  </strong>
-                </span>
-                <span className="pa-chip pa-chip-symbols">
-                  <em>{t('paScanSymbols')}</em>
-                  <strong>{state.lastScanSummary.symbolCount}</strong>
-                </span>
-                <span
-                  className={`pa-chip pa-chip-noprice${
-                    state.lastScanSummary.noPriceCount > 0 ? ' is-hot' : ''
-                  }`}
-                >
-                  <em>{t('paScanNoPrice')}</em>
-                  <strong>{state.lastScanSummary.noPriceCount}</strong>
-                </span>
-                <span
-                  className={`pa-chip pa-chip-stale${
-                    state.lastScanSummary.notUpdatedCount > 0 ? ' is-hot' : ''
-                  }`}
-                >
-                  <em>{t('paScanNotUpdated')}</em>
-                  <strong>{state.lastScanSummary.notUpdatedCount}</strong>
-                </span>
-                <span className="pa-chip pa-chip-servers">
-                  <em>{t('paScanServers')}</em>
-                  <strong>
-                    {state.lastScanSummary.healthyServerCount}/{state.lastScanSummary.serverCount}
-                  </strong>
-                </span>
-                <span
-                  className={`pa-chip pa-chip-health${
-                    state.lastScanSummary.unhealthyServerCount > 0 ? ' is-bad' : ' is-ok'
-                  }`}
-                >
-                  <em>{t('paScanHealth')}</em>
-                  <strong>
-                    {state.lastScanSummary.unhealthyServerCount > 0
-                      ? t('paScanUnhealthy').replace(
-                          '{n}',
-                          String(state.lastScanSummary.unhealthyServerCount),
-                        )
-                      : t('paScanHealthy')}
-                  </strong>
-                </span>
-              </div>
-              {state.lastScanSummary.maxPriceTime && (
-                <p className="pa-scan-maxpt muted">
-                  {t('paPriceTimeMax')} <code>{state.lastScanSummary.maxPriceTime}</code>
-                  {liveBusy ? ` · ${t('paComparing')}` : ''}
-                </p>
-              )}
-            </div>
-          )}
-          {rows.length > 0 && (
-            <div className="pa-source-coverage" role="region" aria-label={t('paCoverageTitle')}>
-              <div className="pa-source-coverage-head">
-                <div>
-                  <h4>{t('paCoverageTitle')}</h4>
-                  <p className="muted">{t('paCoverageSub')}</p>
-                </div>
-                <button
-                  type="button"
-                  className="archive-btn"
-                  disabled={!rows.length}
-                  onClick={onRematchSources}
-                >
-                  {t('paCoverageRematch')}
-                </button>
-              </div>
-              <p className="pa-coverage-summary muted">
-                {t('paCoverageSummary')
-                  .replace('{matched}', String(sourceCoverage.totalSymbols - sourceCoverage.unmatchedCount))
-                  .replace('{total}', String(sourceCoverage.totalSymbols))
-                  .replace('{unmatched}', String(sourceCoverage.unmatchedCount))}
-              </p>
-              <div className="pa-coverage-grid">
-                {sourceCoverage.classes.map((c) => {
-                  const def = c.defaultSource
-                  const liveOk = Boolean(def?.liveFetch && def.liveFetch !== 'none')
-                  return (
-                    <article key={c.assetClass} className="pa-coverage-card">
-                      <header>
-                        <strong>{assetClassLabel(c.assetClass, zh ? 'zh' : 'en')}</strong>
-                        <span className="pa-coverage-count">
-                          {c.matchedCount}/{c.symbolCount} · {c.liveCount} {t('paCoverageLive')}
-                        </span>
-                      </header>
-                      <p className="pa-coverage-default">
-                        <em>{t('paCoverageDefault')}</em>{' '}
-                        {def ? (
-                          <>
-                            <strong>{zh ? def.nameZh : def.name}</strong>
-                            <span
-                              className={`pa-chip-inline pa-chip-health ${
-                                liveOk ? 'is-ok' : 'is-bad'
-                              }`}
-                            >
-                              {liveOk ? t('paCoverageLiveOk') : t('paCoverageCatalogOnly')}
-                            </span>
-                          </>
-                        ) : (
-                          '—'
-                        )}
-                      </p>
-                      {c.usedSources.length > 0 ? (
-                        <ul className="pa-coverage-used">
-                          {c.usedSources.slice(0, 4).map((u) => (
-                            <li key={u.id}>
-                              <code>{zh ? u.nameZh : u.name}</code>
-                              <span>×{u.count}</span>
-                              {u.live && (
-                                <span className="pa-chip-inline pa-chip-health is-ok">
-                                  {t('paCoverageLive')}
-                                </span>
-                              )}
-                            </li>
-                          ))}
-                        </ul>
-                      ) : (
-                        <p className="muted pa-coverage-empty">{t('paCoverageNoSymbols')}</p>
-                      )}
-                      <details className="pa-coverage-catalog">
-                        <summary>
-                          {t('paCoverageCatalog').replace('{n}', String(c.catalog.length))}
-                        </summary>
-                        <ol>
-                          {c.catalog.map((s) => (
-                            <li key={s.id}>
-                              <span>
-                                {zh ? s.nameZh : s.name}{' '}
-                                <em className="muted">({kindLabel(s.kind, zh)})</em>
-                              </span>
-                              {s.liveFetch && s.liveFetch !== 'none' ? (
-                                <span className="pa-chip-inline pa-chip-health is-ok">
-                                  {t('paCoverageLive')}
-                                </span>
-                              ) : (
-                                <span className="muted">{t('paCoverageCatalogOnly')}</span>
-                              )}
-                            </li>
-                          ))}
-                        </ol>
-                      </details>
-                    </article>
-                  )
-                })}
-              </div>
-              {sourceCoverage.unmatchedCount > 0 && (
-                <p className="pa-coverage-unmatched">
-                  {t('paCoverageUnmatched').replace(
-                    '{n}',
-                    String(sourceCoverage.unmatchedCount),
-                  )}
-                </p>
-              )}
-            </div>
-          )}
-
-          {(state.lastServerResults?.length ?? 0) > 0 && (
-            <div className="pa-source-health" role="region" aria-label={t('paSourceHealthTitle')}>
-              <div className="pa-source-health-head">
-                <h4>{t('paSourceHealthTitle')}</h4>
-                <p className="muted">{t('paSourceHealthSub')}</p>
-              </div>
-              <div className="pa-source-health-wrap">
-                <table className="pa-source-health-table">
-                  <thead>
-                    <tr>
-                      <th>{t('paColServer')}</th>
-                      <th>{t('paSourceHealthStatus')}</th>
-                      <th>{t('paSourcePullAt')}</th>
-                      <th>{t('paSourceUploadAt')}</th>
-                      <th>{t('paScanSymbols')}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {[...(state.lastServerResults || [])]
-                      .sort((a, b) => a.serverUno - b.serverUno)
-                      .map((s) => {
-                        const bad = isServerUnhealthy(s)
-                        return (
-                          <tr key={s.serverUno} className={bad ? 'is-bad' : 'is-ok'}>
-                            <td>
-                              <code>
-                                {s.serverUno} · {s.serverName}
-                              </code>
-                            </td>
-                            <td>
-                              <span
-                                className={`pa-chip-inline pa-chip-health ${
-                                  bad ? 'is-bad' : 'is-ok'
-                                }`}
-                              >
-                                {bad
-                                  ? s.error || t('paScanEmptyServer')
-                                  : t('paSourceHealthy')}
-                              </span>
-                            </td>
-                            <td>
-                              <time dateTime={s.pulledAt ? new Date(s.pulledAt).toISOString() : undefined}>
-                                {formatSgt(s.pulledAt)}
-                              </time>
-                            </td>
-                            <td>
-                              <code title={t('paSourceUploadHint')}>
-                                {s.maxPriceTime || '—'}
-                              </code>
-                            </td>
-                            <td>{s.rowCount}</td>
-                          </tr>
-                        )
-                      })}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          )}
-        </div>
-      </section>
-
+      </div>
       <section className="pa-filters">
         <input
           className="pa-search"
@@ -1395,6 +1103,320 @@ export function PriceAlarmPage() {
         ))}
       </div>
 
+      </>
+      )}
+
+      {tab === 'ingest' && (
+      <section className="pa-ingest cardish open">
+        <div className="pa-ingest-head">
+          <h3>{t('paIngestTitle')}</h3>
+        </div>
+        <div className="pa-ingest-body">
+          <p className="muted pa-hint desktop-copy">{t('paIngestHint')}</p>
+          <p className="muted pa-hint mobile-copy">{t('paIngestHintShort')}</p>
+        <label className="ao-field">
+          <span>{t('paApiUrl')}</span>
+          <input
+            value={state.apiUrl}
+            onChange={(e) => setState((s) => ({ ...s, apiUrl: e.target.value }))}
+            placeholder={DEFAULT_QUOTE_BASE}
+            spellCheck={false}
+            inputMode="url"
+            autoCapitalize="off"
+            autoCorrect="off"
+          />
+        </label>
+        <label className="pa-check pa-crawl-all">
+          <input
+            type="checkbox"
+            checked={state.crawlAllServers !== false}
+            onChange={(e) => setState((s) => ({ ...s, crawlAllServers: e.target.checked }))}
+          />
+          {t('paCrawlAll')} ({QUOTE_SERVERS.length})
+        </label>
+        <div className="pa-row-actions">
+          <button type="button" className="archive-btn primary-archive" disabled={busy} onClick={onPull}>
+            {busy ? t('paPulling') : t('paPull')}
+          </button>
+          <button type="button" className="archive-btn" onClick={() => setPasteOpen((v) => !v)}>
+            {t('paPasteJson')}
+          </button>
+          <button type="button" className="archive-btn" onClick={onLoadSample}>
+            {t('paLoadSample')}
+          </button>
+          <label className="pa-thresh">
+            <span>{t('paGlobalThreshold')}</span>
+            <input
+              type="number"
+              min={0.01}
+              step={0.01}
+              inputMode="decimal"
+              value={state.globalThresholdPct}
+              onChange={(e) =>
+                setState((s) => ({
+                  ...s,
+                  globalThresholdPct: Math.max(0.01, Number(e.target.value) || DEFAULT_THRESHOLD_PCT),
+                }))
+              }
+            />
+            <span>%</span>
+          </label>
+        </div>
+        {crawlProgress && <p className="muted pa-meta">{crawlProgress}</p>}
+          {pasteOpen && (
+            <div className="pa-paste">
+              <textarea
+                rows={6}
+                value={pasteText}
+                onChange={(e) => setPasteText(e.target.value)}
+                placeholder='{"header":["sym","bid","ask","priceTime"],"data":[...]}'
+                spellCheck={false}
+              />
+              <button type="button" className="archive-btn primary-archive" onClick={onPasteApply}>
+                {t('paApplyPaste')}
+              </button>
+            </div>
+          )}
+          {err && <p className="ao-error">{err}</p>}
+          {state.lastScanSummary && (
+            <div className="pa-scan-summary" role="status" aria-live="polite">
+              <div className="pa-scan-chips">
+                <span className="pa-chip pa-chip-time">
+                  <em>{t('paScanAt')}</em>
+                  <strong>
+                    {new Date(state.lastScanSummary.scannedAt).toLocaleString(
+                      zh ? 'zh-HK' : 'en-SG',
+                      { timeZone: 'Asia/Singapore', hour12: false },
+                    )}{' '}
+                    SGT
+                  </strong>
+                </span>
+                <span className="pa-chip pa-chip-symbols">
+                  <em>{t('paScanSymbols')}</em>
+                  <strong>{state.lastScanSummary.symbolCount}</strong>
+                </span>
+                <span
+                  className={`pa-chip pa-chip-noprice${
+                    state.lastScanSummary.noPriceCount > 0 ? ' is-hot' : ''
+                  }`}
+                >
+                  <em>{t('paScanNoPrice')}</em>
+                  <strong>{state.lastScanSummary.noPriceCount}</strong>
+                </span>
+                <span
+                  className={`pa-chip pa-chip-stale${
+                    state.lastScanSummary.notUpdatedCount > 0 ? ' is-hot' : ''
+                  }`}
+                >
+                  <em>{t('paScanNotUpdated')}</em>
+                  <strong>{state.lastScanSummary.notUpdatedCount}</strong>
+                </span>
+                <span className="pa-chip pa-chip-servers">
+                  <em>{t('paScanServers')}</em>
+                  <strong>
+                    {state.lastScanSummary.healthyServerCount}/{state.lastScanSummary.serverCount}
+                  </strong>
+                </span>
+                <span
+                  className={`pa-chip pa-chip-health${
+                    state.lastScanSummary.unhealthyServerCount > 0 ? ' is-bad' : ' is-ok'
+                  }`}
+                >
+                  <em>{t('paScanHealth')}</em>
+                  <strong>
+                    {state.lastScanSummary.unhealthyServerCount > 0
+                      ? t('paScanUnhealthy').replace(
+                          '{n}',
+                          String(state.lastScanSummary.unhealthyServerCount),
+                        )
+                      : t('paScanHealthy')}
+                  </strong>
+                </span>
+              </div>
+              {state.lastScanSummary.maxPriceTime && (
+                <p className="pa-scan-maxpt muted">
+                  {t('paPriceTimeMax')} <code>{state.lastScanSummary.maxPriceTime}</code>
+                  {liveBusy ? ` · ${t('paComparing')}` : ''}
+                </p>
+              )}
+            </div>
+          )}
+          {(state.lastServerResults?.length ?? 0) > 0 && (
+            <div className="pa-source-health" role="region" aria-label={t('paSourceHealthTitle')}>
+              <div className="pa-source-health-head">
+                <h4>{t('paSourceHealthTitle')}</h4>
+                <p className="muted">{t('paSourceHealthSub')}</p>
+              </div>
+              <div className="pa-source-health-wrap">
+                <table className="pa-source-health-table">
+                  <thead>
+                    <tr>
+                      <th>{t('paColServer')}</th>
+                      <th>{t('paSourceHealthStatus')}</th>
+                      <th>{t('paSourcePullAt')}</th>
+                      <th>{t('paSourceUploadAt')}</th>
+                      <th>{t('paScanSymbols')}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {[...(state.lastServerResults || [])]
+                      .sort((a, b) => a.serverUno - b.serverUno)
+                      .map((s) => {
+                        const bad = isServerUnhealthy(s)
+                        return (
+                          <tr key={s.serverUno} className={bad ? 'is-bad' : 'is-ok'}>
+                            <td>
+                              <code>
+                                {s.serverUno} · {s.serverName}
+                              </code>
+                            </td>
+                            <td>
+                              <span
+                                className={`pa-chip-inline pa-chip-health ${
+                                  bad ? 'is-bad' : 'is-ok'
+                                }`}
+                              >
+                                {bad
+                                  ? s.error || t('paScanEmptyServer')
+                                  : t('paSourceHealthy')}
+                              </span>
+                            </td>
+                            <td>
+                              <time dateTime={s.pulledAt ? new Date(s.pulledAt).toISOString() : undefined}>
+                                {formatSgt(s.pulledAt)}
+                              </time>
+                            </td>
+                            <td>
+                              <code title={t('paSourceUploadHint')}>
+                                {s.maxPriceTime || '—'}
+                              </code>
+                            </td>
+                            <td>{s.rowCount}</td>
+                          </tr>
+                        )
+                      })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+        </div>
+      </section>
+      )}
+
+      {tab === 'sources' && (
+      <section className="pa-sources-tab">
+          {rows.length > 0 ? (
+            <div className="pa-source-coverage" role="region" aria-label={t('paCoverageTitle')}>
+              <div className="pa-source-coverage-head">
+                <div>
+                  <h4>{t('paCoverageTitle')}</h4>
+                  <p className="muted">{t('paCoverageSub')}</p>
+                </div>
+                <button
+                  type="button"
+                  className="archive-btn"
+                  disabled={!rows.length}
+                  onClick={onRematchSources}
+                >
+                  {t('paCoverageRematch')}
+                </button>
+              </div>
+              <p className="pa-coverage-summary muted">
+                {t('paCoverageSummary')
+                  .replace('{matched}', String(sourceCoverage.totalSymbols - sourceCoverage.unmatchedCount))
+                  .replace('{total}', String(sourceCoverage.totalSymbols))
+                  .replace('{unmatched}', String(sourceCoverage.unmatchedCount))}
+              </p>
+              <div className="pa-coverage-grid">
+                {sourceCoverage.classes.map((c) => {
+                  const def = c.defaultSource
+                  const liveOk = Boolean(def?.liveFetch && def.liveFetch !== 'none')
+                  return (
+                    <article key={c.assetClass} className="pa-coverage-card">
+                      <header>
+                        <strong>{assetClassLabel(c.assetClass, zh ? 'zh' : 'en')}</strong>
+                        <span className="pa-coverage-count">
+                          {c.matchedCount}/{c.symbolCount} · {c.liveCount} {t('paCoverageLive')}
+                        </span>
+                      </header>
+                      <p className="pa-coverage-default">
+                        <em>{t('paCoverageDefault')}</em>{' '}
+                        {def ? (
+                          <>
+                            <strong>{zh ? def.nameZh : def.name}</strong>
+                            <span
+                              className={`pa-chip-inline pa-chip-health ${
+                                liveOk ? 'is-ok' : 'is-bad'
+                              }`}
+                            >
+                              {liveOk ? t('paCoverageLiveOk') : t('paCoverageCatalogOnly')}
+                            </span>
+                          </>
+                        ) : (
+                          '—'
+                        )}
+                      </p>
+                      {c.usedSources.length > 0 ? (
+                        <ul className="pa-coverage-used">
+                          {c.usedSources.slice(0, 4).map((u) => (
+                            <li key={u.id}>
+                              <code>{zh ? u.nameZh : u.name}</code>
+                              <span>×{u.count}</span>
+                              {u.live && (
+                                <span className="pa-chip-inline pa-chip-health is-ok">
+                                  {t('paCoverageLive')}
+                                </span>
+                              )}
+                            </li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <p className="muted pa-coverage-empty">{t('paCoverageNoSymbols')}</p>
+                      )}
+                      <details className="pa-coverage-catalog">
+                        <summary>
+                          {t('paCoverageCatalog').replace('{n}', String(c.catalog.length))}
+                        </summary>
+                        <ol>
+                          {c.catalog.map((s) => (
+                            <li key={s.id}>
+                              <span>
+                                {zh ? s.nameZh : s.name}{' '}
+                                <em className="muted">({kindLabel(s.kind, zh)})</em>
+                              </span>
+                              {s.liveFetch && s.liveFetch !== 'none' ? (
+                                <span className="pa-chip-inline pa-chip-health is-ok">
+                                  {t('paCoverageLive')}
+                                </span>
+                              ) : (
+                                <span className="muted">{t('paCoverageCatalogOnly')}</span>
+                              )}
+                            </li>
+                          ))}
+                        </ol>
+                      </details>
+                    </article>
+                  )
+                })}
+              </div>
+              {sourceCoverage.unmatchedCount > 0 && (
+                <p className="pa-coverage-unmatched">
+                  {t('paCoverageUnmatched').replace(
+                    '{n}',
+                    String(sourceCoverage.unmatchedCount),
+                  )}
+                </p>
+              )}
+            </div>
+          ) : (
+            <p className="muted">{t('paEmpty')}</p>
+          )}
+      </section>
+      )}
+
+      {tab === 'logs' && (
+      <>
       <section className="pa-lark cardish">
         <h3>{t('paLarkTitle')}</h3>
         <p className="muted pa-hint">{t('paLarkHint')}</p>
@@ -1599,6 +1621,8 @@ export function PriceAlarmPage() {
           </ul>
         )}
       </section>
+      </>
+      )}
 
       {reviewSym && reviewCfg && (
         <div className="pa-modal-backdrop" role="presentation" onClick={() => setReviewSym(null)}>

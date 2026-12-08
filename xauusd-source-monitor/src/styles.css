@@ -4516,6 +4516,31 @@ td.mono,
 .pa-scan-unhealthy li {
   margin: 0.15rem 0;
 }
+.price-alarm-page .subnav-scroll {
+  margin: 0.35rem 0 0.85rem;
+}
+.pa-monitor-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  margin: 0 0 0.85rem;
+  padding: 0.65rem 0.85rem;
+}
+.pa-monitor-strip-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.45rem 0.75rem;
+  min-width: 0;
+}
+.pa-monitor-strip .archive-btn {
+  text-decoration: none;
+}
+.pa-sources-tab .pa-source-coverage {
+  margin-top: 0;
+}
 .pa-source-coverage {
   margin: 0.85rem 0 0;
   padding: 0.75rem 0.85rem;
