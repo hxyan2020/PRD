@@ -36,11 +36,22 @@ type LiveMap = Record<
   { mid: number | null; spreadPct: number | null; internalPct: number; error?: string; via?: string }
 >
 
+type RowView = {
+  r: QuoteRow
+  ac: AssetClass
+  srcName: string | null
+  srcKind: string | null
+  L: LiveMap[string] | undefined
+  thr: number
+  over: boolean
+  yellow: boolean
+  sourceMissing: boolean
+}
+
 async function pullQuotePayload(apiUrl: string): Promise<unknown> {
   const trimmed = apiUrl.trim()
   if (!trimmed) throw new Error('API URL empty')
 
-  // 1) Browser direct (works for same-LAN HTTP when desk is also HTTP, or CORS allows)
   try {
     const ctrl = new AbortController()
     const t = setTimeout(() => ctrl.abort(), 12_000)
@@ -54,7 +65,6 @@ async function pullQuotePayload(apiUrl: string): Promise<unknown> {
     /* fall through */
   }
 
-  // 2) Server proxy (public hosts only — LAN blocked)
   const proxy = `/api/price-alarm?action=proxy&url=${encodeURIComponent(trimmed)}`
   const r2 = await fetch(proxy)
   const j = await r2.json().catch(() => ({}))
@@ -87,10 +97,17 @@ export function PriceAlarmPage() {
   const [live, setLive] = useState<LiveMap>({})
   const [liveBusy, setLiveBusy] = useState(false)
   const [alarmsOnly, setAlarmsOnly] = useState(false)
+  const [ingestOpen, setIngestOpen] = useState(true)
 
   useEffect(() => {
     saveState(state)
   }, [state])
+
+  useEffect(() => {
+    // After first accepted snapshot, collapse ingest on narrow screens to free vertical space
+    if (!state.lastLiveAt || typeof window === 'undefined') return
+    if (window.matchMedia('(max-width: 720px)').matches) setIngestOpen(false)
+  }, [state.lastLiveAt])
 
   const rows = state.lastLive || []
 
@@ -161,7 +178,6 @@ export function PriceAlarmPage() {
         }
 
         let configs = ensureConfigs(parsed, next.configs)
-        // Flag yellow when internal spread already ≥ threshold at first accept / re-config
         for (const r of parsed) {
           const cfg = configs[r.symbol]
           const thr = thresholdFor(cfg, next.globalThresholdPct)
@@ -226,7 +242,6 @@ export function PriceAlarmPage() {
   const onLoadSample = () => {
     setErr(null)
     setState((s) => ({ ...s, apiUrl: SAMPLE_API_URL }))
-    // Same as hourly pull: identical priceTime vs last accepted → stale (not adopted)
     applyRows(SAMPLE_QUOTE_SUMMARY, SAMPLE_API_URL, false)
   }
 
@@ -241,68 +256,65 @@ export function PriceAlarmPage() {
     }
   }
 
-  const refreshLiveSpreads = useCallback(async (targetRows: QuoteRow[], configs: Record<string, SymbolConfig>) => {
-    setLiveBusy(true)
-    const map: LiveMap = {}
-    // Sequential with small concurrency to avoid hammering
-    const queue = [...targetRows]
-    const workers = Array.from({ length: 4 }, async () => {
-      while (queue.length) {
-        const r = queue.shift()
-        if (!r) break
-        const cfg = configs[r.symbol]
-        const apiMid = midPrice(r.bid, r.ask)
-        const internal = internalSpreadPct(r.bid, r.ask)
-        const srcId = cfg?.sourceId ?? null
-        if (!srcId) {
+  const refreshLiveSpreads = useCallback(
+    async (targetRows: QuoteRow[], configs: Record<string, SymbolConfig>) => {
+      setLiveBusy(true)
+      const map: LiveMap = {}
+      const queue = [...targetRows]
+      const workers = Array.from({ length: 4 }, async () => {
+        while (queue.length) {
+          const r = queue.shift()
+          if (!r) break
+          const cfg = configs[r.symbol]
+          const apiMid = midPrice(r.bid, r.ask)
+          const internal = internalSpreadPct(r.bid, r.ask)
+          const srcId = cfg?.sourceId ?? null
+          if (!srcId) {
+            map[r.symbol] = {
+              mid: null,
+              spreadPct: null,
+              internalPct: internal,
+              error: zh ? '沒有匹配報價源' : 'No quote source matched',
+            }
+            continue
+          }
+          const res = await fetchSourceMid(r.symbol, srcId)
+          const spreadPct =
+            res.mid != null && Number.isFinite(res.mid) ? vsSourceSpreadPct(apiMid, res.mid) : null
           map[r.symbol] = {
-            mid: null,
-            spreadPct: null,
+            mid: res.mid,
+            spreadPct,
             internalPct: internal,
-            error: zh ? '沒有匹配報價源' : 'No quote source matched',
+            error: res.error,
+            via: res.via,
           }
-          continue
-        }
-        const res = await fetchSourceMid(r.symbol, srcId)
-        const spreadPct =
-          res.mid != null && Number.isFinite(res.mid) ? vsSourceSpreadPct(apiMid, res.mid) : null
-        map[r.symbol] = {
-          mid: res.mid,
-          spreadPct,
-          internalPct: internal,
-          error: res.error,
-          via: res.via,
-        }
-        // Re-arm alarm if newly breached
-        if (spreadPct != null) {
-          const thr = thresholdFor(cfg, state.globalThresholdPct)
-          if (spreadPct >= thr) {
-            setState((prev) => {
-              const c = prev.configs[r.symbol]
-              if (!c || c.alarmDismissed) {
-                // first breach after dismiss stays dismissed until new cycle — user asked: alarm until dismiss
-                // If previously dismissed and still over, keep dismissed; if not dismissed, ensure flag
-              }
-              if (!c) return prev
-              if (spreadPct >= thr && !c.alarmDismissed) {
-                return {
-                  ...prev,
-                  configs: {
-                    ...prev.configs,
-                    [r.symbol]: { ...c, needsReview: c.needsReview || spreadPct >= thr },
-                  },
+          if (spreadPct != null) {
+            const thr = thresholdFor(cfg, state.globalThresholdPct)
+            if (spreadPct >= thr) {
+              setState((prev) => {
+                const c = prev.configs[r.symbol]
+                if (!c) return prev
+                if (spreadPct >= thr && !c.alarmDismissed) {
+                  return {
+                    ...prev,
+                    configs: {
+                      ...prev.configs,
+                      [r.symbol]: { ...c, needsReview: c.needsReview || spreadPct >= thr },
+                    },
+                  }
                 }
-              }
-              return prev
-            })
+                return prev
+              })
+            }
           }
         }
-      }
-    })
-    await Promise.all(workers)
-    setLive(map)
-    setLiveBusy(false)
-  }, [zh, state.globalThresholdPct])
+      })
+      await Promise.all(workers)
+      setLive(map)
+      setLiveBusy(false)
+    },
+    [zh, state.globalThresholdPct],
+  )
 
   useEffect(() => {
     if (!rows.length) return
@@ -323,20 +335,67 @@ export function PriceAlarmPage() {
   const reviewCfg = reviewSym ? state.configs[reviewSym] : null
   const reviewSources = reviewCfg ? sourcesForClass(reviewCfg.assetClass) : []
 
+  const rowViews: RowView[] = filtered.map((r) => {
+    const cfg = state.configs[r.symbol]
+    const ac = cfg?.assetClass || classifyAsset(r.symbol)
+    const src = findSource(cfg?.sourceId)
+    const L = live[r.symbol]
+    const thr = thresholdFor(cfg, state.globalThresholdPct)
+    const over =
+      !cfg?.alarmDismissed &&
+      ((L?.spreadPct != null && L.spreadPct >= thr) ||
+        (L?.internalPct != null && L.internalPct >= thr))
+    const yellow = Boolean(cfg?.needsReview || over)
+    const sourceMissing = !cfg?.sourceId || ac === 'unmatched'
+    return {
+      r,
+      ac,
+      srcName: src ? (zh ? src.nameZh : src.name) : cfg?.sourceId || null,
+      srcKind: src ? kindLabel(src.kind, zh) : null,
+      L,
+      thr,
+      over,
+      yellow,
+      sourceMissing,
+    }
+  })
+
+  const renderActions = (v: RowView, compact?: boolean) => (
+    <div className={compact ? 'pa-card-actions' : 'pa-actions-cell'}>
+      <button
+        type="button"
+        className={compact ? 'archive-btn' : 'text-link'}
+        onClick={() => setReviewSym(v.r.symbol)}
+      >
+        {t('paReview')}
+      </button>
+      {v.over && (
+        <button
+          type="button"
+          className={compact ? 'archive-btn' : 'text-link'}
+          onClick={() => updateConfig(v.r.symbol, { alarmDismissed: true })}
+        >
+          {t('paDismiss')}
+        </button>
+      )}
+    </div>
+  )
+
   return (
     <div className="panel price-alarm-page">
-      <header className="panel-head">
+      <header className="panel-head pa-panel-head">
         <div>
           <p className="kicker">{t('paKicker')}</p>
-          <h2>{t('paTitle')}</h2>
-          <p className="muted">{t('paSub')}</p>
-        </div>
-        <div className="pa-head-actions">
-          {alarmCount > 0 && (
-            <span className="pa-alarm-badge" title={t('paActiveAlarms')}>
-              {alarmCount}
-            </span>
-          )}
+          <h2>
+            {t('paTitle')}
+            {alarmCount > 0 && (
+              <span className="pa-alarm-badge pa-alarm-badge-inline" title={t('paActiveAlarms')}>
+                {alarmCount}
+              </span>
+            )}
+          </h2>
+          <p className="muted pa-sub desktop-copy">{t('paSub')}</p>
+          <p className="muted pa-sub mobile-copy">{t('paSubShort')}</p>
         </div>
       </header>
 
@@ -347,7 +406,12 @@ export function PriceAlarmPage() {
             <p className="muted">{t('paStaleBody')}</p>
           </div>
           <div className="pa-banner-actions">
-            <button type="button" className="archive-btn primary-archive" disabled={busy} onClick={() => void onForcePullRetry()}>
+            <button
+              type="button"
+              className="archive-btn primary-archive"
+              disabled={busy}
+              onClick={() => void onForcePullRetry()}
+            >
               {t('paPullRetry')}
             </button>
             <button
@@ -361,67 +425,110 @@ export function PriceAlarmPage() {
         </div>
       )}
 
-      <section className="pa-ingest cardish">
-        <h3>{t('paIngestTitle')}</h3>
-        <p className="muted pa-hint">{t('paIngestHint')}</p>
-        <label className="ao-field">
-          <span>{t('paApiUrl')}</span>
-          <input
-            value={state.apiUrl}
-            onChange={(e) => setState((s) => ({ ...s, apiUrl: e.target.value }))}
-            placeholder={SAMPLE_API_URL}
-            spellCheck={false}
-          />
-        </label>
-        <div className="pa-row-actions">
-          <button type="button" className="archive-btn primary-archive" disabled={busy} onClick={() => void onPull()}>
-            {busy ? t('paPulling') : t('paPull')}
+      <section className={`pa-ingest cardish${ingestOpen ? ' open' : ' collapsed'}`}>
+        <div className="pa-ingest-head">
+          <h3>{t('paIngestTitle')}</h3>
+          <button
+            type="button"
+            className="archive-btn pa-ingest-toggle mobile-only-flex"
+            aria-expanded={ingestOpen}
+            onClick={() => setIngestOpen((v) => !v)}
+          >
+            {ingestOpen ? t('paIngestHide') : t('paIngestShow')}
           </button>
-          <button type="button" className="archive-btn" onClick={() => setPasteOpen((v) => !v)}>
-            {t('paPasteJson')}
-          </button>
-          <button type="button" className="archive-btn" onClick={onLoadSample}>
-            {t('paLoadSample')}
-          </button>
-          <label className="pa-thresh">
-            <span>{t('paGlobalThreshold')}</span>
-            <input
-              type="number"
-              min={0.01}
-              step={0.01}
-              value={state.globalThresholdPct}
-              onChange={(e) =>
-                setState((s) => ({
-                  ...s,
-                  globalThresholdPct: Math.max(0.01, Number(e.target.value) || DEFAULT_THRESHOLD_PCT),
-                }))
-              }
-            />
-            <span>%</span>
-          </label>
         </div>
-        {pasteOpen && (
-          <div className="pa-paste">
-            <textarea
-              rows={8}
-              value={pasteText}
-              onChange={(e) => setPasteText(e.target.value)}
-              placeholder='{"header":["sym","bid","ask","priceTime"],"data":[...]}'
-              spellCheck={false}
-            />
-            <button type="button" className="archive-btn primary-archive" onClick={onPasteApply}>
-              {t('paApplyPaste')}
-            </button>
+        {!ingestOpen && state.lastLiveAt && (
+          <div className="pa-ingest-summary mobile-only-flex">
+            <p className="muted pa-meta">
+              {rows.length} {t('paSymbols')} · {state.globalThresholdPct.toFixed(2)}% ·{' '}
+              <code>{state.lastAcceptedMaxPriceTime || '—'}</code>
+            </p>
+            <div className="pa-row-actions pa-ingest-quick">
+              <button
+                type="button"
+                className="archive-btn primary-archive"
+                disabled={busy}
+                onClick={() => void onPull()}
+              >
+                {busy ? t('paPulling') : t('paPull')}
+              </button>
+              <button type="button" className="archive-btn" onClick={onLoadSample}>
+                {t('paLoadSample')}
+              </button>
+            </div>
           </div>
         )}
-        {err && <p className="ao-error">{err}</p>}
-        {state.lastLiveAt && (
-          <p className="muted pa-meta">
-            {t('paLastAccepted')}: {new Date(state.lastLiveAt).toLocaleString()} · priceTime max{' '}
-            <code>{state.lastAcceptedMaxPriceTime || '—'}</code> · {rows.length} {t('paSymbols')}
-            {liveBusy ? ` · ${t('paComparing')}` : ''}
-          </p>
-        )}
+        <div className="pa-ingest-body">
+          <p className="muted pa-hint desktop-copy">{t('paIngestHint')}</p>
+          <p className="muted pa-hint mobile-copy">{t('paIngestHintShort')}</p>
+          <label className="ao-field">
+            <span>{t('paApiUrl')}</span>
+            <input
+              value={state.apiUrl}
+              onChange={(e) => setState((s) => ({ ...s, apiUrl: e.target.value }))}
+              placeholder={SAMPLE_API_URL}
+              spellCheck={false}
+              inputMode="url"
+              autoCapitalize="off"
+              autoCorrect="off"
+            />
+          </label>
+          <div className="pa-row-actions">
+            <button
+              type="button"
+              className="archive-btn primary-archive"
+              disabled={busy}
+              onClick={() => void onPull()}
+            >
+              {busy ? t('paPulling') : t('paPull')}
+            </button>
+            <button type="button" className="archive-btn" onClick={() => setPasteOpen((v) => !v)}>
+              {t('paPasteJson')}
+            </button>
+            <button type="button" className="archive-btn" onClick={onLoadSample}>
+              {t('paLoadSample')}
+            </button>
+            <label className="pa-thresh">
+              <span>{t('paGlobalThreshold')}</span>
+              <input
+                type="number"
+                min={0.01}
+                step={0.01}
+                inputMode="decimal"
+                value={state.globalThresholdPct}
+                onChange={(e) =>
+                  setState((s) => ({
+                    ...s,
+                    globalThresholdPct: Math.max(0.01, Number(e.target.value) || DEFAULT_THRESHOLD_PCT),
+                  }))
+                }
+              />
+              <span>%</span>
+            </label>
+          </div>
+          {pasteOpen && (
+            <div className="pa-paste">
+              <textarea
+                rows={6}
+                value={pasteText}
+                onChange={(e) => setPasteText(e.target.value)}
+                placeholder='{"header":["sym","bid","ask","priceTime"],"data":[...]}'
+                spellCheck={false}
+              />
+              <button type="button" className="archive-btn primary-archive" onClick={onPasteApply}>
+                {t('paApplyPaste')}
+              </button>
+            </div>
+          )}
+          {err && <p className="ao-error">{err}</p>}
+          {state.lastLiveAt && (
+            <p className="muted pa-meta">
+              {t('paLastAccepted')}: {new Date(state.lastLiveAt).toLocaleString()} · priceTime max{' '}
+              <code>{state.lastAcceptedMaxPriceTime || '—'}</code> · {rows.length} {t('paSymbols')}
+              {liveBusy ? ` · ${t('paComparing')}` : ''}
+            </p>
+          )}
+        </div>
       </section>
 
       <section className="pa-filters">
@@ -432,7 +539,7 @@ export function PriceAlarmPage() {
           placeholder={t('paSearchPh')}
         />
         <select
-          className="ao-select"
+          className="ao-select pa-class-select"
           value={classFilter}
           onChange={(e) => setClassFilter(e.target.value as AssetClass | 'all')}
         >
@@ -458,7 +565,7 @@ export function PriceAlarmPage() {
         </button>
       </section>
 
-      <div className="pa-table-wrap">
+      <div className="pa-table-wrap pa-desktop-only">
         <table className="pa-table">
           <thead>
             <tr>
@@ -474,81 +581,119 @@ export function PriceAlarmPage() {
             </tr>
           </thead>
           <tbody>
-            {!filtered.length && (
+            {!rowViews.length && (
               <tr>
                 <td colSpan={9} className="muted">
                   {t('paEmpty')}
                 </td>
               </tr>
             )}
-            {filtered.map((r) => {
-              const cfg = state.configs[r.symbol]
-              const ac = cfg?.assetClass || classifyAsset(r.symbol)
-              const src = findSource(cfg?.sourceId)
-              const L = live[r.symbol]
-              const thr = thresholdFor(cfg, state.globalThresholdPct)
-              const over =
-                !cfg?.alarmDismissed &&
-                ((L?.spreadPct != null && L.spreadPct >= thr) ||
-                  (L?.internalPct != null && L.internalPct >= thr))
-              const yellow = cfg?.needsReview || over
-              return (
-                <tr
-                  key={r.symbol}
-                  className={[yellow ? 'pa-row-yellow' : '', over ? 'pa-row-alarm' : ''].filter(Boolean).join(' ')}
-                >
-                  <td>
-                    <code>{r.symbol}</code>
-                    {over && <span className="pa-dot" title={t('paAlarmActive')} />}
-                  </td>
-                  <td>
-                    {ac === 'unmatched' ? (
-                      <span className="pa-unmatched">{assetClassLabel(ac, zh ? 'zh' : 'en')}</span>
-                    ) : (
-                      assetClassLabel(ac, zh ? 'zh' : 'en')
-                    )}
-                  </td>
-                  <td className="mono">
-                    {r.bid} / {r.ask}
-                  </td>
-                  <td className="mono">{r.priceTimeLabel}</td>
-                  <td>
-                    {!cfg?.sourceId || ac === 'unmatched' ? (
-                      <span className="pa-unmatched">{t('paNoSource')}</span>
-                    ) : (
-                      <span title={src ? (zh ? src.introZh : src.introEn) : ''}>
-                        {src ? (zh ? src.nameZh : src.name) : cfg.sourceId}
-                        {src && (
-                          <span className="pa-kind"> · {kindLabel(src.kind, zh)}</span>
-                        )}
-                      </span>
-                    )}
-                  </td>
-                  <td className="mono">{formatSpreadPct(L?.internalPct)}</td>
-                  <td className="mono" title={L?.error || L?.via || ''}>
-                    {L?.spreadPct != null ? formatSpreadPct(L.spreadPct) : L?.error ? '—' : '…'}
-                    {L?.error && <span className="pa-live-err"> *</span>}
-                  </td>
-                  <td className="mono">{thr.toFixed(2)}%</td>
-                  <td className="pa-actions-cell">
-                    <button type="button" className="text-link" onClick={() => setReviewSym(r.symbol)}>
-                      {t('paReview')}
-                    </button>
-                    {over && (
-                      <button
-                        type="button"
-                        className="text-link"
-                        onClick={() => updateConfig(r.symbol, { alarmDismissed: true })}
-                      >
-                        {t('paDismiss')}
-                      </button>
-                    )}
-                  </td>
-                </tr>
-              )
-            })}
+            {rowViews.map((v) => (
+              <tr
+                key={v.r.symbol}
+                className={[v.yellow ? 'pa-row-yellow' : '', v.over ? 'pa-row-alarm' : '']
+                  .filter(Boolean)
+                  .join(' ')}
+              >
+                <td>
+                  <code>{v.r.symbol}</code>
+                  {v.over && <span className="pa-dot" title={t('paAlarmActive')} />}
+                </td>
+                <td>
+                  {v.ac === 'unmatched' ? (
+                    <span className="pa-unmatched">{assetClassLabel(v.ac, zh ? 'zh' : 'en')}</span>
+                  ) : (
+                    assetClassLabel(v.ac, zh ? 'zh' : 'en')
+                  )}
+                </td>
+                <td className="mono">
+                  {v.r.bid} / {v.r.ask}
+                </td>
+                <td className="mono">{v.r.priceTimeLabel}</td>
+                <td>
+                  {v.sourceMissing ? (
+                    <span className="pa-unmatched">{t('paNoSource')}</span>
+                  ) : (
+                    <span>
+                      {v.srcName}
+                      {v.srcKind && <span className="pa-kind"> · {v.srcKind}</span>}
+                    </span>
+                  )}
+                </td>
+                <td className="mono">{formatSpreadPct(v.L?.internalPct)}</td>
+                <td className="mono" title={v.L?.error || v.L?.via || ''}>
+                  {v.L?.spreadPct != null ? formatSpreadPct(v.L.spreadPct) : v.L?.error ? '—' : '…'}
+                  {v.L?.error && <span className="pa-live-err"> *</span>}
+                </td>
+                <td className="mono">{v.thr.toFixed(2)}%</td>
+                <td>{renderActions(v)}</td>
+              </tr>
+            ))}
           </tbody>
         </table>
+      </div>
+
+      <div className="pa-card-list pa-mobile-only" aria-live="polite">
+        {!rowViews.length && <p className="muted pa-empty-card">{t('paEmpty')}</p>}
+        {rowViews.map((v) => (
+          <article
+            key={v.r.symbol}
+            className={['pa-card', v.yellow ? 'pa-row-yellow' : '', v.over ? 'pa-row-alarm' : '']
+              .filter(Boolean)
+              .join(' ')}
+          >
+            <header className="pa-card-head">
+              <div className="pa-card-title">
+                <code>{v.r.symbol}</code>
+                {v.over && <span className="pa-dot" title={t('paAlarmActive')} />}
+              </div>
+              <span className={v.ac === 'unmatched' ? 'pa-unmatched pa-card-class' : 'pa-card-class'}>
+                {assetClassLabel(v.ac, zh ? 'zh' : 'en')}
+              </span>
+            </header>
+            <dl className="pa-card-grid">
+              <div>
+                <dt>{t('paColBidAsk')}</dt>
+                <dd className="mono">
+                  {v.r.bid} / {v.r.ask}
+                </dd>
+              </div>
+              <div>
+                <dt>{t('paColPriceTime')}</dt>
+                <dd className="mono">{v.r.priceTimeLabel}</dd>
+              </div>
+              <div className="pa-card-span">
+                <dt>{t('paColSource')}</dt>
+                <dd>
+                  {v.sourceMissing ? (
+                    <span className="pa-unmatched">{t('paNoSource')}</span>
+                  ) : (
+                    <>
+                      {v.srcName}
+                      {v.srcKind && <span className="pa-kind"> · {v.srcKind}</span>}
+                    </>
+                  )}
+                </dd>
+              </div>
+              <div>
+                <dt>{t('paColInternal')}</dt>
+                <dd className="mono">{formatSpreadPct(v.L?.internalPct)}</dd>
+              </div>
+              <div>
+                <dt>{t('paColVsSource')}</dt>
+                <dd className="mono" title={v.L?.error || v.L?.via || ''}>
+                  {v.L?.spreadPct != null ? formatSpreadPct(v.L.spreadPct) : v.L?.error ? '—' : '…'}
+                  {v.L?.error && <span className="pa-live-err"> *</span>}
+                </dd>
+              </div>
+              <div>
+                <dt>{t('paColThr')}</dt>
+                <dd className="mono">{v.thr.toFixed(2)}%</dd>
+              </div>
+            </dl>
+            {renderActions(v, true)}
+          </article>
+        ))}
       </div>
 
       <section className="pa-archive">
@@ -581,7 +726,7 @@ export function PriceAlarmPage() {
               <h3 id="pa-review-title">
                 {t('paReviewTitle')}: <code>{reviewSym}</code>
               </h3>
-              <button type="button" className="archive-btn" onClick={() => setReviewSym(null)}>
+              <button type="button" className="archive-btn pa-modal-close" onClick={() => setReviewSym(null)}>
                 ✕
               </button>
             </header>
@@ -599,6 +744,7 @@ export function PriceAlarmPage() {
                 type="number"
                 step={0.01}
                 min={0.01}
+                inputMode="decimal"
                 placeholder={`${state.globalThresholdPct}`}
                 value={reviewCfg.thresholdPct ?? ''}
                 onChange={(e) => {
@@ -680,7 +826,7 @@ export function PriceAlarmPage() {
               </ul>
             )}
 
-            <div className="pa-row-actions">
+            <div className="pa-row-actions pa-modal-actions">
               <button
                 type="button"
                 className="archive-btn"

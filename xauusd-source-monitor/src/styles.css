@@ -4289,7 +4289,8 @@ td.mono,
 }
 
 /* —— Price alarm / 价差告警 —— */
-.price-alarm-page .pa-hint {
+.price-alarm-page .pa-hint,
+.price-alarm-page .pa-sub {
   margin: 0 0 0.75rem;
   max-width: 72ch;
 }
@@ -4300,10 +4301,29 @@ td.mono,
   border: 1px solid var(--line);
   border-radius: 10px;
 }
-.pa-head-actions {
+.pa-ingest-head {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
+  justify-content: space-between;
   gap: 0.5rem;
+}
+.pa-ingest-head h3 {
+  margin: 0;
+}
+.pa-ingest-summary {
+  display: none;
+  flex-direction: column;
+  gap: 0.45rem;
+  margin-top: 0.55rem;
+}
+.pa-ingest-quick {
+  margin-top: 0;
+}
+.pa-panel-head h2 {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
 }
 .pa-alarm-badge {
   display: inline-flex;
@@ -4317,6 +4337,9 @@ td.mono,
   color: #fff;
   font-size: 0.8rem;
   font-weight: 700;
+}
+.pa-alarm-badge-inline {
+  vertical-align: middle;
 }
 .pa-banner {
   display: flex;
@@ -4376,6 +4399,7 @@ td.mono,
 .pa-meta {
   margin: 0.65rem 0 0;
   font-size: 0.85rem;
+  word-break: break-word;
 }
 .pa-filters {
   display: flex;
@@ -4424,7 +4448,8 @@ td.mono,
   background: rgba(28, 25, 20, 0.03);
   white-space: nowrap;
 }
-.pa-table .mono {
+.pa-table .mono,
+.pa-card .mono {
   font-family: var(--mono);
   font-size: 0.8rem;
 }
@@ -4465,6 +4490,88 @@ td.mono,
   padding-left: 1.1rem;
   font-size: 0.85rem;
 }
+.pa-mobile-only {
+  display: none;
+}
+.pa-desktop-only {
+  display: block;
+}
+.pa-card-list {
+  margin: 0 0 1.25rem;
+  display: grid;
+  gap: 0.65rem;
+}
+.pa-empty-card {
+  margin: 0;
+  padding: 1rem;
+  border: 1px dashed var(--line);
+  border-radius: 10px;
+  background: var(--card);
+}
+.pa-card {
+  padding: 0.85rem 0.9rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+}
+.pa-card.pa-row-alarm {
+  box-shadow: inset 4px 0 0 #c2410c;
+}
+.pa-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.5rem;
+  margin-bottom: 0.55rem;
+}
+.pa-card-title {
+  font-size: 1rem;
+  font-weight: 650;
+}
+.pa-card-title code {
+  font-size: 0.95rem;
+}
+.pa-card-class {
+  font-size: 0.78rem;
+  color: var(--muted);
+  text-align: right;
+  max-width: 45%;
+}
+.pa-card-grid {
+  margin: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.45rem 0.65rem;
+}
+.pa-card-grid > div {
+  min-width: 0;
+}
+.pa-card-grid .pa-card-span {
+  grid-column: 1 / -1;
+}
+.pa-card-grid dt {
+  margin: 0;
+  font-size: 0.68rem;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--muted);
+}
+.pa-card-grid dd {
+  margin: 0.1rem 0 0;
+  font-size: 0.88rem;
+  word-break: break-word;
+}
+.pa-card-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.45rem;
+  margin-top: 0.75rem;
+}
+.pa-card-actions .archive-btn {
+  min-height: 44px;
+  width: 100%;
+  justify-content: center;
+}
 .pa-modal-backdrop {
   position: fixed;
   inset: 0;
@@ -4475,6 +4582,7 @@ td.mono,
   justify-content: center;
   padding: 4vh 1rem 2rem;
   overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
 }
 .pa-modal {
   width: min(640px, 100%);
@@ -4509,6 +4617,7 @@ td.mono,
   gap: 0.55rem;
   max-height: 42vh;
   overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
 }
 .pa-source-list li {
   padding: 0.55rem 0.65rem;
@@ -4534,13 +4643,125 @@ td.mono,
   font-family: var(--mono);
   line-height: 1.45;
   white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 @media (max-width: 720px) {
-  .price-alarm-page .pa-table {
-    font-size: 0.78rem;
+  .price-alarm-page .panel-head h2 {
+    font-size: 1.25rem;
+  }
+  .price-alarm-page .cardish {
+    padding: 0.85rem 0.9rem;
+  }
+  .pa-ingest.collapsed .pa-ingest-body {
+    display: none;
+  }
+  .pa-ingest.collapsed .pa-ingest-summary {
+    display: flex !important;
+  }
+  .pa-ingest-toggle {
+    min-height: 40px;
+    padding: 0.35rem 0.7rem;
+  }
+  .price-alarm-page .ao-field input,
+  .price-alarm-page .ao-field textarea,
+  .price-alarm-page .pa-search,
+  .price-alarm-page .ao-select,
+  .price-alarm-page .pa-thresh input {
+    min-height: 44px;
+    font-size: 16px; /* avoid iOS zoom */
+  }
+  .pa-row-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.45rem;
+  }
+  .pa-row-actions .archive-btn {
+    min-height: 44px;
+    width: 100%;
+    justify-content: center;
+  }
+  .pa-row-actions .pa-thresh {
+    grid-column: 1 / -1;
+    justify-content: space-between;
+    padding: 0.35rem 0.15rem;
+  }
+  .pa-banner {
+    padding: 0.75rem 0.85rem;
+  }
+  .pa-banner-actions {
+    width: 100%;
+  }
+  .pa-banner-actions .archive-btn {
+    flex: 1 1 calc(50% - 0.25rem);
+    min-height: 44px;
+    justify-content: center;
+  }
+  .pa-filters {
+    position: sticky;
+    top: 52px;
+    z-index: 25;
+    margin: 0 -4px 0.75rem;
+    padding: 0.55rem 0.4rem;
+    background: color-mix(in srgb, var(--bg0) 92%, transparent);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    border-bottom: 1px solid var(--line);
+  }
+  .pa-search,
+  .pa-class-select {
+    flex: 1 1 100%;
+    width: 100%;
+    min-width: 0;
+  }
+  .pa-filters .archive-btn {
+    flex: 1 1 auto;
+    min-height: 44px;
+  }
+  .pa-desktop-only {
+    display: none !important;
+  }
+  .pa-mobile-only {
+    display: grid !important;
+  }
+  .pa-archive-list {
+    padding-left: 1rem;
+    font-size: 0.8rem;
+    overflow-wrap: anywhere;
+  }
+  .pa-modal-backdrop {
+    padding: 0;
+    align-items: stretch;
   }
   .pa-modal {
-    padding: 0.85rem;
+    width: 100%;
+    max-height: none;
+    min-height: 100%;
+    border-radius: 0;
+    padding: 0.9rem 0.9rem max(1.25rem, env(safe-area-inset-bottom));
+    box-shadow: none;
+  }
+  .pa-modal-close {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .pa-source-list {
+    max-height: none;
+  }
+  .pa-source-list label {
+    gap: 0.65rem;
+  }
+  .pa-source-list input[type='radio'] {
+    width: 1.15rem;
+    height: 1.15rem;
+    margin-top: 0.15rem;
+    flex: 0 0 auto;
+  }
+  .pa-modal-actions {
+    position: sticky;
+    bottom: 0;
+    margin: 0.75rem -0.15rem 0;
+    padding: 0.65rem 0.15rem max(0.35rem, env(safe-area-inset-bottom));
+    background: linear-gradient(180deg, transparent, #fffdf8 28%);
   }
 }

@@ -84,6 +84,10 @@ const en: Dict = {
   paTitle: 'Price spread alarm',
   paSub:
     'Ingest Quote API (sym / bid / ask / priceTime), archive, classify asset class without guessing, match ranked quote sources, compare spreads (%), and alert when over threshold or when priceTime is stale.',
+  paSubShort: 'Pull quotes → classify → match sources → % spread alarms. Stale priceTime is rejected.',
+  paIngestHintShort: 'LAN URLs need Paste JSON / sample, or HTTP desk on the same network.',
+  paIngestShow: 'Expand',
+  paIngestHide: 'Collapse',
   paActiveAlarms: 'Active alarms',
   paStaleTitle: 'Stale priceTime — data not adopted',
   paStaleBody:
@@ -685,6 +689,10 @@ const zhHant: Dict = {
   paTitle: '价差告警',
   paSub:
     '接入 Quote API（sym / bid / ask / priceTime）並存檔；按 symbol 判斷資產類別（無匹配不亂配）；每類 ≥10 個熱門報價源；匹配後以百分比對比價差；閾值預設 5% 可編輯；首次超限告警直至點掉；priceTime 未變則拒收並告警。',
+  paSubShort: '拉取報價 → 分類 → 匹配報價源 → 百分比價差告警；priceTime 未更新則拒收。',
+  paIngestHintShort: '內網地址請貼 JSON／樣例，或同網段用 HTTP 打開桌面再拉取。',
+  paIngestShow: '展開',
+  paIngestHide: '收起',
   paActiveAlarms: '進行中告警',
   paStaleTitle: 'priceTime 未更新 — 未採納本次數據',
   paStaleBody:
