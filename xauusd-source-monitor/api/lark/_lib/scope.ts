@@ -162,6 +162,14 @@ const COMMAND_DAILY_MARKET =
 const COMMAND_ALERT_OPTIMIZE =
   /^(?:alert[\s_-]*optim(?:ize|ise)|alert[\s_-]*tuning|告警优化|告警優化|告警调参|告警調參)\s*$/i
 
+/** LP quality auto-assess desk — web + Lark greeting entry. */
+const COMMAND_LP_QUALITY =
+  /^(?:lp[\s_-]*quality(?:[\s_-]*(?:auto[\s_-]*)?(?:assess(?:ment)?|scan(?:ner)?|screen(?:ing)?))?|lp[\s_-]*qa|lp[\s_-]*scanner|LP\s*质量(?:自动评估|自动化筛查)?|LP\s*質量(?:自動評估|自動化篩查)?|LP评估|LP評估|流动性质量|流動性質量)\s*$/i
+
+/** Unknown risk discovery desk — web + Lark greeting entry. */
+const COMMAND_RISK_DISCOVERY =
+  /^(?:(?:unknown[\s_-]*)?risk[\s_-]*discovery|risk[\s_-]*discover(?:y)?|anomaly[\s_-]*review|未知风险(?:发现)?|未知風險(?:發現)?|风险发现|風險發現|新风险发现|新風險發現)\s*$/i
+
 export function isOscillationCommand(text: string): boolean {
   return COMMAND_OSCILLATION.test(text.trim())
 }
@@ -172,6 +180,14 @@ export function isDailyMarketCommand(text: string): boolean {
 
 export function isAlertOptimizeCommand(text: string): boolean {
   return COMMAND_ALERT_OPTIMIZE.test(text.trim())
+}
+
+export function isLpQualityCommand(text: string): boolean {
+  return COMMAND_LP_QUALITY.test(text.trim())
+}
+
+export function isRiskDiscoveryCommand(text: string): boolean {
+  return COMMAND_RISK_DISCOVERY.test(text.trim())
 }
 
 /** Bare wiki / docs keyword (CJK-safe). */
@@ -405,6 +421,8 @@ export function classifyIntent(
   if (COMMAND_OSCILLATION.test(t)) return 'oscillation'
   if (COMMAND_DAILY_MARKET.test(t)) return 'daily_market'
   if (COMMAND_ALERT_OPTIMIZE.test(t)) return 'alert_optimize'
+  if (COMMAND_LP_QUALITY.test(t)) return 'lp_quality'
+  if (COMMAND_RISK_DISCOVERY.test(t)) return 'risk_discovery'
   if (COMMAND_REVIEW.test(t)) return 'review'
   if (COMMAND_DONE.test(t)) return 'archive'
   // Proceed-based report from recorded interactions (prefer during an open case)
@@ -460,6 +478,8 @@ export function isExplicitCommand(text: string, intent?: Intent): boolean {
   if (intent === 'oscillation') return COMMAND_OSCILLATION.test(t)
   if (intent === 'daily_market') return COMMAND_DAILY_MARKET.test(t)
   if (intent === 'alert_optimize') return COMMAND_ALERT_OPTIMIZE.test(t)
+  if (intent === 'lp_quality') return COMMAND_LP_QUALITY.test(t)
+  if (intent === 'risk_discovery') return COMMAND_RISK_DISCOVERY.test(t)
   if (intent === 'review') return COMMAND_REVIEW.test(t)
   if (intent === 'help') return COMMAND_HELP.test(t) || HELP_RE.test(t)
   if (intent === 'archive') return COMMAND_DONE.test(t)
@@ -473,6 +493,8 @@ export function isExplicitCommand(text: string, intent?: Intent): boolean {
     COMMAND_OSCILLATION.test(t) ||
     COMMAND_DAILY_MARKET.test(t) ||
     COMMAND_ALERT_OPTIMIZE.test(t) ||
+    COMMAND_LP_QUALITY.test(t) ||
+    COMMAND_RISK_DISCOVERY.test(t) ||
     COMMAND_REVIEW.test(t) ||
     COMMAND_HELP.test(t) ||
     COMMAND_DONE.test(t) ||
@@ -564,6 +586,8 @@ export function pendingCommandLabel(
     oscillation: { zh: '检查震荡行情预警状态', en: 'check oscillation-alert status' },
     daily_market: { zh: '查看每日 24h 早报状态', en: 'check the daily 24h morning report' },
     alert_optimize: { zh: '打开告警优化桌面页', en: 'open the alert-optimize desk page' },
+    lp_quality: { zh: '打开 LP 质量自动化筛查桌面页', en: 'open the LP quality auto-assess desk' },
+    risk_discovery: { zh: '打开未知风险发现桌面页', en: 'open the unknown risk discovery desk' },
   }
   const row = map[intent] || { zh: '执行该操作', en: 'run that action' }
   if (lang === 'zh-Hans' || lang === 'zh-Hant') {
@@ -769,6 +793,8 @@ export function botCapabilitiesReply(lang: Lang, question: string): string | nul
       '• **行情** — 说「行情」或问黄金怎么样（群早报见下方定时推送）',
       '• **排查** — 贴告警／截图／表格，我对着 Skills 帮你拆',
       '• **告警优化** — 说「告警优化」打开桌面（告警优化／通用分析）',
+      '• **LP 质量自动化筛查** — 说「LP质量」打开桌面扫描／质量研究',
+      '• **未知风险发现** — 说「未知风险」打开模拟统计异常 → RO 复核',
       '• **知识／Skills 目录** — 说 **skills** 或 **知识库** 打开清单（桌面 34 个场景）',
       '• **定时推送** — 早报、震荡预警、周报（问「你有多少 cron」可看列表）',
       '',
@@ -783,6 +809,8 @@ export function botCapabilitiesReply(lang: Lang, question: string): string | nul
       '• **行情** — 說「行情」或問黃金怎麼樣（群早報見下方定時推送）',
       '• **排查** — 貼告警／截圖／表格',
       '• **告警優化** — 說「告警優化」打開桌面（告警優化／通用分析）',
+      '• **LP 質量自動化篩查** — 說「LP質量」打開桌面掃描／質量研究',
+      '• **未知風險發現** — 說「未知風險」打開模擬統計異常 → RO 複核',
       '• **知識／Skills 目錄** — 說 **skills** 或 **知識庫**',
       '• **定時推送** — 早報、震盪預警、週報',
       '',
@@ -796,6 +824,8 @@ export function botCapabilitiesReply(lang: Lang, question: string): string | nul
     '• **Markets** — say **market** or ask about gold (group morning digest is under scheduled pushes)',
     '• **Investigate** — paste an alert, screenshot, or table',
     '• **Alert optimize** — say **alert optimize** for the desk (Alert optimize / General analysis)',
+    '• **LP quality** — say **lp quality** for desk scan / quality research',
+    '• **Risk discovery** — say **risk discovery** for simulated anomalies → RO review',
     '• **Skills / knowledge catalogue** — say **skills** or **knowledge**',
     '• **Scheduled pushes** — morning report, oscillation, weekly (ask “how many crons”)',
     '',
@@ -1182,6 +1212,10 @@ export function greetingReply(lang: Lang): string {
       '',
       '• 🛠️ **告警优化** — 桌面：告警优化（三槽数据＋方向）／通用分析',
       '',
+      '• 🧪 **LP 质量自动化筛查** — 桌面：按产品／LP 扫描排序与质量研究（说「LP质量」）',
+      '',
+      '• 🔎 **未知风险发现** — 桌面：模拟历史＋统计异常候选 → 人工 RO 复核是否新风险（说「未知风险」）',
+      '',
       '• 📊 **复盘** / **看板** — 告警与报告看板',
       '',
       '• 🧩 **技能** — CFD 定价 RCA（旧价成交／Bad Tick／LP 切源／Markout／…）',
@@ -1219,6 +1253,10 @@ export function greetingReply(lang: Lang): string {
       '',
       '• 🛠️ **告警優化** — 桌面：告警優化（三槽數據＋方向）／通用分析',
       '',
+      '• 🧪 **LP 質量自動化篩查** — 桌面：按產品／LP 掃描排序與質量研究（說「LP質量」）',
+      '',
+      '• 🔎 **未知風險發現** — 桌面：模擬歷史＋統計異常候選 → 人工 RO 複核是否新風險（說「未知風險」）',
+      '',
       '• 📊 **複盤** / **看板** — 告警與報告看板',
       '',
       '• 🧩 **技能** — CFD 定價 RCA（舊價成交／Bad Tick／LP 切源／Markout／…）',
@@ -1255,6 +1293,10 @@ export function greetingReply(lang: Lang): string {
     '',
     '• 🛠️ **alert optimize** — desk: Alert optimize (3 slots + directions) / General analysis',
     '',
+    '• 🧪 **LP quality** — desk: scan/rank LPs + quality research (say **lp quality**)',
+    '',
+    '• 🔎 **risk discovery** — desk: simulated history + statistical anomalies → human RO review (say **risk discovery**)',
+    '',
     '• 📊 **review** / **dashboard** — alerts & reports board',
     '',
     '• 🧩 **skills** — CFD pricing RCA playbooks (stale quote / Bad Tick / LP failover / …)',
@@ -1285,6 +1327,8 @@ export function helpReply(lang: Lang): string {
       '• 📈 **行情** — 加密／股指／外汇／商品跨资产市况',
       '• 🔍 **排查** — 贴定价告警／截图／表格做 CFD RCA',
       '• 🛠️ **告警优化** — 桌面告警优化／通用分析',
+      '• 🧪 **LP 质量自动化筛查** — 桌面 LP 扫描／质量研究（说「LP质量」）',
+      '• 🔎 **未知风险发现** — 模拟统计异常 → 人工 RO 复核（说「未知风险」）',
       '• 📊 **复盘** / **看板** — 告警看板',
       '• 🧩 **技能** — CFD 定价 RCA（旧价成交／Bad Tick／LP 切源／…）',
       '• 📚 **知识库** — CFD Broker Pricing 知识库',
@@ -1309,6 +1353,8 @@ export function helpReply(lang: Lang): string {
       '• 📈 **行情** — 加密／股指／外匯／商品跨資產市況',
       '• 🔍 **排查** — 貼定價告警／截圖／表格做 CFD RCA',
       '• 🛠️ **告警優化** — 桌面告警優化／通用分析',
+      '• 🧪 **LP 質量自動化篩查** — 桌面 LP 掃描／質量研究（說「LP質量」）',
+      '• 🔎 **未知風險發現** — 模擬統計異常 → 人工 RO 複核（說「未知風險」）',
       '• 📊 **複盤** / **看板** — 告警看板',
       '• 🧩 **技能** — CFD 定價 RCA（舊價成交／Bad Tick／LP 切源／…）',
       '• 📚 **知識庫** — CFD Broker Pricing 知識庫',
@@ -1332,6 +1378,8 @@ export function helpReply(lang: Lang): string {
     '• 📈 **market** — multi-asset market trends',
     '• 🔍 **investigate** — paste pricing alert / screenshot / table for CFD RCA',
     '• 🛠️ **alert optimize** — desk Alert optimize / General analysis',
+    '• 🧪 **LP quality** — desk LP scan / quality research (say **lp quality**)',
+    '• 🔎 **risk discovery** — simulated statistical anomalies → human RO review (say **risk discovery**)',
     '• 📊 **review** / **dashboard** — alerts board',
     '• 🧩 **skills** — CFD pricing RCA playbooks (stale quote / Bad Tick / LP failover / …)',
     '• 📚 **knowledge** / **kb** — CFD Broker Pricing knowledge base',

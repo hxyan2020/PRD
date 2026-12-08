@@ -13,8 +13,10 @@ import {
   investigationRequiredSkipPromptCard,
   investigationStepGuideCard,
   knowledgeCatalogCard,
+  lpQualityCard,
   nodeDetailCard,
   reviewCard,
+  riskDiscoveryCard,
   riskVerdictPromptCard,
   simpleCard,
   skillsCatalogCard,
@@ -2294,6 +2296,8 @@ export async function handleMessage(msg: IncomingMessage): Promise<BotReply | nu
       intent === 'skills' ||
       intent === 'knowledge' ||
       intent === 'alert_optimize' ||
+      intent === 'lp_quality' ||
+      intent === 'risk_discovery' ||
       intent === 'safety'
     ) {
       // fall through to normal handlers
@@ -2349,7 +2353,9 @@ export async function handleMessage(msg: IncomingMessage): Promise<BotReply | nu
       intent === 'weekly' ||
       intent === 'oscillation' ||
       intent === 'daily_market' ||
-      intent === 'alert_optimize')
+      intent === 'alert_optimize' ||
+      intent === 'lp_quality' ||
+      intent === 'risk_discovery')
   ) {
     intent = 'general_risk'
   }
@@ -2488,6 +2494,14 @@ export async function handleMessage(msg: IncomingMessage): Promise<BotReply | nu
 
   if (intent === 'alert_optimize') {
     return { card: alertOptimizeCard(lang) }
+  }
+
+  if (intent === 'lp_quality') {
+    return { card: lpQualityCard(lang) }
+  }
+
+  if (intent === 'risk_discovery') {
+    return { card: riskDiscoveryCard(lang) }
   }
 
   // After catalogue: user replies with a node ID → open that Skills / KB entry
