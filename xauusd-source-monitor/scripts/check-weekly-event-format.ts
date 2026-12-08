@@ -159,6 +159,19 @@ if (leverReport.recommendations.some((r) => /排查\s*@|Sure!|决策分支|联�
 if (leverReport.recommendations.length !== 1) {
   fails.push(`expected exactly 1 opt (got ${leverReport.recommendations.length})`)
 }
+// 无风险: counted in overview, omitted from event details
+if (!/🟢无风险 \*\*1\*\*/.test(leverReport.markdown) && !leverReport.markdown.includes('无风险 **1**')) {
+  fails.push('overview should still count the no_risk case')
+}
+if (!leverReport.markdown.includes('无风险 1 件') || !leverReport.markdown.includes('不展示报告细节')) {
+  fails.push('no-risk note missing from 本周事件')
+}
+if (leverReport.markdown.includes('Sure! Here')) {
+  fails.push('no_risk report details must not appear in 本周事件')
+}
+if (leverReport.markdown.includes('ou_owner_delta')) {
+  fails.push('no_risk owner must not appear in event details')
+}
 console.log('--- opts ---')
 for (const r of leverReport.recommendations) console.log(r.slice(0, 200))
 
