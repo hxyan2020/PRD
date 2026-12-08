@@ -22,6 +22,14 @@ import {
   sourcesForClass,
   suggestSourceId,
 } from '../engine/priceAlarm/quoteSources'
+import {
+  exportLogsJson,
+  makeScanLog,
+  makeSpreadBreachLog,
+  makeSpreadRunLog,
+  prependScanLog,
+  prependSpreadLogs,
+} from '../engine/priceAlarm/logs'
 import { computeScanSummary, rowHasPrice } from '../engine/priceAlarm/scanSummary'
 import {
   DEFAULT_THRESHOLD_PCT,
@@ -34,8 +42,10 @@ import type {
   AssetClass,
   PriceAlarmState,
   QuoteRow,
+  ScanLogSource,
   ScanSummary,
   ServerCrawlResult,
+  SpreadLogEntry,
   SymbolConfig,
 } from '../engine/priceAlarm/types'
 import { loadSettings } from '../copilot/storage'
@@ -90,6 +100,7 @@ export function PriceAlarmPage() {
   const [larkOut, setLarkOut] = useState<string | null>(null)
   const [crawlProgress, setCrawlProgress] = useState<string | null>(null)
   const [serverFilter, setServerFilter] = useState<string>('all')
+  const [logTab, setLogTab] = useState<'scan' | 'spread' | 'archive'>('scan')
 
   useEffect(() => {
     saveState(state)
@@ -162,11 +173,13 @@ export function PriceAlarmPage() {
       apiUrl: string,
       forceAccept: boolean,
       serverResults?: ServerCrawlResult[],
+      source: ScanLogSource = 'crawl',
     ) => {
       if (!parsed.length) throw new Error(zh ? '沒有解析到報價列' : 'No quote rows parsed')
       const priced = parsed.filter(rowHasPrice)
       const maxPt = maxPriceTimeKey(priced.length ? priced : parsed)
       const now = Date.now()
+      const logSource: ScanLogSource = forceAccept ? 'force' : source
 
       setState((prev) => {
         const results = serverResults ?? prev.lastServerResults
@@ -198,14 +211,27 @@ export function PriceAlarmPage() {
             maxPriceTime: maxPt,
             rows: parsed,
           })
-          return {
+          next = {
             ...next,
+            scanLogs: prependScanLog(
+              next.scanLogs,
+              makeScanLog({
+                at: now,
+                source: logSource,
+                apiUrl: next.apiUrl,
+                accepted: false,
+                reason: 'stale_priceTime',
+                summary,
+              }),
+            ),
             staleAlarm: true,
             staleAlarmDismissed: false,
           }
+          return next
         }
 
         let configs = ensureConfigs(parsed, next.configs)
+        const internalBreaches: SpreadLogEntry[] = []
         for (const r of parsed) {
           if (!rowHasPrice(r)) continue
           const key = configKeyForRow(r)
@@ -217,6 +243,25 @@ export function PriceAlarmPage() {
               ...configs,
               [key]: { ...cfg, needsReview: true, alarmDismissed: false },
             }
+            internalBreaches.push(
+              makeSpreadBreachLog({
+                at: now,
+                key,
+                symbol: r.symbol,
+                serverUno: r.serverUno,
+                serverName: r.serverName,
+                bid: r.bid,
+                ask: r.ask,
+                priceTime: String(r.priceTime),
+                internalSpreadPct: internal,
+                vsSourceSpreadPct: null,
+                sourceId: cfg?.sourceId ?? null,
+                sourceMid: null,
+                thresholdPct: thr,
+                trigger: 'internal',
+                note: 'scan_internal',
+              }),
+            )
           }
         }
 
@@ -227,6 +272,15 @@ export function PriceAlarmPage() {
           maxPriceTime: maxPt,
           rows: parsed,
         })
+        const spreadBatch = [
+          makeSpreadRunLog({
+            at: now,
+            checked: priced.length,
+            breachCount: internalBreaches.length,
+            thresholdPct: next.globalThresholdPct,
+          }),
+          ...internalBreaches,
+        ]
         return {
           ...next,
           configs,
@@ -235,6 +289,17 @@ export function PriceAlarmPage() {
           lastAcceptedMaxPriceTime: maxPt,
           staleAlarm: false,
           staleAlarmDismissed: false,
+          scanLogs: prependScanLog(
+            next.scanLogs,
+            makeScanLog({
+              at: now,
+              source: logSource,
+              apiUrl: next.apiUrl,
+              accepted: true,
+              summary,
+            }),
+          ),
+          spreadLogs: prependSpreadLogs(next.spreadLogs, spreadBatch),
         }
       })
     },
@@ -264,7 +329,7 @@ export function PriceAlarmPage() {
             : `All servers failed (${crawled.results.length}). Use same-network desk or paste JSON.`,
         )
       }
-      commitRows(crawled.rows, base, forceAccept, crawled.results)
+      commitRows(crawled.rows, base, forceAccept, crawled.results, forceAccept ? 'force' : 'crawl')
       setCrawlProgress(
         zh
           ? `完成：${okServers}/${crawled.results.length} 台 · ${crawled.rows.length} 行`
@@ -288,9 +353,13 @@ export function PriceAlarmPage() {
       serverName: 'IV',
     }))
     setState((s) => ({ ...s, apiUrl: SAMPLE_API_URL, crawlAllServers: false }))
-    commitRows(tagged, SAMPLE_API_URL, false, [
-      { serverUno: 45, serverName: 'IV', ok: true, rowCount: tagged.length, maxPriceTime: maxPriceTimeKey(tagged) },
-    ])
+    commitRows(
+      tagged,
+      SAMPLE_API_URL,
+      false,
+      [{ serverUno: 45, serverName: 'IV', ok: true, rowCount: tagged.length, maxPriceTime: maxPriceTimeKey(tagged) }],
+      'sample',
+    )
   }
 
   const onPasteApply = () => {
@@ -302,7 +371,7 @@ export function PriceAlarmPage() {
         serverUno: r.serverUno ?? 45,
         serverName: r.serverName ?? 'IV',
       }))
-      commitRows(parsed, state.apiUrl || 'pasted://json', false)
+      commitRows(parsed, state.apiUrl || 'pasted://json', false, undefined, 'paste')
       setPasteOpen(false)
     } catch (e) {
       setErr(e instanceof Error ? e.message : String(e))
@@ -313,6 +382,8 @@ export function PriceAlarmPage() {
     async (targetRows: QuoteRow[], configs: Record<string, SymbolConfig>) => {
       setLiveBusy(true)
       const map: LiveMap = {}
+      const breaches: SpreadLogEntry[] = []
+      const at = Date.now()
       const queue = [...targetRows]
       const workers = Array.from({ length: 4 }, async () => {
         while (queue.length) {
@@ -320,6 +391,7 @@ export function PriceAlarmPage() {
           if (!r) break
           const key = configKeyForRow(r)
           const cfg = configs[key]
+          const thr = thresholdFor(cfg, state.globalThresholdPct)
           const apiMid = midPrice(r.bid, r.ask)
           const internal = internalSpreadPct(r.bid, r.ask)
           const srcId = cfg?.sourceId ?? null
@@ -329,6 +401,27 @@ export function PriceAlarmPage() {
               spreadPct: null,
               internalPct: internal,
               error: zh ? '沒有匹配報價源' : 'No quote source matched',
+            }
+            if (rowHasPrice(r) && internal >= thr) {
+              breaches.push(
+                makeSpreadBreachLog({
+                  at,
+                  key,
+                  symbol: r.symbol,
+                  serverUno: r.serverUno,
+                  serverName: r.serverName,
+                  bid: r.bid,
+                  ask: r.ask,
+                  priceTime: String(r.priceTime),
+                  internalSpreadPct: internal,
+                  vsSourceSpreadPct: null,
+                  sourceId: null,
+                  sourceMid: null,
+                  thresholdPct: thr,
+                  trigger: 'internal',
+                  note: 'no_source',
+                }),
+              )
             }
             continue
           }
@@ -342,29 +435,57 @@ export function PriceAlarmPage() {
             error: res.error,
             via: res.via,
           }
-          if (spreadPct != null) {
-            const thr = thresholdFor(cfg, state.globalThresholdPct)
-            if (spreadPct >= thr) {
-              setState((prev) => {
-                const c = prev.configs[key]
-                if (!c) return prev
-                if (spreadPct >= thr && !c.alarmDismissed) {
-                  return {
-                    ...prev,
-                    configs: {
-                      ...prev.configs,
-                      [key]: { ...c, needsReview: c.needsReview || spreadPct >= thr },
-                    },
-                  }
-                }
-                return prev
-              })
-            }
+          const overInternal = rowHasPrice(r) && internal >= thr
+          const overVs = spreadPct != null && spreadPct >= thr
+          if (overInternal || overVs) {
+            breaches.push(
+              makeSpreadBreachLog({
+                at,
+                key,
+                symbol: r.symbol,
+                serverUno: r.serverUno,
+                serverName: r.serverName,
+                bid: r.bid,
+                ask: r.ask,
+                priceTime: String(r.priceTime),
+                internalSpreadPct: internal,
+                vsSourceSpreadPct: spreadPct,
+                sourceId: srcId,
+                sourceMid: res.mid,
+                thresholdPct: thr,
+                trigger: overInternal && overVs ? 'both' : overVs ? 'vs_source' : 'internal',
+              }),
+            )
           }
         }
       })
       await Promise.all(workers)
       setLive(map)
+      setState((prev) => {
+        let configsNext = prev.configs
+        for (const b of breaches) {
+          if (!b.key) continue
+          const c = configsNext[b.key]
+          if (!c || c.alarmDismissed) continue
+          configsNext = {
+            ...configsNext,
+            [b.key]: { ...c, needsReview: true },
+          }
+        }
+        return {
+          ...prev,
+          configs: configsNext,
+          spreadLogs: prependSpreadLogs(prev.spreadLogs, [
+            makeSpreadRunLog({
+              at,
+              checked: targetRows.length,
+              breachCount: breaches.length,
+              thresholdPct: state.globalThresholdPct,
+            }),
+            ...breaches,
+          ]),
+        }
+      })
       setLiveBusy(false)
     },
     [zh, state.globalThresholdPct],
@@ -961,21 +1082,185 @@ export function PriceAlarmPage() {
         {larkOut && <pre className="pa-lark-out">{larkOut}</pre>}
       </section>
 
-      <section className="pa-archive">
-        <h3>{t('paArchiveTitle')}</h3>
-        <ul className="pa-archive-list">
-          {state.archive.slice(0, 12).map((a) => (
-            <li key={a.id}>
-              <code>{new Date(a.fetchedAt).toLocaleString()}</code>
-              {' · '}
-              {a.accepted ? t('paAccepted') : t('paRejected')}
-              {a.reason ? ` (${a.reason})` : ''}
-              {' · '}
-              {a.rows.length} sym · priceTime <code>{a.maxPriceTime}</code>
-            </li>
-          ))}
-          {!state.archive.length && <li className="muted">{t('paArchiveEmpty')}</li>}
-        </ul>
+      <section className="pa-logs cardish">
+        <div className="pa-logs-head">
+          <h3>{t('paLogsTitle')}</h3>
+          <div className="pa-row-actions pa-logs-actions">
+            <button
+              type="button"
+              className="archive-btn"
+              onClick={() =>
+                exportLogsJson(
+                  {
+                    exportedAt: new Date().toISOString(),
+                    scanLogs: state.scanLogs || [],
+                    spreadLogs: state.spreadLogs || [],
+                  },
+                  `price-alarm-logs-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.json`,
+                )
+              }
+            >
+              {t('paLogsExport')}
+            </button>
+            <button
+              type="button"
+              className="archive-btn"
+              onClick={() =>
+                setState((s) =>
+                  logTab === 'scan'
+                    ? { ...s, scanLogs: [] }
+                    : logTab === 'spread'
+                      ? { ...s, spreadLogs: [] }
+                      : s,
+                )
+              }
+              disabled={logTab === 'archive'}
+            >
+              {t('paLogsClear')}
+            </button>
+          </div>
+        </div>
+        <div className="pa-logs-tabs" role="tablist">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={logTab === 'scan'}
+            className={`archive-btn${logTab === 'scan' ? ' primary-archive' : ''}`}
+            onClick={() => setLogTab('scan')}
+          >
+            {t('paLogsScan')} ({(state.scanLogs || []).length})
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={logTab === 'spread'}
+            className={`archive-btn${logTab === 'spread' ? ' primary-archive' : ''}`}
+            onClick={() => setLogTab('spread')}
+          >
+            {t('paLogsSpread')} ({(state.spreadLogs || []).length})
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={logTab === 'archive'}
+            className={`archive-btn${logTab === 'archive' ? ' primary-archive' : ''}`}
+            onClick={() => setLogTab('archive')}
+          >
+            {t('paArchiveTitle')}
+          </button>
+        </div>
+
+        {logTab === 'scan' && (
+          <ul className="pa-log-list">
+            {(state.scanLogs || []).slice(0, 40).map((e) => (
+              <li key={e.id} className={e.accepted ? 'pa-log-ok' : 'pa-log-bad'}>
+                <div className="pa-log-line">
+                  <code>
+                    {new Date(e.at).toLocaleString(zh ? 'zh-HK' : 'en-SG', {
+                      timeZone: 'Asia/Singapore',
+                      hour12: false,
+                    })}{' '}
+                    SGT
+                  </code>
+                  <span className="pa-log-tag">{e.source}</span>
+                  <span className={e.accepted ? 'pa-chip-inline pa-chip-health is-ok' : 'pa-chip-inline pa-chip-health is-bad'}>
+                    {e.accepted ? t('paAccepted') : t('paRejected')}
+                  </span>
+                  {e.reason && <span className="muted">({e.reason})</span>}
+                </div>
+                <div className="pa-log-meta muted">
+                  <span className="pa-chip-inline pa-chip-symbols">
+                    {t('paScanSymbols')} {e.summary.symbolCount}
+                  </span>
+                  <span className="pa-chip-inline pa-chip-noprice">
+                    {t('paScanNoPrice')} {e.summary.noPriceCount}
+                  </span>
+                  <span className="pa-chip-inline pa-chip-stale">
+                    {t('paScanNotUpdated')} {e.summary.notUpdatedCount}
+                  </span>
+                  <span className="pa-chip-inline pa-chip-servers">
+                    {e.summary.healthyServerCount}/{e.summary.serverCount} srv
+                  </span>
+                  {e.summary.unhealthyServerCount > 0 && (
+                    <span className="pa-chip-inline pa-chip-health is-bad">
+                      {t('paScanUnhealthy').replace('{n}', String(e.summary.unhealthyServerCount))}
+                    </span>
+                  )}
+                  · priceTime <code>{e.summary.maxPriceTime || '—'}</code>
+                </div>
+              </li>
+            ))}
+            {!(state.scanLogs || []).length && <li className="muted">{t('paLogsScanEmpty')}</li>}
+          </ul>
+        )}
+
+        {logTab === 'spread' && (
+          <ul className="pa-log-list">
+            {(state.spreadLogs || []).slice(0, 60).map((e) =>
+              e.kind === 'run' ? (
+                <li key={e.id} className="pa-log-run">
+                  <code>
+                    {new Date(e.at).toLocaleString(zh ? 'zh-HK' : 'en-SG', {
+                      timeZone: 'Asia/Singapore',
+                      hour12: false,
+                    })}{' '}
+                    SGT
+                  </code>
+                  {' · '}
+                  {t('paLogsSpreadRun')}
+                  {': '}
+                  {e.checked ?? 0} {t('paSymbols')} · {t('paLogsBreaches')}{' '}
+                  <strong className={e.breachCount ? 'pa-chip-inline pa-chip-noprice' : ''}>
+                    {e.breachCount ?? 0}
+                  </strong>
+                  {' · thr '}
+                  <code>{(e.thresholdPct ?? state.globalThresholdPct).toFixed(2)}%</code>
+                </li>
+              ) : (
+                <li key={e.id} className="pa-log-breach">
+                  <div className="pa-log-line">
+                    <code>
+                      {new Date(e.at).toLocaleString(zh ? 'zh-HK' : 'en-SG', {
+                        timeZone: 'Asia/Singapore',
+                        hour12: false,
+                      })}{' '}
+                      SGT
+                    </code>
+                    <span className="pa-log-tag">{e.trigger}</span>
+                    <code>
+                      {e.serverUno != null ? `${e.serverUno} · ${e.serverName || ''} · ` : ''}
+                      {e.symbol}
+                    </code>
+                  </div>
+                  <div className="pa-log-meta muted">
+                    {e.bid}/{e.ask} · int {formatSpreadPct(e.internalSpreadPct)} · vs{' '}
+                    {formatSpreadPct(e.vsSourceSpreadPct)} · thr{' '}
+                    {(e.thresholdPct ?? 0).toFixed(2)}%
+                    {e.sourceId ? ` · src ${e.sourceId}` : ''}
+                    {e.note ? ` · ${e.note}` : ''}
+                  </div>
+                </li>
+              ),
+            )}
+            {!(state.spreadLogs || []).length && <li className="muted">{t('paLogsSpreadEmpty')}</li>}
+          </ul>
+        )}
+
+        {logTab === 'archive' && (
+          <ul className="pa-archive-list">
+            {state.archive.slice(0, 12).map((a) => (
+              <li key={a.id}>
+                <code>{new Date(a.fetchedAt).toLocaleString()}</code>
+                {' · '}
+                {a.accepted ? t('paAccepted') : t('paRejected')}
+                {a.reason ? ` (${a.reason})` : ''}
+                {' · '}
+                {a.rows.length} sym · priceTime <code>{a.maxPriceTime}</code>
+              </li>
+            ))}
+            {!state.archive.length && <li className="muted">{t('paArchiveEmpty')}</li>}
+          </ul>
+        )}
       </section>
 
       {reviewSym && reviewCfg && (

@@ -23,6 +23,8 @@ export function defaultState(): PriceAlarmState {
     staleAlarmDismissed: false,
     lastServerResults: [],
     lastScanSummary: null,
+    scanLogs: [],
+    spreadLogs: [],
   }
 }
 
@@ -31,7 +33,13 @@ export function loadState(): PriceAlarmState {
     const raw = localStorage.getItem(KEY)
     if (!raw) return defaultState()
     const parsed = JSON.parse(raw) as PriceAlarmState
-    return { ...defaultState(), ...parsed, configs: parsed.configs || {} }
+    return {
+      ...defaultState(),
+      ...parsed,
+      configs: parsed.configs || {},
+      scanLogs: parsed.scanLogs || [],
+      spreadLogs: parsed.spreadLogs || [],
+    }
   } catch {
     return defaultState()
   }
@@ -41,11 +49,33 @@ export function saveState(state: PriceAlarmState): void {
   try {
     const slim: PriceAlarmState = {
       ...state,
-      archive: state.archive.slice(0, ARCHIVE_MAX),
+      // Keep archive metadata; drop heavy quote payloads after a few snaps to leave room for logs
+      archive: state.archive.slice(0, ARCHIVE_MAX).map((a, i) =>
+        i < 8
+          ? a
+          : {
+              ...a,
+              rows: [],
+            },
+      ),
+      scanLogs: (state.scanLogs || []).slice(0, 120),
+      spreadLogs: (state.spreadLogs || []).slice(0, 400),
     }
     localStorage.setItem(KEY, JSON.stringify(slim))
   } catch {
-    /* quota */
+    /* quota — drop older archive rows and retry once */
+    try {
+      const slim: PriceAlarmState = {
+        ...state,
+        archive: state.archive.slice(0, 8).map((a) => ({ ...a, rows: a.rows.slice(0, 20) })),
+        scanLogs: (state.scanLogs || []).slice(0, 60),
+        spreadLogs: (state.spreadLogs || []).slice(0, 200),
+        lastLive: state.lastLive,
+      }
+      localStorage.setItem(KEY, JSON.stringify(slim))
+    } catch {
+      /* ignore */
+    }
   }
 }
 

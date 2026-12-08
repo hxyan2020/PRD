@@ -4589,6 +4589,78 @@ td.mono,
   gap: 0.2rem;
   align-items: flex-start;
 }
+.pa-logs {
+  margin: 0 0 1.25rem;
+  padding: 0.85rem 1rem;
+}
+.pa-logs-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  justify-content: space-between;
+}
+.pa-logs-head h3 {
+  margin: 0;
+}
+.pa-logs-actions {
+  margin-top: 0;
+}
+.pa-logs-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0.65rem 0 0.5rem;
+}
+.pa-log-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 0.45rem;
+  max-height: 320px;
+  overflow: auto;
+}
+.pa-log-list > li {
+  padding: 0.45rem 0.55rem;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: rgba(255, 252, 247, 0.7);
+  font-size: 0.82rem;
+}
+.pa-log-list > li.pa-log-bad {
+  border-color: rgba(185, 28, 28, 0.35);
+  background: rgba(254, 226, 226, 0.45);
+}
+.pa-log-list > li.pa-log-breach {
+  border-color: rgba(194, 65, 12, 0.3);
+  background: rgba(255, 237, 213, 0.55);
+}
+.pa-log-list > li.pa-log-run {
+  background: rgba(240, 253, 250, 0.7);
+}
+.pa-log-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.55rem;
+  align-items: baseline;
+}
+.pa-log-meta {
+  margin-top: 0.25rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.55rem;
+  font-size: 0.78rem;
+}
+.pa-log-tag {
+  display: inline-block;
+  padding: 0.05rem 0.35rem;
+  border-radius: 4px;
+  background: rgba(28, 25, 20, 0.08);
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  text-transform: uppercase;
+}
 .pa-archive-list {
   margin: 0;
   padding-left: 1.1rem;

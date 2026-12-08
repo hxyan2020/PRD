@@ -109,6 +109,44 @@ export interface ScanSummary {
   maxPriceTime: string
 }
 
+export type ScanLogSource = 'crawl' | 'paste' | 'sample' | 'force'
+
+/** Durable scan history (slim — summary only, no full quote rows). */
+export interface ScanLogEntry {
+  id: string
+  at: number
+  source: ScanLogSource
+  apiUrl: string
+  accepted: boolean
+  reason?: string
+  summary: ScanSummary
+}
+
+/** Spread / 价差 history — run summary or per-symbol breach. */
+export interface SpreadLogEntry {
+  id: string
+  at: number
+  kind: 'run' | 'breach'
+  /** Present on run */
+  checked?: number
+  breachCount?: number
+  thresholdPct?: number
+  /** Present on breach */
+  key?: string
+  symbol?: string
+  serverUno?: number
+  serverName?: string
+  bid?: number
+  ask?: number
+  priceTime?: string
+  internalSpreadPct?: number
+  vsSourceSpreadPct?: number | null
+  sourceId?: string | null
+  sourceMid?: number | null
+  trigger?: 'internal' | 'vs_source' | 'both'
+  note?: string
+}
+
 export interface PriceAlarmState {
   /** Base URL or template with {serverUno} / ServerUno= */
   apiUrl: string
@@ -125,4 +163,6 @@ export interface PriceAlarmState {
   lastServerResults?: ServerCrawlResult[]
   /** Latest post-scan stats strip */
   lastScanSummary?: ScanSummary | null
+  scanLogs?: ScanLogEntry[]
+  spreadLogs?: SpreadLogEntry[]
 }
