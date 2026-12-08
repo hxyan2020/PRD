@@ -4965,3 +4965,51 @@ td.mono,
     background: linear-gradient(180deg, transparent, #fffdf8 28%);
   }
 }
+
+.lp-quality-page {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: min(78vh, 920px);
+}
+
+.lp-quality-head {
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.lp-quality-sub {
+  margin: 6px 0 0;
+  max-width: 52rem;
+}
+
+.lp-quality-frame-wrap {
+  flex: 1;
+  min-height: min(68vh, 820px);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  overflow: hidden;
+  background: #f4f7fb;
+}
+
+.lp-quality-frame {
+  display: block;
+  width: 100%;
+  height: min(68vh, 820px);
+  min-height: 560px;
+  border: 0;
+  background: #f4f7fb;
+}
+
+@media (max-width: 720px) {
+  .lp-quality-page {
+    min-height: calc(100dvh - 210px);
+  }
+
+  .lp-quality-frame-wrap,
+  .lp-quality-frame {
+    min-height: calc(100dvh - 280px);
+    height: calc(100dvh - 280px);
+    border-radius: 12px;
+  }
+}
