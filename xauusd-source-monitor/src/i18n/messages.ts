@@ -142,6 +142,10 @@ const en: Dict = {
   paLarkDry: 'Preview card (dry)',
   paLarkSend: 'Send to Yan now',
   paLarkBusy: 'Calling Lark…',
+  paCrawlAll: 'Crawl all ServerUno',
+  paServerStats: 'Servers',
+  paFilterAllServers: 'All servers',
+  paColServer: 'Server',
   aoTitle: 'Alert optimize / General analysis',
   aoSub:
     'Two entries: Alert optimize (three optional data slots + directions) or General analysis (free-form CSV/API + question). Both run live status → readback/charts → answer → data issues → assumptions → report/copy.',
@@ -755,6 +759,10 @@ const zhHant: Dict = {
   paLarkDry: '預覽卡片（dry）',
   paLarkSend: '立即推給 Yan',
   paLarkBusy: '呼叫 Lark…',
+  paCrawlAll: '爬取全部 ServerUno',
+  paServerStats: '伺服器',
+  paFilterAllServers: '全部 Server',
+  paColServer: 'Server',
   aoTitle: '告警優化／通用分析',
   aoSub:
     '兩個入口：告警優化（三槽數據源 + 優化方向）或通用分析（自由 CSV／API + 問題）。均走即時狀態 → 讀到什麼／圖表 → 答案 → 數據問題 → 假設 → 報告／複製。',

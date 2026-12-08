@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { assetClassLabel, classifyAsset } from '../engine/priceAlarm/assetClass'
+import { configKeyForRow, crawlQuoteServers } from '../engine/priceAlarm/crawlServers'
 import { SAMPLE_API_URL, SAMPLE_QUOTE_SUMMARY } from '../engine/priceAlarm/fixture'
 import { fetchSourceMid } from '../engine/priceAlarm/liveQuotes'
 import {
@@ -10,6 +11,11 @@ import {
   parseQuoteApiPayload,
   vsSourceSpreadPct,
 } from '../engine/priceAlarm/parseQuoteApi'
+import {
+  DEFAULT_QUOTE_BASE,
+  QUOTE_SERVERS,
+  parseRowKey,
+} from '../engine/priceAlarm/quoteServers'
 import {
   findSource,
   kindLabel,
@@ -27,6 +33,7 @@ import type {
   AssetClass,
   PriceAlarmState,
   QuoteRow,
+  ServerCrawlResult,
   SymbolConfig,
 } from '../engine/priceAlarm/types'
 import { loadSettings } from '../copilot/storage'
@@ -41,6 +48,7 @@ type LiveMap = Record<
 
 type RowView = {
   r: QuoteRow
+  key: string
   ac: AssetClass
   srcName: string | null
   srcKind: string | null
@@ -51,38 +59,13 @@ type RowView = {
   sourceMissing: boolean
 }
 
-async function pullQuotePayload(apiUrl: string): Promise<unknown> {
-  const trimmed = apiUrl.trim()
-  if (!trimmed) throw new Error('API URL empty')
-
-  try {
-    const ctrl = new AbortController()
-    const t = setTimeout(() => ctrl.abort(), 12_000)
-    const r = await fetch(trimmed, {
-      signal: ctrl.signal,
-      headers: { Accept: 'application/json' },
-    })
-    clearTimeout(t)
-    if (r.ok) return await r.json()
-  } catch {
-    /* fall through */
-  }
-
-  const proxy = `/api/price-alarm?action=proxy&url=${encodeURIComponent(trimmed)}`
-  const r2 = await fetch(proxy)
-  const j = await r2.json().catch(() => ({}))
-  if (!r2.ok) {
-    throw new Error(
-      (j as { error?: string }).error ||
-        `Fetch failed (${r2.status}). For LAN APIs use Paste JSON or run the desk on the same network over HTTP.`,
-    )
-  }
-  return j
-}
-
 function thresholdFor(cfg: SymbolConfig | undefined, globalPct: number): number {
   if (cfg?.thresholdPct != null && Number.isFinite(cfg.thresholdPct)) return cfg.thresholdPct
   return globalPct
+}
+
+function displaySymbol(r: QuoteRow): string {
+  return r.symbol
 }
 
 export function PriceAlarmPage() {
@@ -103,6 +86,8 @@ export function PriceAlarmPage() {
   const [ingestOpen, setIngestOpen] = useState(true)
   const [larkBusy, setLarkBusy] = useState(false)
   const [larkOut, setLarkOut] = useState<string | null>(null)
+  const [crawlProgress, setCrawlProgress] = useState<string | null>(null)
+  const [serverFilter, setServerFilter] = useState<string>('all')
 
   useEffect(() => {
     saveState(state)
@@ -119,14 +104,22 @@ export function PriceAlarmPage() {
   const filtered = useMemo(() => {
     const q = filter.trim().toUpperCase()
     return rows.filter((r) => {
-      const cfg = state.configs[r.symbol]
+      const key = configKeyForRow(r)
+      const cfg = state.configs[key]
       if (classFilter !== 'all' && (cfg?.assetClass || classifyAsset(r.symbol)) !== classFilter) {
         return false
       }
-      if (q && !r.symbol.toUpperCase().includes(q)) return false
+      if (serverFilter !== 'all' && String(r.serverUno ?? '') !== serverFilter) return false
+      if (
+        q &&
+        !r.symbol.toUpperCase().includes(q) &&
+        !(r.serverName || '').toUpperCase().includes(q)
+      ) {
+        return false
+      }
       if (alarmsOnly) {
         const thr = thresholdFor(cfg, state.globalThresholdPct)
-        const L = live[r.symbol]
+        const L = live[key]
         const hit =
           (L?.spreadPct != null && L.spreadPct >= thr && !cfg?.alarmDismissed) ||
           (L?.internalPct != null && L.internalPct >= thr && !cfg?.alarmDismissed) ||
@@ -135,15 +128,25 @@ export function PriceAlarmPage() {
       }
       return true
     })
-  }, [rows, filter, classFilter, alarmsOnly, state.configs, state.globalThresholdPct, live])
+  }, [
+    rows,
+    filter,
+    classFilter,
+    serverFilter,
+    alarmsOnly,
+    state.configs,
+    state.globalThresholdPct,
+    live,
+  ])
 
   const alarmCount = useMemo(() => {
     let n = 0
     if (state.staleAlarm && !state.staleAlarmDismissed) n++
     for (const r of rows) {
-      const cfg = state.configs[r.symbol]
+      const key = configKeyForRow(r)
+      const cfg = state.configs[key]
       const thr = thresholdFor(cfg, state.globalThresholdPct)
-      const L = live[r.symbol]
+      const L = live[key]
       if (cfg?.alarmDismissed) continue
       if (L?.spreadPct != null && L.spreadPct >= thr) n++
       else if (L?.internalPct != null && L.internalPct >= thr) n++
@@ -151,15 +154,23 @@ export function PriceAlarmPage() {
     return n
   }, [rows, live, state])
 
-  const applyRows = useCallback(
-    (raw: unknown, apiUrl: string, forceAccept: boolean) => {
-      const parsed = parseQuoteApiPayload(raw)
+  const commitRows = useCallback(
+    (
+      parsed: QuoteRow[],
+      apiUrl: string,
+      forceAccept: boolean,
+      serverResults?: ServerCrawlResult[],
+    ) => {
       if (!parsed.length) throw new Error(zh ? '沒有解析到報價列' : 'No quote rows parsed')
       const maxPt = maxPriceTimeKey(parsed)
       const now = Date.now()
 
       setState((prev) => {
-        let next = { ...prev, apiUrl: apiUrl || prev.apiUrl }
+        let next: PriceAlarmState = {
+          ...prev,
+          apiUrl: apiUrl || prev.apiUrl,
+          lastServerResults: serverResults ?? prev.lastServerResults,
+        }
         const isStale =
           !forceAccept &&
           prev.lastAcceptedMaxPriceTime != null &&
@@ -184,13 +195,14 @@ export function PriceAlarmPage() {
 
         let configs = ensureConfigs(parsed, next.configs)
         for (const r of parsed) {
-          const cfg = configs[r.symbol]
+          const key = configKeyForRow(r)
+          const cfg = configs[key]
           const thr = thresholdFor(cfg, next.globalThresholdPct)
           const internal = internalSpreadPct(r.bid, r.ask)
           if (internal >= thr) {
             configs = {
               ...configs,
-              [r.symbol]: { ...cfg, needsReview: true, alarmDismissed: false },
+              [key]: { ...cfg, needsReview: true, alarmDismissed: false },
             }
           }
         }
@@ -216,13 +228,35 @@ export function PriceAlarmPage() {
     [zh],
   )
 
-  const onPull = async () => {
+  const runCrawl = async (forceAccept: boolean) => {
     setBusy(true)
     setErr(null)
+    setCrawlProgress(null)
     try {
-      const url = state.apiUrl.trim() || SAMPLE_API_URL
-      const raw = await pullQuotePayload(url)
-      applyRows(raw, url, false)
+      const base = state.apiUrl.trim() || DEFAULT_QUOTE_BASE
+      const crawled = await crawlQuoteServers({
+        baseUrl: base,
+        crawlAll: state.crawlAllServers !== false,
+        concurrency: 4,
+        onProgress: (p) => {
+          const name = p.current ? `${p.current.serverUno} ${p.current.serverName}` : ''
+          setCrawlProgress(`${p.done}/${p.total} ${name}`)
+        },
+      })
+      const okServers = crawled.results.filter((r) => r.ok).length
+      if (!crawled.rows.length) {
+        throw new Error(
+          zh
+            ? `全部 Server 拉取失敗（${crawled.results.length} 台）。請確認同網段或改用貼 JSON。`
+            : `All servers failed (${crawled.results.length}). Use same-network desk or paste JSON.`,
+        )
+      }
+      commitRows(crawled.rows, base, forceAccept, crawled.results)
+      setCrawlProgress(
+        zh
+          ? `完成：${okServers}/${crawled.results.length} 台 · ${crawled.rows.length} 行`
+          : `Done: ${okServers}/${crawled.results.length} servers · ${crawled.rows.length} rows`,
+      )
     } catch (e) {
       setErr(e instanceof Error ? e.message : String(e))
     } finally {
@@ -230,31 +264,32 @@ export function PriceAlarmPage() {
     }
   }
 
-  const onForcePullRetry = async () => {
-    setBusy(true)
-    setErr(null)
-    try {
-      const url = state.apiUrl.trim() || SAMPLE_API_URL
-      const raw = await pullQuotePayload(url)
-      applyRows(raw, url, true)
-    } catch (e) {
-      setErr(e instanceof Error ? e.message : String(e))
-    } finally {
-      setBusy(false)
-    }
-  }
+  const onPull = () => void runCrawl(false)
+  const onForcePullRetry = () => void runCrawl(true)
 
   const onLoadSample = () => {
     setErr(null)
-    setState((s) => ({ ...s, apiUrl: SAMPLE_API_URL }))
-    applyRows(SAMPLE_QUOTE_SUMMARY, SAMPLE_API_URL, false)
+    const tagged = parseQuoteApiPayload(SAMPLE_QUOTE_SUMMARY).map((r) => ({
+      ...r,
+      serverUno: 45,
+      serverName: 'IV',
+    }))
+    setState((s) => ({ ...s, apiUrl: SAMPLE_API_URL, crawlAllServers: false }))
+    commitRows(tagged, SAMPLE_API_URL, false, [
+      { serverUno: 45, serverName: 'IV', ok: true, rowCount: tagged.length, maxPriceTime: maxPriceTimeKey(tagged) },
+    ])
   }
 
   const onPasteApply = () => {
     setErr(null)
     try {
       const raw = JSON.parse(pasteText)
-      applyRows(raw, state.apiUrl || 'pasted://json', false)
+      const parsed = parseQuoteApiPayload(raw).map((r) => ({
+        ...r,
+        serverUno: r.serverUno ?? 45,
+        serverName: r.serverName ?? 'IV',
+      }))
+      commitRows(parsed, state.apiUrl || 'pasted://json', false)
       setPasteOpen(false)
     } catch (e) {
       setErr(e instanceof Error ? e.message : String(e))
@@ -270,12 +305,13 @@ export function PriceAlarmPage() {
         while (queue.length) {
           const r = queue.shift()
           if (!r) break
-          const cfg = configs[r.symbol]
+          const key = configKeyForRow(r)
+          const cfg = configs[key]
           const apiMid = midPrice(r.bid, r.ask)
           const internal = internalSpreadPct(r.bid, r.ask)
           const srcId = cfg?.sourceId ?? null
           if (!srcId) {
-            map[r.symbol] = {
+            map[key] = {
               mid: null,
               spreadPct: null,
               internalPct: internal,
@@ -286,7 +322,7 @@ export function PriceAlarmPage() {
           const res = await fetchSourceMid(r.symbol, srcId)
           const spreadPct =
             res.mid != null && Number.isFinite(res.mid) ? vsSourceSpreadPct(apiMid, res.mid) : null
-          map[r.symbol] = {
+          map[key] = {
             mid: res.mid,
             spreadPct,
             internalPct: internal,
@@ -297,14 +333,14 @@ export function PriceAlarmPage() {
             const thr = thresholdFor(cfg, state.globalThresholdPct)
             if (spreadPct >= thr) {
               setState((prev) => {
-                const c = prev.configs[r.symbol]
+                const c = prev.configs[key]
                 if (!c) return prev
                 if (spreadPct >= thr && !c.alarmDismissed) {
                   return {
                     ...prev,
                     configs: {
                       ...prev.configs,
-                      [r.symbol]: { ...c, needsReview: c.needsReview || spreadPct >= thr },
+                      [key]: { ...c, needsReview: c.needsReview || spreadPct >= thr },
                     },
                   }
                 }
@@ -327,12 +363,12 @@ export function PriceAlarmPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only when snapshot identity changes
   }, [state.lastLiveAt])
 
-  const updateConfig = (symbol: string, patch: Partial<SymbolConfig>) => {
+  const updateConfig = (key: string, patch: Partial<SymbolConfig>) => {
     setState((prev) => ({
       ...prev,
       configs: {
         ...prev.configs,
-        [symbol]: { ...prev.configs[symbol], symbol, ...patch } as SymbolConfig,
+        [key]: { ...prev.configs[key], symbol: key, ...patch } as SymbolConfig,
       },
     }))
   }
@@ -348,8 +384,15 @@ export function PriceAlarmPage() {
       const payload =
         rows.length > 0
           ? {
-              header: ['sym', 'bid', 'ask', 'priceTime'],
-              data: rows.map((r) => [r.symbol, r.bid, r.ask, r.priceTime]),
+              header: ['sym', 'bid', 'ask', 'priceTime', 'serverUno', 'serverName'],
+              data: rows.map((r) => [
+                r.symbol,
+                r.bid,
+                r.ask,
+                r.priceTime,
+                r.serverUno ?? '',
+                r.serverName ?? '',
+              ]),
             }
           : undefined
       const body: Record<string, unknown> = {
@@ -376,12 +419,14 @@ export function PriceAlarmPage() {
 
   const reviewCfg = reviewSym ? state.configs[reviewSym] : null
   const reviewSources = reviewCfg ? sourcesForClass(reviewCfg.assetClass) : []
+  const reviewSymParts = reviewSym ? parseRowKey(reviewSym) : null
 
   const rowViews: RowView[] = filtered.map((r) => {
-    const cfg = state.configs[r.symbol]
+    const key = configKeyForRow(r)
+    const cfg = state.configs[key]
     const ac = cfg?.assetClass || classifyAsset(r.symbol)
     const src = findSource(cfg?.sourceId)
-    const L = live[r.symbol]
+    const L = live[key]
     const thr = thresholdFor(cfg, state.globalThresholdPct)
     const over =
       !cfg?.alarmDismissed &&
@@ -391,6 +436,7 @@ export function PriceAlarmPage() {
     const sourceMissing = !cfg?.sourceId || ac === 'unmatched'
     return {
       r,
+      key,
       ac,
       srcName: src ? (zh ? src.nameZh : src.name) : cfg?.sourceId || null,
       srcKind: src ? kindLabel(src.kind, zh) : null,
@@ -407,7 +453,7 @@ export function PriceAlarmPage() {
       <button
         type="button"
         className={compact ? 'archive-btn' : 'text-link'}
-        onClick={() => setReviewSym(v.r.symbol)}
+        onClick={() => setReviewSym(v.key)}
       >
         {t('paReview')}
       </button>
@@ -415,13 +461,21 @@ export function PriceAlarmPage() {
         <button
           type="button"
           className={compact ? 'archive-btn' : 'text-link'}
-          onClick={() => updateConfig(v.r.symbol, { alarmDismissed: true })}
+          onClick={() => updateConfig(v.key, { alarmDismissed: true })}
         >
           {t('paDismiss')}
         </button>
       )}
     </div>
   )
+
+  const serverOptions = useMemo(() => {
+    const map = new Map<number, string>()
+    for (const r of rows) {
+      if (r.serverUno != null) map.set(r.serverUno, r.serverName || String(r.serverUno))
+    }
+    return [...map.entries()].sort((a, b) => a[0] - b[0])
+  }, [rows])
 
   return (
     <div className="panel price-alarm-page">
@@ -503,51 +557,61 @@ export function PriceAlarmPage() {
         <div className="pa-ingest-body">
           <p className="muted pa-hint desktop-copy">{t('paIngestHint')}</p>
           <p className="muted pa-hint mobile-copy">{t('paIngestHintShort')}</p>
-          <label className="ao-field">
-            <span>{t('paApiUrl')}</span>
+        <label className="ao-field">
+          <span>{t('paApiUrl')}</span>
+          <input
+            value={state.apiUrl}
+            onChange={(e) => setState((s) => ({ ...s, apiUrl: e.target.value }))}
+            placeholder={DEFAULT_QUOTE_BASE}
+            spellCheck={false}
+            inputMode="url"
+            autoCapitalize="off"
+            autoCorrect="off"
+          />
+        </label>
+        <label className="pa-check pa-crawl-all">
+          <input
+            type="checkbox"
+            checked={state.crawlAllServers !== false}
+            onChange={(e) => setState((s) => ({ ...s, crawlAllServers: e.target.checked }))}
+          />
+          {t('paCrawlAll')} ({QUOTE_SERVERS.length})
+        </label>
+        <div className="pa-row-actions">
+          <button type="button" className="archive-btn primary-archive" disabled={busy} onClick={onPull}>
+            {busy ? t('paPulling') : t('paPull')}
+          </button>
+          <button type="button" className="archive-btn" onClick={() => setPasteOpen((v) => !v)}>
+            {t('paPasteJson')}
+          </button>
+          <button type="button" className="archive-btn" onClick={onLoadSample}>
+            {t('paLoadSample')}
+          </button>
+          <label className="pa-thresh">
+            <span>{t('paGlobalThreshold')}</span>
             <input
-              value={state.apiUrl}
-              onChange={(e) => setState((s) => ({ ...s, apiUrl: e.target.value }))}
-              placeholder={SAMPLE_API_URL}
-              spellCheck={false}
-              inputMode="url"
-              autoCapitalize="off"
-              autoCorrect="off"
+              type="number"
+              min={0.01}
+              step={0.01}
+              inputMode="decimal"
+              value={state.globalThresholdPct}
+              onChange={(e) =>
+                setState((s) => ({
+                  ...s,
+                  globalThresholdPct: Math.max(0.01, Number(e.target.value) || DEFAULT_THRESHOLD_PCT),
+                }))
+              }
             />
+            <span>%</span>
           </label>
-          <div className="pa-row-actions">
-            <button
-              type="button"
-              className="archive-btn primary-archive"
-              disabled={busy}
-              onClick={() => void onPull()}
-            >
-              {busy ? t('paPulling') : t('paPull')}
-            </button>
-            <button type="button" className="archive-btn" onClick={() => setPasteOpen((v) => !v)}>
-              {t('paPasteJson')}
-            </button>
-            <button type="button" className="archive-btn" onClick={onLoadSample}>
-              {t('paLoadSample')}
-            </button>
-            <label className="pa-thresh">
-              <span>{t('paGlobalThreshold')}</span>
-              <input
-                type="number"
-                min={0.01}
-                step={0.01}
-                inputMode="decimal"
-                value={state.globalThresholdPct}
-                onChange={(e) =>
-                  setState((s) => ({
-                    ...s,
-                    globalThresholdPct: Math.max(0.01, Number(e.target.value) || DEFAULT_THRESHOLD_PCT),
-                  }))
-                }
-              />
-              <span>%</span>
-            </label>
-          </div>
+        </div>
+        {crawlProgress && <p className="muted pa-meta">{crawlProgress}</p>}
+        {!!state.lastServerResults?.length && (
+          <p className="muted pa-meta">
+            {t('paServerStats')}: {state.lastServerResults.filter((x) => x.ok).length}/
+            {state.lastServerResults.length} OK
+          </p>
+        )}
           {pasteOpen && (
             <div className="pa-paste">
               <textarea
@@ -593,6 +657,18 @@ export function PriceAlarmPage() {
           <option value="index">{assetClassLabel('index', zh ? 'zh' : 'en')}</option>
           <option value="unmatched">{assetClassLabel('unmatched', zh ? 'zh' : 'en')}</option>
         </select>
+        <select
+          className="ao-select pa-class-select"
+          value={serverFilter}
+          onChange={(e) => setServerFilter(e.target.value)}
+        >
+          <option value="all">{t('paFilterAllServers')}</option>
+          {serverOptions.map(([uno, name]) => (
+            <option key={uno} value={String(uno)}>
+              {uno} · {name}
+            </option>
+          ))}
+        </select>
         <label className="pa-check">
           <input type="checkbox" checked={alarmsOnly} onChange={(e) => setAlarmsOnly(e.target.checked)} />
           {t('paAlarmsOnly')}
@@ -611,6 +687,7 @@ export function PriceAlarmPage() {
         <table className="pa-table">
           <thead>
             <tr>
+              <th>{t('paColServer')}</th>
               <th>{t('paColSymbol')}</th>
               <th>{t('paColClass')}</th>
               <th>{t('paColBidAsk')}</th>
@@ -625,20 +702,30 @@ export function PriceAlarmPage() {
           <tbody>
             {!rowViews.length && (
               <tr>
-                <td colSpan={9} className="muted">
+                <td colSpan={10} className="muted">
                   {t('paEmpty')}
                 </td>
               </tr>
             )}
             {rowViews.map((v) => (
               <tr
-                key={v.r.symbol}
+                key={v.key}
                 className={[v.yellow ? 'pa-row-yellow' : '', v.over ? 'pa-row-alarm' : '']
                   .filter(Boolean)
                   .join(' ')}
               >
+                <td className="mono">
+                  {v.r.serverUno != null ? (
+                    <>
+                      {v.r.serverUno}
+                      <span className="pa-kind"> · {v.r.serverName || '—'}</span>
+                    </>
+                  ) : (
+                    '—'
+                  )}
+                </td>
                 <td>
-                  <code>{v.r.symbol}</code>
+                  <code>{displaySymbol(v.r)}</code>
                   {v.over && <span className="pa-dot" title={t('paAlarmActive')} />}
                 </td>
                 <td>
@@ -679,17 +766,18 @@ export function PriceAlarmPage() {
         {!rowViews.length && <p className="muted pa-empty-card">{t('paEmpty')}</p>}
         {rowViews.map((v) => (
           <article
-            key={v.r.symbol}
+            key={v.key}
             className={['pa-card', v.yellow ? 'pa-row-yellow' : '', v.over ? 'pa-row-alarm' : '']
               .filter(Boolean)
               .join(' ')}
           >
             <header className="pa-card-head">
               <div className="pa-card-title">
-                <code>{v.r.symbol}</code>
+                <code>{displaySymbol(v.r)}</code>
                 {v.over && <span className="pa-dot" title={t('paAlarmActive')} />}
               </div>
               <span className={v.ac === 'unmatched' ? 'pa-unmatched pa-card-class' : 'pa-card-class'}>
+                {v.r.serverUno != null ? `${v.r.serverUno} · ${v.r.serverName || ''}` : ''}{' '}
                 {assetClassLabel(v.ac, zh ? 'zh' : 'en')}
               </span>
             </header>
@@ -790,7 +878,12 @@ export function PriceAlarmPage() {
           >
             <header>
               <h3 id="pa-review-title">
-                {t('paReviewTitle')}: <code>{reviewSym}</code>
+                {t('paReviewTitle')}:{' '}
+                <code>
+                  {reviewSymParts
+                    ? `${reviewSymParts.serverUno} · ${reviewCfg.serverName || ''} · ${reviewSymParts.symbol}`
+                    : reviewSym}
+                </code>
               </h3>
               <button type="button" className="archive-btn pa-modal-close" onClick={() => setReviewSym(null)}>
                 ✕
@@ -897,10 +990,11 @@ export function PriceAlarmPage() {
                 type="button"
                 className="archive-btn"
                 onClick={() => {
-                  const ac = classifyAsset(reviewSym)
+                  const rawSym = reviewSymParts?.symbol || reviewSym
+                  const ac = classifyAsset(rawSym)
                   updateConfig(reviewSym, {
                     assetClass: ac,
-                    sourceId: suggestSourceId(reviewSym, ac),
+                    sourceId: suggestSourceId(rawSym, ac),
                     needsReview: false,
                   })
                 }}

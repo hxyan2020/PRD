@@ -16,6 +16,10 @@ export interface QuoteRow {
   priceTime: number | string
   /** Normalized ISO-ish or display string */
   priceTimeLabel: string
+  /** Quote API ServerUno */
+  serverUno?: number
+  /** Catalog server_name for ServerUno */
+  serverName?: string
 }
 
 export interface QuoteSourceMeta {
@@ -40,6 +44,7 @@ export interface QuoteSourceMeta {
 }
 
 export interface SymbolConfig {
+  /** `${serverUno}::${symbol}` when multi-server; else symbol */
   symbol: string
   assetClass: AssetClass
   /** Manual override of auto match; empty = unmatched / none */
@@ -51,6 +56,8 @@ export interface SymbolConfig {
   alarmDismissed: boolean
   /** Yellow review flag from initial large spread */
   needsReview: boolean
+  serverUno?: number
+  serverName?: string
 }
 
 export interface SpreadSample {
@@ -73,8 +80,20 @@ export interface ArchiveSnap {
   rows: QuoteRow[]
 }
 
+export interface ServerCrawlResult {
+  serverUno: number
+  serverName: string
+  ok: boolean
+  rowCount: number
+  error?: string
+  maxPriceTime?: string
+}
+
 export interface PriceAlarmState {
+  /** Base URL or template with {serverUno} / ServerUno= */
   apiUrl: string
+  /** Crawl every catalog ServerUno (default true) */
+  crawlAllServers: boolean
   globalThresholdPct: number
   lastAcceptedMaxPriceTime: string | null
   configs: Record<string, SymbolConfig>
@@ -83,4 +102,5 @@ export interface PriceAlarmState {
   lastLiveAt: number | null
   staleAlarm: boolean
   staleAlarmDismissed: boolean
+  lastServerResults?: ServerCrawlResult[]
 }

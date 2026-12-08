@@ -24,4 +24,5 @@ export const SAMPLE_QUOTE_SUMMARY = {
   ],
 }
 
-export const SAMPLE_API_URL = 'http://192.168.1.48:57021/Quote/getSummary?ServerUno=45'
+export const SAMPLE_API_URL =
+  'http://192.168.1.48:57021/Quote/getSummary?ServerUno={serverUno}'

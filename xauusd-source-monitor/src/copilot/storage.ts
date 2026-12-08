@@ -153,15 +153,27 @@ export function defaultKnowledgeTree(): KbNode[] {
   return nodes
 }
 
-/** Ensure quote-ops CFD Pricing nodes exist even when an older tree is in localStorage. */
+/** Ensure quote-ops CFD Pricing nodes + Quote Server catalog exist even when an older tree is in localStorage. */
 function mergeVeQuoteOpsTree(nodes: KbNode[]): KbNode[] {
   const byId = new Map(nodes.map((n) => [n.id, n]))
   let changed = false
   for (const n of defaultKnowledgeTree()) {
     if (n.id === 'kb_root') continue
-    if (!byId.has(n.id) && (n.id === 'kb_ve_quote_ops' || n.id === 'kb_cfd_quote_ops' || /^(risk-|pipeline-|db-|article-|sk-)/.test(n.id))) {
+    const isBuiltin =
+      n.id === 'kb_ve_quote_ops' ||
+      n.id === 'kb_cfd_quote_ops' ||
+      n.id === 'kb-quote-servers' ||
+      /^(risk-|pipeline-|db-|article-|sk-)/.test(n.id)
+    if (!byId.has(n.id) && isBuiltin) {
       byId.set(n.id, n)
       changed = true
+    } else if (n.id === 'kb-quote-servers' && byId.has(n.id)) {
+      // Refresh catalog body when built-in updates
+      const cur = byId.get(n.id)!
+      if (cur.body !== n.body || cur.title !== n.title) {
+        byId.set(n.id, { ...cur, title: n.title, body: n.body, updatedAt: n.updatedAt })
+        changed = true
+      }
     }
   }
   return changed ? [...byId.values()] : nodes

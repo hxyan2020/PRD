@@ -1,4 +1,6 @@
 import { classifyAsset } from './assetClass'
+import { configKeyForRow } from './crawlServers'
+import { DEFAULT_QUOTE_BASE } from './quoteServers'
 import { suggestSourceId } from './quoteSources'
 import type { ArchiveSnap, PriceAlarmState, QuoteRow, SymbolConfig } from './types'
 
@@ -9,7 +11,8 @@ export const DEFAULT_THRESHOLD_PCT = 5
 
 export function defaultState(): PriceAlarmState {
   return {
-    apiUrl: '',
+    apiUrl: DEFAULT_QUOTE_BASE,
+    crawlAllServers: true,
     globalThresholdPct: DEFAULT_THRESHOLD_PCT,
     lastAcceptedMaxPriceTime: null,
     configs: {},
@@ -18,6 +21,7 @@ export function defaultState(): PriceAlarmState {
     lastLiveAt: null,
     staleAlarm: false,
     staleAlarmDismissed: false,
+    lastServerResults: [],
   }
 }
 
@@ -47,17 +51,20 @@ export function saveState(state: PriceAlarmState): void {
 export function ensureConfigs(rows: QuoteRow[], existing: Record<string, SymbolConfig>): Record<string, SymbolConfig> {
   const next = { ...existing }
   for (const r of rows) {
-    if (next[r.symbol]) continue
+    const key = configKeyForRow(r)
+    if (next[key]) continue
     const assetClass = classifyAsset(r.symbol)
     const sourceId = suggestSourceId(r.symbol, assetClass)
-    next[r.symbol] = {
-      symbol: r.symbol,
+    next[key] = {
+      symbol: key,
       assetClass,
       sourceId,
       thresholdPct: null,
       notes: '',
       alarmDismissed: false,
       needsReview: false,
+      serverUno: r.serverUno,
+      serverName: r.serverName,
     }
   }
   return next

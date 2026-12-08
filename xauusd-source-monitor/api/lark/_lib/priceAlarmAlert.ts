@@ -14,6 +14,8 @@ export type PaQuoteRow = {
   ask: number
   priceTime: string
   priceTimeLabel: string
+  serverUno?: number
+  serverName?: string
 }
 
 export type PaBreach = {
@@ -23,6 +25,8 @@ export type PaBreach = {
   internalSpreadPct: number
   assetHint: string
   priceTimeLabel: string
+  serverUno?: number
+  serverName?: string
 }
 
 export type PaEvalResult = {
@@ -85,6 +89,8 @@ export function parseQuotePayload(raw: unknown): PaQuoteRow[] {
   let iBid = find('bid', 'bidprice', 'bid_price')
   let iAsk = find('ask', 'askprice', 'ask_price')
   let iPt = find('pricetime', 'price_time', 'time')
+  const iUno = find('serveruno', 'server_uno', 'uno')
+  const iName = find('servername', 'server_name', 'server')
   if (iSym < 0) iSym = 0
   if (iBid < 0) iBid = 1
   if (iAsk < 0) iAsk = 2
@@ -99,12 +105,16 @@ export function parseQuotePayload(raw: unknown): PaQuoteRow[] {
     const ask = Number(item[iAsk])
     if (!Number.isFinite(bid) || !Number.isFinite(ask)) continue
     const priceTime = item[iPt] as number | string
+    const serverUno = iUno >= 0 ? Number(item[iUno]) : undefined
+    const serverName = iName >= 0 ? String(item[iName] ?? '').trim() : undefined
     rows.push({
       symbol,
       bid,
       ask,
       priceTime: parsePriceTimeKey(priceTime),
       priceTimeLabel: formatPriceTime(priceTime),
+      serverUno: Number.isFinite(serverUno) ? serverUno : undefined,
+      serverName: serverName || undefined,
     })
   }
   return rows
@@ -169,6 +179,8 @@ export function evaluateRows(
           internalSpreadPct: pct,
           assetHint: assetHint(r.symbol),
           priceTimeLabel: r.priceTimeLabel,
+          serverUno: r.serverUno,
+          serverName: r.serverName,
         })
       }
     }
@@ -328,7 +340,11 @@ export function buildPriceAlarmCard(evalResult: PaEvalResult, lang: Lang = 'zh-H
           zh ? '**超阈明细（按价差降序）**' : '**Breaches (by spread ↓)**',
           '',
           ...top.map((b, i) => {
-            const line = `${i + 1}. **${b.symbol}** · ${b.assetHint} · **${fmtPct(b.internalSpreadPct)}**`
+            const srv =
+              b.serverUno != null
+                ? `${b.serverUno}${b.serverName ? ' ' + b.serverName : ''}`
+                : '—'
+            const line = `${i + 1}. **${b.symbol}** · ${srv} · ${b.assetHint} · **${fmtPct(b.internalSpreadPct)}**`
             const px = `\`${fmtPx(b.bid)}\` / \`${fmtPx(b.ask)}\``
             return `${line}\n   ${px} · ${b.priceTimeLabel}`
           }),

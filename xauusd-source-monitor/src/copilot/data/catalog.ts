@@ -1,4 +1,9 @@
 import cfdQuoteOps from './cfdQuoteOps.json'
+import {
+  QUOTE_SERVERS_KB_ID,
+  QUOTE_SERVERS_KB_TITLE,
+  quoteServersKbBody,
+} from '../../engine/priceAlarm/quoteServers'
 import type { KnowledgeItem, SkillRecord } from '../types'
 
 type CfdPack = {
@@ -55,5 +60,13 @@ export const CFD_QUOTE_OPS_SOURCE =
 
 export const VE_QUOTE_OPS_SOURCE = CFD_QUOTE_OPS_SOURCE
 
-/** Built-in flat KB = CFD Broker Pricing snapshot only. */
-export const DEFAULT_KB: KnowledgeItem[] = [...CFD_QUOTE_OPS_KB]
+/** Quote ServerUno catalog (ops-provided) — always in built-in KB. */
+export const QUOTE_SERVERS_KB_ITEM: KnowledgeItem = {
+  id: QUOTE_SERVERS_KB_ID,
+  title: QUOTE_SERVERS_KB_TITLE,
+  body: quoteServersKbBody(),
+  updatedAt: Date.parse('2026-12-08T00:00:00+08:00') || Date.now(),
+}
+
+/** Built-in flat KB = CFD Broker Pricing snapshot + Quote Server catalog. */
+export const DEFAULT_KB: KnowledgeItem[] = [...CFD_QUOTE_OPS_KB, QUOTE_SERVERS_KB_ITEM]

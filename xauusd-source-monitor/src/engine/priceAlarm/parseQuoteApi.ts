@@ -51,6 +51,8 @@ export function parseQuoteApiPayload(raw: unknown): QuoteRow[] {
   let iBid = findIndex(headers, ['bid', 'Bid', 'bidPrice', 'bid_price'])
   let iAsk = findIndex(headers, ['ask', 'Ask', 'askPrice', 'ask_price'])
   let iPt = findIndex(headers, ['priceTime', 'pricetime', 'PriceTime', 'price_time', 'time'])
+  const iUno = findIndex(headers, ['serverUno', 'server_uno', 'ServerUno', 'uno'])
+  const iName = findIndex(headers, ['serverName', 'server_name', 'ServerName', 'server'])
 
   // Fallback positional if header missing but rows look like [sym,bid,ask,priceTime]
   if (iSym < 0 || iBid < 0 || iAsk < 0 || iPt < 0) {
@@ -69,12 +71,16 @@ export function parseQuoteApiPayload(raw: unknown): QuoteRow[] {
     const ask = Number(item[iAsk])
     if (!Number.isFinite(bid) || !Number.isFinite(ask)) continue
     const priceTime = item[iPt] as number | string
+    const serverUno = iUno >= 0 ? Number(item[iUno]) : undefined
+    const serverName = iName >= 0 ? String(item[iName] ?? '').trim() : undefined
     rows.push({
       symbol,
       bid,
       ask,
       priceTime,
       priceTimeLabel: formatPriceTime(priceTime),
+      serverUno: Number.isFinite(serverUno as number) ? (serverUno as number) : undefined,
+      serverName: serverName || undefined,
     })
   }
   return rows
