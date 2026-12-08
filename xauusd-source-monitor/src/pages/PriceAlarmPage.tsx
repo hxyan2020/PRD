@@ -4,6 +4,7 @@ import { configKeyForRow, crawlQuoteServers } from '../engine/priceAlarm/crawlSe
 import { SAMPLE_API_URL, SAMPLE_QUOTE_SUMMARY } from '../engine/priceAlarm/fixture'
 import { fetchSourceMid } from '../engine/priceAlarm/liveQuotes'
 import {
+  formatMid,
   formatSpreadPct,
   internalSpreadPct,
   maxPriceTimeKey,
@@ -58,7 +59,17 @@ import { useLocale } from '../i18n/locale'
 
 type LiveMap = Record<
   string,
-  { mid: number | null; spreadPct: number | null; internalPct: number; error?: string; via?: string }
+  {
+    /** Market mid */
+    mid: number | null
+    /** API mid = (bid+ask)/2 */
+    apiMid?: number
+    /** |apiMid−marketMid|/marketMid % */
+    spreadPct: number | null
+    internalPct: number
+    error?: string
+    via?: string
+  }
 >
 
 type RowView = {
@@ -88,12 +99,16 @@ function toImmediateBreach(
   priceTimeLabel?: string,
 ): ImmediateDeskBreach | null {
   if (e.kind !== 'breach' || !e.symbol || !e.key || !e.trigger) return null
+  // Prefer mid-vs-market; internal-only only when no market source
+  if (e.trigger === 'internal' && e.note !== 'no_source') return null
   const spread =
     e.trigger === 'vs_source' || e.trigger === 'both'
-      ? e.vsSourceSpreadPct ?? e.internalSpreadPct ?? 0
+      ? e.vsSourceSpreadPct ?? 0
       : e.internalSpreadPct ?? 0
   const thr = e.thresholdPct ?? 0
   if (!(spread >= thr)) return null
+  const bid = e.bid ?? 0
+  const ask = e.ask ?? 0
   return {
     key: e.key,
     symbol: e.symbol,
@@ -101,12 +116,14 @@ function toImmediateBreach(
     serverName: e.serverName,
     spreadPct: spread,
     thresholdPct: thr,
-    bid: e.bid ?? 0,
-    ask: e.ask ?? 0,
+    bid,
+    ask,
+    apiMid: midPrice(bid, ask),
+    marketMid: e.sourceMid ?? null,
     priceTime: e.priceTime || '',
     priceTimeLabel,
     detectedAt: e.at,
-    trigger: e.trigger,
+    trigger: e.trigger === 'both' ? 'vs_source' : e.trigger,
   }
 }
 
@@ -163,10 +180,14 @@ export function PriceAlarmPage() {
       if (alarmsOnly) {
         const thr = thresholdFor(cfg, state.globalThresholdPct)
         const L = live[key]
-        const hit =
-          (L?.spreadPct != null && L.spreadPct >= thr && !cfg?.alarmDismissed) ||
-          (L?.internalPct != null && L.internalPct >= thr && !cfg?.alarmDismissed) ||
-          cfg?.needsReview
+        const midHit = L?.spreadPct != null && L.spreadPct >= thr && !cfg?.alarmDismissed
+        const noMarketInternal =
+          L?.spreadPct == null &&
+          L?.internalPct != null &&
+          L.internalPct >= thr &&
+          !cfg?.sourceId &&
+          !cfg?.alarmDismissed
+        const hit = midHit || noMarketInternal || cfg?.needsReview
         if (!hit) return false
       }
       return true
@@ -191,8 +212,16 @@ export function PriceAlarmPage() {
       const thr = thresholdFor(cfg, state.globalThresholdPct)
       const L = live[key]
       if (cfg?.alarmDismissed) continue
+      // Count mid-vs-market first; internal width only when no market source
       if (L?.spreadPct != null && L.spreadPct >= thr) n++
-      else if (L?.internalPct != null && L.internalPct >= thr) n++
+      else if (
+        L?.spreadPct == null &&
+        !cfg?.sourceId &&
+        L?.internalPct != null &&
+        L.internalPct >= thr
+      ) {
+        n++
+      }
     }
     return n
   }, [rows, live, state])
@@ -244,10 +273,7 @@ export function PriceAlarmPage() {
       const maxPt = maxPriceTimeKey(priced.length ? priced : parsed)
       const now = Date.now()
       const logSource: ScanLogSource = forceAccept ? 'force' : source
-      const pendingNotify: SpreadLogEntry[] = []
-      const labelByKey: Record<string, string> = {}
-      for (const r of parsed) labelByKey[configKeyForRow(r)] = r.priceTimeLabel
-
+      // Mid-vs-market Lark push waits for refreshLiveSpreads; scan only logs internal width.
       setState((prev) => {
         const results = serverResults ?? prev.lastServerResults
         const summary: ScanSummary = computeScanSummary({
@@ -310,25 +336,25 @@ export function PriceAlarmPage() {
               ...configs,
               [key]: { ...cfg, needsReview: true, alarmDismissed: false },
             }
-            const entry = makeSpreadBreachLog({
-              at: now,
-              key,
-              symbol: r.symbol,
-              serverUno: r.serverUno,
-              serverName: r.serverName,
-              bid: r.bid,
-              ask: r.ask,
-              priceTime: String(r.priceTime),
-              internalSpreadPct: internal,
-              vsSourceSpreadPct: null,
-              sourceId: cfg?.sourceId ?? null,
-              sourceMid: null,
-              thresholdPct: thr,
-              trigger: 'internal',
-              note: 'scan_internal',
-            })
-            internalBreaches.push(entry)
-            pendingNotify.push(entry)
+            internalBreaches.push(
+              makeSpreadBreachLog({
+                at: now,
+                key,
+                symbol: r.symbol,
+                serverUno: r.serverUno,
+                serverName: r.serverName,
+                bid: r.bid,
+                ask: r.ask,
+                priceTime: String(r.priceTime),
+                internalSpreadPct: internal,
+                vsSourceSpreadPct: null,
+                sourceId: cfg?.sourceId ?? null,
+                sourceMid: null,
+                thresholdPct: thr,
+                trigger: 'internal',
+                note: 'scan_internal_width',
+              }),
+            )
           }
         }
 
@@ -369,9 +395,8 @@ export function PriceAlarmPage() {
           spreadLogs: prependSpreadLogs(next.spreadLogs, spreadBatch),
         }
       })
-      if (pendingNotify.length) notifyYanImmediate(pendingNotify, labelByKey)
     },
-    [zh, notifyYanImmediate],
+    [zh],
   )
 
   const runCrawl = async (forceAccept: boolean) => {
@@ -466,10 +491,12 @@ export function PriceAlarmPage() {
           if (!srcId) {
             map[key] = {
               mid: null,
+              apiMid,
               spreadPct: null,
               internalPct: internal,
               error: zh ? '沒有匹配報價源' : 'No quote source matched',
             }
+            // No market mid available — fall back to API bid/ask width for review only
             if (rowHasPrice(r) && internal >= thr) {
               breaches.push(
                 makeSpreadBreachLog({
@@ -494,18 +521,20 @@ export function PriceAlarmPage() {
             continue
           }
           const res = await fetchSourceMid(r.symbol, srcId)
+          // Primary compare: API mid (bid+ask)/2 vs similar market mid
           const spreadPct =
-            res.mid != null && Number.isFinite(res.mid) ? vsSourceSpreadPct(apiMid, res.mid) : null
+            res.mid != null && Number.isFinite(res.mid) && apiMid > 0
+              ? vsSourceSpreadPct(apiMid, res.mid)
+              : null
           map[key] = {
             mid: res.mid,
+            apiMid,
             spreadPct,
             internalPct: internal,
             error: res.error,
             via: res.via,
           }
-          const overInternal = rowHasPrice(r) && internal >= thr
-          const overVs = spreadPct != null && spreadPct >= thr
-          if (overInternal || overVs) {
+          if (spreadPct != null && spreadPct >= thr) {
             breaches.push(
               makeSpreadBreachLog({
                 at,
@@ -521,7 +550,8 @@ export function PriceAlarmPage() {
                 sourceId: srcId,
                 sourceMid: res.mid,
                 thresholdPct: thr,
-                trigger: overInternal && overVs ? 'both' : overVs ? 'vs_source' : 'internal',
+                trigger: 'vs_source',
+                note: 'mid_vs_market',
               }),
             )
           }
@@ -639,10 +669,10 @@ export function PriceAlarmPage() {
     const src = findSource(cfg?.sourceId)
     const L = live[key]
     const thr = thresholdFor(cfg, state.globalThresholdPct)
-    const over =
-      !cfg?.alarmDismissed &&
-      ((L?.spreadPct != null && L.spreadPct >= thr) ||
-        (L?.internalPct != null && L.internalPct >= thr))
+    const midOver = L?.spreadPct != null && L.spreadPct >= thr
+    const noMarketInternalOver =
+      L?.spreadPct == null && !cfg?.sourceId && L?.internalPct != null && L.internalPct >= thr
+    const over = !cfg?.alarmDismissed && (midOver || noMarketInternalOver)
     const yellow = Boolean(cfg?.needsReview || over)
     const sourceMissing = !cfg?.sourceId || ac === 'unmatched'
     return {
@@ -1046,6 +1076,9 @@ export function PriceAlarmPage() {
                 </td>
                 <td className="mono">
                   {v.r.bid} / {v.r.ask}
+                  <div className="pa-kind">
+                    mid {formatMid(v.L?.apiMid ?? midPrice(v.r.bid, v.r.ask))}
+                  </div>
                 </td>
                 <td className="mono">{v.r.priceTimeLabel}</td>
                 <td>
@@ -1060,7 +1093,18 @@ export function PriceAlarmPage() {
                 </td>
                 <td className="mono">{formatSpreadPct(v.L?.internalPct)}</td>
                 <td className="mono" title={v.L?.error || v.L?.via || ''}>
-                  {v.L?.spreadPct != null ? formatSpreadPct(v.L.spreadPct) : v.L?.error ? '—' : '…'}
+                  {v.L?.spreadPct != null ? (
+                    <>
+                      {formatSpreadPct(v.L.spreadPct)}
+                      <div className="pa-kind">
+                        {formatMid(v.L.apiMid)} → {formatMid(v.L.mid)}
+                      </div>
+                    </>
+                  ) : v.L?.error ? (
+                    '—'
+                  ) : (
+                    '…'
+                  )}
                   {v.L?.error && <span className="pa-live-err"> *</span>}
                 </td>
                 <td className="mono">{v.thr.toFixed(2)}%</td>
@@ -1095,6 +1139,9 @@ export function PriceAlarmPage() {
                 <dt>{t('paColBidAsk')}</dt>
                 <dd className="mono">
                   {v.r.bid} / {v.r.ask}
+                  <div className="pa-kind">
+                    mid {formatMid(v.L?.apiMid ?? midPrice(v.r.bid, v.r.ask))}
+                  </div>
                 </dd>
               </div>
               <div>
@@ -1121,7 +1168,18 @@ export function PriceAlarmPage() {
               <div>
                 <dt>{t('paColVsSource')}</dt>
                 <dd className="mono" title={v.L?.error || v.L?.via || ''}>
-                  {v.L?.spreadPct != null ? formatSpreadPct(v.L.spreadPct) : v.L?.error ? '—' : '…'}
+                  {v.L?.spreadPct != null ? (
+                    <>
+                      {formatSpreadPct(v.L.spreadPct)}
+                      <div className="pa-kind">
+                        {formatMid(v.L.apiMid)} → {formatMid(v.L.mid)}
+                      </div>
+                    </>
+                  ) : v.L?.error ? (
+                    '—'
+                  ) : (
+                    '…'
+                  )}
                   {v.L?.error && <span className="pa-live-err"> *</span>}
                 </dd>
               </div>

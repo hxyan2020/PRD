@@ -104,20 +104,32 @@ export function maxPriceTimeKey(rows: QuoteRow[]): string {
   return max
 }
 
+/** Quote mid = (bid + ask) / 2 — used before comparing to market. */
 export function midPrice(bid: number, ask: number): number {
   return (bid + ask) / 2
 }
 
+/** API bid/ask width as % of mid (informational; not the market compare). */
 export function internalSpreadPct(bid: number, ask: number): number {
   const mid = midPrice(bid, ask)
   if (!(mid > 0)) return 0
   return ((ask - bid) / mid) * 100
 }
 
-/** Absolute mid-vs-mid spread as percent of source mid */
+/**
+ * Mid-vs-market deviation: |apiMid − marketMid| / marketMid × 100.
+ * Call with apiMid = midPrice(bid, ask) and a similar market mid.
+ */
 export function vsSourceSpreadPct(apiMid: number, sourceMid: number): number {
-  if (!(sourceMid > 0)) return 0
+  if (!(apiMid > 0) || !(sourceMid > 0)) return 0
   return (Math.abs(apiMid - sourceMid) / sourceMid) * 100
+}
+
+export function formatMid(n: number | null | undefined): string {
+  if (n == null || !Number.isFinite(n)) return '—'
+  if (Math.abs(n) >= 100) return n.toFixed(2)
+  if (Math.abs(n) >= 1) return n.toFixed(4)
+  return n.toFixed(6)
 }
 
 export function formatSpreadPct(n: number | null | undefined): string {

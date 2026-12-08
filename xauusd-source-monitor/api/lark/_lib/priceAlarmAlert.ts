@@ -51,11 +51,15 @@ export type ImmediateBreach = {
   symbol: string
   serverUno?: number
   serverName?: string
-  /** Spread that breached (prefer vs_source when present) */
+  /** Mid-vs-market % (or internal width if no market) */
   spreadPct: number
   thresholdPct: number
   bid?: number
   ask?: number
+  /** API mid = (bid+ask)/2 */
+  apiMid?: number
+  /** Market similar mid */
+  marketMid?: number | null
   priceTime?: string
   priceTimeLabel?: string
   detectedAt: number
@@ -463,14 +467,25 @@ export function normalizeImmediateBreaches(raw: unknown): ImmediateBreach[] {
     if (!symbol || !Number.isFinite(spreadPct) || !Number.isFinite(thresholdPct)) continue
     if (!(spreadPct >= thresholdPct)) continue
     const detectedAt = Number(o.detectedAt)
+    const bid = Number.isFinite(Number(o.bid)) ? Number(o.bid) : undefined
+    const ask = Number.isFinite(Number(o.ask)) ? Number(o.ask) : undefined
+    const apiMidRaw = Number(o.apiMid)
+    const marketMidRaw = Number(o.marketMid)
+    const apiMid = Number.isFinite(apiMidRaw)
+      ? apiMidRaw
+      : bid != null && ask != null
+        ? (bid + ask) / 2
+        : undefined
     out.push({
       symbol,
       serverUno: Number.isFinite(Number(o.serverUno)) ? Number(o.serverUno) : undefined,
       serverName: o.serverName != null ? String(o.serverName) : undefined,
       spreadPct,
       thresholdPct,
-      bid: Number.isFinite(Number(o.bid)) ? Number(o.bid) : undefined,
-      ask: Number.isFinite(Number(o.ask)) ? Number(o.ask) : undefined,
+      bid,
+      ask,
+      apiMid,
+      marketMid: Number.isFinite(marketMidRaw) ? marketMidRaw : null,
       priceTime: o.priceTime != null ? String(o.priceTime) : undefined,
       priceTimeLabel: o.priceTimeLabel != null ? String(o.priceTimeLabel) : undefined,
       detectedAt: Number.isFinite(detectedAt) ? detectedAt : Date.now(),
@@ -522,20 +537,29 @@ export function buildImmediateBreachCard(
       const ts = formatSgt(b.detectedAt)
       const pt = b.priceTimeLabel || b.priceTime || '—'
       const trig = b.trigger ? ` · ${b.trigger}` : ''
+      const apiMid =
+        b.apiMid != null
+          ? b.apiMid
+          : b.bid != null && b.ask != null
+            ? (b.bid + b.ask) / 2
+            : null
+      const mkt = b.marketMid
       if (zh) {
         return [
           `${i + 1}. **${b.symbol}** · ${srv}${trig}`,
           `   价差 **${fmtPct(b.spreadPct)}** · 阈值 **${fmtPct(b.thresholdPct)}** · 时间 \`${ts}\``,
+          `   API中间价 \`${apiMid != null ? fmtPx(apiMid) : '—'}\` · 市场中间价 \`${mkt != null ? fmtPx(mkt) : '—'}\``,
           b.bid != null && b.ask != null
-            ? `   \`${fmtPx(b.bid)}\` / \`${fmtPx(b.ask)}\` · priceTime ${pt}`
+            ? `   bid/ask \`${fmtPx(b.bid)}\` / \`${fmtPx(b.ask)}\` · priceTime ${pt}`
             : `   priceTime ${pt}`,
         ].join('\n')
       }
       return [
         `${i + 1}. **${b.symbol}** · ${srv}${trig}`,
         `   Spread **${fmtPct(b.spreadPct)}** · Threshold **${fmtPct(b.thresholdPct)}** · Time \`${ts}\``,
+        `   API mid \`${apiMid != null ? fmtPx(apiMid) : '—'}\` · Market mid \`${mkt != null ? fmtPx(mkt) : '—'}\``,
         b.bid != null && b.ask != null
-          ? `   \`${fmtPx(b.bid)}\` / \`${fmtPx(b.ask)}\` · priceTime ${pt}`
+          ? `   bid/ask \`${fmtPx(b.bid)}\` / \`${fmtPx(b.ask)}\` · priceTime ${pt}`
           : `   priceTime ${pt}`,
       ].join('\n')
     }),

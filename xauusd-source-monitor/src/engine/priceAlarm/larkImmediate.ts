@@ -12,10 +12,15 @@ export type ImmediateDeskBreach = {
   symbol: string
   serverUno?: number
   serverName?: string
+  /** |apiMid − marketMid| / marketMid × 100 (or internal width if no market) */
   spreadPct: number
   thresholdPct: number
   bid: number
   ask: number
+  /** API mid = (bid+ask)/2 */
+  apiMid?: number
+  /** Similar market mid used for compare */
+  marketMid?: number | null
   priceTime: string
   priceTimeLabel?: string
   detectedAt: number
@@ -115,6 +120,8 @@ export async function pushImmediateBreachesToYan(opts: {
       thresholdPct: b.thresholdPct,
       bid: b.bid,
       ask: b.ask,
+      apiMid: b.apiMid ?? (b.bid + b.ask) / 2,
+      marketMid: b.marketMid ?? null,
       priceTime: b.priceTime,
       priceTimeLabel: b.priceTimeLabel,
       detectedAt: b.detectedAt,
