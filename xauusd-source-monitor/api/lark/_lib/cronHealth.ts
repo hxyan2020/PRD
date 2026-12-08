@@ -285,6 +285,27 @@ export async function buildCronHealthReport(args?: {
     })
   }
 
+  // —— price alarm (hourly → Yan DM) ——
+  {
+    const b = beats['/api/lark/price-alarm-alert']
+    const maxAge = 75 * 60_000
+    const heartOk = Boolean(b?.at && now - b.at <= maxAge)
+    const paState =
+      (await readDurableJson<{ lastSentAt?: number }>('price-alarm-alert-state.json')) || {}
+    const lastAt = typeof paState.lastSentAt === 'number' ? paState.lastSentAt : b?.at
+    jobs.push({
+      id: 'price-alarm-alert',
+      label: '价差告警',
+      schedule: '每小时 :05 UTC → Yan 私聊 only',
+      expected: true,
+      ok: heartOk,
+      detail: heartOk
+        ? `心跳正常（${b?.reason || b?.outcome || 'ok'}）`
+        : `超过 75 分钟无心跳 — 检查 PRICE_ALARM_QUOTE_URL / 推送`,
+      lastAt,
+    })
+  }
+
   // —— oscillation ——
   {
     const b = beats['/api/lark/oscillation-alert']

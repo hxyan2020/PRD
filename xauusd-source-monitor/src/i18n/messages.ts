@@ -136,6 +136,12 @@ const en: Dict = {
   paNoSourceCatalog: 'No catalog — asset class unmatched.',
   paResetSuggest: 'Reset to suggested source',
   paSaveReview: 'Save',
+  paLarkTitle: 'Lark · Yan private DM',
+  paLarkHint:
+    'Hourly cron pushes an optimized card to @Yan Haixiang only (no group). Preview dry-run here, or send now using the current table / sample.',
+  paLarkDry: 'Preview card (dry)',
+  paLarkSend: 'Send to Yan now',
+  paLarkBusy: 'Calling Lark…',
   aoTitle: 'Alert optimize / General analysis',
   aoSub:
     'Two entries: Alert optimize (three optional data slots + directions) or General analysis (free-form CSV/API + question). Both run live status → readback/charts → answer → data issues → assumptions → report/copy.',
@@ -268,6 +274,8 @@ const en: Dict = {
   larkCap5: 'Accumulates incidents/reports; `review` / `dashboard` opens the alerts & reports board (`/#/reports`).',
   larkCap6: 'Pulls internal catalog + external market APIs to answer.',
   larkCap7: 'Guides investigation adaptively — steps change with each reply / new evidence.',
+  larkCap8:
+    'Price alarm (价差告警): Quote API spread / stale priceTime → optimized card to @Yan Haixiang private DM only (hourly).',
   larkSmokeTitle: 'Local smoke (no Lark needed)',
   larkSmokeSub: 'Simulates bot turns via /api/lark/incidents — useful before wiring credentials.',
   navCopilot: 'Investigate',
@@ -741,6 +749,12 @@ const zhHant: Dict = {
   paNoSourceCatalog: '無目錄 — 資產類別未匹配。',
   paResetSuggest: '重置為建議報價源',
   paSaveReview: '保存',
+  paLarkTitle: 'Lark · 僅 Yan 私聊',
+  paLarkHint:
+    '每小時 cron 將優化卡片推送給 @Yan Haixiang 私聊（不進群）。可在此預覽 dry-run，或以當前表／樣例立即發送。',
+  paLarkDry: '預覽卡片（dry）',
+  paLarkSend: '立即推給 Yan',
+  paLarkBusy: '呼叫 Lark…',
   aoTitle: '告警優化／通用分析',
   aoSub:
     '兩個入口：告警優化（三槽數據源 + 優化方向）或通用分析（自由 CSV／API + 問題）。均走即時狀態 → 讀到什麼／圖表 → 答案 → 數據問題 → 假設 → 報告／複製。',
@@ -872,6 +886,8 @@ const zhHant: Dict = {
   larkCap5: '累積事故與報告；`review`／`dashboard` 打開告警與報告看板（`/#/reports`）。',
   larkCap6: '結合內部目錄與外部行情 API 作答。',
   larkCap7: '引導排查並依每步回覆／新證據調整建議，而非機械貼清單。',
+  larkCap8:
+    '价差告警：Quote API 價差超閾／priceTime 未更新 → 優化卡片僅推 @Yan Haixiang 私聊（每小時）。',
   larkSmokeTitle: '本地冒煙（無需 Lark）',
   larkSmokeSub: '透過 /api/lark/incidents 模擬對話——接憑證前可先驗證邏輯。',
   navCopilot: '排查',

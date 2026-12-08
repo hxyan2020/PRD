@@ -1,0 +1,325 @@
+/**
+ * GET/POST /api/lark/price-alarm-alert
+ * - Hourly (and cron-tick) price-spread alarm → **Yan Haixiang private DM only** (no group).
+ * - Quote source: PRICE_ALARM_QUOTE_URL (public HTTPS), or POST body `{ rows|payload }`.
+ * - dry=1 preview; force=1 re-send; sample=1 uses embedded fixture.
+ *
+ * Delivery (same as token-usage): admin chat_id → admin open_id. Never group chats.
+ */
+import type { VercelRequest, VercelResponse } from '@vercel/node'
+import {
+  larkConfigured,
+  resolveAdminChatId,
+  resolveAdminOpenId,
+  sendCardToChat,
+  sendCardToOpenId,
+} from './_lib/client.js'
+import { allowCronOrDesk, isVercelCron, setCronRouteHeaders } from './_lib/cronAuth.js'
+import { touchCronHeartbeat } from './_lib/cronHeartbeat.js'
+import { readDurableJson, writeDurableJson } from './_lib/durableJson.js'
+import {
+  PA_SAMPLE_PAYLOAD,
+  buildPriceAlarmCard,
+  dedupeKey,
+  evaluateRows,
+  fetchQuotePayload,
+  parseQuotePayload,
+  resolveQuoteUrl,
+  resolveThresholdPct,
+  shouldPush,
+  type PaEvalResult,
+  type PaQuoteRow,
+} from './_lib/priceAlarmAlert.js'
+import type { Lang } from './_lib/types.js'
+
+export const config = {
+  maxDuration: 60,
+}
+
+const STATE_NAME = 'price-alarm-alert-state.json'
+
+type PaState = {
+  lastSentKey?: string
+  lastSentAt?: number
+  /** Last maxPriceTime that was accepted for freshness comparison */
+  lastMaxPriceTime?: string
+}
+
+async function readState(): Promise<PaState> {
+  return (await readDurableJson<PaState>(STATE_NAME)) || {}
+}
+
+async function writeState(s: PaState): Promise<boolean> {
+  return writeDurableJson(STATE_NAME, s)
+}
+
+function resolveLang(hint?: string): Lang {
+  const h = (hint || '').trim().toLowerCase()
+  if (h === 'en' || h.startsWith('en-')) return 'en'
+  if (h === 'zh-hant' || h === 'zh-tw' || h === 'zh-hk') return 'zh-Hant'
+  return 'zh-Hans'
+}
+
+async function loadRows(args: {
+  sample?: boolean
+  url?: string
+  payload?: unknown
+  rows?: unknown
+}): Promise<{ rows: PaQuoteRow[]; source: string }> {
+  if (args.sample) {
+    return { rows: parseQuotePayload(PA_SAMPLE_PAYLOAD), source: 'sample' }
+  }
+  if (Array.isArray(args.rows) && args.rows.length) {
+    // Accept either QuoteRow-like objects or raw tuple arrays via payload wrapper
+    const asPayload = { header: ['sym', 'bid', 'ask', 'priceTime'], data: args.rows }
+    try {
+      return { rows: parseQuotePayload(asPayload), source: 'request.rows' }
+    } catch {
+      /* fall through */
+    }
+  }
+  if (args.payload != null) {
+    return { rows: parseQuotePayload(args.payload), source: 'request.payload' }
+  }
+  const url = resolveQuoteUrl(args.url)
+  if (!url) {
+    throw new Error(
+      'No quote source. Set PRICE_ALARM_QUOTE_URL, pass ?sample=1, or POST { payload / rows }.',
+    )
+  }
+  const raw = await fetchQuotePayload(url)
+  return { rows: parseQuotePayload(raw), source: url.slice(0, 64) }
+}
+
+async function sendYanOnly(
+  card: Record<string, unknown>,
+  chat: { chatId: string; source: string },
+  open: { openId: string; source: string },
+): Promise<{ via: string; source: string }> {
+  if (chat.chatId) {
+    await sendCardToChat(chat.chatId, card)
+    return { via: 'chat_id', source: chat.source }
+  }
+  if (open.openId) {
+    await sendCardToOpenId(open.openId, card)
+    return { via: 'open_id', source: open.source }
+  }
+  throw new Error(
+    'No Yan recipient. DM the bot once as Yan, or set LARK_ADMIN_CHAT_ID / LARK_ADMIN_OPEN_ID.',
+  )
+}
+
+export default async function handler(req: VercelRequest, res: VercelResponse) {
+  setCronRouteHeaders(res)
+  if (req.method === 'OPTIONS') return res.status(204).end()
+  if (!allowCronOrDesk(req)) return res.status(401).json({ error: 'Unauthorized' })
+  if (req.method !== 'GET' && req.method !== 'POST') {
+    return res.status(405).json({ error: 'GET or POST only' })
+  }
+
+  const cron = isVercelCron(req)
+  const q = req.query || {}
+  const body = (req.body || {}) as {
+    force?: boolean
+    dry?: boolean
+    sample?: boolean
+    url?: string
+    payload?: unknown
+    rows?: unknown
+    thresholdPct?: number
+    lang?: string
+    chatId?: string
+    openId?: string
+    /** When true, push even if no breach (clear check). Default false. */
+    pushClear?: boolean
+  }
+
+  const dry =
+    String(q.dry || '') === '1' ||
+    body.dry === true ||
+    (req.method === 'GET' && !cron && String(q.send || '') !== '1')
+  const force = body.force === true || String(q.force || '') === '1'
+  const sample =
+    body.sample === true || String(q.sample || '') === '1' || (!resolveQuoteUrl(body.url) && dry)
+  const pushClear = body.pushClear === true || String(q.pushClear || '') === '1'
+  const lang = resolveLang(body.lang || String(q.lang || ''))
+  const thresholdPct = resolveThresholdPct(
+    body.thresholdPct != null ? Number(body.thresholdPct) : Number(q.threshold || NaN),
+  )
+
+  if (cron && !dry) {
+    await touchCronHeartbeat('/api/lark/price-alarm-alert', {
+      outcome: 'ok',
+      reason: force ? 'invoke_force' : 'invoke',
+    })
+  }
+
+  let rows: PaQuoteRow[]
+  let source: string
+  try {
+    const loaded = await loadRows({
+      sample,
+      url: body.url || String(q.url || ''),
+      payload: body.payload,
+      rows: body.rows,
+    })
+    rows = loaded.rows
+    source = loaded.source
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e)
+    await touchCronHeartbeat('/api/lark/price-alarm-alert', {
+      status: 502,
+      outcome: 'error',
+      reason: msg.slice(0, 120),
+    })
+    return res.status(502).json({ ok: false, error: msg })
+  }
+
+  if (!rows.length) {
+    return res.status(400).json({ ok: false, error: 'No quote rows parsed' })
+  }
+
+  const state = await readState()
+  const evalResult: PaEvalResult = evaluateRows(rows, {
+    thresholdPct,
+    priorMaxPriceTime: state.lastMaxPriceTime || null,
+    source,
+  })
+  const key = dedupeKey(evalResult)
+  const card = buildPriceAlarmCard(evalResult, lang)
+
+  const chat = body.chatId?.trim()
+    ? { chatId: body.chatId.trim(), source: 'request' }
+    : await resolveAdminChatId()
+  const open = body.openId?.trim()
+    ? { openId: body.openId.trim(), source: 'request' }
+    : await resolveAdminOpenId()
+
+  if (dry) {
+    return res.status(200).json({
+      ok: true,
+      dry: true,
+      lang,
+      recipient: 'Yan Haixiang (private only)',
+      recipientChatId: chat.chatId ? chat.chatId.slice(0, 10) + '…' : null,
+      recipientChatSource: chat.source,
+      recipientOpenId: open.openId ? open.openId.slice(0, 8) + '…' : null,
+      recipientOpenSource: open.source,
+      hasRecipient: Boolean(chat.chatId || open.openId),
+      shouldPush: shouldPush(evalResult) || pushClear,
+      dedupeKey: key,
+      alreadySent: state.lastSentKey === key,
+      lastMaxPriceTime: state.lastMaxPriceTime || null,
+      eval: {
+        stale: evalResult.stale,
+        rowCount: evalResult.rowCount,
+        thresholdPct: evalResult.thresholdPct,
+        maxPriceTime: evalResult.maxPriceTime,
+        breachCount: evalResult.breaches.length,
+        top: evalResult.breaches.slice(0, 5),
+        source: evalResult.source,
+      },
+      card,
+      schedule: 'Hourly cron + cron-tick; Yan DM only',
+    })
+  }
+
+  if (!larkConfigured()) {
+    return res.status(503).json({
+      ok: false,
+      error: 'LARK_APP_ID / LARK_APP_SECRET missing',
+      dryPreview: card,
+    })
+  }
+
+  if (!shouldPush(evalResult) && !pushClear && !force) {
+    // Still advance freshness so next identical pull is treated as stale
+    if (evalResult.maxPriceTime && evalResult.maxPriceTime !== state.lastMaxPriceTime) {
+      await writeState({
+        ...state,
+        lastMaxPriceTime: evalResult.maxPriceTime,
+      })
+    }
+    await touchCronHeartbeat('/api/lark/price-alarm-alert', {
+      status: 200,
+      outcome: 'skipped',
+      reason: 'no_breach',
+    })
+    return res.status(200).json({
+      ok: true,
+      skipped: true,
+      reason: 'no_breach',
+      maxPriceTime: evalResult.maxPriceTime,
+      rowCount: evalResult.rowCount,
+    })
+  }
+
+  if (!force && state.lastSentKey === key) {
+    await touchCronHeartbeat('/api/lark/price-alarm-alert', {
+      status: 200,
+      outcome: 'skipped',
+      reason: 'already_sent_key',
+    })
+    return res.status(200).json({
+      ok: true,
+      skipped: true,
+      reason: 'already_sent_key',
+      dedupeKey: key,
+      sentAt: state.lastSentAt,
+    })
+  }
+
+  if (!chat.chatId && !open.openId) {
+    return res.status(400).json({
+      ok: false,
+      error:
+        'No Yan recipient yet. DM the bot once, or set LARK_ADMIN_CHAT_ID / LARK_ADMIN_OPEN_ID on Vercel.',
+      eval: { breachCount: evalResult.breaches.length, stale: evalResult.stale },
+    })
+  }
+
+  try {
+    const sent = await sendYanOnly(card, chat, open)
+    const persisted = await writeState({
+      lastSentKey: key,
+      lastSentAt: Date.now(),
+      // On stale we do NOT advance lastMaxPriceTime (still waiting for fresh data).
+      // On spread push / clear, adopt current maxPriceTime.
+      lastMaxPriceTime: evalResult.stale
+        ? state.lastMaxPriceTime
+        : evalResult.maxPriceTime || state.lastMaxPriceTime,
+    })
+    await touchCronHeartbeat('/api/lark/price-alarm-alert', {
+      status: persisted ? 200 : 502,
+      outcome: 'sent',
+      reason: persisted ? sent.via : `${sent.via}_blob_failed`,
+    })
+    if (!persisted) {
+      return res.status(502).json({
+        ok: false,
+        sent: true,
+        error: 'price_alarm_state_blob_failed',
+        via: sent.via,
+      })
+    }
+    return res.status(200).json({
+      ok: true,
+      sent: true,
+      via: sent.via,
+      recipientSource: sent.source,
+      dedupeKey: key,
+      stale: evalResult.stale,
+      breachCount: evalResult.breaches.length,
+      maxPriceTime: evalResult.maxPriceTime,
+      channel: 'yan_private_only',
+    })
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e)
+    await touchCronHeartbeat('/api/lark/price-alarm-alert', {
+      status: 502,
+      outcome: 'error',
+      reason: msg.slice(0, 120),
+    })
+    return res.status(502).json({ ok: false, error: msg })
+  }
+}

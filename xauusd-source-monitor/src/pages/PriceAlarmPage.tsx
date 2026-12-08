@@ -29,7 +29,10 @@ import type {
   QuoteRow,
   SymbolConfig,
 } from '../engine/priceAlarm/types'
+import { loadSettings } from '../copilot/storage'
 import { useLocale } from '../i18n/locale'
+
+const PA_LARK_URL = 'https://quote-ai-troubleshooting-bot.vercel.app/api/lark/price-alarm-alert'
 
 type LiveMap = Record<
   string,
@@ -98,6 +101,8 @@ export function PriceAlarmPage() {
   const [liveBusy, setLiveBusy] = useState(false)
   const [alarmsOnly, setAlarmsOnly] = useState(false)
   const [ingestOpen, setIngestOpen] = useState(true)
+  const [larkBusy, setLarkBusy] = useState(false)
+  const [larkOut, setLarkOut] = useState<string | null>(null)
 
   useEffect(() => {
     saveState(state)
@@ -330,6 +335,43 @@ export function PriceAlarmPage() {
         [symbol]: { ...prev.configs[symbol], symbol, ...patch } as SymbolConfig,
       },
     }))
+  }
+
+  /** Dry-run / force the Yan-only Lark card via permanent Vercel gateway. */
+  const pushLark = async (mode: 'dry' | 'send') => {
+    setLarkBusy(true)
+    setLarkOut(null)
+    try {
+      const settings = loadSettings()
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' }
+      if (settings.deskToken?.trim()) headers['X-Desk-Token'] = settings.deskToken.trim()
+      const payload =
+        rows.length > 0
+          ? {
+              header: ['sym', 'bid', 'ask', 'priceTime'],
+              data: rows.map((r) => [r.symbol, r.bid, r.ask, r.priceTime]),
+            }
+          : undefined
+      const body: Record<string, unknown> = {
+        dry: mode === 'dry',
+        sample: !payload,
+        thresholdPct: state.globalThresholdPct,
+        lang: zh ? 'zh-Hant' : 'zh-Hans',
+        force: mode === 'send',
+      }
+      if (payload) body.payload = payload
+      const r = await fetch(PA_LARK_URL, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(body),
+      })
+      const j = await r.json()
+      setLarkOut(JSON.stringify(j, null, 2))
+    } catch (e) {
+      setLarkOut(e instanceof Error ? e.message : String(e))
+    } finally {
+      setLarkBusy(false)
+    }
   }
 
   const reviewCfg = reviewSym ? state.configs[reviewSym] : null
@@ -695,6 +737,30 @@ export function PriceAlarmPage() {
           </article>
         ))}
       </div>
+
+      <section className="pa-lark cardish">
+        <h3>{t('paLarkTitle')}</h3>
+        <p className="muted pa-hint">{t('paLarkHint')}</p>
+        <div className="pa-row-actions">
+          <button
+            type="button"
+            className="archive-btn"
+            disabled={larkBusy}
+            onClick={() => void pushLark('dry')}
+          >
+            {larkBusy ? t('paLarkBusy') : t('paLarkDry')}
+          </button>
+          <button
+            type="button"
+            className="archive-btn primary-archive"
+            disabled={larkBusy}
+            onClick={() => void pushLark('send')}
+          >
+            {t('paLarkSend')}
+          </button>
+        </div>
+        {larkOut && <pre className="pa-lark-out">{larkOut}</pre>}
+      </section>
 
       <section className="pa-archive">
         <h3>{t('paArchiveTitle')}</h3>

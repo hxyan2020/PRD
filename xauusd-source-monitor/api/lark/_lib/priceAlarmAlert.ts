@@ -1,0 +1,384 @@
+/**
+ * Price-spread alarm evaluation + Lark card template (Yan Haixiang DM only).
+ */
+import type { Lang } from './types.js'
+
+const DESK_URL = 'https://quote-ai-troubleshooting-bot.vercel.app/#/price-alarm'
+
+export const DEFAULT_THRESHOLD_PCT = 5
+export const PRICE_ALARM_TOP_N = 8
+
+export type PaQuoteRow = {
+  symbol: string
+  bid: number
+  ask: number
+  priceTime: string
+  priceTimeLabel: string
+}
+
+export type PaBreach = {
+  symbol: string
+  bid: number
+  ask: number
+  internalSpreadPct: number
+  assetHint: string
+  priceTimeLabel: string
+}
+
+export type PaEvalResult = {
+  fetchedAt: number
+  source: string
+  maxPriceTime: string
+  rowCount: number
+  thresholdPct: number
+  breaches: PaBreach[]
+  stale: boolean
+  /** Prior accepted maxPriceTime when stale */
+  priorMaxPriceTime: string | null
+}
+
+/** Embedded sample (LAN mirror of Quote/getSummary) for dry / offline demos */
+export const PA_SAMPLE_PAYLOAD = {
+  header: ['sym', 'bid', 'ask', 'priceTime'],
+  data: [
+    ['ADAJPY', 20.449, 20.866, 20261208061800],
+    ['ADAUSD', 0.1226, 0.1351, 20261208061736],
+    ['ALGUSD', 0.1038, 0.1163, 20261208061759],
+    ['ATMUSD', 0.958, 1.115, 20261208061758],
+    ['AUDCAD', 0.93556, 0.93578, 20261208061800],
+    ['AUDCAD+', 0.93563, 0.93571, 20261208061800],
+    ['EURUSD', 1.08321, 1.08335, 20261208061800],
+    ['XAUUSD', 2645.12, 2645.48, 20261208061755],
+    ['BTCUSD', 97250.5, 97310.2, 20261208061800],
+    ['ZZZUNK', 1.0, 1.02, 20261208061800],
+  ],
+}
+
+function formatPriceTime(raw: number | string): string {
+  const s = String(raw).replace(/\D/g, '')
+  if (s.length < 14) return String(raw)
+  return `${s.slice(0, 4)}-${s.slice(4, 6)}-${s.slice(6, 8)} ${s.slice(8, 10)}:${s.slice(10, 12)}:${s.slice(12, 14)}`
+}
+
+function parsePriceTimeKey(raw: number | string): string {
+  return String(raw).replace(/\D/g, '') || String(raw)
+}
+
+export function parseQuotePayload(raw: unknown): PaQuoteRow[] {
+  if (!raw || typeof raw !== 'object') throw new Error('Payload must be a JSON object')
+  const obj = raw as { header?: unknown; data?: unknown; Header?: unknown; Data?: unknown }
+  const headers = Array.isArray(obj.header ?? obj.Header)
+    ? (obj.header ?? obj.Header)!.map((h: unknown) => String(h ?? '').trim())
+    : []
+  const data = obj.data ?? obj.Data
+  if (!Array.isArray(data)) throw new Error('Missing data array')
+
+  const lower = headers.map((h) => h.toLowerCase())
+  const find = (...aliases: string[]) => {
+    for (const a of aliases) {
+      const i = lower.indexOf(a.toLowerCase())
+      if (i >= 0) return i
+    }
+    return -1
+  }
+  let iSym = find('sym', 'symbol')
+  let iBid = find('bid', 'bidprice', 'bid_price')
+  let iAsk = find('ask', 'askprice', 'ask_price')
+  let iPt = find('pricetime', 'price_time', 'time')
+  if (iSym < 0) iSym = 0
+  if (iBid < 0) iBid = 1
+  if (iAsk < 0) iAsk = 2
+  if (iPt < 0) iPt = 3
+
+  const rows: PaQuoteRow[] = []
+  for (const item of data) {
+    if (!Array.isArray(item) || item.length < 4) continue
+    const symbol = String(item[iSym] ?? '').trim()
+    if (!symbol) continue
+    const bid = Number(item[iBid])
+    const ask = Number(item[iAsk])
+    if (!Number.isFinite(bid) || !Number.isFinite(ask)) continue
+    const priceTime = item[iPt] as number | string
+    rows.push({
+      symbol,
+      bid,
+      ask,
+      priceTime: parsePriceTimeKey(priceTime),
+      priceTimeLabel: formatPriceTime(priceTime),
+    })
+  }
+  return rows
+}
+
+export function maxPriceTimeKey(rows: PaQuoteRow[]): string {
+  let max = ''
+  for (const r of rows) if (r.priceTime > max) max = r.priceTime
+  return max
+}
+
+export function internalSpreadPct(bid: number, ask: number): number {
+  const mid = (bid + ask) / 2
+  if (!(mid > 0)) return 0
+  return ((ask - bid) / mid) * 100
+}
+
+/** Lightweight class hint for the card (no wild matching). */
+export function assetHint(symbol: string): string {
+  const s = symbol.trim().toUpperCase().replace(/(\.C|\.CASH|\.SPOT|\.PRO|\.RAW|\+|\#)$/i, '')
+  const fiat = new Set([
+    'USD', 'EUR', 'GBP', 'JPY', 'AUD', 'NZD', 'CAD', 'CHF', 'CNH', 'CNY', 'HKD', 'SGD',
+  ])
+  const crypto = new Set([
+    'BTC', 'ETH', 'XRP', 'SOL', 'ADA', 'DOGE', 'DOT', 'AVAX', 'LINK', 'LTC', 'ALGO', 'ALG', 'ATM', 'BNB',
+  ])
+  if (s.length === 6 && fiat.has(s.slice(0, 3)) && fiat.has(s.slice(3, 6))) return 'FX'
+  if (s.startsWith('XAU') || s.startsWith('XAG') || s.includes('WTI') || s.includes('BRENT')) {
+    return 'CMDTY'
+  }
+  if (/US500|US100|US30|GER40|UK100|JP225|HK50/.test(s)) return 'IDX'
+  for (const q of ['USDT', 'USD', 'JPY', 'EUR', 'BTC', 'ETH']) {
+    if (s.endsWith(q) && s.length > q.length) {
+      const left = s.slice(0, s.length - q.length)
+      if (crypto.has(left)) return 'CRYPTO'
+    }
+  }
+  return '—'
+}
+
+export function evaluateRows(
+  rows: PaQuoteRow[],
+  opts: {
+    thresholdPct?: number
+    priorMaxPriceTime?: string | null
+    source?: string
+  } = {},
+): PaEvalResult {
+  const thresholdPct = opts.thresholdPct ?? DEFAULT_THRESHOLD_PCT
+  const maxPt = maxPriceTimeKey(rows)
+  const prior = (opts.priorMaxPriceTime || '').trim() || null
+  const stale = Boolean(prior && maxPt && maxPt === prior)
+  const breaches: PaBreach[] = []
+  if (!stale) {
+    for (const r of rows) {
+      const pct = internalSpreadPct(r.bid, r.ask)
+      if (pct >= thresholdPct) {
+        breaches.push({
+          symbol: r.symbol,
+          bid: r.bid,
+          ask: r.ask,
+          internalSpreadPct: pct,
+          assetHint: assetHint(r.symbol),
+          priceTimeLabel: r.priceTimeLabel,
+        })
+      }
+    }
+    breaches.sort((a, b) => b.internalSpreadPct - a.internalSpreadPct)
+  }
+  return {
+    fetchedAt: Date.now(),
+    source: opts.source || 'unknown',
+    maxPriceTime: maxPt,
+    rowCount: rows.length,
+    thresholdPct,
+    breaches,
+    stale,
+    priorMaxPriceTime: prior,
+  }
+}
+
+function isSafePublicUrl(raw: string): boolean {
+  try {
+    const u = new URL(raw)
+    if (u.protocol !== 'https:' && u.protocol !== 'http:') return false
+    const host = u.hostname.toLowerCase()
+    if (
+      host === 'localhost' ||
+      host === '127.0.0.1' ||
+      host.startsWith('10.') ||
+      host.startsWith('192.168.') ||
+      /^172\.(1[6-9]|2\d|3[0-1])\./.test(host)
+    ) {
+      return false
+    }
+    return true
+  } catch {
+    return false
+  }
+}
+
+/** Resolve quote URL from env (public only). */
+export function resolveQuoteUrl(override?: string): string {
+  return (
+    (override || '').trim() ||
+    (process.env.PRICE_ALARM_QUOTE_URL || '').trim() ||
+    (process.env.LARK_PRICE_ALARM_QUOTE_URL || '').trim()
+  )
+}
+
+export function resolveThresholdPct(override?: number): number {
+  if (typeof override === 'number' && Number.isFinite(override) && override > 0) return override
+  const env = Number(process.env.PRICE_ALARM_THRESHOLD_PCT || process.env.LARK_PRICE_ALARM_THRESHOLD || '')
+  if (Number.isFinite(env) && env > 0) return env
+  return DEFAULT_THRESHOLD_PCT
+}
+
+export async function fetchQuotePayload(url: string): Promise<unknown> {
+  if (!url) throw new Error('PRICE_ALARM_QUOTE_URL empty')
+  if (!isSafePublicUrl(url)) {
+    throw new Error(
+      'Quote URL blocked (private/LAN). Set a public HTTPS mirror as PRICE_ALARM_QUOTE_URL, or POST rows from the desk.',
+    )
+  }
+  const r = await fetch(url, {
+    headers: {
+      Accept: 'application/json',
+      'User-Agent': 'CFD-Desk-PriceAlarm-Lark/1.0',
+    },
+    signal: AbortSignal.timeout(18_000),
+  })
+  if (!r.ok) throw new Error(`Quote upstream HTTP ${r.status}`)
+  return r.json()
+}
+
+export function dedupeKey(evalResult: PaEvalResult): string {
+  if (evalResult.stale) return `stale:${evalResult.maxPriceTime}`
+  const syms = evalResult.breaches
+    .slice(0, 20)
+    .map((b) => b.symbol)
+    .join(',')
+  return `spread:${evalResult.maxPriceTime}:${evalResult.thresholdPct}:${syms}`
+}
+
+function fmtPct(n: number): string {
+  return `${n.toFixed(2)}%`
+}
+
+function fmtPx(n: number): string {
+  if (Math.abs(n) >= 100) return n.toFixed(2)
+  if (Math.abs(n) >= 1) return n.toFixed(4)
+  return n.toFixed(6)
+}
+
+/**
+ * Optimized interactive card — scannable for Yan DM.
+ * template: red when breaches/stale, otherwise blue.
+ */
+export function buildPriceAlarmCard(evalResult: PaEvalResult, lang: Lang = 'zh-Hans'): Record<string, unknown> {
+  const hans = lang === 'zh-Hans'
+  const hant = lang === 'zh-Hant'
+  const zh = hans || hant
+
+  const n = evalResult.breaches.length
+  const template = evalResult.stale || n > 0 ? 'orange' : 'blue'
+
+  const title = evalResult.stale
+    ? zh
+      ? `价差告警 · priceTime 未更新`
+      : `Price alarm · stale priceTime`
+    : n > 0
+      ? zh
+        ? `价差告警 · ${n} 个超阈`
+        : `Price alarm · ${n} over threshold`
+      : zh
+        ? `价差巡检 · 无超阈`
+        : `Price check · clear`
+
+  const headLine = evalResult.stale
+    ? zh
+      ? [
+          '⚠️ **本次数据未采纳** — `priceTime` 相对上次推送没有变化。',
+          `上次 / 本次 max：\`${evalResult.priorMaxPriceTime || '—'}\` / \`${evalResult.maxPriceTime || '—'}\``,
+          '',
+          '请确认 Quote API 是否仍在更新；桌面可点「拉取」强制重试。',
+        ].join('\n')
+      : [
+          '⚠️ **Snapshot not adopted** — `priceTime` unchanged vs last push.',
+          `Prior / now max: \`${evalResult.priorMaxPriceTime || '—'}\` / \`${evalResult.maxPriceTime || '—'}\``,
+          '',
+          'Confirm the Quote API is still updating; use desk Pull (force) if needed.',
+        ].join('\n')
+    : n > 0
+      ? zh
+        ? [
+            `🔴 **API 买卖价差 ≥ ${fmtPct(evalResult.thresholdPct)}**（可编辑阈值）`,
+            `扫描 **${evalResult.rowCount}** 个商品 · max priceTime \`${evalResult.maxPriceTime || '—'}\``,
+            `来源：${evalResult.source}`,
+          ].join('\n')
+        : [
+            `🔴 **API bid/ask spread ≥ ${fmtPct(evalResult.thresholdPct)}**`,
+            `Scanned **${evalResult.rowCount}** symbols · max priceTime \`${evalResult.maxPriceTime || '—'}\``,
+            `Source: ${evalResult.source}`,
+          ].join('\n')
+      : zh
+        ? [
+            `✅ 本轮 **${evalResult.rowCount}** 个商品均未超过 ${fmtPct(evalResult.thresholdPct)}`,
+            `max priceTime \`${evalResult.maxPriceTime || '—'}\` · ${evalResult.source}`,
+          ].join('\n')
+        : [
+            `✅ All **${evalResult.rowCount}** symbols under ${fmtPct(evalResult.thresholdPct)}`,
+            `max priceTime \`${evalResult.maxPriceTime || '—'}\` · ${evalResult.source}`,
+          ].join('\n')
+
+  const top = evalResult.breaches.slice(0, PRICE_ALARM_TOP_N)
+  const more = Math.max(0, n - top.length)
+  const listMd =
+    top.length === 0
+      ? ''
+      : [
+          zh ? '**超阈明细（按价差降序）**' : '**Breaches (by spread ↓)**',
+          '',
+          ...top.map((b, i) => {
+            const line = `${i + 1}. **${b.symbol}** · ${b.assetHint} · **${fmtPct(b.internalSpreadPct)}**`
+            const px = `\`${fmtPx(b.bid)}\` / \`${fmtPx(b.ask)}\``
+            return `${line}\n   ${px} · ${b.priceTimeLabel}`
+          }),
+          more > 0 ? (zh ? `\n_…另有 ${more} 个_` : `\n_…and ${more} more_`) : '',
+        ].join('\n')
+
+  const footer = zh
+    ? `_仅推送给 **@Yan Haixiang** 私聊 · 不进群 · [打开桌面价差告警](${DESK_URL})_`
+    : `_Private DM to **@Yan Haixiang** only · no group · [Open desk Price alarm](${DESK_URL})_`
+
+  const elements: Record<string, unknown>[] = [
+    { tag: 'div', text: { tag: 'lark_md', content: headLine } },
+  ]
+  if (listMd) {
+    elements.push({ tag: 'hr' })
+    elements.push({ tag: 'div', text: { tag: 'lark_md', content: listMd } })
+  }
+  elements.push({ tag: 'hr' })
+  elements.push({
+    tag: 'action',
+    actions: [
+      {
+        tag: 'button',
+        text: {
+          tag: 'plain_text',
+          content: zh ? '打开价差告警' : 'Open Price alarm',
+        },
+        type: 'primary',
+        multi_url: {
+          url: DESK_URL,
+          pc_url: DESK_URL,
+          android_url: DESK_URL,
+          ios_url: DESK_URL,
+        },
+      },
+    ],
+  })
+  elements.push({ tag: 'div', text: { tag: 'lark_md', content: footer } })
+
+  return {
+    config: { wide_screen_mode: true },
+    header: {
+      template,
+      title: { tag: 'plain_text', content: title.slice(0, 50) },
+    },
+    elements,
+  }
+}
+
+/** Whether this evaluation should trigger a push (breaches or stale). */
+export function shouldPush(evalResult: PaEvalResult): boolean {
+  return evalResult.stale || evalResult.breaches.length > 0
+}

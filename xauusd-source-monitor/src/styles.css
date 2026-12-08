@@ -4490,6 +4490,19 @@ td.mono,
   padding-left: 1.1rem;
   font-size: 0.85rem;
 }
+.pa-lark-out {
+  margin: 0.65rem 0 0;
+  max-height: 220px;
+  overflow: auto;
+  padding: 0.55rem 0.65rem;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: rgba(28, 25, 20, 0.04);
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
 .pa-mobile-only {
   display: none;
 }
