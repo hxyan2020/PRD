@@ -24,6 +24,10 @@ import {
   suggestSourceId,
 } from '../engine/priceAlarm/quoteSources'
 import {
+  buildSourceCoverage,
+  rematchConfigs,
+} from '../engine/priceAlarm/sourceCoverage'
+import {
   PA_LARK_URL,
   pushImmediateBreachesToYan,
   type ImmediateDeskBreach,
@@ -745,6 +749,18 @@ export function PriceAlarmPage() {
     return [...map.entries()].sort((a, b) => a[0] - b[0])
   }, [rows])
 
+  const sourceCoverage = useMemo(
+    () => buildSourceCoverage(rows, state.configs),
+    [rows, state.configs],
+  )
+
+  const onRematchSources = () => {
+    if (!rows.length) return
+    const configs = rematchConfigs(rows, state.configs, { forceAll: true })
+    setState((s) => ({ ...s, configs }))
+    void refreshLiveSpreads(rows, configs)
+  }
+
   return (
     <div className="panel price-alarm-page">
       <header className="panel-head pa-panel-head">
@@ -995,6 +1011,111 @@ export function PriceAlarmPage() {
               )}
             </div>
           )}
+          {rows.length > 0 && (
+            <div className="pa-source-coverage" role="region" aria-label={t('paCoverageTitle')}>
+              <div className="pa-source-coverage-head">
+                <div>
+                  <h4>{t('paCoverageTitle')}</h4>
+                  <p className="muted">{t('paCoverageSub')}</p>
+                </div>
+                <button
+                  type="button"
+                  className="archive-btn"
+                  disabled={!rows.length}
+                  onClick={onRematchSources}
+                >
+                  {t('paCoverageRematch')}
+                </button>
+              </div>
+              <p className="pa-coverage-summary muted">
+                {t('paCoverageSummary')
+                  .replace('{matched}', String(sourceCoverage.totalSymbols - sourceCoverage.unmatchedCount))
+                  .replace('{total}', String(sourceCoverage.totalSymbols))
+                  .replace('{unmatched}', String(sourceCoverage.unmatchedCount))}
+              </p>
+              <div className="pa-coverage-grid">
+                {sourceCoverage.classes.map((c) => {
+                  const def = c.defaultSource
+                  const liveOk = Boolean(def?.liveFetch && def.liveFetch !== 'none')
+                  return (
+                    <article key={c.assetClass} className="pa-coverage-card">
+                      <header>
+                        <strong>{assetClassLabel(c.assetClass, zh ? 'zh' : 'en')}</strong>
+                        <span className="pa-coverage-count">
+                          {c.matchedCount}/{c.symbolCount} · {c.liveCount} {t('paCoverageLive')}
+                        </span>
+                      </header>
+                      <p className="pa-coverage-default">
+                        <em>{t('paCoverageDefault')}</em>{' '}
+                        {def ? (
+                          <>
+                            <strong>{zh ? def.nameZh : def.name}</strong>
+                            <span
+                              className={`pa-chip-inline pa-chip-health ${
+                                liveOk ? 'is-ok' : 'is-bad'
+                              }`}
+                            >
+                              {liveOk ? t('paCoverageLiveOk') : t('paCoverageCatalogOnly')}
+                            </span>
+                          </>
+                        ) : (
+                          '—'
+                        )}
+                      </p>
+                      {c.usedSources.length > 0 ? (
+                        <ul className="pa-coverage-used">
+                          {c.usedSources.slice(0, 4).map((u) => (
+                            <li key={u.id}>
+                              <code>{zh ? u.nameZh : u.name}</code>
+                              <span>×{u.count}</span>
+                              {u.live && (
+                                <span className="pa-chip-inline pa-chip-health is-ok">
+                                  {t('paCoverageLive')}
+                                </span>
+                              )}
+                            </li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <p className="muted pa-coverage-empty">{t('paCoverageNoSymbols')}</p>
+                      )}
+                      <details className="pa-coverage-catalog">
+                        <summary>
+                          {t('paCoverageCatalog').replace('{n}', String(c.catalog.length))}
+                        </summary>
+                        <ol>
+                          {c.catalog.map((s) => (
+                            <li key={s.id}>
+                              <span>
+                                {zh ? s.nameZh : s.name}{' '}
+                                <em className="muted">({kindLabel(s.kind, zh)})</em>
+                              </span>
+                              {s.liveFetch && s.liveFetch !== 'none' ? (
+                                <span className="pa-chip-inline pa-chip-health is-ok">
+                                  {t('paCoverageLive')}
+                                </span>
+                              ) : (
+                                <span className="muted">{t('paCoverageCatalogOnly')}</span>
+                              )}
+                            </li>
+                          ))}
+                        </ol>
+                      </details>
+                    </article>
+                  )
+                })}
+              </div>
+              {sourceCoverage.unmatchedCount > 0 && (
+                <p className="pa-coverage-unmatched">
+                  {t('paCoverageUnmatched').replace(
+                    '{n}',
+                    String(sourceCoverage.unmatchedCount),
+                  )}
+                </p>
+              )}
+            </div>
+          )}
+
           {(state.lastServerResults?.length ?? 0) > 0 && (
             <div className="pa-source-health" role="region" aria-label={t('paSourceHealthTitle')}>
               <div className="pa-source-health-head">

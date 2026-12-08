@@ -1,4 +1,4 @@
-import { stripSymbolSuffix } from './assetClass'
+import { normalizeSymbol } from './assetClass'
 import { findSource } from './quoteSources'
 import type { QuoteSourceMeta } from './types'
 
@@ -10,16 +10,67 @@ export type LiveQuoteResult = {
   via?: string
 }
 
+const INDEX_YAHOO: Record<string, string> = {
+  US500: '^GSPC',
+  SPX500: '^GSPC',
+  SPX: '^GSPC',
+  US100: '^NDX',
+  NAS100: '^NDX',
+  NDX: '^NDX',
+  US30: '^DJI',
+  DJI: '^DJI',
+  DJ30: '^DJI',
+  UK100: '^FTSE',
+  FTSE: '^FTSE',
+  GER40: '^GDAXI',
+  GER30: '^GDAXI',
+  DE40: '^GDAXI',
+  DAX: '^GDAXI',
+  FRA40: '^FCHI',
+  CAC40: '^FCHI',
+  EU50: '^STOXX50E',
+  STOXX50: '^STOXX50E',
+  JP225: '^N225',
+  NI225: '^N225',
+  NK225: '^N225',
+  HK50: '^HSI',
+  HSI: '^HSI',
+  AU200: '^AXJO',
+  AUS200: '^AXJO',
+  VIX: '^VIX',
+  CHINA50: 'XIN9.FGI',
+}
+
+const COMMODITY_YAHOO: Record<string, string> = {
+  XAU: 'GC=F',
+  XAUUSD: 'GC=F',
+  GOLD: 'GC=F',
+  XAG: 'SI=F',
+  XAGUSD: 'SI=F',
+  SILVER: 'SI=F',
+  XPT: 'PL=F',
+  XPTUSD: 'PL=F',
+  XPD: 'PA=F',
+  XPDUSD: 'PA=F',
+  WTI: 'CL=F',
+  WTIUSD: 'CL=F',
+  CL: 'CL=F',
+  BRENT: 'BZ=F',
+  BRENTUSD: 'BZ=F',
+  NATGAS: 'NG=F',
+  NG: 'NG=F',
+  COPPER: 'HG=F',
+  HG: 'HG=F',
+}
+
 function cryptoBinanceSymbol(symbol: string): string | null {
-  const base = stripSymbolSuffix(symbol)
-  // ADAJPY → not on Binance spot typically; ADAUSD → ADAUSDT
+  const base = normalizeSymbol(symbol)
   const mapQuote = (q: string) => (q === 'USD' ? 'USDT' : q)
   for (const q of ['USDT', 'USDC', 'BTC', 'ETH', 'EUR', 'JPY', 'USD']) {
     if (base.endsWith(q) && base.length > q.length) {
       const left = base.slice(0, base.length - q.length)
-      const quote = mapQuote(q)
-      if (q === 'JPY') return null // don't pretend Binance has *-JPY
-      return `${left}${quote}`
+      if (q === 'JPY') return null
+      return `${left}${mapQuote(q)}`
     }
   }
   return null
@@ -46,9 +97,9 @@ async function fetchBinanceMid(symbol: string): Promise<LiveQuoteResult> {
 }
 
 async function fetchOkxMid(symbol: string): Promise<LiveQuoteResult> {
-  const base = stripSymbolSuffix(symbol)
+  const base = normalizeSymbol(symbol)
   let inst: string | null = null
-  for (const q of ['USDT', 'USD', 'BTC', 'ETH']) {
+  for (const q of ['USDT', 'USD', 'BTC', 'ETH', 'EUR', 'JPY']) {
     if (base.endsWith(q) && base.length > q.length) {
       const left = base.slice(0, base.length - q.length)
       const quote = q === 'USD' ? 'USDT' : q
@@ -74,15 +125,17 @@ async function fetchOkxMid(symbol: string): Promise<LiveQuoteResult> {
 }
 
 function fxPair(symbol: string): { base: string; quote: string } | null {
-  const base = stripSymbolSuffix(symbol)
+  const base = normalizeSymbol(symbol)
   if (base.length !== 6) return null
-  return { base: base.slice(0, 3), quote: base.slice(3, 6) }
+  const a = base.slice(0, 3)
+  const b = base.slice(3, 6)
+  if (a === b) return null
+  return { base: a, quote: b }
 }
 
 async function fetchFrankfurterMid(symbol: string): Promise<LiveQuoteResult> {
   const pair = fxPair(symbol)
   if (!pair) return { mid: null, error: 'Not a 6-letter FX pair' }
-  // Frankfurter uses ECB currencies; CNH→try CNY
   const from = pair.base === 'CNH' ? 'CNY' : pair.base
   const to = pair.quote === 'CNH' ? 'CNY' : pair.quote
   const url = `/api/price-alarm?action=proxy&url=${encodeURIComponent(
@@ -95,6 +148,29 @@ async function fetchFrankfurterMid(symbol: string): Promise<LiveQuoteResult> {
   const rate = j.rates?.[to]
   if (!Number.isFinite(rate)) return { mid: null, error: `No rate ${from}/${to}` }
   return { mid: rate as number, via: `ECB ${from}/${to}` }
+}
+
+export function yahooSymbolHint(symbol: string, meta?: QuoteSourceMeta | null): string {
+  if (meta?.symbolHint) return meta.symbolHint
+  const base = normalizeSymbol(symbol)
+
+  if (INDEX_YAHOO[base]) return INDEX_YAHOO[base]
+  if (COMMODITY_YAHOO[base]) return COMMODITY_YAHOO[base]
+  for (const [k, v] of Object.entries(COMMODITY_YAHOO)) {
+    if (base.startsWith(k) && k.length >= 2) return v
+  }
+
+  const fx = fxPair(base)
+  if (fx) {
+    const a = fx.base === 'CNH' ? 'CNY' : fx.base
+    const b = fx.quote === 'CNH' ? 'CNY' : fx.quote
+    return `${a}${b}=X`
+  }
+
+  // HK numeric codes
+  if (/^\d{4}$/.test(base)) return `${base}.HK`
+
+  return base
 }
 
 async function fetchYahooMid(hint: string): Promise<LiveQuoteResult> {
@@ -127,18 +203,18 @@ export async function fetchSourceMid(
     }
   }
   try {
-    if (meta.liveFetch === 'binance') return await fetchBinanceMid(symbol)
+    if (meta.liveFetch === 'binance') {
+      const binance = await fetchBinanceMid(symbol)
+      if (binance.mid != null) return binance
+      // Fallback OKX then Yahoo for awkward quote currencies
+      const okx = await fetchOkxMid(symbol)
+      if (okx.mid != null) return okx
+      return binance
+    }
     if (meta.liveFetch === 'okx') return await fetchOkxMid(symbol)
     if (meta.liveFetch === 'frankfurter') return await fetchFrankfurterMid(symbol)
     if (meta.liveFetch === 'yahoo') {
-      const hint =
-        meta.symbolHint ||
-        (stripSymbolSuffix(symbol).startsWith('XAU')
-          ? 'GC=F'
-          : stripSymbolSuffix(symbol).startsWith('XAG')
-            ? 'SI=F'
-            : stripSymbolSuffix(symbol))
-      return await fetchYahooMid(hint)
+      return await fetchYahooMid(yahooSymbolHint(symbol, meta))
     }
   } catch (e) {
     return { mid: null, error: e instanceof Error ? e.message : String(e) }
