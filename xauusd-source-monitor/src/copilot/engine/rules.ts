@@ -121,25 +121,14 @@ export function analyzeWithRules(args: {
   const startedAt = args.startedAt ?? Date.now()
   const l1Pool = args.skills.filter((s) => s.level === 'L1')
   const l2Pool = args.skills.filter((s) => s.level === 'L2')
-  const hits = matchSkills(args.text, l1Pool)
+  // One alert → one skill: the best L1, otherwise the best L2. Linked L2 chains stay off.
+  const hits = matchSkills(args.text, l1Pool).slice(0, 1)
   const ids = hits.map((h) => h.s.id)
-
-  const l2 = l2Pool
-    .filter((x) => !x.disabled && !x.archivedAt)
-    .map((x) => ({
-      x,
-      score: x.linkedL1.split(/\s+/).filter((id) => ids.includes(id)).length,
-    }))
-    .filter((o) => o.score > 0)
-    .sort((a, b) => b.score - a.score)
-    .slice(0, 4)
-
-  const directL2 = matchSkills(args.text, l2Pool).filter(
-    (h) => !l2.some((o) => o.x.id === h.s.id),
-  )
-  for (const d of directL2.slice(0, 2)) {
-    l2.push({ x: d.s, score: d.score })
-  }
+  const l2 = hits.length
+    ? []
+    : matchSkills(args.text, l2Pool)
+        .slice(0, 1)
+        .map((h) => ({ x: h.s, score: h.score }))
 
   const k = matchKnowledge(args.text, args.knowledge, args.tree)
 
@@ -163,11 +152,11 @@ export function analyzeWithRules(args: {
     ? [
         '已攝入告警文字／OCR 事實與可選行情簡報。',
         hits.length
-          ? `依 id／名稱／檢查項匹配到 ${hits.length} 個 L1 Skill。`
-          : '未能可靠匹配 L1 Skill — 請補充告警原文、合約與指標數值。',
-        l2.length
-          ? `由關聯 L1／直接命中彙總出 ${l2.length} 條 L2 鏈路候選。`
-          : '關聯 L1 證據不足，暫不強制 L2 根因鏈。',
+          ? `一次告警只命中一個 L1 Skill：${hits[0]!.s.id} ${hits[0]!.s.name}。`
+          : l2.length
+            ? `未能匹配 L1，改命中一個 L2 Skill：${l2[0]!.x.id} ${l2[0]!.x.name}。`
+            : '未能可靠匹配 Skill — 請補充告警原文、合約與指標數值。',
+        '一次告警只掛一個 Skill，不再附加關聯 L2 鏈路。',
         k.length
           ? `知識樹檢索到 ${k.length} 份文件作為 RAG 上下文。`
           : '知識樹無關鍵詞命中 — 結論保持保守。',
@@ -177,11 +166,11 @@ export function analyzeWithRules(args: {
     : [
         'Ingest alert text / OCR facts and optional briefing import.',
         hits.length
-          ? `Matched ${hits.length} L1 skill(s) by id/name/check tokens.`
-          : 'No confident L1 skill match — need clearer alert text, contract, and metric values.',
-        l2.length
-          ? `Aggregated ${l2.length} L2 chain candidate(s) from linked L1 / direct hits.`
-          : 'Insufficient linked L1 evidence to force an L2 root-cause chain.',
+          ? `One alert matches exactly one L1 skill: ${hits[0]!.s.id} ${hits[0]!.s.name}.`
+          : l2.length
+            ? `No L1 match; using the single best L2 skill: ${l2[0]!.x.id} ${l2[0]!.x.name}.`
+            : 'No confident skill match — need clearer alert text, contract, and metric values.',
+        'One alert attaches one skill; linked L2 chains are not added.',
         k.length
           ? `Retrieved ${k.length} knowledge-tree document(s) for RAG context.`
           : 'No knowledge-tree keyword hit — answer stays conservative.',
@@ -261,13 +250,13 @@ export function analyzeWithRules(args: {
     ...(zh
       ? [
           '1. 攝入告警／截圖與自動綁定的行情事件',
-          '2. 匹配 L1 指標 Skills → 彙總關聯 L2 鏈路',
+          '2. 一次告警只命中一個 Skill（最佳 L1，否則最佳 L2）',
           '3. 知識樹 RAG 檢索佐證',
           '4. 產出建議嚴重度與需審批的建議動作',
         ]
       : [
           '1. Ingest alert / screenshots and auto-bound market events',
-          '2. Match L1 indicator skills → aggregate linked L2 chains',
+          '2. One alert matches exactly one skill (best L1, otherwise best L2)',
           '3. Knowledge-tree RAG for supporting evidence',
           '4. Propose severity and approval-gated preferred actions',
         ]),

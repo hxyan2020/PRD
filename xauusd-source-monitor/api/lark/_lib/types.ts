@@ -148,6 +148,11 @@ export interface InvestigationState {
   pathStepIndex?: number
   /** Waiting for evidence (after Done), required-skip reply, or escalate feedback. */
   stepAwaiting?: StepAwaiting
+  /**
+   * 「结束排查」ask-card choice. pending = prompt shown; once end_and_report /
+   * end_without_report is set, further taps on that card are rejected.
+   */
+  endAskChoice?: 'pending' | 'end_and_report' | 'end_without_report'
   /** Current escalate handoff (operator side). */
   escalation?: EscalationState
   /** Soft command awaiting confirm (yes → run; no → chat). */
@@ -207,6 +212,11 @@ export interface IncomingMessage {
   chatId: string
   chatType: 'p2p' | 'group' | string
   openId: string
+  /**
+   * Real human open_id when `openId` is the shared group session key `__group__`.
+   * Used so weekly report / archive can @ the investigator, not Yan by default.
+   */
+  ownerOpenId?: string
   messageType: string
   text: string
   imageKey?: string
@@ -216,4 +226,6 @@ export interface IncomingMessage {
   parentId?: string
   /** Root message id of a reply thread, when present. */
   rootId?: string
+  /** Sent by another bot/app (alert feeds), not a person. */
+  senderIsApp?: boolean
 }

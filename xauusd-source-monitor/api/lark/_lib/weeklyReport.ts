@@ -475,6 +475,17 @@ export function buildWeeklyReport(
   }
 }
 
+/** Prefer the person who judged / owned the case — never default to Yan. */
+export function weeklyInvestigatorOpenId(inc: IncidentRecord): string {
+  const by = String(inc.riskVerdictBy || '').trim()
+  // riskVerdictBy may be `ou_…:auto_exit` from mid-exit archive.
+  const fromVerdict = by.split(':')[0]?.trim() || ''
+  if (fromVerdict.startsWith('ou_')) return fromVerdict
+  const oid = String(inc.openId || '').trim()
+  if (oid.startsWith('ou_') && oid !== '__group__') return oid
+  return ''
+}
+
 function formatWeeklyMarkdown(args: {
   lang: Lang
   window: WeeklyWindow
@@ -505,6 +516,15 @@ function formatWeeklyMarkdown(args: {
       ? '无'
       : 'none'
 
+  // 无风险：keep the overview count only — do not list report details in 本周事件.
+  const detailedIncidents = args.incidents.filter((inc) => inc.riskVerdict !== 'no_risk')
+  const noRiskCount = rv.no_risk
+  const noRiskNote =
+    noRiskCount > 0
+      ? hans
+        ? `🟢 **无风险 ${noRiskCount} 件**（仅计入概览统计，不展示报告细节）`
+        : `🟢 **${noRiskCount} no-risk** (counted in overview only; details omitted)`
+      : ''
   const eventLines =
     total === 0
       ? [
@@ -512,42 +532,42 @@ function formatWeeklyMarkdown(args: {
             ? '_本周暂无已记录排查事件（若本周确有会话，请以复盘为准）。_'
             : '_No recorded investigations this week (check desk review if sessions happened)._',
         ]
-      : args.incidents.slice(0, 15).map((inc, i) => {
-          const when = new Date(inc.updatedAt).toLocaleString(hans ? 'zh-CN' : 'en-SG', {
-            timeZone: 'Asia/Shanghai',
-            month: '2-digit',
-            day: '2-digit',
-            hour: '2-digit',
-            minute: '2-digit',
-            hour12: false,
-          })
-          const status = hans
-            ? inc.status === 'open'
-              ? '进行中'
-              : '已归档'
-            : inc.status
-          const verdict = `${riskVerdictEmoji(inc.riskVerdict)} ${riskVerdictLabel(inc.riskVerdict, args.lang)}`
-          const title = sanitizeIncidentTitle(inc.title).slice(0, 64)
-          // Real Feishu @ by open_id so the card shows the person's name (not @_user_1).
-          const ownerId = (inc.openId || '').trim()
-          const atOwner =
-            ownerId.startsWith('ou_') && ownerId !== '__group__'
-              ? atOpenIdMarkdown(ownerId, '')
-              : ''
-          const titleLine = atOwner
-            ? `${i + 1}. **${title}** · ${atOwner}`
-            : `${i + 1}. **${title}**`
-          return [
-            titleLine,
-            hans
-              ? `• **严重度：** **${inc.severity}** · **状态：** ${status} · **判定：** ${verdict} · 🕒 ${when} CST`
-              : `• **Severity:** **${inc.severity}** · **Status:** ${status} · **Verdict:** ${verdict} · 🕒 ${when} CST`,
-            inc.skills?.length ? `• **Skills：** ${inc.skills.slice(0, 4).join(', ')}` : null,
-            `• ${inc.summary.replace(/\s+/g, ' ').trim().slice(0, 160)}`,
-          ]
-            .filter(Boolean)
-            .join('\n')
-        })
+      : [
+          ...(noRiskNote ? [noRiskNote] : []),
+          ...detailedIncidents.slice(0, 15).map((inc, i) => {
+            const when = new Date(inc.updatedAt).toLocaleString(hans ? 'zh-CN' : 'en-SG', {
+              timeZone: 'Asia/Shanghai',
+              month: '2-digit',
+              day: '2-digit',
+              hour: '2-digit',
+              minute: '2-digit',
+              hour12: false,
+            })
+            const status = hans
+              ? inc.status === 'open'
+                ? '进行中'
+                : '已归档'
+              : inc.status
+            const verdict = `${riskVerdictEmoji(inc.riskVerdict)} ${riskVerdictLabel(inc.riskVerdict, args.lang)}`
+            const title = sanitizeIncidentTitle(inc.title).slice(0, 64)
+            // @ the investigator for this case — not the weekly recipient (Yan).
+            const ownerId = weeklyInvestigatorOpenId(inc)
+            const atOwner = ownerId ? atOpenIdMarkdown(ownerId, '') : ''
+            const titleLine = atOwner
+              ? `${i + 1}. **${title}** · ${atOwner}`
+              : `${i + 1}. **${title}**`
+            return [
+              titleLine,
+              hans
+                ? `• **严重度：** **${inc.severity}** · **状态：** ${status} · **判定：** ${verdict} · 🕒 ${when} CST`
+                : `• **Severity:** **${inc.severity}** · **Status:** ${status} · **Verdict:** ${verdict} · 🕒 ${when} CST`,
+              inc.skills?.length ? `• **Skills：** ${inc.skills.slice(0, 4).join(', ')}` : null,
+              `• ${inc.summary.replace(/\s+/g, ' ').trim().slice(0, 160)}`,
+            ]
+              .filter(Boolean)
+              .join('\n')
+          }),
+        ]
 
   // Only emit 优化项 when we have real suggestions — never a filler empty section.
   const optBlock =

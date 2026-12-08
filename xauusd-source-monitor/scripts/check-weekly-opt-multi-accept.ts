@@ -82,6 +82,8 @@ if (js0.includes('✓ 采纳') || js0.includes('"content":"✓ Accept"')) {
   fails.push('legacy single 采纳 label still present')
 }
 
+// Weekly accept is admin-only: the tester is the configured admin.
+process.env.LARK_ADMIN_OPEN_ID = 'ou_multi_opt_tester'
 const openId = 'ou_multi_opt_tester'
 await clearWeeklyOptSelection(report.window.weekKey, openId)
 const a = report.recommendationItems[0]

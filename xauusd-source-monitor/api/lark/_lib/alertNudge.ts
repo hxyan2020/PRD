@@ -5,6 +5,8 @@
  * On ack, report alert→ack latency to the @mentioned person.
  */
 import { shanghaiDayKey } from './market.js'
+import { extractAlertNameFromText, isUnattendedAlertCard, looksLikeOurOutboundCard } from './parse.js'
+import type { IncomingMessage } from './types.js'
 import { readDurableJson, readTmpJson, writeDurableJson, writeTmpJson } from './durableJson.js'
 
 export const DEFAULT_ALERT_NUDGE_CHAT_ID = 'oc_eb8eba24ff99a2c3ea3c9439750d65cd'
@@ -138,19 +140,31 @@ export function formatDurationMs(ms: number): string {
   return `${s} 秒`
 }
 
+/** Alert name for the nudge card: the 【名称】 / 告警： form, else the first line. */
+export function nudgeAlertName(preview?: string): string {
+  const clean = (preview || '').replace(/\[(forwarded_card|merge_forward|replied_alert)\]/gi, '').trim()
+  if (!clean) return ''
+  const name = extractAlertNameFromText(clean)
+  if (name) return name
+  return clean.split('\n')[0].replace(/\s+/g, ' ').trim().slice(0, 40)
+}
+
 export function buildAlertNudgeCard(args: {
   openId: string
   message: string
   sendCount: number
   alertAt?: number
+  alertPreview?: string
 }): Record<string, unknown> {
   const at =
     args.openId && args.openId.startsWith('ou_')
       ? `<at id="${args.openId}"></at>`
       : '**@Yan Haixiang**'
   const silenceMin = Math.round(ALERT_NUDGE_SILENCE_MS / 60_000)
+  const alertName = nudgeAlertName(args.alertPreview)
   const body = [
     `🚨 **新告警无人响应提醒**（第 **${args.sendCount}** 次）`,
+    ...(alertName ? [`• 告警名称：**${alertName}**`] : []),
     '',
     `${at} ${args.message}`,
     args.alertAt
@@ -321,6 +335,31 @@ export async function isNudgeArmedOrActiveDurable(): Promise<boolean> {
   return Boolean(s && !s.acked && (s.armed || s.active))
 }
 
+/** The 新告警来啦 nudge is paused unless `LARK_ALERT_NUDGE=1`. */
+export function isAlertNudgeEnabled(): boolean {
+  return (process.env.LARK_ALERT_NUDGE || '').trim() === '1'
+}
+
+/** Clear an armed or active nudge without sending the 知道了 confirmation. */
+export async function stopAlertNudgeDurable(
+  reason: string,
+  now = Date.now(),
+): Promise<AlertNudgeState | null> {
+  const cur = await loadNudgeState()
+  if (!cur || cur.acked || (!cur.armed && !cur.active)) return cur
+  const next: AlertNudgeState = {
+    ...cur,
+    armed: false,
+    active: false,
+    acked: true,
+    ackedAt: now,
+    ackedBy: reason,
+    ackLatencyMs: cur.alertAt ? Math.max(0, now - cur.alertAt) : undefined,
+  }
+  await saveNudgeState(next)
+  return next
+}
+
 /**
  * Arm (or re-arm) after a group alert. Resets the 3-minute silence clock.
  * If already actively nudging, keep the loop (do not reset sendCount).
@@ -334,6 +373,7 @@ export async function armAlertNudgeFromGroupAlert(args: {
 }): Promise<AlertNudgeState> {
   const now = args.alertAt || Date.now()
   const cur = await loadNudgeState()
+  if (!isAlertNudgeEnabled()) return cur ?? emptyState({ chatId: args.chatId, openId: args.openId })
   if (cur?.active && !cur.acked) {
     // Keep nudging; refresh preview only.
     const next: AlertNudgeState = {
@@ -675,4 +715,23 @@ export function formatNudgeExplainReply(
   ]
     .filter(Boolean)
     .join('\n')
+}
+
+/**
+ * Group gate, run before routing. A person's text cancels an armed timer (it is a human reply).
+ * 知道了 stops an active timer, so it returns true and must reach the handler without an @.
+ */
+export async function applyGroupNudgeGate(msg: IncomingMessage): Promise<boolean> {
+  if ((msg.chatType || '').toLowerCase() === 'p2p') return false
+  if (looksLikeNudgeAck(msg.text)) return isNudgeArmedOrActiveDurable()
+  if (
+    msg.text &&
+    !msg.senderIsApp &&
+    msg.openId.startsWith('ou_') &&
+    !isUnattendedAlertCard(msg) &&
+    !looksLikeOurOutboundCard(msg.text)
+  ) {
+    await noteGroupHumanResponseDurable({ chatId: msg.chatId })
+  }
+  return false
 }

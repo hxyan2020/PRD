@@ -28,7 +28,7 @@
     {
       "id": "L1-03",
       "level": "L1",
-      "name": "盘口价差预警",
+      "name": "价差预警监控",
       "severity": "P2",
       "matchHints": "L1-03 盘口价差预警  价差 spread Bid1 Ask1 BOOK",
       "linkedL1": "",

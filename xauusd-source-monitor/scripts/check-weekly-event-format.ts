@@ -159,8 +159,79 @@ if (leverReport.recommendations.some((r) => /排查\s*@|Sure!|决策分支|联�
 if (leverReport.recommendations.length !== 1) {
   fails.push(`expected exactly 1 opt (got ${leverReport.recommendations.length})`)
 }
+// 无风险: counted in overview, omitted from event details
+if (!/🟢无风险 \*\*1\*\*/.test(leverReport.markdown) && !leverReport.markdown.includes('无风险 **1**')) {
+  fails.push('overview should still count the no_risk case')
+}
+if (!leverReport.markdown.includes('无风险 1 件') || !leverReport.markdown.includes('不展示报告细节')) {
+  fails.push('no-risk note missing from 本周事件')
+}
+if (leverReport.markdown.includes('Sure! Here')) {
+  fails.push('no_risk report details must not appear in 本周事件')
+}
+if (leverReport.markdown.includes('ou_owner_delta')) {
+  fails.push('no_risk owner must not appear in event details')
+}
 console.log('--- opts ---')
 for (const r of leverReport.recommendations) console.log(r.slice(0, 200))
+
+// Group case stored as __group__ but judged by Kenny — weekly must @ Kenny, not Yan.
+const groupOwned: IncidentRecord[] = [
+  {
+    id: 'g1',
+    chatId: 'oc_group',
+    openId: '__group__',
+    title: '【价差预警监控】· 2026-11-27',
+    facts: ['价差预警'],
+    severity: 'P2',
+    skills: ['L1-03'],
+    knowledge: [],
+    summary: 'Kenny investigated the spread alert in the group.',
+    recommendations: [],
+    status: 'archived',
+    riskVerdict: 'at_risk',
+    riskVerdictBy: 'ou_kenny_investigator',
+    createdAt: Date.parse('2026-11-27T01:00:00Z'),
+    updatedAt: Date.parse('2026-11-27T02:00:00Z'),
+    lang: 'zh-Hans',
+  },
+  {
+    id: 'g2',
+    chatId: 'oc_group',
+    openId: 'ou_other_owner',
+    title: '【档位深度监控】· 2026-11-27',
+    facts: ['深度告警'],
+    severity: 'P1',
+    skills: ['L1-02'],
+    knowledge: [],
+    summary: 'Other owner case.',
+    recommendations: [],
+    status: 'open',
+    riskVerdict: 'unclear',
+    createdAt: Date.parse('2026-11-27T03:00:00Z'),
+    updatedAt: Date.parse('2026-11-27T04:00:00Z'),
+    lang: 'zh-Hans',
+  },
+]
+const owned = buildWeeklyReport(
+  groupOwned,
+  Date.parse('2026-11-28T08:00:00Z'),
+  'zh-Hans',
+  'ou_admin_yan',
+)
+if (!owned.markdown.includes('<at id="ou_kenny_investigator"></at>')) {
+  fails.push('group case must @ riskVerdictBy investigator')
+}
+if (!owned.markdown.includes('<at id="ou_other_owner"></at>')) {
+  fails.push('p2p/owned case must @ incident.openId')
+}
+if ((owned.markdown.match(/ou_admin_yan/g) || []).length !== 1) {
+  fails.push('Yan should appear only as 收件人, not on every event')
+}
+// Compact no-risk still counted, and must not invent @Yan on the note line
+if (owned.markdown.includes('**@Yan Haixiang**')) {
+  fails.push('must not fall back to plain-text @Yan Haixiang on events')
+}
 
 console.log(fails.length ? `FAIL ${fails.length}\n${fails.join('\n')}` : 'WEEKLY_EVENT_FORMAT_OK')
 process.exit(fails.length ? 1 : 0)
