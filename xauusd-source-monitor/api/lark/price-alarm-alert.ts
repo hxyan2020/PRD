@@ -19,10 +19,13 @@ import { touchCronHeartbeat } from './_lib/cronHeartbeat.js'
 import { readDurableJson, writeDurableJson } from './_lib/durableJson.js'
 import {
   PA_SAMPLE_PAYLOAD,
+  buildImmediateBreachCard,
   buildPriceAlarmCard,
   dedupeKey,
   evaluateRows,
   fetchQuotePayload,
+  immediateDedupeKey,
+  normalizeImmediateBreaches,
   parseQuotePayload,
   resolveQuoteUrl,
   resolveThresholdPct,
@@ -132,6 +135,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     openId?: string
     /** When true, push even if no breach (clear check). Default false. */
     pushClear?: boolean
+    /** Desk immediate over-threshold push (skip quote fetch). */
+    immediate?: boolean
+    breaches?: unknown
   }
 
   const dry =
@@ -142,6 +148,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const sample =
     body.sample === true || String(q.sample || '') === '1' || (!resolveQuoteUrl(body.url) && dry)
   const pushClear = body.pushClear === true || String(q.pushClear || '') === '1'
+  const immediate =
+    body.immediate === true ||
+    String(q.immediate || '') === '1' ||
+    (Array.isArray(body.breaches) && body.breaches.length > 0 && body.payload == null && !body.sample)
   const lang = resolveLang(body.lang || String(q.lang || ''))
   const thresholdPct = resolveThresholdPct(
     body.thresholdPct != null ? Number(body.thresholdPct) : Number(q.threshold || NaN),
@@ -152,6 +162,91 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       outcome: 'ok',
       reason: force ? 'invoke_force' : 'invoke',
     })
+  }
+
+  const chat = body.chatId?.trim()
+    ? { chatId: body.chatId.trim(), source: 'request' }
+    : await resolveAdminChatId()
+  const open = body.openId?.trim()
+    ? { openId: body.openId.trim(), source: 'request' }
+    : await resolveAdminOpenId()
+
+  // —— Immediate desk breaches: symbol / spread / threshold / timestamp ——
+  if (immediate) {
+    const breaches = normalizeImmediateBreaches(body.breaches)
+    if (!breaches.length) {
+      return res.status(400).json({
+        ok: false,
+        error: 'immediate requires breaches[] with symbol, spreadPct ≥ thresholdPct',
+      })
+    }
+    const key = immediateDedupeKey(breaches)
+    const card = buildImmediateBreachCard(breaches, lang)
+    const state = await readState()
+
+    if (dry) {
+      return res.status(200).json({
+        ok: true,
+        dry: true,
+        mode: 'immediate',
+        lang,
+        recipient: 'Yan Haixiang (private only)',
+        hasRecipient: Boolean(chat.chatId || open.openId),
+        dedupeKey: key,
+        alreadySent: state.lastSentKey === key,
+        breachCount: breaches.length,
+        top: breaches.slice(0, 5),
+        card,
+      })
+    }
+
+    if (!larkConfigured()) {
+      return res.status(503).json({
+        ok: false,
+        error: 'LARK_APP_ID / LARK_APP_SECRET missing',
+        dryPreview: card,
+      })
+    }
+    if (!force && state.lastSentKey === key) {
+      return res.status(200).json({
+        ok: true,
+        skipped: true,
+        reason: 'already_sent_key',
+        mode: 'immediate',
+        dedupeKey: key,
+        sentAt: state.lastSentAt,
+      })
+    }
+    if (!chat.chatId && !open.openId) {
+      return res.status(400).json({
+        ok: false,
+        error:
+          'No Yan recipient yet. DM the bot once, or set LARK_ADMIN_CHAT_ID / LARK_ADMIN_OPEN_ID on Vercel.',
+        breachCount: breaches.length,
+      })
+    }
+    try {
+      const sent = await sendYanOnly(card, chat, open)
+      const persisted = await writeState({
+        ...state,
+        lastSentKey: key,
+        lastSentAt: Date.now(),
+      })
+      return res.status(persisted ? 200 : 502).json({
+        ok: persisted,
+        sent: true,
+        mode: 'immediate',
+        via: sent.via,
+        recipientSource: sent.source,
+        dedupeKey: key,
+        breachCount: breaches.length,
+        channel: 'yan_private_only',
+        error: persisted ? undefined : 'price_alarm_state_blob_failed',
+      })
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e)
+      return res.status(502).json({ ok: false, mode: 'immediate', error: msg })
+    }
   }
 
   let rows: PaQuoteRow[]
@@ -185,15 +280,20 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     priorMaxPriceTime: state.lastMaxPriceTime || null,
     source,
   })
+  // Enrich breaches with explicit spread / threshold for card copy
+  const detectedAtLabel = new Date().toLocaleString('en-SG', {
+    timeZone: 'Asia/Singapore',
+    hour12: false,
+  }) + ' SGT'
+  evalResult.breaches = evalResult.breaches.map((b) => ({
+    ...b,
+    spreadPct: b.internalSpreadPct,
+    thresholdPct: evalResult.thresholdPct,
+    trigger: 'internal' as const,
+    detectedAtLabel,
+  }))
   const key = dedupeKey(evalResult)
   const card = buildPriceAlarmCard(evalResult, lang)
-
-  const chat = body.chatId?.trim()
-    ? { chatId: body.chatId.trim(), source: 'request' }
-    : await resolveAdminChatId()
-  const open = body.openId?.trim()
-    ? { openId: body.openId.trim(), source: 'request' }
-    : await resolveAdminOpenId()
 
   if (dry) {
     return res.status(200).json({
@@ -220,7 +320,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         source: evalResult.source,
       },
       card,
-      schedule: 'Hourly cron + cron-tick; Yan DM only',
+      schedule: 'Hourly cron + cron-tick; Yan DM only · desk immediate on breach',
     })
   }
 

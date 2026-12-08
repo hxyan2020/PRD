@@ -27,6 +27,11 @@ export type PaBreach = {
   priceTimeLabel: string
   serverUno?: number
   serverName?: string
+  /** Effective spread used for alarm (vs source or internal) */
+  spreadPct?: number
+  thresholdPct?: number
+  trigger?: 'internal' | 'vs_source' | 'both'
+  detectedAtLabel?: string
 }
 
 export type PaEvalResult = {
@@ -39,6 +44,22 @@ export type PaEvalResult = {
   stale: boolean
   /** Prior accepted maxPriceTime when stale */
   priorMaxPriceTime: string | null
+}
+
+/** Desk → Lark immediate push payload (one or more over-threshold symbols). */
+export type ImmediateBreach = {
+  symbol: string
+  serverUno?: number
+  serverName?: string
+  /** Spread that breached (prefer vs_source when present) */
+  spreadPct: number
+  thresholdPct: number
+  bid?: number
+  ask?: number
+  priceTime?: string
+  priceTimeLabel?: string
+  detectedAt: number
+  trigger?: 'internal' | 'vs_source' | 'both'
 }
 
 /** Embedded sample (LAN mirror of Quote/getSummary) for dry / offline demos */
@@ -344,9 +365,21 @@ export function buildPriceAlarmCard(evalResult: PaEvalResult, lang: Lang = 'zh-H
               b.serverUno != null
                 ? `${b.serverUno}${b.serverName ? ' ' + b.serverName : ''}`
                 : '—'
-            const line = `${i + 1}. **${b.symbol}** · ${srv} · ${b.assetHint} · **${fmtPct(b.internalSpreadPct)}**`
-            const px = `\`${fmtPx(b.bid)}\` / \`${fmtPx(b.ask)}\``
-            return `${line}\n   ${px} · ${b.priceTimeLabel}`
+            const spread = b.spreadPct ?? b.internalSpreadPct
+            const thr = b.thresholdPct ?? evalResult.thresholdPct
+            const ts = b.detectedAtLabel || b.priceTimeLabel
+            if (zh) {
+              return [
+                `${i + 1}. **${b.symbol}** · ${srv}${b.assetHint && b.assetHint !== '—' ? ` · ${b.assetHint}` : ''}`,
+                `   价差 **${fmtPct(spread)}** · 阈值 **${fmtPct(thr)}** · 时间 \`${ts}\``,
+                `   \`${fmtPx(b.bid)}\` / \`${fmtPx(b.ask)}\`${b.priceTimeLabel ? ` · priceTime ${b.priceTimeLabel}` : ''}`,
+              ].join('\n')
+            }
+            return [
+              `${i + 1}. **${b.symbol}** · ${srv}${b.assetHint && b.assetHint !== '—' ? ` · ${b.assetHint}` : ''}`,
+              `   Spread **${fmtPct(spread)}** · Threshold **${fmtPct(thr)}** · Time \`${ts}\``,
+              `   \`${fmtPx(b.bid)}\` / \`${fmtPx(b.ask)}\`${b.priceTimeLabel ? ` · priceTime ${b.priceTimeLabel}` : ''}`,
+            ].join('\n')
           }),
           more > 0 ? (zh ? `\n_…另有 ${more} 个_` : `\n_…and ${more} more_`) : '',
         ].join('\n')
@@ -397,4 +430,153 @@ export function buildPriceAlarmCard(evalResult: PaEvalResult, lang: Lang = 'zh-H
 /** Whether this evaluation should trigger a push (breaches or stale). */
 export function shouldPush(evalResult: PaEvalResult): boolean {
   return evalResult.stale || evalResult.breaches.length > 0
+}
+
+function formatSgt(ms: number): string {
+  try {
+    return (
+      new Date(ms).toLocaleString('en-SG', {
+        timeZone: 'Asia/Singapore',
+        hour12: false,
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+      }) + ' SGT'
+    )
+  } catch {
+    return new Date(ms).toISOString()
+  }
+}
+
+export function normalizeImmediateBreaches(raw: unknown): ImmediateBreach[] {
+  if (!Array.isArray(raw)) return []
+  const out: ImmediateBreach[] = []
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue
+    const o = item as Record<string, unknown>
+    const symbol = String(o.symbol || '').trim()
+    const spreadPct = Number(o.spreadPct)
+    const thresholdPct = Number(o.thresholdPct)
+    if (!symbol || !Number.isFinite(spreadPct) || !Number.isFinite(thresholdPct)) continue
+    if (!(spreadPct >= thresholdPct)) continue
+    const detectedAt = Number(o.detectedAt)
+    out.push({
+      symbol,
+      serverUno: Number.isFinite(Number(o.serverUno)) ? Number(o.serverUno) : undefined,
+      serverName: o.serverName != null ? String(o.serverName) : undefined,
+      spreadPct,
+      thresholdPct,
+      bid: Number.isFinite(Number(o.bid)) ? Number(o.bid) : undefined,
+      ask: Number.isFinite(Number(o.ask)) ? Number(o.ask) : undefined,
+      priceTime: o.priceTime != null ? String(o.priceTime) : undefined,
+      priceTimeLabel: o.priceTimeLabel != null ? String(o.priceTimeLabel) : undefined,
+      detectedAt: Number.isFinite(detectedAt) ? detectedAt : Date.now(),
+      trigger:
+        o.trigger === 'internal' || o.trigger === 'vs_source' || o.trigger === 'both'
+          ? o.trigger
+          : undefined,
+    })
+  }
+  out.sort((a, b) => b.spreadPct - a.spreadPct)
+  return out
+}
+
+export function immediateDedupeKey(breaches: ImmediateBreach[]): string {
+  return (
+    'imm:' +
+    breaches
+      .slice(0, 30)
+      .map(
+        (b) =>
+          `${b.serverUno ?? ''}::${b.symbol}:${b.trigger || 'x'}:${b.spreadPct.toFixed(2)}:${b.thresholdPct.toFixed(2)}`,
+      )
+      .join('|')
+  )
+}
+
+/** Card for desk-triggered immediate over-threshold push to Yan. */
+export function buildImmediateBreachCard(
+  breaches: ImmediateBreach[],
+  lang: Lang = 'zh-Hans',
+): Record<string, unknown> {
+  const hans = lang === 'zh-Hans'
+  const hant = lang === 'zh-Hant'
+  const zh = hans || hant
+  const n = breaches.length
+  const title = zh ? `价差超阈 · 立即告警 ${n}` : `Spread breach · immediate ${n}`
+  const head = zh
+    ? `🔴 **检测到 ${n} 个商品超过价差阈值** — 立即私聊推送（仅 @Yan Haixiang）`
+    : `🔴 **${n} symbol(s) over spread threshold** — immediate private DM (@Yan Haixiang only)`
+
+  const top = breaches.slice(0, PRICE_ALARM_TOP_N)
+  const more = Math.max(0, n - top.length)
+  const listMd = [
+    zh ? '**超阈明细**' : '**Breaches**',
+    '',
+    ...top.map((b, i) => {
+      const srv =
+        b.serverUno != null ? `${b.serverUno}${b.serverName ? ' ' + b.serverName : ''}` : '—'
+      const ts = formatSgt(b.detectedAt)
+      const pt = b.priceTimeLabel || b.priceTime || '—'
+      const trig = b.trigger ? ` · ${b.trigger}` : ''
+      if (zh) {
+        return [
+          `${i + 1}. **${b.symbol}** · ${srv}${trig}`,
+          `   价差 **${fmtPct(b.spreadPct)}** · 阈值 **${fmtPct(b.thresholdPct)}** · 时间 \`${ts}\``,
+          b.bid != null && b.ask != null
+            ? `   \`${fmtPx(b.bid)}\` / \`${fmtPx(b.ask)}\` · priceTime ${pt}`
+            : `   priceTime ${pt}`,
+        ].join('\n')
+      }
+      return [
+        `${i + 1}. **${b.symbol}** · ${srv}${trig}`,
+        `   Spread **${fmtPct(b.spreadPct)}** · Threshold **${fmtPct(b.thresholdPct)}** · Time \`${ts}\``,
+        b.bid != null && b.ask != null
+          ? `   \`${fmtPx(b.bid)}\` / \`${fmtPx(b.ask)}\` · priceTime ${pt}`
+          : `   priceTime ${pt}`,
+      ].join('\n')
+    }),
+    more > 0 ? (zh ? `\n_…另有 ${more} 个_` : `\n_…and ${more} more_`) : '',
+  ].join('\n')
+
+  const footer = zh
+    ? `_仅推送给 **@Yan Haixiang** 私聊 · 不进群 · [打开桌面价差告警](${DESK_URL})_`
+    : `_Private DM to **@Yan Haixiang** only · no group · [Open desk Price alarm](${DESK_URL})_`
+
+  return {
+    config: { wide_screen_mode: true },
+    header: {
+      template: 'orange',
+      title: { tag: 'plain_text', content: title.slice(0, 50) },
+    },
+    elements: [
+      { tag: 'div', text: { tag: 'lark_md', content: head } },
+      { tag: 'hr' },
+      { tag: 'div', text: { tag: 'lark_md', content: listMd } },
+      { tag: 'hr' },
+      {
+        tag: 'action',
+        actions: [
+          {
+            tag: 'button',
+            text: {
+              tag: 'plain_text',
+              content: zh ? '打开价差告警' : 'Open Price alarm',
+            },
+            type: 'primary',
+            multi_url: {
+              url: DESK_URL,
+              pc_url: DESK_URL,
+              android_url: DESK_URL,
+              ios_url: DESK_URL,
+            },
+          },
+        ],
+      },
+      { tag: 'div', text: { tag: 'lark_md', content: footer } },
+    ],
+  }
 }

@@ -23,6 +23,11 @@ import {
   suggestSourceId,
 } from '../engine/priceAlarm/quoteSources'
 import {
+  PA_LARK_URL,
+  pushImmediateBreachesToYan,
+  type ImmediateDeskBreach,
+} from '../engine/priceAlarm/larkImmediate'
+import {
   exportLogsJson,
   makeScanLog,
   makeSpreadBreachLog,
@@ -51,8 +56,6 @@ import type {
 import { loadSettings } from '../copilot/storage'
 import { useLocale } from '../i18n/locale'
 
-const PA_LARK_URL = 'https://quote-ai-troubleshooting-bot.vercel.app/api/lark/price-alarm-alert'
-
 type LiveMap = Record<
   string,
   { mid: number | null; spreadPct: number | null; internalPct: number; error?: string; via?: string }
@@ -78,6 +81,33 @@ function thresholdFor(cfg: SymbolConfig | undefined, globalPct: number): number 
 
 function displaySymbol(r: QuoteRow): string {
   return r.symbol
+}
+
+function toImmediateBreach(
+  e: SpreadLogEntry,
+  priceTimeLabel?: string,
+): ImmediateDeskBreach | null {
+  if (e.kind !== 'breach' || !e.symbol || !e.key || !e.trigger) return null
+  const spread =
+    e.trigger === 'vs_source' || e.trigger === 'both'
+      ? e.vsSourceSpreadPct ?? e.internalSpreadPct ?? 0
+      : e.internalSpreadPct ?? 0
+  const thr = e.thresholdPct ?? 0
+  if (!(spread >= thr)) return null
+  return {
+    key: e.key,
+    symbol: e.symbol,
+    serverUno: e.serverUno,
+    serverName: e.serverName,
+    spreadPct: spread,
+    thresholdPct: thr,
+    bid: e.bid ?? 0,
+    ask: e.ask ?? 0,
+    priceTime: e.priceTime || '',
+    priceTimeLabel,
+    detectedAt: e.at,
+    trigger: e.trigger,
+  }
 }
 
 export function PriceAlarmPage() {
@@ -167,6 +197,40 @@ export function PriceAlarmPage() {
     return n
   }, [rows, live, state])
 
+  const notifyYanImmediate = useCallback(
+    (entries: SpreadLogEntry[], labelByKey?: Record<string, string>) => {
+      const mapped = entries
+        .map((e) => toImmediateBreach(e, e.key ? labelByKey?.[e.key] : undefined))
+        .filter((x): x is ImmediateDeskBreach => Boolean(x))
+      if (!mapped.length) return
+      void pushImmediateBreachesToYan({
+        breaches: mapped,
+        lang: zh ? 'zh-Hant' : 'zh-Hans',
+      })
+        .then((r) => {
+          if (r.skipped) return
+          setLarkOut(
+            JSON.stringify(
+              {
+                mode: 'immediate',
+                at: new Date().toLocaleString('en-SG', {
+                  timeZone: 'Asia/Singapore',
+                  hour12: false,
+                }) + ' SGT',
+                ...r,
+              },
+              null,
+              2,
+            ),
+          )
+        })
+        .catch((e) => {
+          setLarkOut(e instanceof Error ? e.message : String(e))
+        })
+    },
+    [zh],
+  )
+
   const commitRows = useCallback(
     (
       parsed: QuoteRow[],
@@ -180,6 +244,9 @@ export function PriceAlarmPage() {
       const maxPt = maxPriceTimeKey(priced.length ? priced : parsed)
       const now = Date.now()
       const logSource: ScanLogSource = forceAccept ? 'force' : source
+      const pendingNotify: SpreadLogEntry[] = []
+      const labelByKey: Record<string, string> = {}
+      for (const r of parsed) labelByKey[configKeyForRow(r)] = r.priceTimeLabel
 
       setState((prev) => {
         const results = serverResults ?? prev.lastServerResults
@@ -243,25 +310,25 @@ export function PriceAlarmPage() {
               ...configs,
               [key]: { ...cfg, needsReview: true, alarmDismissed: false },
             }
-            internalBreaches.push(
-              makeSpreadBreachLog({
-                at: now,
-                key,
-                symbol: r.symbol,
-                serverUno: r.serverUno,
-                serverName: r.serverName,
-                bid: r.bid,
-                ask: r.ask,
-                priceTime: String(r.priceTime),
-                internalSpreadPct: internal,
-                vsSourceSpreadPct: null,
-                sourceId: cfg?.sourceId ?? null,
-                sourceMid: null,
-                thresholdPct: thr,
-                trigger: 'internal',
-                note: 'scan_internal',
-              }),
-            )
+            const entry = makeSpreadBreachLog({
+              at: now,
+              key,
+              symbol: r.symbol,
+              serverUno: r.serverUno,
+              serverName: r.serverName,
+              bid: r.bid,
+              ask: r.ask,
+              priceTime: String(r.priceTime),
+              internalSpreadPct: internal,
+              vsSourceSpreadPct: null,
+              sourceId: cfg?.sourceId ?? null,
+              sourceMid: null,
+              thresholdPct: thr,
+              trigger: 'internal',
+              note: 'scan_internal',
+            })
+            internalBreaches.push(entry)
+            pendingNotify.push(entry)
           }
         }
 
@@ -302,8 +369,9 @@ export function PriceAlarmPage() {
           spreadLogs: prependSpreadLogs(next.spreadLogs, spreadBatch),
         }
       })
+      if (pendingNotify.length) notifyYanImmediate(pendingNotify, labelByKey)
     },
-    [zh],
+    [zh, notifyYanImmediate],
   )
 
   const runCrawl = async (forceAccept: boolean) => {
@@ -486,9 +554,18 @@ export function PriceAlarmPage() {
           ]),
         }
       })
+      if (breaches.length) {
+        const labels: Record<string, string> = {}
+        for (const r of targetRows) labels[configKeyForRow(r)] = r.priceTimeLabel
+        const undismissed = breaches.filter((b) => {
+          if (!b.key) return false
+          return !configs[b.key]?.alarmDismissed
+        })
+        notifyYanImmediate(undismissed, labels)
+      }
       setLiveBusy(false)
     },
-    [zh, state.globalThresholdPct],
+    [zh, state.globalThresholdPct, notifyYanImmediate],
   )
 
   useEffect(() => {

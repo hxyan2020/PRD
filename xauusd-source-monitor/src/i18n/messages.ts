@@ -138,7 +138,7 @@ const en: Dict = {
   paSaveReview: 'Save',
   paLarkTitle: 'Lark · Yan private DM',
   paLarkHint:
-    'Hourly cron pushes an optimized card to @Yan Haixiang only (no group). Preview dry-run here, or send now using the current table / sample.',
+    'Over-threshold breaches push immediately to @Yan Haixiang private DM (symbol · spread · threshold · timestamp). Hourly cron still runs. Preview dry-run or send the full table now.',
   paLarkDry: 'Preview card (dry)',
   paLarkSend: 'Send to Yan now',
   paLarkBusy: 'Calling Lark…',
@@ -773,7 +773,7 @@ const zhHant: Dict = {
   paSaveReview: '保存',
   paLarkTitle: 'Lark · 僅 Yan 私聊',
   paLarkHint:
-    '每小時 cron 將優化卡片推送給 @Yan Haixiang 私聊（不進群）。可在此預覽 dry-run，或以當前表／樣例立即發送。',
+    '超過價差閾值時立即推送 @Yan Haixiang 私聊（商品 · 價差 · 閾值 · 時間戳）。每小時 cron 仍會巡檢。可預覽 dry-run 或以當前表整表發送。',
   paLarkDry: '預覽卡片（dry）',
   paLarkSend: '立即推給 Yan',
   paLarkBusy: '呼叫 Lark…',
