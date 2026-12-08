@@ -1889,11 +1889,18 @@ export function formatReviewListEntry(
   ].join('\n')
 }
 
+export type ReviewCardExpand = {
+  /** Status / risk / severity / 7-day charts. Default collapsed. */
+  charts?: boolean
+}
+
 export function reviewCard(args: {
   lang: Lang
   incidents: IncidentRecord[]
   /** Shown after archive — e.g. 已完成复盘 */
   doneBanner?: string
+  /** Which secondary modules are visible. Charts stay collapsed by default. */
+  expand?: ReviewCardExpand
 }): Record<string, unknown> {
   const zh = isZh(args.lang)
   const hans = args.lang === 'zh-Hans'
@@ -2040,6 +2047,39 @@ export function reviewCard(args: {
   const labelArchived = hans ? '已归档' : zh ? '已歸檔' : 'Archived'
   const labelAtRisk = hans ? '有风险' : zh ? '有風險' : 'At risk'
   const labelNoRisk = hans ? '无风险' : zh ? '無風險' : 'No risk'
+  const showCharts = Boolean(args.expand?.charts)
+  const chartsToggleLabel = showCharts
+    ? hans
+      ? '收起统计图表'
+      : zh
+        ? '收起統計圖表'
+        : 'Hide charts'
+    : hans
+      ? '展开统计图表'
+      : zh
+        ? '展開統計圖表'
+        : 'Show charts'
+  const chartElements: Record<string, unknown>[] = showCharts
+    ? [
+        { tag: 'hr' },
+        {
+          tag: 'div',
+          text: { tag: 'lark_md', content: `${statusTitle}\n${statusChart}` },
+        },
+        {
+          tag: 'div',
+          text: { tag: 'lark_md', content: `${riskTitle}\n${riskChart}` },
+        },
+        {
+          tag: 'div',
+          text: { tag: 'lark_md', content: `${sevTitle}\n${sevChart}` },
+        },
+        {
+          tag: 'div',
+          text: { tag: 'lark_md', content: `${dayTitle}\n${dayChart}` },
+        },
+      ]
+    : []
 
   return {
     config: { wide_screen_mode: true },
@@ -2088,24 +2128,19 @@ export function reviewCard(args: {
           ),
         ],
       },
+      ...chartElements,
       { tag: 'hr' },
       {
-        tag: 'div',
-        text: { tag: 'lark_md', content: `${statusTitle}\n${statusChart}` },
+        tag: 'action',
+        actions: [
+          {
+            tag: 'button',
+            text: { tag: 'plain_text', content: chartsToggleLabel },
+            type: 'default',
+            value: { action: 'review_expand', charts: showCharts ? '0' : '1' },
+          },
+        ],
       },
-      {
-        tag: 'div',
-        text: { tag: 'lark_md', content: `${riskTitle}\n${riskChart}` },
-      },
-      {
-        tag: 'div',
-        text: { tag: 'lark_md', content: `${sevTitle}\n${sevChart}` },
-      },
-      {
-        tag: 'div',
-        text: { tag: 'lark_md', content: `${dayTitle}\n${dayChart}` },
-      },
-      { tag: 'hr' },
       {
         tag: 'div',
         text: { tag: 'lark_md', content: `${listTitle}\n\n${lines}` },
@@ -2184,10 +2219,19 @@ export function reviewOpenButtonLabel(
   return truncateBtnLabel(prefix, clean, max)
 }
 
+/** Which long report-detail modules are visible. Default: all collapsed. */
+export type IncidentDetailExpand = {
+  summary?: boolean
+  facts?: boolean
+  timeline?: boolean
+}
+
 /** Full incident report card opened from the review board. */
 export function incidentDetailCard(args: {
   lang: Lang
   incident: IncidentRecord
+  /** Secondary modules. Meta + verdict actions stay on the main card. */
+  expand?: IncidentDetailExpand
 }): Record<string, unknown> {
   const hans = args.lang === 'zh-Hans'
   const zh = isZh(args.lang)
@@ -2283,7 +2327,13 @@ export function incidentDetailCard(args: {
           .join('\n')
 
   const verdictBlock = `${riskVerdictEmoji(inc.riskVerdict)} **${hans ? '最终判定' : zh ? '最終判定' : 'Final verdict'}:** **${riskVerdictLabel(inc.riskVerdict, args.lang)}**`
-  const body = hans
+  const showSummary = Boolean(args.expand?.summary)
+  const showFacts = Boolean(args.expand?.facts) && !summaryAlreadyListsFacts
+  const showTimeline = Boolean(args.expand?.timeline) && !summaryHasTimeline
+  const factsAvailable = !summaryAlreadyListsFacts
+  const timelineAvailable = !summaryHasTimeline
+
+  const metaBody = hans
     ? [
         `${se} **严重度：** **${inc.severity}** · ${statusLabel}`,
         verdictBlock,
@@ -2291,14 +2341,7 @@ export function incidentDetailCard(args: {
         `• **创建：** ${created} SGT`,
         `• **更新：** ${when} SGT`,
         '',
-        '📋 **完整摘要**',
-        summaryText || '（无）',
-        '',
-        ...(summaryAlreadyListsFacts ? [] : ['📥 **摄入告警／证据**', facts, '']),
-        `🧩 **Skills：** ${skills}`,
-        `📚 **知识库：** ${kb}`,
-        '',
-        ...(summaryHasTimeline ? [] : ['🕒 **互动时间线**', timeline, '']),
+        '_长内容默认折叠。点下方按钮展开对应模块（内容不删减）。_',
         `[打开复盘桌面页](${DASHBOARD_URL})`,
       ].join('\n')
     : zh
@@ -2309,14 +2352,7 @@ export function incidentDetailCard(args: {
           `• **建立：** ${created} SGT`,
           `• **更新：** ${when} SGT`,
           '',
-          '📋 **完整摘要**',
-          summaryText || '（無）',
-          '',
-          ...(summaryAlreadyListsFacts ? [] : ['📥 **攝入告警／證據**', facts, '']),
-          `🧩 **Skills：** ${skills}`,
-          `📚 **知識庫：** ${kb}`,
-          '',
-          ...(summaryHasTimeline ? [] : ['🕒 **互動時間線**', timeline, '']),
+          '_長內容預設摺疊。點下方按鈕展開對應模組（內容不刪減）。_',
           `[打開複盤桌面頁](${DASHBOARD_URL})`,
         ].join('\n')
       : [
@@ -2326,16 +2362,159 @@ export function incidentDetailCard(args: {
           `• **Created:** ${created} SGT`,
           `• **Updated:** ${when} SGT`,
           '',
-          '📋 **Full summary**',
-          summaryText || '(none)',
-          '',
-          ...(summaryAlreadyListsFacts ? [] : ['📥 **Alerts / evidence**', facts, '']),
-          `🧩 **Skills:** ${skills}`,
-          `📚 **Knowledge:** ${kb}`,
-          '',
-          ...(summaryHasTimeline ? [] : ['🕒 **Interaction timeline**', timeline, '']),
+          '_Long sections stay folded. Tap a button below to expand that module (full content)._',
           `[Open review desk](${DASHBOARD_URL})`,
         ].join('\n')
+
+  const sectionBlocks: Record<string, unknown>[] = []
+  if (showSummary) {
+    const summaryBody = hans
+      ? ['📋 **完整摘要**', summaryText || '（无）', '', `🧩 **Skills：** ${skills}`, `📚 **知识库：** ${kb}`].join(
+          '\n',
+        )
+      : zh
+        ? ['📋 **完整摘要**', summaryText || '（無）', '', `🧩 **Skills：** ${skills}`, `📚 **知識庫：** ${kb}`].join(
+            '\n',
+          )
+        : [
+            '📋 **Full summary**',
+            summaryText || '(none)',
+            '',
+            `🧩 **Skills:** ${skills}`,
+            `📚 **Knowledge:** ${kb}`,
+          ].join('\n')
+    sectionBlocks.push({ tag: 'hr' }, { tag: 'div', text: { tag: 'lark_md', content: summaryBody } })
+  }
+  if (showFacts) {
+    const factsBody = hans
+      ? ['📥 **摄入告警／证据**', facts].join('\n')
+      : zh
+        ? ['📥 **攝入告警／證據**', facts].join('\n')
+        : ['📥 **Alerts / evidence**', facts].join('\n')
+    sectionBlocks.push({ tag: 'hr' }, { tag: 'div', text: { tag: 'lark_md', content: factsBody } })
+  }
+  if (showTimeline) {
+    const tlBody = hans
+      ? ['🕒 **互动时间线**', timeline].join('\n')
+      : zh
+        ? ['🕒 **互動時間線**', timeline].join('\n')
+        : ['🕒 **Interaction timeline**', timeline].join('\n')
+    sectionBlocks.push({ tag: 'hr' }, { tag: 'div', text: { tag: 'lark_md', content: tlBody } })
+  }
+
+  const expandValue = (next: IncidentDetailExpand) => ({
+    action: 'incident_expand',
+    incidentId: inc.id,
+    summary: next.summary ? '1' : '0',
+    facts: next.facts ? '1' : '0',
+    timeline: next.timeline ? '1' : '0',
+  })
+  const expandButtons: Record<string, unknown>[] = [
+    {
+      tag: 'button',
+      text: {
+        tag: 'plain_text',
+        content: showSummary
+          ? hans
+            ? '收起完整摘要'
+            : zh
+              ? '收起完整摘要'
+              : 'Hide summary'
+          : hans
+            ? '展开完整摘要'
+            : zh
+              ? '展開完整摘要'
+              : 'Show summary',
+      },
+      type: showSummary ? 'primary' : 'default',
+      value: expandValue({
+        summary: !showSummary,
+        facts: Boolean(args.expand?.facts),
+        timeline: Boolean(args.expand?.timeline),
+      }),
+    },
+  ]
+  if (factsAvailable) {
+    expandButtons.push({
+      tag: 'button',
+      text: {
+        tag: 'plain_text',
+        content: showFacts
+          ? hans
+            ? '收起摄入告警'
+            : zh
+              ? '收起攝入告警'
+              : 'Hide alerts'
+          : hans
+            ? '展开摄入告警'
+            : zh
+              ? '展開攝入告警'
+              : 'Show alerts',
+      },
+      type: showFacts ? 'primary' : 'default',
+      value: expandValue({
+        summary: Boolean(args.expand?.summary),
+        facts: !showFacts,
+        timeline: Boolean(args.expand?.timeline),
+      }),
+    })
+  }
+  if (timelineAvailable) {
+    expandButtons.push({
+      tag: 'button',
+      text: {
+        tag: 'plain_text',
+        content: showTimeline
+          ? hans
+            ? '收起时间线'
+            : zh
+              ? '收起時間線'
+              : 'Hide timeline'
+          : hans
+            ? '展开时间线'
+            : zh
+              ? '展開時間線'
+              : 'Show timeline',
+      },
+      type: showTimeline ? 'primary' : 'default',
+      value: expandValue({
+        summary: Boolean(args.expand?.summary),
+        facts: Boolean(args.expand?.facts),
+        timeline: !showTimeline,
+      }),
+    })
+  }
+  const allOpen =
+    showSummary && (!factsAvailable || showFacts) && (!timelineAvailable || showTimeline)
+  expandButtons.push({
+    tag: 'button',
+    text: {
+      tag: 'plain_text',
+      content: allOpen
+        ? hans
+          ? '收起全部'
+          : zh
+            ? '收起全部'
+            : 'Collapse all'
+        : hans
+          ? '展开全部'
+          : zh
+            ? '展開全部'
+            : 'Expand all',
+    },
+    type: 'default',
+    value: expandValue(
+      allOpen
+        ? { summary: false, facts: false, timeline: false }
+        : { summary: true, facts: factsAvailable, timeline: timelineAvailable },
+    ),
+  })
+
+  // Feishu action rows typically hold ≤3 buttons; split into rows of 2–3.
+  const expandActionRows: Record<string, unknown>[] = []
+  for (let i = 0; i < expandButtons.length; i += 3) {
+    expandActionRows.push({ tag: 'action', actions: expandButtons.slice(i, i + 3) })
+  }
 
   const title = hans
     ? `报告详情 · ${displayTitle}`.slice(0, 50)
@@ -2350,7 +2529,10 @@ export function incidentDetailCard(args: {
       title: { tag: 'plain_text', content: title },
     },
     elements: [
-      { tag: 'div', text: { tag: 'lark_md', content: body } },
+      { tag: 'div', text: { tag: 'lark_md', content: metaBody } },
+      ...sectionBlocks,
+      { tag: 'hr' },
+      ...expandActionRows,
       {
         tag: 'div',
         text: {

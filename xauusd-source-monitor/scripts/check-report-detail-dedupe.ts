@@ -44,7 +44,7 @@ const inc: IncidentRecord = {
   lang: 'zh-Hans',
 }
 
-const body = JSON.stringify(incidentDetailCard({ lang: 'zh-Hans', incident: inc }))
+const body = JSON.stringify(incidentDetailCard({ lang: 'zh-Hans', incident: inc, expand: { summary: true, facts: true, timeline: true } }))
 if (/建议动作|Preferred/.test(body)) fails.push('建议动作 section still shown')
 if (/用户告警／截图／转发/.test(body)) fails.push('truncated 用户告警 block still shown')
 if (body.split(alert).length - 1 !== 1) {
@@ -59,7 +59,7 @@ const already: IncidentRecord = {
   summary: '📋 **排查过程报告**\n\n📥 **摄入告警／证据**\n1. only-here',
   facts: ['only-here', 'should-not-repeat'],
 }
-const body2 = JSON.stringify(incidentDetailCard({ lang: 'zh-Hans', incident: already }))
+const body2 = JSON.stringify(incidentDetailCard({ lang: 'zh-Hans', incident: already, expand: { summary: true, facts: true, timeline: true } }))
 if ((body2.match(/摄入告警／证据/g) || []).length !== 1) {
   fails.push('facts section repeated when the summary already lists them')
 }

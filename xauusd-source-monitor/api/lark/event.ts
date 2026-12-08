@@ -915,6 +915,28 @@ export function investigationActionToast(
           en_us: 'Opening report',
         },
       }
+    case 'review_expand':
+      return {
+        type: 'info',
+        content: pick('更新复盘视图', '更新複盤視圖', 'Updating review'),
+        i18n: {
+          zh_cn: '更新复盘视图',
+          zh_hk: '更新複盤視圖',
+          zh_tw: '更新複盤視圖',
+          en_us: 'Updating review',
+        },
+      }
+    case 'incident_expand':
+      return {
+        type: 'info',
+        content: pick('更新报告视图', '更新報告視圖', 'Updating report'),
+        i18n: {
+          zh_cn: '更新报告视图',
+          zh_hk: '更新報告視圖',
+          zh_tw: '更新報告視圖',
+          en_us: 'Updating report',
+        },
+      }
     case 'review':
       return {
         type: 'info',

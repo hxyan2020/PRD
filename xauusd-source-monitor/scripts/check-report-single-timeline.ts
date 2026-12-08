@@ -39,7 +39,7 @@ const base: IncidentRecord = {
   ],
 }
 
-const withSummary = JSON.stringify(incidentDetailCard({ lang: 'zh-Hans', incident: base }))
+const withSummary = JSON.stringify(incidentDetailCard({ lang: 'zh-Hans', incident: base, expand: { summary: true, facts: true, timeline: true } }))
 if ((withSummary.match(/时间线摘要/g) || []).length !== 1) {
   fails.push(`summary timeline count=${(withSummary.match(/时间线摘要/g) || []).length}`)
 }
@@ -51,7 +51,7 @@ const noSummary: IncidentRecord = {
   ...base,
   summary: '📋 **摘要**\n\n• **命中 Skill：** L1-02',
 }
-const rawOnly = JSON.stringify(incidentDetailCard({ lang: 'zh-Hans', incident: noSummary }))
+const rawOnly = JSON.stringify(incidentDetailCard({ lang: 'zh-Hans', incident: noSummary, expand: { summary: true, facts: true, timeline: true } }))
 if ((rawOnly.match(/互动时间线/g) || []).length !== 1) {
   fails.push(`raw timeline count=${(rawOnly.match(/互动时间线/g) || []).length}`)
 }

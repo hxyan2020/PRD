@@ -3462,6 +3462,39 @@ async function handleCardActionCore(args: {
     return { card: reviewCard({ lang, incidents }) }
   }
 
+  if (action === 'review_expand') {
+    const incidents = await listIncidentsDurable({ limit: 50 })
+    const charts = String(args.value.charts || '') === '1'
+    return { card: reviewCard({ lang, incidents, expand: { charts } }) }
+  }
+
+  if (action === 'incident_expand') {
+    const id = incidentId || String(args.value.incidentId || '')
+    const inc = id ? await getIncidentDurable(id) : undefined
+    if (!inc) {
+      const title =
+        lang === 'zh-Hans' ? '报告未找到' : lang === 'zh-Hant' ? '報告未找到' : 'Report not found'
+      const body =
+        lang === 'zh-Hans'
+          ? `找不到事故 \`${id || '—'}\`。请返回复盘刷新后重试。`
+          : lang === 'zh-Hant'
+            ? `找不到事故 \`${id || '—'}\`。請返回複盤刷新後重試。`
+            : `Incident \`${id || '—'}\` was not found. Go back to review and refresh.`
+      return { card: simpleCard(title, body, 'orange') }
+    }
+    return {
+      card: incidentDetailCard({
+        lang,
+        incident: inc,
+        expand: {
+          summary: String(args.value.summary || '') === '1',
+          facts: String(args.value.facts || '') === '1',
+          timeline: String(args.value.timeline || '') === '1',
+        },
+      }),
+    }
+  }
+
   if (action === 'clear_review_confirm') {
     return handleClearReviewCommand({
       openId: args.openId,
