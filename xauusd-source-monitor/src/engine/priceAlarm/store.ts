@@ -22,6 +22,7 @@ export function defaultState(): PriceAlarmState {
     staleAlarm: false,
     staleAlarmDismissed: false,
     lastServerResults: [],
+    lastScanSummary: null,
   }
 }
 

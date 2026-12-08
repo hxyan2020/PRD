@@ -89,6 +89,26 @@ export interface ServerCrawlResult {
   maxPriceTime?: string
 }
 
+/** Colored strip shown after every crawl / paste / sample load. */
+export interface ScanSummary {
+  scannedAt: number
+  symbolCount: number
+  /** bid/ask missing or ≤0 */
+  noPriceCount: number
+  /** priceTime empty / unchanged vs prior / lagging max in batch */
+  notUpdatedCount: number
+  serverCount: number
+  healthyServerCount: number
+  unhealthyServerCount: number
+  unhealthyServers: Array<{
+    serverUno: number
+    serverName: string
+    rowCount: number
+    error?: string
+  }>
+  maxPriceTime: string
+}
+
 export interface PriceAlarmState {
   /** Base URL or template with {serverUno} / ServerUno= */
   apiUrl: string
@@ -103,4 +123,6 @@ export interface PriceAlarmState {
   staleAlarm: boolean
   staleAlarmDismissed: boolean
   lastServerResults?: ServerCrawlResult[]
+  /** Latest post-scan stats strip */
+  lastScanSummary?: ScanSummary | null
 }

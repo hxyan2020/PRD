@@ -22,6 +22,7 @@ import {
   sourcesForClass,
   suggestSourceId,
 } from '../engine/priceAlarm/quoteSources'
+import { computeScanSummary, rowHasPrice } from '../engine/priceAlarm/scanSummary'
 import {
   DEFAULT_THRESHOLD_PCT,
   ensureConfigs,
@@ -33,6 +34,7 @@ import type {
   AssetClass,
   PriceAlarmState,
   QuoteRow,
+  ScanSummary,
   ServerCrawlResult,
   SymbolConfig,
 } from '../engine/priceAlarm/types'
@@ -162,14 +164,24 @@ export function PriceAlarmPage() {
       serverResults?: ServerCrawlResult[],
     ) => {
       if (!parsed.length) throw new Error(zh ? '沒有解析到報價列' : 'No quote rows parsed')
-      const maxPt = maxPriceTimeKey(parsed)
+      const priced = parsed.filter(rowHasPrice)
+      const maxPt = maxPriceTimeKey(priced.length ? priced : parsed)
       const now = Date.now()
 
       setState((prev) => {
+        const results = serverResults ?? prev.lastServerResults
+        const summary: ScanSummary = computeScanSummary({
+          rows: parsed,
+          serverResults: results,
+          previousRows: prev.lastLive,
+          scannedAt: now,
+        })
+
         let next: PriceAlarmState = {
           ...prev,
           apiUrl: apiUrl || prev.apiUrl,
-          lastServerResults: serverResults ?? prev.lastServerResults,
+          lastServerResults: results,
+          lastScanSummary: summary,
         }
         const isStale =
           !forceAccept &&
@@ -195,6 +207,7 @@ export function PriceAlarmPage() {
 
         let configs = ensureConfigs(parsed, next.configs)
         for (const r of parsed) {
+          if (!rowHasPrice(r)) continue
           const key = configKeyForRow(r)
           const cfg = configs[key]
           const thr = thresholdFor(cfg, next.globalThresholdPct)
@@ -536,8 +549,39 @@ export function PriceAlarmPage() {
         {!ingestOpen && state.lastLiveAt && (
           <div className="pa-ingest-summary mobile-only-flex">
             <p className="muted pa-meta">
-              {rows.length} {t('paSymbols')} · {state.globalThresholdPct.toFixed(2)}% ·{' '}
-              <code>{state.lastAcceptedMaxPriceTime || '—'}</code>
+              {state.lastScanSummary ? (
+                <>
+                  {new Date(state.lastScanSummary.scannedAt).toLocaleTimeString(
+                    zh ? 'zh-HK' : 'en-SG',
+                    { timeZone: 'Asia/Singapore', hour12: false },
+                  )}{' '}
+                  · {state.lastScanSummary.symbolCount} {t('paSymbols')}
+                  <span className="pa-chip-inline pa-chip-noprice">
+                    {' '}
+                    · {t('paScanNoPrice')} {state.lastScanSummary.noPriceCount}
+                  </span>
+                  <span className="pa-chip-inline pa-chip-stale">
+                    {' '}
+                    · {t('paScanNotUpdated')} {state.lastScanSummary.notUpdatedCount}
+                  </span>
+                  <span
+                    className={`pa-chip-inline ${
+                      state.lastScanSummary.unhealthyServerCount > 0
+                        ? 'pa-chip-health is-bad'
+                        : 'pa-chip-health is-ok'
+                    }`}
+                  >
+                    {' '}
+                    · {state.lastScanSummary.healthyServerCount}/
+                    {state.lastScanSummary.serverCount} srv
+                  </span>
+                </>
+              ) : (
+                <>
+                  {rows.length} {t('paSymbols')} · {state.globalThresholdPct.toFixed(2)}% ·{' '}
+                  <code>{state.lastAcceptedMaxPriceTime || '—'}</code>
+                </>
+              )}
             </p>
             <div className="pa-row-actions pa-ingest-quick">
               <button
@@ -606,12 +650,6 @@ export function PriceAlarmPage() {
           </label>
         </div>
         {crawlProgress && <p className="muted pa-meta">{crawlProgress}</p>}
-        {!!state.lastServerResults?.length && (
-          <p className="muted pa-meta">
-            {t('paServerStats')}: {state.lastServerResults.filter((x) => x.ok).length}/
-            {state.lastServerResults.length} OK
-          </p>
-        )}
           {pasteOpen && (
             <div className="pa-paste">
               <textarea
@@ -627,12 +665,85 @@ export function PriceAlarmPage() {
             </div>
           )}
           {err && <p className="ao-error">{err}</p>}
-          {state.lastLiveAt && (
-            <p className="muted pa-meta">
-              {t('paLastAccepted')}: {new Date(state.lastLiveAt).toLocaleString()} · priceTime max{' '}
-              <code>{state.lastAcceptedMaxPriceTime || '—'}</code> · {rows.length} {t('paSymbols')}
-              {liveBusy ? ` · ${t('paComparing')}` : ''}
-            </p>
+          {state.lastScanSummary && (
+            <div className="pa-scan-summary" role="status" aria-live="polite">
+              <div className="pa-scan-chips">
+                <span className="pa-chip pa-chip-time">
+                  <em>{t('paScanAt')}</em>
+                  <strong>
+                    {new Date(state.lastScanSummary.scannedAt).toLocaleString(
+                      zh ? 'zh-HK' : 'en-SG',
+                      { timeZone: 'Asia/Singapore', hour12: false },
+                    )}{' '}
+                    SGT
+                  </strong>
+                </span>
+                <span className="pa-chip pa-chip-symbols">
+                  <em>{t('paScanSymbols')}</em>
+                  <strong>{state.lastScanSummary.symbolCount}</strong>
+                </span>
+                <span
+                  className={`pa-chip pa-chip-noprice${
+                    state.lastScanSummary.noPriceCount > 0 ? ' is-hot' : ''
+                  }`}
+                >
+                  <em>{t('paScanNoPrice')}</em>
+                  <strong>{state.lastScanSummary.noPriceCount}</strong>
+                </span>
+                <span
+                  className={`pa-chip pa-chip-stale${
+                    state.lastScanSummary.notUpdatedCount > 0 ? ' is-hot' : ''
+                  }`}
+                >
+                  <em>{t('paScanNotUpdated')}</em>
+                  <strong>{state.lastScanSummary.notUpdatedCount}</strong>
+                </span>
+                <span className="pa-chip pa-chip-servers">
+                  <em>{t('paScanServers')}</em>
+                  <strong>
+                    {state.lastScanSummary.healthyServerCount}/{state.lastScanSummary.serverCount}
+                  </strong>
+                </span>
+                <span
+                  className={`pa-chip pa-chip-health${
+                    state.lastScanSummary.unhealthyServerCount > 0 ? ' is-bad' : ' is-ok'
+                  }`}
+                >
+                  <em>{t('paScanHealth')}</em>
+                  <strong>
+                    {state.lastScanSummary.unhealthyServerCount > 0
+                      ? t('paScanUnhealthy').replace(
+                          '{n}',
+                          String(state.lastScanSummary.unhealthyServerCount),
+                        )
+                      : t('paScanHealthy')}
+                  </strong>
+                </span>
+              </div>
+              {state.lastScanSummary.maxPriceTime && (
+                <p className="pa-scan-maxpt muted">
+                  priceTime max <code>{state.lastScanSummary.maxPriceTime}</code>
+                  {liveBusy ? ` · ${t('paComparing')}` : ''}
+                </p>
+              )}
+              {state.lastScanSummary.unhealthyServerCount > 0 && (
+                <ul className="pa-scan-unhealthy">
+                  {state.lastScanSummary.unhealthyServers.slice(0, 12).map((s) => (
+                    <li key={s.serverUno}>
+                      <code>
+                        {s.serverUno} · {s.serverName}
+                      </code>
+                      {s.error ? ` — ${s.error}` : ` — ${t('paScanEmptyServer')}`}
+                    </li>
+                  ))}
+                  {state.lastScanSummary.unhealthyServers.length > 12 && (
+                    <li className="muted">
+                      +{state.lastScanSummary.unhealthyServers.length - 12}…
+                    </li>
+                  )}
+                </ul>
+              )}
+            </div>
           )}
         </div>
       </section>

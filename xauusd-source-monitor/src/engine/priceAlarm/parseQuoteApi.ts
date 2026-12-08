@@ -67,16 +67,25 @@ export function parseQuoteApiPayload(raw: unknown): QuoteRow[] {
     if (!Array.isArray(item) || item.length < 4) continue
     const symbol = String(item[iSym] ?? '').trim()
     if (!symbol) continue
-    const bid = Number(item[iBid])
-    const ask = Number(item[iAsk])
-    if (!Number.isFinite(bid) || !Number.isFinite(ask)) continue
+    const rawBid = item[iBid]
+    const rawAsk = item[iAsk]
+    const bidNum = Number(rawBid)
+    const askNum = Number(rawAsk)
+    // Keep zero / blank quotes so scan summary can count「没有价格」
+    const bid = Number.isFinite(bidNum) ? bidNum : 0
+    const ask = Number.isFinite(askNum) ? askNum : 0
+    const blank =
+      rawBid == null ||
+      rawAsk == null ||
+      String(rawBid).trim() === '' ||
+      String(rawAsk).trim() === ''
     const priceTime = item[iPt] as number | string
     const serverUno = iUno >= 0 ? Number(item[iUno]) : undefined
     const serverName = iName >= 0 ? String(item[iName] ?? '').trim() : undefined
     rows.push({
       symbol,
-      bid,
-      ask,
+      bid: blank ? 0 : bid,
+      ask: blank ? 0 : ask,
       priceTime,
       priceTimeLabel: formatPriceTime(priceTime),
       serverUno: Number.isFinite(serverUno as number) ? (serverUno as number) : undefined,

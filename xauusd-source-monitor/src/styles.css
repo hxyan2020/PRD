@@ -4401,6 +4401,110 @@ td.mono,
   font-size: 0.85rem;
   word-break: break-word;
 }
+.pa-scan-summary {
+  margin: 0.85rem 0 0;
+  padding: 0.75rem 0.85rem;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: linear-gradient(180deg, rgba(255, 252, 247, 0.95), rgba(245, 240, 232, 0.7));
+}
+.pa-scan-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+.pa-chip {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 6.5rem;
+  padding: 0.4rem 0.55rem;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  line-height: 1.2;
+}
+.pa-chip em {
+  font-style: normal;
+  font-size: 0.68rem;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  opacity: 0.85;
+}
+.pa-chip strong {
+  font-family: var(--mono);
+  font-size: 0.92rem;
+  font-weight: 650;
+}
+.pa-chip-time {
+  background: rgba(14, 116, 144, 0.12);
+  border-color: rgba(14, 116, 144, 0.28);
+  color: #0e7490;
+}
+.pa-chip-symbols {
+  background: rgba(21, 128, 61, 0.12);
+  border-color: rgba(21, 128, 61, 0.28);
+  color: #15803d;
+}
+.pa-chip-noprice {
+  background: rgba(194, 65, 12, 0.1);
+  border-color: rgba(194, 65, 12, 0.28);
+  color: #c2410c;
+}
+.pa-chip-noprice.is-hot {
+  background: rgba(194, 65, 12, 0.18);
+  box-shadow: inset 0 0 0 1px rgba(194, 65, 12, 0.2);
+}
+.pa-chip-stale {
+  background: rgba(161, 98, 7, 0.12);
+  border-color: rgba(161, 98, 7, 0.3);
+  color: #a16207;
+}
+.pa-chip-stale.is-hot {
+  background: rgba(202, 138, 4, 0.22);
+}
+.pa-chip-servers {
+  background: rgba(15, 118, 110, 0.1);
+  border-color: rgba(15, 118, 110, 0.28);
+  color: #0f766e;
+}
+.pa-chip-health.is-ok {
+  background: rgba(5, 150, 105, 0.12);
+  border-color: rgba(5, 150, 105, 0.3);
+  color: #059669;
+}
+.pa-chip-health.is-bad {
+  background: rgba(185, 28, 28, 0.14);
+  border-color: rgba(185, 28, 28, 0.35);
+  color: #b91c1c;
+}
+.pa-chip-inline {
+  font-weight: 600;
+}
+.pa-chip-inline.pa-chip-noprice {
+  color: #c2410c;
+}
+.pa-chip-inline.pa-chip-stale {
+  color: #a16207;
+}
+.pa-chip-inline.pa-chip-health.is-ok {
+  color: #059669;
+}
+.pa-chip-inline.pa-chip-health.is-bad {
+  color: #b91c1c;
+}
+.pa-scan-maxpt {
+  margin: 0.55rem 0 0;
+  font-size: 0.8rem;
+}
+.pa-scan-unhealthy {
+  margin: 0.5rem 0 0;
+  padding-left: 1.1rem;
+  font-size: 0.8rem;
+  color: #b91c1c;
+}
+.pa-scan-unhealthy li {
+  margin: 0.15rem 0;
+}
 .pa-filters {
   display: flex;
   flex-wrap: wrap;
