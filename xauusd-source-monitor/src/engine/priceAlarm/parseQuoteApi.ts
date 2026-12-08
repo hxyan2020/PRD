@@ -1,0 +1,140 @@
+import { bareSymbol } from './assetClass'
+import type { QuoteRow } from './types'
+
+type RawPayload = {
+  header?: unknown
+  data?: unknown
+  Header?: unknown
+  Data?: unknown
+}
+
+function asHeaderList(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return []
+  return raw.map((h) => String(h ?? '').trim())
+}
+
+function findIndex(headers: string[], aliases: string[]): number {
+  const lower = headers.map((h) => h.toLowerCase())
+  for (const a of aliases) {
+    const i = lower.indexOf(a.toLowerCase())
+    if (i >= 0) return i
+  }
+  return -1
+}
+
+/** Format YYYYMMDDHHMMSS → readable UTC label */
+export function formatPriceTime(raw: number | string): string {
+  const s = String(raw).replace(/\D/g, '')
+  if (s.length < 14) return String(raw)
+  return `${s.slice(0, 4)}-${s.slice(4, 6)}-${s.slice(6, 8)} ${s.slice(8, 10)}:${s.slice(10, 12)}:${s.slice(12, 14)}`
+}
+
+export function parsePriceTimeKey(raw: number | string): string {
+  return String(raw).replace(/\D/g, '') || String(raw)
+}
+
+/**
+ * Parse Quote/getSummary style payload:
+ * { header: ["sym","bid","ask","priceTime"], data: [["AUDCAD", 0.93, 0.94, 20261208061800], ...] }
+ */
+export function parseQuoteApiPayload(raw: unknown): QuoteRow[] {
+  if (!raw || typeof raw !== 'object') {
+    throw new Error('Payload must be a JSON object')
+  }
+  const obj = raw as RawPayload
+  const headers = asHeaderList(obj.header ?? obj.Header)
+  const data = obj.data ?? obj.Data
+  if (!Array.isArray(data)) {
+    throw new Error('Missing data array')
+  }
+
+  let iSym = findIndex(headers, ['sym', 'symbol', 'Symbol', 'SYM'])
+  let iBid = findIndex(headers, ['bid', 'Bid', 'bidPrice', 'bid_price'])
+  let iAsk = findIndex(headers, ['ask', 'Ask', 'askPrice', 'ask_price'])
+  let iPt = findIndex(headers, ['priceTime', 'pricetime', 'PriceTime', 'price_time', 'time'])
+  const iUno = findIndex(headers, ['serverUno', 'server_uno', 'ServerUno', 'uno'])
+  const iName = findIndex(headers, ['serverName', 'server_name', 'ServerName', 'server'])
+
+  // Fallback positional if header missing but rows look like [sym,bid,ask,priceTime]
+  if (iSym < 0 || iBid < 0 || iAsk < 0 || iPt < 0) {
+    iSym = iSym < 0 ? 0 : iSym
+    iBid = iBid < 0 ? 1 : iBid
+    iAsk = iAsk < 0 ? 2 : iAsk
+    iPt = iPt < 0 ? 3 : iPt
+  }
+
+  const rows: QuoteRow[] = []
+  for (const item of data) {
+    if (!Array.isArray(item) || item.length < 4) continue
+    const symbol = String(item[iSym] ?? '').trim()
+    if (!symbol) continue
+    const rawBid = item[iBid]
+    const rawAsk = item[iAsk]
+    const bidNum = Number(rawBid)
+    const askNum = Number(rawAsk)
+    // Keep zero / blank quotes so scan summary can count「没有价格」
+    const bid = Number.isFinite(bidNum) ? bidNum : 0
+    const ask = Number.isFinite(askNum) ? askNum : 0
+    const blank =
+      rawBid == null ||
+      rawAsk == null ||
+      String(rawBid).trim() === '' ||
+      String(rawAsk).trim() === ''
+    const priceTime = item[iPt] as number | string
+    const serverUno = iUno >= 0 ? Number(item[iUno]) : undefined
+    const serverName = iName >= 0 ? String(item[iName] ?? '').trim() : undefined
+    rows.push({
+      symbol,
+      baseSymbol: bareSymbol(symbol) || symbol,
+      bid: blank ? 0 : bid,
+      ask: blank ? 0 : ask,
+      priceTime,
+      priceTimeLabel: formatPriceTime(priceTime),
+      serverUno: Number.isFinite(serverUno as number) ? (serverUno as number) : undefined,
+      serverName: serverName || undefined,
+    })
+  }
+  return rows
+}
+
+export function maxPriceTimeKey(rows: QuoteRow[]): string {
+  let max = ''
+  for (const r of rows) {
+    const k = parsePriceTimeKey(r.priceTime)
+    if (k > max) max = k
+  }
+  return max
+}
+
+/** Quote mid = (bid + ask) / 2 — used before comparing to market. */
+export function midPrice(bid: number, ask: number): number {
+  return (bid + ask) / 2
+}
+
+/** API bid/ask width as % of mid (informational; not the market compare). */
+export function internalSpreadPct(bid: number, ask: number): number {
+  const mid = midPrice(bid, ask)
+  if (!(mid > 0)) return 0
+  return ((ask - bid) / mid) * 100
+}
+
+/**
+ * Mid-vs-market deviation: |apiMid − marketMid| / marketMid × 100.
+ * Call with apiMid = midPrice(bid, ask) and a similar market mid.
+ */
+export function vsSourceSpreadPct(apiMid: number, sourceMid: number): number {
+  if (!(apiMid > 0) || !(sourceMid > 0)) return 0
+  return (Math.abs(apiMid - sourceMid) / sourceMid) * 100
+}
+
+export function formatMid(n: number | null | undefined): string {
+  if (n == null || !Number.isFinite(n)) return '—'
+  if (Math.abs(n) >= 100) return n.toFixed(2)
+  if (Math.abs(n) >= 1) return n.toFixed(4)
+  return n.toFixed(6)
+}
+
+export function formatSpreadPct(n: number | null | undefined): string {
+  if (n == null || !Number.isFinite(n)) return '—'
+  return `${n.toFixed(2)}%`
+}

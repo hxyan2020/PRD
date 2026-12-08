@@ -26,5 +26,9 @@
   {
     "title": "LP→PE→MT 链路",
     "body": "LP（流动性提供）→ PE（定价引擎）→ MT（交易终端）为 CFD 报价主链路。旧价成交、坏 tick、切源失败、Markout 异常通常沿此链路排查。证据不足标 [待确认]。"
+  },
+  {
+    "title": "Quote ServerUno 目录",
+    "body": "Quote API Server 列表（server_uno → server_name）。价差告警按 ServerUno 依次替换 URL 参数爬取。\n\n来源：ops paste（ignore surrounding quotes）\n更新：2026-12-08\n合计：283 台\nURL 模板：`http://192.168.1.48:57021/Quote/getSummary?ServerUno={serverUno}`\n\n完整表见桌面 Knowledge「Quote Server 列表」与 `api/lark/_data/quoteServers.json`。"
   }
 ]

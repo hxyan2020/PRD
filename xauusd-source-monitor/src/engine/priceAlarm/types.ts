@@ -1,0 +1,178 @@
+export type AssetClass =
+  | 'forex'
+  | 'crypto'
+  | 'commodity'
+  | 'equity'
+  | 'index'
+  | 'unmatched'
+
+export type SourceKind = 'exchange' | 'broker' | 'lp' | 'data_vendor' | 'aggregator'
+
+export interface QuoteRow {
+  symbol: string
+  /**
+   * Symbol with everything after the first `.` removed (无后缀商品).
+   * Used for asset-class + peer-market matching.
+   */
+  baseSymbol: string
+  bid: number
+  ask: number
+  /** Raw priceTime from API (e.g. 20261208061800) */
+  priceTime: number | string
+  /** Normalized ISO-ish or display string */
+  priceTimeLabel: string
+  /** Quote API ServerUno */
+  serverUno?: number
+  /** Catalog server_name for ServerUno */
+  serverName?: string
+}
+
+export interface QuoteSourceMeta {
+  id: string
+  name: string
+  nameZh: string
+  kind: SourceKind
+  /** Lower = more popular */
+  popularity: number
+  introEn: string
+  introZh: string
+  /** Public HTTP(S) quote endpoint template; empty if none */
+  publicApi: string
+  sessionHours: string
+  closedWhen: string
+  weekendHoliday: string
+  feeTier: string
+  quoteFrequency: string
+  /** How we live-fetch mid when possible */
+  liveFetch?: 'binance' | 'okx' | 'yahoo' | 'frankfurter' | 'none'
+  symbolHint?: string
+}
+
+export interface SymbolConfig {
+  /** `${serverUno}::${symbol}` when multi-server; else symbol */
+  symbol: string
+  assetClass: AssetClass
+  /** Manual override of auto match; empty = unmatched / none */
+  sourceId: string | null
+  /** null = use global */
+  thresholdPct: number | null
+  notes: string
+  /** User dismissed active spread alarm */
+  alarmDismissed: boolean
+  /** Yellow review flag from initial large spread */
+  needsReview: boolean
+  serverUno?: number
+  serverName?: string
+}
+
+export interface SpreadSample {
+  at: number
+  apiMid: number
+  sourceMid: number | null
+  spreadPct: number | null
+  internalSpreadPct: number
+  sourceId: string | null
+  sourceError?: string
+}
+
+export interface ArchiveSnap {
+  id: string
+  fetchedAt: number
+  apiUrl: string
+  accepted: boolean
+  reason?: string
+  maxPriceTime: string
+  rows: QuoteRow[]
+}
+
+export interface ServerCrawlResult {
+  serverUno: number
+  serverName: string
+  ok: boolean
+  rowCount: number
+  error?: string
+  /** Latest quote priceTime on this source (upload / feed clock). */
+  maxPriceTime?: string
+  /** When this agent last pulled this source (ms epoch). */
+  pulledAt?: number
+}
+
+/** Colored strip shown after every crawl / paste / sample load. */
+export interface ScanSummary {
+  scannedAt: number
+  symbolCount: number
+  /** bid/ask missing or ≤0 */
+  noPriceCount: number
+  /** priceTime empty / unchanged vs prior / lagging max in batch */
+  notUpdatedCount: number
+  serverCount: number
+  healthyServerCount: number
+  unhealthyServerCount: number
+  unhealthyServers: Array<{
+    serverUno: number
+    serverName: string
+    rowCount: number
+    error?: string
+    maxPriceTime?: string
+    pulledAt?: number
+  }>
+  maxPriceTime: string
+}
+
+export type ScanLogSource = 'crawl' | 'paste' | 'sample' | 'force'
+
+/** Durable scan history (slim — summary only, no full quote rows). */
+export interface ScanLogEntry {
+  id: string
+  at: number
+  source: ScanLogSource
+  apiUrl: string
+  accepted: boolean
+  reason?: string
+  summary: ScanSummary
+}
+
+/** Spread / 价差 history — run summary or per-symbol breach. */
+export interface SpreadLogEntry {
+  id: string
+  at: number
+  kind: 'run' | 'breach'
+  /** Present on run */
+  checked?: number
+  breachCount?: number
+  thresholdPct?: number
+  /** Present on breach */
+  key?: string
+  symbol?: string
+  serverUno?: number
+  serverName?: string
+  bid?: number
+  ask?: number
+  priceTime?: string
+  internalSpreadPct?: number
+  vsSourceSpreadPct?: number | null
+  sourceId?: string | null
+  sourceMid?: number | null
+  trigger?: 'internal' | 'vs_source' | 'both'
+  note?: string
+}
+
+export interface PriceAlarmState {
+  /** Base URL or template with {serverUno} / ServerUno= */
+  apiUrl: string
+  /** Crawl every catalog ServerUno (default true) */
+  crawlAllServers: boolean
+  globalThresholdPct: number
+  lastAcceptedMaxPriceTime: string | null
+  configs: Record<string, SymbolConfig>
+  archive: ArchiveSnap[]
+  lastLive: QuoteRow[] | null
+  lastLiveAt: number | null
+  staleAlarm: boolean
+  staleAlarmDismissed: boolean
+  lastServerResults?: ServerCrawlResult[]
+  /** Latest post-scan stats strip */
+  lastScanSummary?: ScanSummary | null
+  scanLogs?: ScanLogEntry[]
+  spreadLogs?: SpreadLogEntry[]
+}

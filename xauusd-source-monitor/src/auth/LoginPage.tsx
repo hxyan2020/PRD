@@ -30,7 +30,7 @@ export function LoginPage() {
         <div className="login-top">
           <p className="brand">{t('brand')}</p>
           <div className="lang-switch" role="group" aria-label="Language">
-            {(Object.keys(langLabel) as Array<'en' | 'zh-Hant'>).map((code) => (
+            {(Object.keys(langLabel) as Array<'en' | 'zh-Hans' | 'zh-Hant'>).map((code) => (
               <button
                 key={code}
                 type="button"

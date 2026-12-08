@@ -216,6 +216,7 @@ export function LarkBotPage() {
           <li>{t('larkCap5')}</li>
           <li>{t('larkCap6')}</li>
           <li>{t('larkCap7')}</li>
+          <li>{t('larkCap8')}</li>
         </ul>
       </section>
 

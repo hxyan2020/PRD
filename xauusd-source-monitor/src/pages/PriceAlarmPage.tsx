@@ -1,0 +1,1829 @@
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { NavLink, useLocation } from 'react-router-dom'
+import {
+  assetClassLabel,
+  bareSymbol,
+  classifyAsset,
+  matchSymbol,
+} from '../engine/priceAlarm/assetClass'
+import { configKeyForRow, crawlQuoteServers } from '../engine/priceAlarm/crawlServers'
+import { SAMPLE_API_URL, SAMPLE_QUOTE_SUMMARY } from '../engine/priceAlarm/fixture'
+import { fetchSourceMid } from '../engine/priceAlarm/liveQuotes'
+import {
+  formatMid,
+  formatSpreadPct,
+  internalSpreadPct,
+  maxPriceTimeKey,
+  midPrice,
+  parseQuoteApiPayload,
+  vsSourceSpreadPct,
+} from '../engine/priceAlarm/parseQuoteApi'
+import {
+  DEFAULT_QUOTE_BASE,
+  QUOTE_SERVERS,
+  parseRowKey,
+} from '../engine/priceAlarm/quoteServers'
+import {
+  findSource,
+  kindLabel,
+  sourcesForClass,
+  suggestSourceId,
+} from '../engine/priceAlarm/quoteSources'
+import {
+  buildSourceCoverage,
+  rematchConfigs,
+} from '../engine/priceAlarm/sourceCoverage'
+import {
+  pushImmediateBreachesToYan,
+  type ImmediateDeskBreach,
+} from '../engine/priceAlarm/larkImmediate'
+import {
+  exportLogsJson,
+  makeScanLog,
+  makeSpreadBreachLog,
+  makeSpreadRunLog,
+  prependScanLog,
+  prependSpreadLogs,
+} from '../engine/priceAlarm/logs'
+import {
+  computeScanSummary,
+  isServerUnhealthy,
+  rowHasPrice,
+  serverResultsFromRows,
+} from '../engine/priceAlarm/scanSummary'
+import {
+  DEFAULT_THRESHOLD_PCT,
+  ensureConfigs,
+  loadState,
+  pushArchive,
+  saveState,
+} from '../engine/priceAlarm/store'
+import type {
+  AssetClass,
+  PriceAlarmState,
+  QuoteRow,
+  ScanLogSource,
+  ScanSummary,
+  ServerCrawlResult,
+  SpreadLogEntry,
+  SymbolConfig,
+} from '../engine/priceAlarm/types'
+import { useLocale } from '../i18n/locale'
+
+type LiveMap = Record<
+  string,
+  {
+    /** Market mid */
+    mid: number | null
+    /** API mid = (bid+ask)/2 */
+    apiMid?: number
+    /** |apiMid−marketMid|/marketMid % */
+    spreadPct: number | null
+    internalPct: number
+    error?: string
+    via?: string
+  }
+>
+
+type RowView = {
+  r: QuoteRow
+  key: string
+  ac: AssetClass
+  srcName: string | null
+  srcKind: string | null
+  L: LiveMap[string] | undefined
+  thr: number
+  over: boolean
+  yellow: boolean
+  sourceMissing: boolean
+}
+
+function thresholdFor(cfg: SymbolConfig | undefined, globalPct: number): number {
+  if (cfg?.thresholdPct != null && Number.isFinite(cfg.thresholdPct)) return cfg.thresholdPct
+  return globalPct
+}
+
+function displaySymbol(r: QuoteRow): string {
+  return r.symbol
+}
+
+function displayBaseSymbol(r: QuoteRow): string {
+  return r.baseSymbol || bareSymbol(r.symbol) || r.symbol
+}
+
+function toImmediateBreach(
+  e: SpreadLogEntry,
+  priceTimeLabel?: string,
+): ImmediateDeskBreach | null {
+  if (e.kind !== 'breach' || !e.symbol || !e.key || !e.trigger) return null
+  // Lark only: mid vs live peer. Skip internal / no_source / empty 友商 mid.
+  if (e.trigger !== 'vs_source' && e.trigger !== 'both') return null
+  const marketMid = e.sourceMid
+  if (marketMid == null || !Number.isFinite(marketMid) || !(marketMid > 0)) return null
+  const spread = e.vsSourceSpreadPct
+  if (spread == null || !Number.isFinite(spread)) return null
+  const thr = e.thresholdPct ?? 0
+  if (!(spread >= thr)) return null
+  const bid = e.bid ?? 0
+  const ask = e.ask ?? 0
+  return {
+    key: e.key,
+    symbol: e.symbol,
+    serverUno: e.serverUno,
+    serverName: e.serverName,
+    spreadPct: spread,
+    thresholdPct: thr,
+    bid,
+    ask,
+    apiMid: midPrice(bid, ask),
+    marketMid,
+    priceTime: e.priceTime || '',
+    priceTimeLabel,
+    detectedAt: e.at,
+    trigger: 'vs_source',
+  }
+}
+
+type PaTab = 'monitor' | 'ingest' | 'sources' | 'logs'
+
+function paTabFromPath(pathname: string): PaTab {
+  if (pathname.includes('/price-alarm/ingest')) return 'ingest'
+  if (pathname.includes('/price-alarm/sources')) return 'sources'
+  if (pathname.includes('/price-alarm/logs')) return 'logs'
+  return 'monitor'
+}
+
+export function PriceAlarmPage() {
+  const { lang, t, tf, setLang, langLabel, zh, larkLang } = useLocale()
+  const location = useLocation()
+  const tab = paTabFromPath(location.pathname)
+
+  const [state, setState] = useState<PriceAlarmState>(() => loadState())
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState<string | null>(null)
+  const [pasteOpen, setPasteOpen] = useState(false)
+  const [pasteText, setPasteText] = useState('')
+  const [filter, setFilter] = useState('')
+  const [classFilter, setClassFilter] = useState<AssetClass | 'all'>('all')
+  const [reviewSym, setReviewSym] = useState<string | null>(null)
+  const [live, setLive] = useState<LiveMap>({})
+  const [liveBusy, setLiveBusy] = useState(false)
+  const [alarmsOnly, setAlarmsOnly] = useState(false)
+  const [larkBusy, setLarkBusy] = useState(false)
+  const [larkOut, setLarkOut] = useState<string | null>(null)
+  const [crawlProgress, setCrawlProgress] = useState<string | null>(null)
+  const [serverFilter, setServerFilter] = useState<string>('all')
+  const [logTab, setLogTab] = useState<'scan' | 'spread' | 'archive'>('scan')
+
+  useEffect(() => {
+    saveState(state)
+  }, [state])
+
+  const rows = state.lastLive || []
+
+  const filtered = useMemo(() => {
+    const q = filter.trim().toUpperCase()
+    return rows.filter((r) => {
+      const key = configKeyForRow(r)
+      const cfg = state.configs[key]
+      if (
+        classFilter !== 'all' &&
+        (cfg?.assetClass || classifyAsset(matchSymbol(r))) !== classFilter
+      ) {
+        return false
+      }
+      if (serverFilter !== 'all' && String(r.serverUno ?? '') !== serverFilter) return false
+      if (
+        q &&
+        !r.symbol.toUpperCase().includes(q) &&
+        !displayBaseSymbol(r).toUpperCase().includes(q) &&
+        !(r.serverName || '').toUpperCase().includes(q)
+      ) {
+        return false
+      }
+      if (alarmsOnly) {
+        const thr = thresholdFor(cfg, state.globalThresholdPct)
+        const L = live[key]
+        const midHit = L?.spreadPct != null && L.spreadPct >= thr && !cfg?.alarmDismissed
+        const noMarketInternal =
+          L?.spreadPct == null &&
+          L?.internalPct != null &&
+          L.internalPct >= thr &&
+          !cfg?.sourceId &&
+          !cfg?.alarmDismissed
+        const hit = midHit || noMarketInternal || cfg?.needsReview
+        if (!hit) return false
+      }
+      return true
+    })
+  }, [
+    rows,
+    filter,
+    classFilter,
+    serverFilter,
+    alarmsOnly,
+    state.configs,
+    state.globalThresholdPct,
+    live,
+  ])
+
+  const alarmCount = useMemo(() => {
+    let n = 0
+    if (state.staleAlarm && !state.staleAlarmDismissed) n++
+    for (const r of rows) {
+      const key = configKeyForRow(r)
+      const cfg = state.configs[key]
+      const thr = thresholdFor(cfg, state.globalThresholdPct)
+      const L = live[key]
+      if (cfg?.alarmDismissed) continue
+      // Count mid-vs-market first; internal width only when no market source
+      if (L?.spreadPct != null && L.spreadPct >= thr) n++
+      else if (
+        L?.spreadPct == null &&
+        !cfg?.sourceId &&
+        L?.internalPct != null &&
+        L.internalPct >= thr
+      ) {
+        n++
+      }
+    }
+    return n
+  }, [rows, live, state])
+
+  const notifyYanImmediate = useCallback(
+    (entries: SpreadLogEntry[], labelByKey?: Record<string, string>) => {
+      const mapped = entries
+        .map((e) => toImmediateBreach(e, e.key ? labelByKey?.[e.key] : undefined))
+        .filter((x): x is ImmediateDeskBreach => Boolean(x))
+      if (!mapped.length) return
+      void pushImmediateBreachesToYan({
+        breaches: mapped,
+        lang: larkLang,
+      })
+        .then((r) => {
+          if (r.skipped) return
+          setLarkOut(
+            JSON.stringify(
+              {
+                mode: 'immediate',
+                at: new Date().toLocaleString('en-SG', {
+                  timeZone: 'Asia/Singapore',
+                  hour12: false,
+                }) + ' SGT',
+                ...r,
+              },
+              null,
+              2,
+            ),
+          )
+        })
+        .catch((e) => {
+          setLarkOut(e instanceof Error ? e.message : String(e))
+        })
+    },
+    [larkLang],
+  )
+
+  const commitRows = useCallback(
+    (
+      parsed: QuoteRow[],
+      apiUrl: string,
+      forceAccept: boolean,
+      serverResults?: ServerCrawlResult[],
+      source: ScanLogSource = 'crawl',
+    ) => {
+      if (!parsed.length) throw new Error(t('paErrNoRows'))
+      const priced = parsed.filter(rowHasPrice)
+      const maxPt = maxPriceTimeKey(priced.length ? priced : parsed)
+      const now = Date.now()
+      const logSource: ScanLogSource = forceAccept ? 'force' : source
+      // Mid-vs-market Lark push waits for refreshLiveSpreads; scan only logs internal width.
+      setState((prev) => {
+        const results = serverResults ?? prev.lastServerResults
+        const summary: ScanSummary = computeScanSummary({
+          rows: parsed,
+          serverResults: results,
+          previousRows: prev.lastLive,
+          scannedAt: now,
+        })
+
+        let next: PriceAlarmState = {
+          ...prev,
+          apiUrl: apiUrl || prev.apiUrl,
+          lastServerResults: results,
+          lastScanSummary: summary,
+        }
+        const isStale =
+          !forceAccept &&
+          prev.lastAcceptedMaxPriceTime != null &&
+          maxPt !== '' &&
+          maxPt === prev.lastAcceptedMaxPriceTime
+
+        if (isStale) {
+          next = pushArchive(next, {
+            fetchedAt: now,
+            apiUrl: next.apiUrl,
+            accepted: false,
+            reason: 'stale_priceTime',
+            maxPriceTime: maxPt,
+            rows: parsed,
+          })
+          next = {
+            ...next,
+            scanLogs: prependScanLog(
+              next.scanLogs,
+              makeScanLog({
+                at: now,
+                source: logSource,
+                apiUrl: next.apiUrl,
+                accepted: false,
+                reason: 'stale_priceTime',
+                summary,
+              }),
+            ),
+            staleAlarm: true,
+            staleAlarmDismissed: false,
+          }
+          return next
+        }
+
+        let configs = ensureConfigs(parsed, next.configs)
+        const internalBreaches: SpreadLogEntry[] = []
+        for (const r of parsed) {
+          if (!rowHasPrice(r)) continue
+          const key = configKeyForRow(r)
+          const cfg = configs[key]
+          const thr = thresholdFor(cfg, next.globalThresholdPct)
+          const internal = internalSpreadPct(r.bid, r.ask)
+          if (internal >= thr) {
+            configs = {
+              ...configs,
+              [key]: { ...cfg, needsReview: true, alarmDismissed: false },
+            }
+            internalBreaches.push(
+              makeSpreadBreachLog({
+                at: now,
+                key,
+                symbol: r.symbol,
+                serverUno: r.serverUno,
+                serverName: r.serverName,
+                bid: r.bid,
+                ask: r.ask,
+                priceTime: String(r.priceTime),
+                internalSpreadPct: internal,
+                vsSourceSpreadPct: null,
+                sourceId: cfg?.sourceId ?? null,
+                sourceMid: null,
+                thresholdPct: thr,
+                trigger: 'internal',
+                note: 'scan_internal_width',
+              }),
+            )
+          }
+        }
+
+        next = pushArchive(next, {
+          fetchedAt: now,
+          apiUrl: next.apiUrl,
+          accepted: true,
+          maxPriceTime: maxPt,
+          rows: parsed,
+        })
+        const spreadBatch = [
+          makeSpreadRunLog({
+            at: now,
+            checked: priced.length,
+            breachCount: internalBreaches.length,
+            thresholdPct: next.globalThresholdPct,
+          }),
+          ...internalBreaches,
+        ]
+        return {
+          ...next,
+          configs,
+          lastLive: parsed,
+          lastLiveAt: now,
+          lastAcceptedMaxPriceTime: maxPt,
+          staleAlarm: false,
+          staleAlarmDismissed: false,
+          scanLogs: prependScanLog(
+            next.scanLogs,
+            makeScanLog({
+              at: now,
+              source: logSource,
+              apiUrl: next.apiUrl,
+              accepted: true,
+              summary,
+            }),
+          ),
+          spreadLogs: prependSpreadLogs(next.spreadLogs, spreadBatch),
+        }
+      })
+    },
+    [t],
+  )
+
+  const runCrawl = async (forceAccept: boolean) => {
+    setBusy(true)
+    setErr(null)
+    setCrawlProgress(null)
+    try {
+      const base = state.apiUrl.trim() || DEFAULT_QUOTE_BASE
+      const crawled = await crawlQuoteServers({
+        baseUrl: base,
+        crawlAll: state.crawlAllServers !== false,
+        concurrency: 4,
+        onProgress: (p) => {
+          const name = p.current ? `${p.current.serverUno} ${p.current.serverName}` : ''
+          setCrawlProgress(`${p.done}/${p.total} ${name}`)
+        },
+      })
+      const okServers = crawled.results.filter((r) => r.ok).length
+      if (!crawled.rows.length) {
+        throw new Error(tf('paCrawlAllFailed', { n: crawled.results.length }))
+      }
+      commitRows(crawled.rows, base, forceAccept, crawled.results, forceAccept ? 'force' : 'crawl')
+      setCrawlProgress(
+        tf('paCrawlDone', {
+          ok: okServers,
+          total: crawled.results.length,
+          rows: crawled.rows.length,
+        }),
+      )
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : String(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const onPull = () => void runCrawl(false)
+  const onForcePullRetry = () => void runCrawl(true)
+
+  const onLoadSample = () => {
+    setErr(null)
+    const tagged = parseQuoteApiPayload(SAMPLE_QUOTE_SUMMARY).map((r) => ({
+      ...r,
+      serverUno: 45,
+      serverName: 'IV',
+    }))
+    const pulledAt = Date.now()
+    setState((s) => ({ ...s, apiUrl: SAMPLE_API_URL, crawlAllServers: false }))
+    commitRows(
+      tagged,
+      SAMPLE_API_URL,
+      false,
+      [
+        {
+          serverUno: 45,
+          serverName: 'IV',
+          ok: true,
+          rowCount: tagged.length,
+          maxPriceTime: maxPriceTimeKey(tagged),
+          pulledAt,
+        },
+      ],
+      'sample',
+    )
+  }
+
+  const onPasteApply = () => {
+    setErr(null)
+    try {
+      const raw = JSON.parse(pasteText)
+      const parsed = parseQuoteApiPayload(raw).map((r) => ({
+        ...r,
+        serverUno: r.serverUno ?? 45,
+        serverName: r.serverName ?? 'IV',
+      }))
+      const pulledAt = Date.now()
+      commitRows(
+        parsed,
+        state.apiUrl || 'pasted://json',
+        false,
+        serverResultsFromRows(parsed, pulledAt),
+        'paste',
+      )
+      setPasteOpen(false)
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : String(e))
+    }
+  }
+
+  const formatSgt = (ms?: number | null) => {
+    if (ms == null || !Number.isFinite(ms)) return '—'
+    return `${new Date(ms).toLocaleString(zh ? 'zh-HK' : 'en-SG', {
+      timeZone: 'Asia/Singapore',
+      hour12: false,
+    })} SGT`
+  }
+
+  const refreshLiveSpreads = useCallback(
+    async (targetRows: QuoteRow[], configs: Record<string, SymbolConfig>) => {
+      setLiveBusy(true)
+      const map: LiveMap = {}
+      const breaches: SpreadLogEntry[] = []
+      const at = Date.now()
+      const queue = [...targetRows]
+      const workers = Array.from({ length: 4 }, async () => {
+        while (queue.length) {
+          const r = queue.shift()
+          if (!r) break
+          const key = configKeyForRow(r)
+          const cfg = configs[key]
+          const thr = thresholdFor(cfg, state.globalThresholdPct)
+          const apiMid = midPrice(r.bid, r.ask)
+          const internal = internalSpreadPct(r.bid, r.ask)
+          const srcId = cfg?.sourceId ?? null
+          if (!srcId) {
+            map[key] = {
+              mid: null,
+              apiMid,
+              spreadPct: null,
+              internalPct: internal,
+              error: t('paNoSourceMatched'),
+            }
+            // No market mid available — fall back to API bid/ask width for review only
+            if (rowHasPrice(r) && internal >= thr) {
+              breaches.push(
+                makeSpreadBreachLog({
+                  at,
+                  key,
+                  symbol: r.symbol,
+                  serverUno: r.serverUno,
+                  serverName: r.serverName,
+                  bid: r.bid,
+                  ask: r.ask,
+                  priceTime: String(r.priceTime),
+                  internalSpreadPct: internal,
+                  vsSourceSpreadPct: null,
+                  sourceId: null,
+                  sourceMid: null,
+                  thresholdPct: thr,
+                  trigger: 'internal',
+                  note: 'no_source',
+                }),
+              )
+            }
+            continue
+          }
+          const res = await fetchSourceMid(matchSymbol(r), srcId)
+          // Primary compare: API mid (bid+ask)/2 vs similar market mid
+          const spreadPct =
+            res.mid != null && Number.isFinite(res.mid) && apiMid > 0
+              ? vsSourceSpreadPct(apiMid, res.mid)
+              : null
+          map[key] = {
+            mid: res.mid,
+            apiMid,
+            spreadPct,
+            internalPct: internal,
+            error: res.error,
+            via: res.via,
+          }
+          if (spreadPct != null && spreadPct >= thr) {
+            breaches.push(
+              makeSpreadBreachLog({
+                at,
+                key,
+                symbol: r.symbol,
+                serverUno: r.serverUno,
+                serverName: r.serverName,
+                bid: r.bid,
+                ask: r.ask,
+                priceTime: String(r.priceTime),
+                internalSpreadPct: internal,
+                vsSourceSpreadPct: spreadPct,
+                sourceId: srcId,
+                sourceMid: res.mid,
+                thresholdPct: thr,
+                trigger: 'vs_source',
+                note: 'mid_vs_market',
+              }),
+            )
+          }
+        }
+      })
+      await Promise.all(workers)
+      setLive(map)
+      setState((prev) => {
+        let configsNext = prev.configs
+        for (const b of breaches) {
+          if (!b.key) continue
+          const c = configsNext[b.key]
+          if (!c || c.alarmDismissed) continue
+          configsNext = {
+            ...configsNext,
+            [b.key]: { ...c, needsReview: true },
+          }
+        }
+        return {
+          ...prev,
+          configs: configsNext,
+          spreadLogs: prependSpreadLogs(prev.spreadLogs, [
+            makeSpreadRunLog({
+              at,
+              checked: targetRows.length,
+              breachCount: breaches.length,
+              thresholdPct: state.globalThresholdPct,
+            }),
+            ...breaches,
+          ]),
+        }
+      })
+      if (breaches.length) {
+        const labels: Record<string, string> = {}
+        for (const r of targetRows) labels[configKeyForRow(r)] = r.priceTimeLabel
+        const undismissed = breaches.filter((b) => {
+          if (!b.key) return false
+          return !configs[b.key]?.alarmDismissed
+        })
+        notifyYanImmediate(undismissed, labels)
+      }
+      setLiveBusy(false)
+    },
+    [t, state.globalThresholdPct, notifyYanImmediate],
+  )
+
+  useEffect(() => {
+    if (!rows.length) return
+    void refreshLiveSpreads(rows, state.configs)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when snapshot identity changes
+  }, [state.lastLiveAt])
+
+  const updateConfig = (key: string, patch: Partial<SymbolConfig>) => {
+    setState((prev) => ({
+      ...prev,
+      configs: {
+        ...prev.configs,
+        [key]: { ...prev.configs[key], symbol: key, ...patch } as SymbolConfig,
+      },
+    }))
+  }
+
+  /** Dry-run / force Yan DM — only mid-vs-live-peer breaches (skip empty 友商 mid). */
+  const pushLark = async (mode: 'dry' | 'send') => {
+    setLarkBusy(true)
+    setLarkOut(null)
+    try {
+      const now = Date.now()
+      const breaches: ImmediateDeskBreach[] = []
+      for (const r of rows) {
+        if (!rowHasPrice(r)) continue
+        const key = configKeyForRow(r)
+        const cfg = state.configs[key]
+        if (cfg?.alarmDismissed) continue
+        const L = live[key]
+        const thr = thresholdFor(cfg, state.globalThresholdPct)
+        if (
+          L?.spreadPct == null ||
+          L.mid == null ||
+          !Number.isFinite(L.mid) ||
+          !(L.mid > 0) ||
+          !(L.spreadPct >= thr)
+        ) {
+          continue
+        }
+        breaches.push({
+          key,
+          symbol: r.symbol,
+          serverUno: r.serverUno,
+          serverName: r.serverName,
+          spreadPct: L.spreadPct,
+          thresholdPct: thr,
+          bid: r.bid,
+          ask: r.ask,
+          apiMid: L.apiMid ?? midPrice(r.bid, r.ask),
+          marketMid: L.mid,
+          priceTime: String(r.priceTime),
+          priceTimeLabel: r.priceTimeLabel,
+          detectedAt: now,
+          trigger: 'vs_source',
+        })
+      }
+      if (!breaches.length) {
+        setLarkOut(
+          JSON.stringify(
+            {
+              ok: true,
+              skipped: true,
+              reason: 'no_live_peer_breaches',
+              hint: zh
+                ? '没有「API中间价 vs 有效友商中间价」超阈项；友商价为空的不会推 Lark。'
+                : 'No mid-vs-live-peer breaches; rows with empty peer mid are not pushed to Lark.',
+            },
+            null,
+            2,
+          ),
+        )
+        return
+      }
+      const r = await pushImmediateBreachesToYan({
+        breaches,
+        lang: larkLang,
+        dry: mode === 'dry',
+      })
+      setLarkOut(JSON.stringify(r.raw ?? r, null, 2))
+    } catch (e) {
+      setLarkOut(e instanceof Error ? e.message : String(e))
+    } finally {
+      setLarkBusy(false)
+    }
+  }
+
+  const reviewCfg = reviewSym ? state.configs[reviewSym] : null
+  const reviewSources = reviewCfg ? sourcesForClass(reviewCfg.assetClass) : []
+  const reviewSymParts = reviewSym ? parseRowKey(reviewSym) : null
+
+  const rowViews: RowView[] = filtered.map((r) => {
+    const key = configKeyForRow(r)
+    const cfg = state.configs[key]
+    const ac = cfg?.assetClass || classifyAsset(matchSymbol(r))
+    const src = findSource(cfg?.sourceId)
+    const L = live[key]
+    const thr = thresholdFor(cfg, state.globalThresholdPct)
+    const midOver = L?.spreadPct != null && L.spreadPct >= thr
+    const noMarketInternalOver =
+      L?.spreadPct == null && !cfg?.sourceId && L?.internalPct != null && L.internalPct >= thr
+    const over = !cfg?.alarmDismissed && (midOver || noMarketInternalOver)
+    const yellow = Boolean(cfg?.needsReview || over)
+    const sourceMissing = !cfg?.sourceId || ac === 'unmatched'
+    return {
+      r,
+      key,
+      ac,
+      srcName: src ? (zh ? src.nameZh : src.name) : cfg?.sourceId || null,
+      srcKind: src ? kindLabel(src.kind, zh) : null,
+      L,
+      thr,
+      over,
+      yellow,
+      sourceMissing,
+    }
+  })
+
+  const renderActions = (v: RowView, compact?: boolean) => (
+    <div className={compact ? 'pa-card-actions' : 'pa-actions-cell'}>
+      <button
+        type="button"
+        className={compact ? 'archive-btn' : 'text-link'}
+        onClick={() => setReviewSym(v.key)}
+      >
+        {t('paReview')}
+      </button>
+      {v.over && (
+        <button
+          type="button"
+          className={compact ? 'archive-btn' : 'text-link'}
+          onClick={() => updateConfig(v.key, { alarmDismissed: true })}
+        >
+          {t('paDismiss')}
+        </button>
+      )}
+    </div>
+  )
+
+  const serverOptions = useMemo(() => {
+    const map = new Map<number, string>()
+    for (const r of rows) {
+      if (r.serverUno != null) map.set(r.serverUno, r.serverName || String(r.serverUno))
+    }
+    return [...map.entries()].sort((a, b) => a[0] - b[0])
+  }, [rows])
+
+  const sourceCoverage = useMemo(
+    () => buildSourceCoverage(rows, state.configs),
+    [rows, state.configs],
+  )
+
+  const onRematchSources = () => {
+    if (!rows.length) return
+    const configs = rematchConfigs(rows, state.configs, { forceAll: true })
+    setState((s) => ({ ...s, configs }))
+    void refreshLiveSpreads(rows, configs)
+  }
+
+  return (
+    <div className="panel price-alarm-page">
+      <header className="panel-head pa-panel-head">
+        <div>
+          <p className="kicker">{t('paKicker')}</p>
+          <h2>
+            {t('paTitle')}
+            {alarmCount > 0 && (
+              <span className="pa-alarm-badge pa-alarm-badge-inline" title={t('paActiveAlarms')}>
+                {alarmCount}
+              </span>
+            )}
+          </h2>
+          <p className="muted pa-sub desktop-copy">{t('paSub')}</p>
+          <p className="muted pa-sub mobile-copy">{t('paSubShort')}</p>
+        </div>
+        <div className="lang-switch pa-lang-switch" role="group" aria-label={t('paLangSwitch')}>
+          {(Object.keys(langLabel) as Array<keyof typeof langLabel>).map((code) => (
+            <button
+              key={code}
+              type="button"
+              className={lang === code ? 'active' : ''}
+              onClick={() => setLang(code)}
+            >
+              {langLabel[code]}
+            </button>
+          ))}
+        </div>
+      </header>
+
+      {state.staleAlarm && !state.staleAlarmDismissed && (
+        <div className="pa-banner pa-banner-stale" role="alert">
+          <div>
+            <strong>{t('paStaleTitle')}</strong>
+            <p className="muted">{t('paStaleBody')}</p>
+          </div>
+          <div className="pa-banner-actions">
+            <button
+              type="button"
+              className="archive-btn primary-archive"
+              disabled={busy}
+              onClick={() => void onForcePullRetry()}
+            >
+              {t('paPullRetry')}
+            </button>
+            <button
+              type="button"
+              className="archive-btn"
+              onClick={() => setState((s) => ({ ...s, staleAlarmDismissed: true }))}
+            >
+              {t('paDismiss')}
+            </button>
+          </div>
+        </div>
+      )}
+
+      <div className="subnav-scroll" data-scroll-hint="1">
+        <div className="subnav" role="tablist" aria-label={t('paTabAria')}>
+          <NavLink to="/price-alarm" end>
+            {t('paTabMonitor')}
+            {alarmCount > 0 ? ` (${alarmCount})` : ''}
+          </NavLink>
+          <NavLink to="/price-alarm/ingest">{t('paTabIngest')}</NavLink>
+          <NavLink to="/price-alarm/sources">
+            {t('paTabSources')}
+            {sourceCoverage.unmatchedCount > 0 ? ` (${sourceCoverage.unmatchedCount})` : ''}
+          </NavLink>
+          <NavLink to="/price-alarm/logs">{t('paTabLogs')}</NavLink>
+        </div>
+      </div>
+
+      {tab === 'monitor' && (
+      <>
+      <div className="pa-monitor-strip cardish">
+        <div className="pa-monitor-strip-main">
+          <span className="muted">{t('paMonitorStrip')}</span>
+          {state.lastScanSummary ? (
+            <span className="pa-meta">
+              {new Date(state.lastScanSummary.scannedAt).toLocaleString(zh ? 'zh-HK' : 'en-SG', {
+                timeZone: 'Asia/Singapore',
+                hour12: false,
+              })}{' '}
+              SGT · {state.lastScanSummary.symbolCount} {t('paSymbols')}
+              <span className="pa-chip-inline pa-chip-noprice">
+                {' '}
+                · {t('paScanNoPrice')} {state.lastScanSummary.noPriceCount}
+              </span>
+              <span className="pa-chip-inline pa-chip-stale">
+                {' '}
+                · {t('paScanNotUpdated')} {state.lastScanSummary.notUpdatedCount}
+              </span>
+              <span
+                className={`pa-chip-inline ${
+                  state.lastScanSummary.unhealthyServerCount > 0
+                    ? 'pa-chip-health is-bad'
+                    : 'pa-chip-health is-ok'
+                }`}
+              >
+                {' '}
+                · {state.lastScanSummary.healthyServerCount}/{state.lastScanSummary.serverCount} srv
+              </span>
+            </span>
+          ) : (
+            <span className="muted">{t('paEmpty')}</span>
+          )}
+        </div>
+        <div className="pa-row-actions">
+          <NavLink to="/price-alarm/ingest" className="archive-btn primary-archive">
+            {t('paMonitorGoIngest')}
+          </NavLink>
+          <button
+            type="button"
+            className="archive-btn"
+            disabled={busy}
+            onClick={() => void onPull()}
+          >
+            {busy ? t('paPulling') : t('paPull')}
+          </button>
+        </div>
+      </div>
+      <section className="pa-filters">
+        <input
+          className="pa-search"
+          value={filter}
+          onChange={(e) => setFilter(e.target.value)}
+          placeholder={t('paSearchPh')}
+        />
+        <select
+          className="ao-select pa-class-select"
+          value={classFilter}
+          onChange={(e) => setClassFilter(e.target.value as AssetClass | 'all')}
+        >
+          <option value="all">{t('paFilterAll')}</option>
+          <option value="forex">{assetClassLabel('forex', zh ? 'zh' : 'en')}</option>
+          <option value="crypto">{assetClassLabel('crypto', zh ? 'zh' : 'en')}</option>
+          <option value="commodity">{assetClassLabel('commodity', zh ? 'zh' : 'en')}</option>
+          <option value="equity">{assetClassLabel('equity', zh ? 'zh' : 'en')}</option>
+          <option value="index">{assetClassLabel('index', zh ? 'zh' : 'en')}</option>
+          <option value="unmatched">{assetClassLabel('unmatched', zh ? 'zh' : 'en')}</option>
+        </select>
+        <select
+          className="ao-select pa-class-select"
+          value={serverFilter}
+          onChange={(e) => setServerFilter(e.target.value)}
+        >
+          <option value="all">{t('paFilterAllServers')}</option>
+          {serverOptions.map(([uno, name]) => (
+            <option key={uno} value={String(uno)}>
+              {uno} · {name}
+            </option>
+          ))}
+        </select>
+        <label className="pa-check">
+          <input type="checkbox" checked={alarmsOnly} onChange={(e) => setAlarmsOnly(e.target.checked)} />
+          {t('paAlarmsOnly')}
+        </label>
+        <button
+          type="button"
+          className="archive-btn"
+          disabled={!rows.length || liveBusy}
+          onClick={() => void refreshLiveSpreads(rows, state.configs)}
+        >
+          {t('paRefreshSpreads')}
+        </button>
+      </section>
+
+      <div className="pa-table-wrap pa-desktop-only">
+        <table className="pa-table">
+          <thead>
+            <tr>
+              <th>{t('paColServer')}</th>
+              <th>{t('paColSymbol')}</th>
+              <th>{t('paColBaseSymbol')}</th>
+              <th>{t('paColClass')}</th>
+              <th>{t('paColBidAsk')}</th>
+              <th>{t('paColPriceTime')}</th>
+              <th>{t('paColSource')}</th>
+              <th>{t('paColInternal')}</th>
+              <th>{t('paColVsSource')}</th>
+              <th>{t('paColThr')}</th>
+              <th>{t('paColActions')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {!rowViews.length && (
+              <tr>
+                <td colSpan={11} className="muted">
+                  {t('paEmpty')}
+                </td>
+              </tr>
+            )}
+            {rowViews.map((v) => (
+              <tr
+                key={v.key}
+                className={[v.yellow ? 'pa-row-yellow' : '', v.over ? 'pa-row-alarm' : '']
+                  .filter(Boolean)
+                  .join(' ')}
+              >
+                <td className="mono">
+                  {v.r.serverUno != null ? (
+                    <>
+                      {v.r.serverUno}
+                      <span className="pa-kind"> · {v.r.serverName || '—'}</span>
+                    </>
+                  ) : (
+                    '—'
+                  )}
+                </td>
+                <td>
+                  <code>{displaySymbol(v.r)}</code>
+                  {v.over && <span className="pa-dot" title={t('paAlarmActive')} />}
+                </td>
+                <td>
+                  <code>{displayBaseSymbol(v.r)}</code>
+                </td>
+                <td>
+                  {v.ac === 'unmatched' ? (
+                    <span className="pa-unmatched">{assetClassLabel(v.ac, zh ? 'zh' : 'en')}</span>
+                  ) : (
+                    assetClassLabel(v.ac, zh ? 'zh' : 'en')
+                  )}
+                </td>
+                <td className="mono">
+                  {v.r.bid} / {v.r.ask}
+                  <div className="pa-kind">
+                    mid {formatMid(v.L?.apiMid ?? midPrice(v.r.bid, v.r.ask))}
+                  </div>
+                </td>
+                <td className="mono">{v.r.priceTimeLabel}</td>
+                <td>
+                  {v.sourceMissing ? (
+                    <span className="pa-unmatched">{t('paNoSource')}</span>
+                  ) : (
+                    <span>
+                      {v.srcName}
+                      {v.srcKind && <span className="pa-kind"> · {v.srcKind}</span>}
+                    </span>
+                  )}
+                </td>
+                <td className="mono">{formatSpreadPct(v.L?.internalPct)}</td>
+                <td className="mono" title={v.L?.error || v.L?.via || ''}>
+                  {v.L?.spreadPct != null ? (
+                    <>
+                      {formatSpreadPct(v.L.spreadPct)}
+                      <div className="pa-kind">
+                        {formatMid(v.L.apiMid)} → {formatMid(v.L.mid)}
+                      </div>
+                    </>
+                  ) : v.L?.error ? (
+                    '—'
+                  ) : (
+                    '…'
+                  )}
+                  {v.L?.error && <span className="pa-live-err"> *</span>}
+                </td>
+                <td className="mono">{v.thr.toFixed(2)}%</td>
+                <td>{renderActions(v)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      <div className="pa-card-list pa-mobile-only" aria-live="polite">
+        {!rowViews.length && <p className="muted pa-empty-card">{t('paEmpty')}</p>}
+        {rowViews.map((v) => (
+          <article
+            key={v.key}
+            className={['pa-card', v.yellow ? 'pa-row-yellow' : '', v.over ? 'pa-row-alarm' : '']
+              .filter(Boolean)
+              .join(' ')}
+          >
+            <header className="pa-card-head">
+              <div className="pa-card-title">
+                <code>{displaySymbol(v.r)}</code>
+                {v.over && <span className="pa-dot" title={t('paAlarmActive')} />}
+              </div>
+              <span className={v.ac === 'unmatched' ? 'pa-unmatched pa-card-class' : 'pa-card-class'}>
+                {v.r.serverUno != null ? `${v.r.serverUno} · ${v.r.serverName || ''}` : ''}{' '}
+                {assetClassLabel(v.ac, zh ? 'zh' : 'en')}
+              </span>
+            </header>
+            <dl className="pa-card-grid">
+              <div>
+                <dt>{t('paColBaseSymbol')}</dt>
+                <dd>
+                  <code>{displayBaseSymbol(v.r)}</code>
+                </dd>
+              </div>
+              <div>
+                <dt>{t('paColBidAsk')}</dt>
+                <dd className="mono">
+                  {v.r.bid} / {v.r.ask}
+                  <div className="pa-kind">
+                    mid {formatMid(v.L?.apiMid ?? midPrice(v.r.bid, v.r.ask))}
+                  </div>
+                </dd>
+              </div>
+              <div>
+                <dt>{t('paColPriceTime')}</dt>
+                <dd className="mono">{v.r.priceTimeLabel}</dd>
+              </div>
+              <div className="pa-card-span">
+                <dt>{t('paColSource')}</dt>
+                <dd>
+                  {v.sourceMissing ? (
+                    <span className="pa-unmatched">{t('paNoSource')}</span>
+                  ) : (
+                    <>
+                      {v.srcName}
+                      {v.srcKind && <span className="pa-kind"> · {v.srcKind}</span>}
+                    </>
+                  )}
+                </dd>
+              </div>
+              <div>
+                <dt>{t('paColInternal')}</dt>
+                <dd className="mono">{formatSpreadPct(v.L?.internalPct)}</dd>
+              </div>
+              <div>
+                <dt>{t('paColVsSource')}</dt>
+                <dd className="mono" title={v.L?.error || v.L?.via || ''}>
+                  {v.L?.spreadPct != null ? (
+                    <>
+                      {formatSpreadPct(v.L.spreadPct)}
+                      <div className="pa-kind">
+                        {formatMid(v.L.apiMid)} → {formatMid(v.L.mid)}
+                      </div>
+                    </>
+                  ) : v.L?.error ? (
+                    '—'
+                  ) : (
+                    '…'
+                  )}
+                  {v.L?.error && <span className="pa-live-err"> *</span>}
+                </dd>
+              </div>
+              <div>
+                <dt>{t('paColThr')}</dt>
+                <dd className="mono">{v.thr.toFixed(2)}%</dd>
+              </div>
+            </dl>
+            {renderActions(v, true)}
+          </article>
+        ))}
+      </div>
+
+      </>
+      )}
+
+      {tab === 'ingest' && (
+      <section className="pa-ingest cardish open">
+        <div className="pa-ingest-head">
+          <h3>{t('paIngestTitle')}</h3>
+        </div>
+        <div className="pa-ingest-body">
+          <p className="muted pa-hint desktop-copy">{t('paIngestHint')}</p>
+          <p className="muted pa-hint mobile-copy">{t('paIngestHintShort')}</p>
+        <label className="ao-field">
+          <span>{t('paApiUrl')}</span>
+          <input
+            value={state.apiUrl}
+            onChange={(e) => setState((s) => ({ ...s, apiUrl: e.target.value }))}
+            placeholder={DEFAULT_QUOTE_BASE}
+            spellCheck={false}
+            inputMode="url"
+            autoCapitalize="off"
+            autoCorrect="off"
+          />
+        </label>
+        <label className="pa-check pa-crawl-all">
+          <input
+            type="checkbox"
+            checked={state.crawlAllServers !== false}
+            onChange={(e) => setState((s) => ({ ...s, crawlAllServers: e.target.checked }))}
+          />
+          {t('paCrawlAll')} ({QUOTE_SERVERS.length})
+        </label>
+        <div className="pa-row-actions">
+          <button type="button" className="archive-btn primary-archive" disabled={busy} onClick={onPull}>
+            {busy ? t('paPulling') : t('paPull')}
+          </button>
+          <button type="button" className="archive-btn" onClick={() => setPasteOpen((v) => !v)}>
+            {t('paPasteJson')}
+          </button>
+          <button type="button" className="archive-btn" onClick={onLoadSample}>
+            {t('paLoadSample')}
+          </button>
+          <label className="pa-thresh">
+            <span>{t('paGlobalThreshold')}</span>
+            <input
+              type="number"
+              min={0.01}
+              step={0.01}
+              inputMode="decimal"
+              value={state.globalThresholdPct}
+              onChange={(e) =>
+                setState((s) => ({
+                  ...s,
+                  globalThresholdPct: Math.max(0.01, Number(e.target.value) || DEFAULT_THRESHOLD_PCT),
+                }))
+              }
+            />
+            <span>%</span>
+          </label>
+        </div>
+        {crawlProgress && <p className="muted pa-meta">{crawlProgress}</p>}
+          {pasteOpen && (
+            <div className="pa-paste">
+              <textarea
+                rows={6}
+                value={pasteText}
+                onChange={(e) => setPasteText(e.target.value)}
+                placeholder='{"header":["sym","bid","ask","priceTime"],"data":[...]}'
+                spellCheck={false}
+              />
+              <button type="button" className="archive-btn primary-archive" onClick={onPasteApply}>
+                {t('paApplyPaste')}
+              </button>
+            </div>
+          )}
+          {err && <p className="ao-error">{err}</p>}
+          {state.lastScanSummary && (
+            <div className="pa-scan-summary" role="status" aria-live="polite">
+              <div className="pa-scan-chips">
+                <span className="pa-chip pa-chip-time">
+                  <em>{t('paScanAt')}</em>
+                  <strong>
+                    {new Date(state.lastScanSummary.scannedAt).toLocaleString(
+                      zh ? 'zh-HK' : 'en-SG',
+                      { timeZone: 'Asia/Singapore', hour12: false },
+                    )}{' '}
+                    SGT
+                  </strong>
+                </span>
+                <span className="pa-chip pa-chip-symbols">
+                  <em>{t('paScanSymbols')}</em>
+                  <strong>{state.lastScanSummary.symbolCount}</strong>
+                </span>
+                <span
+                  className={`pa-chip pa-chip-noprice${
+                    state.lastScanSummary.noPriceCount > 0 ? ' is-hot' : ''
+                  }`}
+                >
+                  <em>{t('paScanNoPrice')}</em>
+                  <strong>{state.lastScanSummary.noPriceCount}</strong>
+                </span>
+                <span
+                  className={`pa-chip pa-chip-stale${
+                    state.lastScanSummary.notUpdatedCount > 0 ? ' is-hot' : ''
+                  }`}
+                >
+                  <em>{t('paScanNotUpdated')}</em>
+                  <strong>{state.lastScanSummary.notUpdatedCount}</strong>
+                </span>
+                <span className="pa-chip pa-chip-servers">
+                  <em>{t('paScanServers')}</em>
+                  <strong>
+                    {state.lastScanSummary.healthyServerCount}/{state.lastScanSummary.serverCount}
+                  </strong>
+                </span>
+                <span
+                  className={`pa-chip pa-chip-health${
+                    state.lastScanSummary.unhealthyServerCount > 0 ? ' is-bad' : ' is-ok'
+                  }`}
+                >
+                  <em>{t('paScanHealth')}</em>
+                  <strong>
+                    {state.lastScanSummary.unhealthyServerCount > 0
+                      ? t('paScanUnhealthy').replace(
+                          '{n}',
+                          String(state.lastScanSummary.unhealthyServerCount),
+                        )
+                      : t('paScanHealthy')}
+                  </strong>
+                </span>
+              </div>
+              {state.lastScanSummary.maxPriceTime && (
+                <p className="pa-scan-maxpt muted">
+                  {t('paPriceTimeMax')} <code>{state.lastScanSummary.maxPriceTime}</code>
+                  {liveBusy ? ` · ${t('paComparing')}` : ''}
+                </p>
+              )}
+            </div>
+          )}
+          {(state.lastServerResults?.length ?? 0) > 0 && (
+            <div className="pa-source-health" role="region" aria-label={t('paSourceHealthTitle')}>
+              <div className="pa-source-health-head">
+                <h4>{t('paSourceHealthTitle')}</h4>
+                <p className="muted">{t('paSourceHealthSub')}</p>
+              </div>
+              <div className="pa-source-health-wrap">
+                <table className="pa-source-health-table">
+                  <thead>
+                    <tr>
+                      <th>{t('paColServer')}</th>
+                      <th>{t('paSourceHealthStatus')}</th>
+                      <th>{t('paSourcePullAt')}</th>
+                      <th>{t('paSourceUploadAt')}</th>
+                      <th>{t('paScanSymbols')}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {[...(state.lastServerResults || [])]
+                      .sort((a, b) => a.serverUno - b.serverUno)
+                      .map((s) => {
+                        const bad = isServerUnhealthy(s)
+                        return (
+                          <tr key={s.serverUno} className={bad ? 'is-bad' : 'is-ok'}>
+                            <td>
+                              <code>
+                                {s.serverUno} · {s.serverName}
+                              </code>
+                            </td>
+                            <td>
+                              <span
+                                className={`pa-chip-inline pa-chip-health ${
+                                  bad ? 'is-bad' : 'is-ok'
+                                }`}
+                              >
+                                {bad
+                                  ? s.error || t('paScanEmptyServer')
+                                  : t('paSourceHealthy')}
+                              </span>
+                            </td>
+                            <td>
+                              <time dateTime={s.pulledAt ? new Date(s.pulledAt).toISOString() : undefined}>
+                                {formatSgt(s.pulledAt)}
+                              </time>
+                            </td>
+                            <td>
+                              <code title={t('paSourceUploadHint')}>
+                                {s.maxPriceTime || '—'}
+                              </code>
+                            </td>
+                            <td>{s.rowCount}</td>
+                          </tr>
+                        )
+                      })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+        </div>
+      </section>
+      )}
+
+      {tab === 'sources' && (
+      <section className="pa-sources-tab">
+          {rows.length > 0 ? (
+            <div className="pa-source-coverage" role="region" aria-label={t('paCoverageTitle')}>
+              <div className="pa-source-coverage-head">
+                <div>
+                  <h4>{t('paCoverageTitle')}</h4>
+                  <p className="muted">{t('paCoverageSub')}</p>
+                </div>
+                <button
+                  type="button"
+                  className="archive-btn"
+                  disabled={!rows.length}
+                  onClick={onRematchSources}
+                >
+                  {t('paCoverageRematch')}
+                </button>
+              </div>
+              <p className="pa-coverage-summary muted">
+                {t('paCoverageSummary')
+                  .replace('{matched}', String(sourceCoverage.totalSymbols - sourceCoverage.unmatchedCount))
+                  .replace('{total}', String(sourceCoverage.totalSymbols))
+                  .replace('{unmatched}', String(sourceCoverage.unmatchedCount))}
+              </p>
+              <div className="pa-coverage-grid">
+                {sourceCoverage.classes.map((c) => {
+                  const def = c.defaultSource
+                  const liveOk = Boolean(def?.liveFetch && def.liveFetch !== 'none')
+                  return (
+                    <article key={c.assetClass} className="pa-coverage-card">
+                      <header>
+                        <strong>{assetClassLabel(c.assetClass, zh ? 'zh' : 'en')}</strong>
+                        <span className="pa-coverage-count">
+                          {c.matchedCount}/{c.symbolCount} · {c.liveCount} {t('paCoverageLive')}
+                        </span>
+                      </header>
+                      <p className="pa-coverage-default">
+                        <em>{t('paCoverageDefault')}</em>{' '}
+                        {def ? (
+                          <>
+                            <strong>{zh ? def.nameZh : def.name}</strong>
+                            <span
+                              className={`pa-chip-inline pa-chip-health ${
+                                liveOk ? 'is-ok' : 'is-bad'
+                              }`}
+                            >
+                              {liveOk ? t('paCoverageLiveOk') : t('paCoverageCatalogOnly')}
+                            </span>
+                          </>
+                        ) : (
+                          '—'
+                        )}
+                      </p>
+                      {c.usedSources.length > 0 ? (
+                        <ul className="pa-coverage-used">
+                          {c.usedSources.slice(0, 4).map((u) => (
+                            <li key={u.id}>
+                              <code>{zh ? u.nameZh : u.name}</code>
+                              <span>×{u.count}</span>
+                              {u.live && (
+                                <span className="pa-chip-inline pa-chip-health is-ok">
+                                  {t('paCoverageLive')}
+                                </span>
+                              )}
+                            </li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <p className="muted pa-coverage-empty">{t('paCoverageNoSymbols')}</p>
+                      )}
+                      <details className="pa-coverage-catalog">
+                        <summary>
+                          {t('paCoverageCatalog').replace('{n}', String(c.catalog.length))}
+                        </summary>
+                        <ol>
+                          {c.catalog.map((s) => (
+                            <li key={s.id}>
+                              <span>
+                                {zh ? s.nameZh : s.name}{' '}
+                                <em className="muted">({kindLabel(s.kind, zh)})</em>
+                              </span>
+                              {s.liveFetch && s.liveFetch !== 'none' ? (
+                                <span className="pa-chip-inline pa-chip-health is-ok">
+                                  {t('paCoverageLive')}
+                                </span>
+                              ) : (
+                                <span className="muted">{t('paCoverageCatalogOnly')}</span>
+                              )}
+                            </li>
+                          ))}
+                        </ol>
+                      </details>
+                    </article>
+                  )
+                })}
+              </div>
+              {sourceCoverage.unmatchedCount > 0 && (
+                <p className="pa-coverage-unmatched">
+                  {t('paCoverageUnmatched').replace(
+                    '{n}',
+                    String(sourceCoverage.unmatchedCount),
+                  )}
+                </p>
+              )}
+            </div>
+          ) : (
+            <p className="muted">{t('paEmpty')}</p>
+          )}
+      </section>
+      )}
+
+      {tab === 'logs' && (
+      <>
+      <section className="pa-lark cardish">
+        <h3>{t('paLarkTitle')}</h3>
+        <p className="muted pa-hint">{t('paLarkHint')}</p>
+        <div className="pa-row-actions">
+          <button
+            type="button"
+            className="archive-btn"
+            disabled={larkBusy}
+            onClick={() => void pushLark('dry')}
+          >
+            {larkBusy ? t('paLarkBusy') : t('paLarkDry')}
+          </button>
+          <button
+            type="button"
+            className="archive-btn primary-archive"
+            disabled={larkBusy}
+            onClick={() => void pushLark('send')}
+          >
+            {t('paLarkSend')}
+          </button>
+        </div>
+        {larkOut && <pre className="pa-lark-out">{larkOut}</pre>}
+      </section>
+
+      <section className="pa-logs cardish">
+        <div className="pa-logs-head">
+          <h3>{t('paLogsTitle')}</h3>
+          <div className="pa-row-actions pa-logs-actions">
+            <button
+              type="button"
+              className="archive-btn"
+              onClick={() =>
+                exportLogsJson(
+                  {
+                    exportedAt: new Date().toISOString(),
+                    scanLogs: state.scanLogs || [],
+                    spreadLogs: state.spreadLogs || [],
+                  },
+                  `price-alarm-logs-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.json`,
+                )
+              }
+            >
+              {t('paLogsExport')}
+            </button>
+            <button
+              type="button"
+              className="archive-btn"
+              onClick={() =>
+                setState((s) =>
+                  logTab === 'scan'
+                    ? { ...s, scanLogs: [] }
+                    : logTab === 'spread'
+                      ? { ...s, spreadLogs: [] }
+                      : s,
+                )
+              }
+              disabled={logTab === 'archive'}
+            >
+              {t('paLogsClear')}
+            </button>
+          </div>
+        </div>
+        <div className="pa-logs-tabs" role="tablist">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={logTab === 'scan'}
+            className={`archive-btn${logTab === 'scan' ? ' primary-archive' : ''}`}
+            onClick={() => setLogTab('scan')}
+          >
+            {t('paLogsScan')} ({(state.scanLogs || []).length})
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={logTab === 'spread'}
+            className={`archive-btn${logTab === 'spread' ? ' primary-archive' : ''}`}
+            onClick={() => setLogTab('spread')}
+          >
+            {t('paLogsSpread')} ({(state.spreadLogs || []).length})
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={logTab === 'archive'}
+            className={`archive-btn${logTab === 'archive' ? ' primary-archive' : ''}`}
+            onClick={() => setLogTab('archive')}
+          >
+            {t('paArchiveTitle')}
+          </button>
+        </div>
+
+        {logTab === 'scan' && (
+          <ul className="pa-log-list">
+            {(state.scanLogs || []).slice(0, 40).map((e) => (
+              <li key={e.id} className={e.accepted ? 'pa-log-ok' : 'pa-log-bad'}>
+                <div className="pa-log-line">
+                  <code>
+                    {new Date(e.at).toLocaleString(zh ? 'zh-HK' : 'en-SG', {
+                      timeZone: 'Asia/Singapore',
+                      hour12: false,
+                    })}{' '}
+                    SGT
+                  </code>
+                  <span className="pa-log-tag">{e.source}</span>
+                  <span className={e.accepted ? 'pa-chip-inline pa-chip-health is-ok' : 'pa-chip-inline pa-chip-health is-bad'}>
+                    {e.accepted ? t('paAccepted') : t('paRejected')}
+                  </span>
+                  {e.reason && <span className="muted">({e.reason})</span>}
+                </div>
+                <div className="pa-log-meta muted">
+                  <span className="pa-chip-inline pa-chip-symbols">
+                    {t('paScanSymbols')} {e.summary.symbolCount}
+                  </span>
+                  <span className="pa-chip-inline pa-chip-noprice">
+                    {t('paScanNoPrice')} {e.summary.noPriceCount}
+                  </span>
+                  <span className="pa-chip-inline pa-chip-stale">
+                    {t('paScanNotUpdated')} {e.summary.notUpdatedCount}
+                  </span>
+                  <span className="pa-chip-inline pa-chip-servers">
+                    {e.summary.healthyServerCount}/{e.summary.serverCount} srv
+                  </span>
+                  {e.summary.unhealthyServerCount > 0 && (
+                    <span className="pa-chip-inline pa-chip-health is-bad">
+                      {t('paScanUnhealthy').replace('{n}', String(e.summary.unhealthyServerCount))}
+                    </span>
+                  )}
+                  · priceTime <code>{e.summary.maxPriceTime || '—'}</code>
+                </div>
+              </li>
+            ))}
+            {!(state.scanLogs || []).length && <li className="muted">{t('paLogsScanEmpty')}</li>}
+          </ul>
+        )}
+
+        {logTab === 'spread' && (
+          <ul className="pa-log-list">
+            {(state.spreadLogs || []).slice(0, 60).map((e) =>
+              e.kind === 'run' ? (
+                <li key={e.id} className="pa-log-run">
+                  <code>
+                    {new Date(e.at).toLocaleString(zh ? 'zh-HK' : 'en-SG', {
+                      timeZone: 'Asia/Singapore',
+                      hour12: false,
+                    })}{' '}
+                    SGT
+                  </code>
+                  {' · '}
+                  {t('paLogsSpreadRun')}
+                  {': '}
+                  {e.checked ?? 0} {t('paSymbols')} · {t('paLogsBreaches')}{' '}
+                  <strong className={e.breachCount ? 'pa-chip-inline pa-chip-noprice' : ''}>
+                    {e.breachCount ?? 0}
+                  </strong>
+                  {' · thr '}
+                  <code>{(e.thresholdPct ?? state.globalThresholdPct).toFixed(2)}%</code>
+                </li>
+              ) : (
+                <li key={e.id} className="pa-log-breach">
+                  <div className="pa-log-line">
+                    <code>
+                      {new Date(e.at).toLocaleString(zh ? 'zh-HK' : 'en-SG', {
+                        timeZone: 'Asia/Singapore',
+                        hour12: false,
+                      })}{' '}
+                      SGT
+                    </code>
+                    <span className="pa-log-tag">{e.trigger}</span>
+                    <code>
+                      {e.serverUno != null ? `${e.serverUno} · ${e.serverName || ''} · ` : ''}
+                      {e.symbol}
+                    </code>
+                  </div>
+                  <div className="pa-log-meta muted">
+                    {e.bid}/{e.ask} · int {formatSpreadPct(e.internalSpreadPct)} · vs{' '}
+                    {formatSpreadPct(e.vsSourceSpreadPct)} · thr{' '}
+                    {(e.thresholdPct ?? 0).toFixed(2)}%
+                    {e.sourceId ? ` · src ${e.sourceId}` : ''}
+                    {e.note ? ` · ${e.note}` : ''}
+                  </div>
+                </li>
+              ),
+            )}
+            {!(state.spreadLogs || []).length && <li className="muted">{t('paLogsSpreadEmpty')}</li>}
+          </ul>
+        )}
+
+        {logTab === 'archive' && (
+          <ul className="pa-archive-list">
+            {state.archive.slice(0, 12).map((a) => (
+              <li key={a.id}>
+                <code>{new Date(a.fetchedAt).toLocaleString()}</code>
+                {' · '}
+                {a.accepted ? t('paAccepted') : t('paRejected')}
+                {a.reason ? ` (${a.reason})` : ''}
+                {' · '}
+                {a.rows.length} sym · priceTime <code>{a.maxPriceTime}</code>
+              </li>
+            ))}
+            {!state.archive.length && <li className="muted">{t('paArchiveEmpty')}</li>}
+          </ul>
+        )}
+      </section>
+      </>
+      )}
+
+      {reviewSym && reviewCfg && (
+        <div className="pa-modal-backdrop" role="presentation" onClick={() => setReviewSym(null)}>
+          <div
+            className="pa-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="pa-review-title"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <header>
+              <h3 id="pa-review-title">
+                {t('paReviewTitle')}:{' '}
+                <code>
+                  {reviewSymParts
+                    ? `${reviewSymParts.serverUno} · ${reviewCfg.serverName || ''} · ${reviewSymParts.symbol}`
+                    : reviewSym}
+                </code>
+              </h3>
+              <button type="button" className="archive-btn pa-modal-close" onClick={() => setReviewSym(null)}>
+                ✕
+              </button>
+            </header>
+            <p>
+              <strong>{t('paColClass')}:</strong>{' '}
+              {assetClassLabel(reviewCfg.assetClass, zh ? 'zh' : 'en')}
+              {reviewCfg.assetClass === 'unmatched' && (
+                <span className="pa-unmatched"> — {t('paNoGuess')}</span>
+              )}
+            </p>
+
+            <label className="ao-field">
+              <span>{t('paPerSymbolThreshold')}</span>
+              <input
+                type="number"
+                step={0.01}
+                min={0.01}
+                inputMode="decimal"
+                placeholder={`${state.globalThresholdPct}`}
+                value={reviewCfg.thresholdPct ?? ''}
+                onChange={(e) => {
+                  const v = e.target.value
+                  updateConfig(reviewSym, {
+                    thresholdPct: v === '' ? null : Math.max(0.01, Number(v) || 0.01),
+                  })
+                }}
+              />
+            </label>
+
+            <label className="ao-field">
+              <span>{t('paNotes')}</span>
+              <textarea
+                rows={2}
+                value={reviewCfg.notes}
+                onChange={(e) => updateConfig(reviewSym, { notes: e.target.value })}
+              />
+            </label>
+
+            <h4>{t('paSourceCatalog')}</h4>
+            {reviewCfg.assetClass === 'unmatched' ? (
+              <p className="muted">{t('paNoSourceCatalog')}</p>
+            ) : (
+              <ul className="pa-source-list">
+                <li>
+                  <label>
+                    <input
+                      type="radio"
+                      name={`src-${reviewSym}`}
+                      checked={!reviewCfg.sourceId}
+                      onChange={() => updateConfig(reviewSym, { sourceId: null, needsReview: false })}
+                    />
+                    <span>
+                      <strong>{t('paNoSource')}</strong>
+                    </span>
+                  </label>
+                </li>
+                {reviewSources.map((s) => (
+                  <li key={s.id} className={reviewCfg.sourceId === s.id ? 'on' : ''}>
+                    <label>
+                      <input
+                        type="radio"
+                        name={`src-${reviewSym}`}
+                        checked={reviewCfg.sourceId === s.id}
+                        onChange={() =>
+                          updateConfig(reviewSym, {
+                            sourceId: s.id,
+                            needsReview: false,
+                            alarmDismissed: false,
+                          })
+                        }
+                      />
+                      <span>
+                        <strong>
+                          #{s.popularity} {zh ? s.nameZh : s.name}
+                        </strong>
+                        <span className="pa-kind"> · {kindLabel(s.kind, zh)}</span>
+                        <br />
+                        <span className="muted">{zh ? s.introZh : s.introEn}</span>
+                        <br />
+                        <span className="pa-src-meta">
+                          API: {s.publicApi || t('paSrcNoPublicApi')}
+                          <br />
+                          {t('paSrcHours')}: {s.sessionHours}
+                          <br />
+                          {t('paSrcClosed')}: {s.closedWhen}
+                          <br />
+                          {t('paSrcWeekend')}: {s.weekendHoliday}
+                          <br />
+                          {t('paSrcFees')}: {s.feeTier}
+                          <br />
+                          {t('paSrcFreq')}: {s.quoteFrequency}
+                        </span>
+                      </span>
+                    </label>
+                  </li>
+                ))}
+              </ul>
+            )}
+
+            <div className="pa-row-actions pa-modal-actions">
+              <button
+                type="button"
+                className="archive-btn"
+                onClick={() => {
+                  const rawSym = reviewSymParts?.symbol || reviewSym
+                  const matchSym = bareSymbol(rawSym) || rawSym
+                  const ac = classifyAsset(matchSym)
+                  updateConfig(reviewSym, {
+                    assetClass: ac,
+                    sourceId: suggestSourceId(matchSym, ac),
+                    needsReview: false,
+                  })
+                }}
+              >
+                {t('paResetSuggest')}
+              </button>
+              <button
+                type="button"
+                className="archive-btn primary-archive"
+                onClick={() => {
+                  updateConfig(reviewSym, { needsReview: false })
+                  setReviewSym(null)
+                  void refreshLiveSpreads(rows, {
+                    ...state.configs,
+                    [reviewSym]: { ...reviewCfg, needsReview: false },
+                  })
+                }}
+              >
+                {t('paSaveReview')}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}

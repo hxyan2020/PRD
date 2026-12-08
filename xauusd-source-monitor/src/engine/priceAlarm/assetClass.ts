@@ -1,0 +1,193 @@
+import type { AssetClass } from './types'
+
+/** Alias map applied after normalize (left → right). */
+const ALIASES: Record<string, string> = {
+  USOIL: 'WTIUSD',
+  UKOIL: 'BRENTUSD',
+  CRUDEOIL: 'WTIUSD',
+  BRENTOIL: 'BRENTUSD',
+  NGAS: 'NATGAS',
+  GAS: 'NATGAS',
+  CLOIL: 'WTIUSD',
+  DE40: 'GER40',
+  DE30: 'GER40',
+  EU50: 'STOXX50',
+  ESP35: 'IBEX35',
+  FRA40: 'CAC40',
+  AUS200: 'AU200',
+  NASDAQ: 'NAS100',
+  NASDAQ100: 'NAS100',
+  SP500: 'US500',
+  SPX: 'US500',
+  DJI: 'US30',
+  DJ30: 'US30',
+  NK225: 'JP225',
+  NI225: 'JP225',
+  HSI: 'HK50',
+  GOLD: 'XAUUSD',
+  SILVER: 'XAGUSD',
+}
+
+const FIAT = new Set([
+  'USD', 'EUR', 'GBP', 'JPY', 'AUD', 'NZD', 'CAD', 'CHF', 'CNH', 'CNY',
+  'HKD', 'SGD', 'SEK', 'NOK', 'DKK', 'ZAR', 'MXN', 'TRY', 'PLN', 'HUF',
+  'CZK', 'THB', 'INR', 'KRW', 'TWD', 'AED', 'SAR', 'ILS', 'RUB', 'BRL',
+  'CLP', 'COP', 'PHP', 'IDR', 'MYR', 'RON', 'BGN', 'HRK', 'ISK',
+])
+
+const CRYPTO_BASE = new Set([
+  'BTC', 'ETH', 'XRP', 'SOL', 'ADA', 'DOGE', 'DOT', 'AVAX', 'LINK', 'MATIC',
+  'POL', 'LTC', 'BCH', 'ATOM', 'UNI', 'XLM', 'NEAR', 'APT', 'ARB', 'OP',
+  'SUI', 'TON', 'TRX', 'SHIB', 'PEPE', 'WIF', 'BONK', 'FIL', 'ICP', 'ETC',
+  'ALGO', 'ALG', 'ATM', 'AAVE', 'MKR', 'CRV', 'SNX', 'COMP', 'YFI', 'SUSHI',
+  'BNB', 'OKB', 'HT', 'FTT', 'LEO', 'CRO', 'HBAR', 'VET', 'XTZ', 'EOS',
+  'XMR', 'ZEC', 'DASH', 'WAVES', 'NEO', 'QTUM', 'IOTA', 'MIOTA', 'KSM',
+  'RUNE', 'INJ', 'TIA', 'SEI', 'WLD', 'FET', 'RNDR', 'RENDER', 'GRT',
+  'SAND', 'MANA', 'AXS', 'IMX', 'BLUR', 'LDO', 'STX', 'ORDI', 'ENA',
+  'W', 'JUP', 'PYTH', 'STRK', 'ZK', 'TAO', 'BOME', 'NOT', 'TONCOIN',
+  'XRP', 'BCH', 'BSV', 'EGLD', 'FLOW', 'CHZ', 'ENJ', 'BAT', 'ZIL', 'ONE',
+  'GMT', 'APE', 'LUNC', 'USTC', 'CFX', 'MASK', 'DYDX', 'GALA', 'ROSE',
+])
+
+const COMMODITY = new Set([
+  'XAU', 'XAG', 'XPT', 'XPD', 'GOLD', 'SILVER',
+  'WTI', 'BRENT', 'BRENTOIL', 'CRUDE', 'CL', 'NG', 'NATGAS', 'GAS',
+  'COPPER', 'HG', 'CORN', 'WHEAT', 'SOY', 'SOYBEAN', 'COCOA', 'COFFEE',
+  'SUGAR', 'COTTON', 'XCU', 'XNI', 'XZN', 'XAL', 'XPB', 'XSN',
+  'PLAT', 'PALL', 'PALLADIUM', 'PLATINUM',
+])
+
+const INDEX = new Set([
+  'US30', 'US100', 'US500', 'NAS100', 'SPX500', 'SPX', 'NDX', 'DJI', 'DJ30',
+  'UK100', 'GER40', 'GER30', 'DE40', 'DE30', 'FRA40', 'CAC40', 'EU50', 'STOXX50',
+  'JP225', 'NI225', 'NK225', 'HK50', 'HSI', 'AUS200', 'AU200',
+  'CHINA50', 'VIX', 'DAX', 'FTSE', 'IBEX35', 'IT40', 'NL25', 'CH20',
+  'SG20', 'TWIT', 'KOSPI', 'RUS2000', 'US2000',
+])
+
+/** Widely traded cash equities / ADRs seen on CFD books */
+const EQUITY_KNOWN = new Set([
+  'AAPL', 'MSFT', 'GOOGL', 'GOOG', 'AMZN', 'META', 'FB', 'NVDA', 'TSLA', 'NFLX',
+  'BABA', 'TSM', 'ORCL', 'AMD', 'INTC', 'JPM', 'BAC', 'V', 'MA', 'UNH',
+  'XOM', 'CVX', 'JNJ', 'WMT', 'PG', 'HD', 'COST', 'ABBV', 'MRK', 'KO',
+  'PEP', 'AVGO', 'LLY', 'CRM', 'ADBE', 'CSCO', 'ACN', 'TXN', 'QCOM', 'IBM',
+  'DIS', 'NKE', 'MCD', 'SBUX', 'BA', 'CAT', 'GE', 'GM', 'F', 'UBER',
+  'LYFT', 'SQ', 'SHOP', 'PYPL', 'COIN', 'HOOD', 'PLTR', 'SNOW', 'NET', 'DDOG',
+  'ZM', 'U', 'RBLX', 'SPOT', 'ABNB', 'BKNG', 'SNAP', 'PINS', 'TWTR', 'X',
+  'NIO', 'XPEV', 'LI', 'JD', 'PDD', 'BIDU', 'NTES', 'TME', 'BILI',
+  '0700', '9988', '3690', '1810', '9618', '1024', '2015', '9888',
+  'ASML', 'SAP', 'SIE', 'AIR', 'MC', 'OR', 'TTE', 'BP', 'SHEL', 'RIO',
+  'BHP', 'VALE', 'SONY', 'TM', 'HMC', 'SMFG', 'MUFG',
+])
+
+/**
+ * Drop everything after the first `.` (无后缀商品).
+ * Examples: AUDCAD.c → AUDCAD, AAPL.US → AAPL, FOO.BAR.BAZ → FOO
+ */
+export function bareSymbol(symbol: string): string {
+  const s = symbol.trim()
+  if (!s) return ''
+  const i = s.indexOf('.')
+  return (i >= 0 ? s.slice(0, i) : s).trim()
+}
+
+/**
+ * Normalize broker / CFD symbol noise before classification.
+ * Examples: XAU_USD → XAUUSD, AUDCAD.c → AUDCAD, #AAPL → AAPL, AAPL.US → AAPL
+ */
+export function normalizeSymbol(symbol: string): string {
+  let s = bareSymbol(symbol).toUpperCase()
+  s = s.replace(/^#/, '')
+  s = s.replace(/[_/\s\-]+/g, '')
+  s = s.replace(/\+$/g, '')
+  if (ALIASES[s]) s = ALIASES[s]
+  return s
+}
+
+/** Prefer row.baseSymbol when present; otherwise derive from symbol. */
+export function matchSymbol(row: { symbol: string; baseSymbol?: string }): string {
+  return (row.baseSymbol || bareSymbol(row.symbol) || row.symbol).trim()
+}
+
+/** @deprecated prefer normalizeSymbol — kept for existing imports */
+export function stripSymbolSuffix(symbol: string): string {
+  return normalizeSymbol(symbol)
+}
+
+function isFxPair(base: string): boolean {
+  if (base.length !== 6) return false
+  const a = base.slice(0, 3)
+  const b = base.slice(3, 6)
+  return FIAT.has(a) && FIAT.has(b) && a !== b
+}
+
+function isCryptoPair(base: string): boolean {
+  for (const quote of ['USDT', 'USDC', 'BUSD', 'USD', 'EUR', 'JPY', 'GBP', 'BTC', 'ETH']) {
+    if (base.endsWith(quote) && base.length > quote.length) {
+      const left = base.slice(0, base.length - quote.length)
+      if (CRYPTO_BASE.has(left)) return true
+    }
+  }
+  if (CRYPTO_BASE.has(base)) return true
+  return false
+}
+
+function isCommodity(base: string): boolean {
+  if (COMMODITY.has(base)) return true
+  for (const q of ['USD', 'EUR', 'GBP', 'JPY', 'AUD']) {
+    if (base.endsWith(q) && base.length > q.length) {
+      const left = base.slice(0, base.length - q.length)
+      if (COMMODITY.has(left)) return true
+    }
+  }
+  return false
+}
+
+function isLikelyEquity(base: string): boolean {
+  if (EQUITY_KNOWN.has(base)) return true
+  // Numeric HK / CN share codes (4 digits)
+  if (/^\d{4}$/.test(base)) return true
+  // Plain ticker: 1–5 letters, not a fiat code / crypto base alone ambiguity handled upstream
+  if (/^[A-Z]{1,5}$/.test(base) && !FIAT.has(base) && !CRYPTO_BASE.has(base) && !COMMODITY.has(base)) {
+    return true
+  }
+  return false
+}
+
+/**
+ * Classify a quote symbol into an asset class.
+ * Prefer explicit patterns; fall back to equity ticker heuristic for CFD books.
+ */
+export function classifyAsset(symbol: string): AssetClass {
+  const base = normalizeSymbol(symbol)
+  if (!base) return 'unmatched'
+
+  if (isFxPair(base)) return 'forex'
+  if (isCommodity(base)) return 'commodity'
+  if (INDEX.has(base)) return 'index'
+  if (isCryptoPair(base)) return 'crypto'
+  if (isLikelyEquity(base)) return 'equity'
+
+  return 'unmatched'
+}
+
+export function assetClassLabel(c: AssetClass, lang: 'en' | 'zh'): string {
+  const map: Record<AssetClass, { en: string; zh: string }> = {
+    forex: { en: 'Forex', zh: '外匯 / Forex' },
+    crypto: { en: 'Crypto', zh: '加密貨幣 / Crypto' },
+    commodity: { en: 'Commodity', zh: '大宗商品 / Commodity' },
+    equity: { en: 'Equity', zh: '股票 / Equity' },
+    index: { en: 'Index', zh: '指數 / Index' },
+    unmatched: { en: 'No match', zh: '沒有匹配' },
+  }
+  return map[c][lang]
+}
+
+/** Classes we always surface in the peer-source coverage panel */
+export const COVERAGE_CLASSES: Array<Exclude<AssetClass, 'unmatched'>> = [
+  'forex',
+  'crypto',
+  'equity',
+  'commodity',
+  'index',
+]
