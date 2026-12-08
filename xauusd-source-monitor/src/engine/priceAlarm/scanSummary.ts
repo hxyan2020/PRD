@@ -70,7 +70,37 @@ export function computeScanSummary(opts: {
       serverName: s.serverName,
       rowCount: s.rowCount,
       error: s.error,
+      maxPriceTime: s.maxPriceTime,
+      pulledAt: s.pulledAt,
     })),
     maxPriceTime: maxPt,
   }
+}
+
+/** Derive per-source health rows when paste/sample did not crawl. */
+export function serverResultsFromRows(
+  rows: QuoteRow[],
+  pulledAt = Date.now(),
+): ServerCrawlResult[] {
+  const map = new Map<number, { name: string; rows: QuoteRow[] }>()
+  for (const r of rows) {
+    const uno = r.serverUno ?? 0
+    const cur = map.get(uno)
+    if (cur) cur.rows.push(r)
+    else map.set(uno, { name: r.serverName || String(uno), rows: [r] })
+  }
+  return [...map.entries()]
+    .sort((a, b) => a[0] - b[0])
+    .map(([serverUno, { name, rows: rs }]) => {
+      const priced = rs.filter(rowHasPrice)
+      return {
+        serverUno,
+        serverName: name,
+        ok: priced.length > 0,
+        rowCount: rs.length,
+        maxPriceTime: maxPriceTimeKey(priced.length ? priced : rs) || undefined,
+        pulledAt,
+        error: priced.length > 0 ? undefined : 'no usable bid/ask',
+      }
+    })
 }

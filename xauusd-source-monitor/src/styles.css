@@ -4516,6 +4516,52 @@ td.mono,
 .pa-scan-unhealthy li {
   margin: 0.15rem 0;
 }
+.pa-source-health {
+  margin: 0.85rem 0 0;
+  padding: 0.75rem 0.85rem;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.55);
+}
+.pa-source-health-head h4 {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 650;
+}
+.pa-source-health-head .muted {
+  margin: 0.25rem 0 0.55rem;
+  font-size: 0.8rem;
+}
+.pa-source-health-wrap {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+.pa-source-health-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.8rem;
+}
+.pa-source-health-table th,
+.pa-source-health-table td {
+  text-align: left;
+  padding: 0.4rem 0.45rem;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.06);
+  white-space: nowrap;
+  vertical-align: middle;
+}
+.pa-source-health-table th {
+  font-weight: 600;
+  color: var(--muted, #6b7280);
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+.pa-source-health-table tr.is-bad td {
+  background: rgba(185, 28, 28, 0.05);
+}
+.pa-source-health-table code {
+  font-size: 0.78rem;
+}
 .pa-filters {
   display: flex;
   flex-wrap: wrap;

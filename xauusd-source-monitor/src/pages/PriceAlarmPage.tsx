@@ -36,7 +36,12 @@ import {
   prependScanLog,
   prependSpreadLogs,
 } from '../engine/priceAlarm/logs'
-import { computeScanSummary, rowHasPrice } from '../engine/priceAlarm/scanSummary'
+import {
+  computeScanSummary,
+  isServerUnhealthy,
+  rowHasPrice,
+  serverResultsFromRows,
+} from '../engine/priceAlarm/scanSummary'
 import {
   DEFAULT_THRESHOLD_PCT,
   ensureConfigs,
@@ -442,12 +447,22 @@ export function PriceAlarmPage() {
       serverUno: 45,
       serverName: 'IV',
     }))
+    const pulledAt = Date.now()
     setState((s) => ({ ...s, apiUrl: SAMPLE_API_URL, crawlAllServers: false }))
     commitRows(
       tagged,
       SAMPLE_API_URL,
       false,
-      [{ serverUno: 45, serverName: 'IV', ok: true, rowCount: tagged.length, maxPriceTime: maxPriceTimeKey(tagged) }],
+      [
+        {
+          serverUno: 45,
+          serverName: 'IV',
+          ok: true,
+          rowCount: tagged.length,
+          maxPriceTime: maxPriceTimeKey(tagged),
+          pulledAt,
+        },
+      ],
       'sample',
     )
   }
@@ -461,11 +476,26 @@ export function PriceAlarmPage() {
         serverUno: r.serverUno ?? 45,
         serverName: r.serverName ?? 'IV',
       }))
-      commitRows(parsed, state.apiUrl || 'pasted://json', false, undefined, 'paste')
+      const pulledAt = Date.now()
+      commitRows(
+        parsed,
+        state.apiUrl || 'pasted://json',
+        false,
+        serverResultsFromRows(parsed, pulledAt),
+        'paste',
+      )
       setPasteOpen(false)
     } catch (e) {
       setErr(e instanceof Error ? e.message : String(e))
     }
+  }
+
+  const formatSgt = (ms?: number | null) => {
+    if (ms == null || !Number.isFinite(ms)) return '—'
+    return `${new Date(ms).toLocaleString(zh ? 'zh-HK' : 'en-SG', {
+      timeZone: 'Asia/Singapore',
+      hour12: false,
+    })} SGT`
   }
 
   const refreshLiveSpreads = useCallback(
@@ -963,23 +993,65 @@ export function PriceAlarmPage() {
                   {liveBusy ? ` · ${t('paComparing')}` : ''}
                 </p>
               )}
-              {state.lastScanSummary.unhealthyServerCount > 0 && (
-                <ul className="pa-scan-unhealthy">
-                  {state.lastScanSummary.unhealthyServers.slice(0, 12).map((s) => (
-                    <li key={s.serverUno}>
-                      <code>
-                        {s.serverUno} · {s.serverName}
-                      </code>
-                      {s.error ? ` — ${s.error}` : ` — ${t('paScanEmptyServer')}`}
-                    </li>
-                  ))}
-                  {state.lastScanSummary.unhealthyServers.length > 12 && (
-                    <li className="muted">
-                      +{state.lastScanSummary.unhealthyServers.length - 12}…
-                    </li>
-                  )}
-                </ul>
-              )}
+            </div>
+          )}
+          {(state.lastServerResults?.length ?? 0) > 0 && (
+            <div className="pa-source-health" role="region" aria-label={t('paSourceHealthTitle')}>
+              <div className="pa-source-health-head">
+                <h4>{t('paSourceHealthTitle')}</h4>
+                <p className="muted">{t('paSourceHealthSub')}</p>
+              </div>
+              <div className="pa-source-health-wrap">
+                <table className="pa-source-health-table">
+                  <thead>
+                    <tr>
+                      <th>{t('paColServer')}</th>
+                      <th>{t('paSourceHealthStatus')}</th>
+                      <th>{t('paSourcePullAt')}</th>
+                      <th>{t('paSourceUploadAt')}</th>
+                      <th>{t('paScanSymbols')}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {[...(state.lastServerResults || [])]
+                      .sort((a, b) => a.serverUno - b.serverUno)
+                      .map((s) => {
+                        const bad = isServerUnhealthy(s)
+                        return (
+                          <tr key={s.serverUno} className={bad ? 'is-bad' : 'is-ok'}>
+                            <td>
+                              <code>
+                                {s.serverUno} · {s.serverName}
+                              </code>
+                            </td>
+                            <td>
+                              <span
+                                className={`pa-chip-inline pa-chip-health ${
+                                  bad ? 'is-bad' : 'is-ok'
+                                }`}
+                              >
+                                {bad
+                                  ? s.error || t('paScanEmptyServer')
+                                  : t('paSourceHealthy')}
+                              </span>
+                            </td>
+                            <td>
+                              <time dateTime={s.pulledAt ? new Date(s.pulledAt).toISOString() : undefined}>
+                                {formatSgt(s.pulledAt)}
+                              </time>
+                            </td>
+                            <td>
+                              <code title={t('paSourceUploadHint')}>
+                                {s.maxPriceTime || '—'}
+                              </code>
+                            </td>
+                            <td>{s.rowCount}</td>
+                          </tr>
+                        )
+                      })}
+                  </tbody>
+                </table>
+              </div>
             </div>
           )}
         </div>

@@ -82,6 +82,7 @@ export async function crawlQuoteServers(opts: {
       if (!s) break
       opts.onProgress?.({ done, total: list.length, current: s })
       const url = buildServerUrl(opts.baseUrl, s.serverUno)
+      const pulledAt = Date.now()
       try {
         const raw = await fetchOne(url)
         const parsed = parseQuoteApiPayload(raw)
@@ -93,6 +94,7 @@ export async function crawlQuoteServers(opts: {
           ok: true,
           rowCount: tagged.length,
           maxPriceTime: maxPriceTimeKey(tagged),
+          pulledAt,
         })
       } catch (e) {
         results.push({
@@ -101,6 +103,7 @@ export async function crawlQuoteServers(opts: {
           ok: false,
           rowCount: 0,
           error: e instanceof Error ? e.message : String(e),
+          pulledAt,
         })
       }
       done += 1

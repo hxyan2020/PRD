@@ -86,7 +86,10 @@ export interface ServerCrawlResult {
   ok: boolean
   rowCount: number
   error?: string
+  /** Latest quote priceTime on this source (upload / feed clock). */
   maxPriceTime?: string
+  /** When this agent last pulled this source (ms epoch). */
+  pulledAt?: number
 }
 
 /** Colored strip shown after every crawl / paste / sample load. */
@@ -105,6 +108,8 @@ export interface ScanSummary {
     serverName: string
     rowCount: number
     error?: string
+    maxPriceTime?: string
+    pulledAt?: number
   }>
   maxPriceTime: string
 }
