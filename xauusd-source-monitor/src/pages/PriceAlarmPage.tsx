@@ -29,7 +29,6 @@ import {
   rematchConfigs,
 } from '../engine/priceAlarm/sourceCoverage'
 import {
-  PA_LARK_URL,
   pushImmediateBreachesToYan,
   type ImmediateDeskBreach,
 } from '../engine/priceAlarm/larkImmediate'
@@ -64,7 +63,6 @@ import type {
   SpreadLogEntry,
   SymbolConfig,
 } from '../engine/priceAlarm/types'
-import { loadSettings } from '../copilot/storage'
 import { useLocale } from '../i18n/locale'
 
 type LiveMap = Record<
@@ -109,12 +107,12 @@ function toImmediateBreach(
   priceTimeLabel?: string,
 ): ImmediateDeskBreach | null {
   if (e.kind !== 'breach' || !e.symbol || !e.key || !e.trigger) return null
-  // Prefer mid-vs-market; internal-only only when no market source
-  if (e.trigger === 'internal' && e.note !== 'no_source') return null
-  const spread =
-    e.trigger === 'vs_source' || e.trigger === 'both'
-      ? e.vsSourceSpreadPct ?? 0
-      : e.internalSpreadPct ?? 0
+  // Lark only: mid vs live peer. Skip internal / no_source / empty 友商 mid.
+  if (e.trigger !== 'vs_source' && e.trigger !== 'both') return null
+  const marketMid = e.sourceMid
+  if (marketMid == null || !Number.isFinite(marketMid) || !(marketMid > 0)) return null
+  const spread = e.vsSourceSpreadPct
+  if (spread == null || !Number.isFinite(spread)) return null
   const thr = e.thresholdPct ?? 0
   if (!(spread >= thr)) return null
   const bid = e.bid ?? 0
@@ -129,11 +127,11 @@ function toImmediateBreach(
     bid,
     ask,
     apiMid: midPrice(bid, ask),
-    marketMid: e.sourceMid ?? null,
+    marketMid,
     priceTime: e.priceTime || '',
     priceTimeLabel,
     detectedAt: e.at,
-    trigger: e.trigger === 'both' ? 'vs_source' : e.trigger,
+    trigger: 'vs_source',
   }
 }
 
@@ -650,43 +648,69 @@ export function PriceAlarmPage() {
     }))
   }
 
-  /** Dry-run / force the Yan-only Lark card via permanent Vercel gateway. */
+  /** Dry-run / force Yan DM — only mid-vs-live-peer breaches (skip empty 友商 mid). */
   const pushLark = async (mode: 'dry' | 'send') => {
     setLarkBusy(true)
     setLarkOut(null)
     try {
-      const settings = loadSettings()
-      const headers: Record<string, string> = { 'Content-Type': 'application/json' }
-      if (settings.deskToken?.trim()) headers['X-Desk-Token'] = settings.deskToken.trim()
-      const payload =
-        rows.length > 0
-          ? {
-              header: ['sym', 'bid', 'ask', 'priceTime', 'serverUno', 'serverName'],
-              data: rows.map((r) => [
-                r.symbol,
-                r.bid,
-                r.ask,
-                r.priceTime,
-                r.serverUno ?? '',
-                r.serverName ?? '',
-              ]),
-            }
-          : undefined
-      const body: Record<string, unknown> = {
-        dry: mode === 'dry',
-        sample: !payload,
-        thresholdPct: state.globalThresholdPct,
-        lang: larkLang,
-        force: mode === 'send',
+      const now = Date.now()
+      const breaches: ImmediateDeskBreach[] = []
+      for (const r of rows) {
+        if (!rowHasPrice(r)) continue
+        const key = configKeyForRow(r)
+        const cfg = state.configs[key]
+        if (cfg?.alarmDismissed) continue
+        const L = live[key]
+        const thr = thresholdFor(cfg, state.globalThresholdPct)
+        if (
+          L?.spreadPct == null ||
+          L.mid == null ||
+          !Number.isFinite(L.mid) ||
+          !(L.mid > 0) ||
+          !(L.spreadPct >= thr)
+        ) {
+          continue
+        }
+        breaches.push({
+          key,
+          symbol: r.symbol,
+          serverUno: r.serverUno,
+          serverName: r.serverName,
+          spreadPct: L.spreadPct,
+          thresholdPct: thr,
+          bid: r.bid,
+          ask: r.ask,
+          apiMid: L.apiMid ?? midPrice(r.bid, r.ask),
+          marketMid: L.mid,
+          priceTime: String(r.priceTime),
+          priceTimeLabel: r.priceTimeLabel,
+          detectedAt: now,
+          trigger: 'vs_source',
+        })
       }
-      if (payload) body.payload = payload
-      const r = await fetch(PA_LARK_URL, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify(body),
+      if (!breaches.length) {
+        setLarkOut(
+          JSON.stringify(
+            {
+              ok: true,
+              skipped: true,
+              reason: 'no_live_peer_breaches',
+              hint: zh
+                ? '没有「API中间价 vs 有效友商中间价」超阈项；友商价为空的不会推 Lark。'
+                : 'No mid-vs-live-peer breaches; rows with empty peer mid are not pushed to Lark.',
+            },
+            null,
+            2,
+          ),
+        )
+        return
+      }
+      const r = await pushImmediateBreachesToYan({
+        breaches,
+        lang: larkLang,
+        dry: mode === 'dry',
       })
-      const j = await r.json()
-      setLarkOut(JSON.stringify(j, null, 2))
+      setLarkOut(JSON.stringify(r.raw ?? r, null, 2))
     } catch (e) {
       setLarkOut(e instanceof Error ? e.message : String(e))
     } finally {
