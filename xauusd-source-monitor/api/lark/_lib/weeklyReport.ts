@@ -475,6 +475,17 @@ export function buildWeeklyReport(
   }
 }
 
+/** Prefer the person who judged / owned the case — never default to Yan. */
+export function weeklyInvestigatorOpenId(inc: IncidentRecord): string {
+  const by = String(inc.riskVerdictBy || '').trim()
+  // riskVerdictBy may be `ou_…:auto_exit` from mid-exit archive.
+  const fromVerdict = by.split(':')[0]?.trim() || ''
+  if (fromVerdict.startsWith('ou_')) return fromVerdict
+  const oid = String(inc.openId || '').trim()
+  if (oid.startsWith('ou_') && oid !== '__group__') return oid
+  return ''
+}
+
 function formatWeeklyMarkdown(args: {
   lang: Lang
   window: WeeklyWindow
@@ -539,12 +550,9 @@ function formatWeeklyMarkdown(args: {
               : inc.status
             const verdict = `${riskVerdictEmoji(inc.riskVerdict)} ${riskVerdictLabel(inc.riskVerdict, args.lang)}`
             const title = sanitizeIncidentTitle(inc.title).slice(0, 64)
-            // Real Feishu @ by open_id so the card shows the person's name (not @_user_1).
-            const ownerId = (inc.openId || '').trim()
-            const atOwner =
-              ownerId.startsWith('ou_') && ownerId !== '__group__'
-                ? atOpenIdMarkdown(ownerId, '')
-                : ''
+            // @ the investigator for this case — not the weekly recipient (Yan).
+            const ownerId = weeklyInvestigatorOpenId(inc)
+            const atOwner = ownerId ? atOpenIdMarkdown(ownerId, '') : ''
             const titleLine = atOwner
               ? `${i + 1}. **${title}** · ${atOwner}`
               : `${i + 1}. **${title}**`

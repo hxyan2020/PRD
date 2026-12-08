@@ -207,6 +207,11 @@ export interface IncomingMessage {
   chatId: string
   chatType: 'p2p' | 'group' | string
   openId: string
+  /**
+   * Real human open_id when `openId` is the shared group session key `__group__`.
+   * Used so weekly report / archive can @ the investigator, not Yan by default.
+   */
+  ownerOpenId?: string
   messageType: string
   text: string
   imageKey?: string

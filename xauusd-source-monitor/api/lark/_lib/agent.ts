@@ -1293,9 +1293,25 @@ async function reviseReportDraft(args: {
   }
 }
 
+function resolveIncidentOwnerOpenId(args: {
+  openId: string
+  ownerOpenId?: string
+  prevOpenId?: string
+}): string {
+  const owner = (args.ownerOpenId || '').trim()
+  if (owner.startsWith('ou_')) return owner
+  const cur = (args.openId || '').trim()
+  if (cur.startsWith('ou_') && cur !== '__group__') return cur
+  const prev = (args.prevOpenId || '').trim()
+  if (prev.startsWith('ou_') && prev !== '__group__') return prev
+  return cur || prev || ''
+}
+
 async function persistOpenIncident(args: {
   chatId: string
   openId: string
+  /** Real investigator when openId is the shared `__group__` session key. */
+  ownerOpenId?: string
   lang: Lang
   facts: string[]
   severity: string
@@ -1318,10 +1334,15 @@ async function persistOpenIncident(args: {
     createdAt,
     lang: args.lang,
   })
+  const ownerOpenId = resolveIncidentOwnerOpenId({
+    openId: args.openId,
+    ownerOpenId: args.ownerOpenId,
+    prevOpenId: prev?.openId,
+  })
   const rec: IncidentRecord = {
     id,
     chatId: args.chatId,
-    openId: args.openId,
+    openId: ownerOpenId,
     title,
     facts: args.facts,
     severity: args.severity,
@@ -2789,6 +2810,7 @@ async function runInvestigation(args: {
   const rec = await persistOpenIncident({
     chatId: args.msg.chatId,
     openId: args.msg.openId,
+    ownerOpenId: args.msg.ownerOpenId || args.msg.openId,
     lang: args.lang,
     facts: session.facts,
     severity,
@@ -3426,20 +3448,22 @@ async function handleCardActionCore(args: {
             : 'Paste an alert first, then tap **Start analysis**.'
       return { card: simpleCard(title, body, 'orange') }
     }
+    const ownerOpenId =
+      args.openId.startsWith('ou_') && args.openId !== '__group__' ? args.openId : undefined
     const fakeMsg: IncomingMessage = {
       messageId: args.messageId,
       chatId: chatId || args.chatId || `p2p_${args.openId}`,
       chatType,
-      openId: sessionUser === '__group__' ? args.openId : sessionUser,
+      // Shared group session key for durable state; ownerOpenId is the investigator.
+      openId: sessionUser,
+      ownerOpenId,
       messageType: 'interactive',
       text: '',
       mentionedBot: true,
       rawContent: '',
     }
-    // Keep group shared session key when recovered as __group__.
-    const saveUser = sessionUser
     return runInvestigation({
-      msg: { ...fakeMsg, openId: saveUser },
+      msg: fakeMsg,
       lang,
       newFact: '',
       fromGather: true,
@@ -3603,6 +3627,12 @@ async function handleCardActionCore(args: {
     inc.riskVerdict = verdict
     inc.riskVerdictAt = Date.now()
     inc.riskVerdictBy = args.openId || 'operator'
+    if (
+      args.openId.startsWith('ou_') &&
+      (!inc.openId || inc.openId === '__group__' || !inc.openId.startsWith('ou_'))
+    ) {
+      inc.openId = args.openId
+    }
     inc.updatedAt = Date.now()
     pushInteraction(session, {
       role: 'user',
@@ -4611,7 +4641,13 @@ async function handleMessageCore(msg: IncomingMessage): Promise<BotReply | null>
   const sessionUser = sessionOpenIdFor(inbound.chatType, inbound.openId)
   const realOpenId = msg.openId
   if (sessionUser !== inbound.openId) {
-    inbound = { ...inbound, openId: sessionUser }
+    inbound = {
+      ...inbound,
+      openId: sessionUser,
+      ownerOpenId: realOpenId.startsWith('ou_') ? realOpenId : inbound.ownerOpenId,
+    }
+  } else if (realOpenId.startsWith('ou_')) {
+    inbound = { ...inbound, ownerOpenId: realOpenId }
   }
 
   // Group silence nudge: only an unattended alert card (other app / forward) arms it.
