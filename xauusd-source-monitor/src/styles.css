@@ -5017,8 +5017,15 @@ td.mono,
 .risk-discovery-page {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  min-height: min(78vh, 920px);
+  gap: 14px;
+}
+
+.risk-discovery-page .cardish {
+  padding: 1rem 1.1rem;
+  margin: 0;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 12px;
 }
 
 .risk-discovery-head {
@@ -5031,6 +5038,15 @@ td.mono,
   max-width: 56rem;
 }
 
+.risk-discovery-sim-badge {
+  margin: 8px 0 0;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--gold-deep);
+}
+
 .risk-discovery-actions {
   display: flex;
   flex-wrap: wrap;
@@ -5038,37 +5054,337 @@ td.mono,
   justify-content: flex-end;
 }
 
-.risk-discovery-frame-wrap {
-  flex: 1;
-  min-height: min(68vh, 820px);
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  overflow: hidden;
-  background: #10233a;
+.rd-pipeline {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
-.risk-discovery-frame {
-  display: block;
+.rd-pipeline li {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: rgba(255, 252, 246, 0.92);
+  padding: 10px 12px;
+  font-size: 0.86rem;
+  font-weight: 600;
+}
+
+.rd-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.rd-stat {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: rgba(255, 252, 246, 0.92);
+  padding: 12px 14px;
+  display: grid;
+  gap: 4px;
+}
+
+.rd-stat-label {
+  font-size: 0.75rem;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.rd-stat strong {
+  font-size: 1.45rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.rd-stat-hint {
+  font-size: 0.72rem;
+  color: var(--muted);
+  font-family: var(--mono);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.rd-monitors h3,
+.rd-controls h3,
+.rd-suggestion h3,
+.rd-detail h3,
+.rd-queue h3,
+.rd-audit h3 {
+  margin: 0 0 6px;
+  font-size: 1.05rem;
+}
+
+.rd-monitor-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.rd-monitor {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 10px 12px;
+  background: #fffdf8;
+  display: grid;
+  gap: 4px;
+}
+
+.rd-monitor-id {
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  color: var(--muted);
+}
+
+.rd-monitor-name {
+  font-weight: 650;
+  font-size: 0.9rem;
+}
+
+.rd-monitor-val {
+  font-variant-numeric: tabular-nums;
+}
+
+.rd-pill {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  border-radius: 999px;
+  padding: 2px 8px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  border: 1px solid var(--line);
+  background: rgba(28, 25, 20, 0.04);
+}
+
+.rd-pill-ok {
+  color: var(--ok);
+  border-color: rgba(22, 101, 52, 0.25);
+  background: rgba(22, 101, 52, 0.08);
+}
+
+.rd-pill-warn {
+  color: var(--watch);
+  border-color: rgba(161, 98, 7, 0.28);
+  background: rgba(161, 98, 7, 0.1);
+}
+
+.rd-pill-breach {
+  color: var(--critical);
+  border-color: rgba(153, 27, 27, 0.28);
+  background: rgba(153, 27, 27, 0.08);
+}
+
+.rd-controls-row,
+.rd-review-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.rd-fields-grid {
+  display: grid;
+  grid-template-columns: 1fr 2fr;
+  gap: 10px;
+}
+
+.rd-field {
+  display: grid;
+  gap: 6px;
+  font-size: 0.8rem;
+  font-weight: 650;
+  color: var(--muted);
+  margin-bottom: 10px;
+}
+
+.rd-field input,
+.rd-field select,
+.rd-field textarea {
   width: 100%;
-  height: min(68vh, 820px);
-  min-height: 560px;
-  border: 0;
-  background: #10233a;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 10px 12px;
+  font: inherit;
+  color: var(--ink);
+  background: #fff;
+}
+
+.rd-msg {
+  margin: 0 0 8px;
+  font-weight: 700;
+  color: var(--ok);
+}
+
+.rd-hint {
+  margin: 0;
+  font-size: 0.82rem;
+}
+
+.rd-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.rd-filters button {
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: rgba(255, 252, 246, 0.92);
+  padding: 7px 12px;
+  font: inherit;
+  font-size: 0.82rem;
+  cursor: pointer;
+}
+
+.rd-filters button.active {
+  background: var(--ink);
+  color: #fffdf8;
+  border-color: var(--ink);
+}
+
+.rd-suggestion ul,
+.rd-suggestion ol {
+  margin: 6px 0 0;
+  padding-left: 1.2rem;
+}
+
+.rd-detail-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: flex-start;
+}
+
+.rd-detail-id {
+  font-family: var(--mono);
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+.rd-detail-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 12px 0 0;
+}
+
+.rd-detail-grid dt {
+  font-size: 0.72rem;
+  color: var(--muted);
+}
+
+.rd-detail-grid dd {
+  margin: 2px 0 0;
+  font-weight: 600;
+}
+
+.rd-detail-grid .mono,
+.rd-promoted .mono,
+.rd-audit-id {
+  font-family: var(--mono);
+  font-size: 0.8rem;
+}
+
+.rd-promoted {
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(22, 101, 52, 0.25);
+  background: rgba(22, 101, 52, 0.08);
+}
+
+.rd-evidence {
+  margin: 12px 0 0;
+  max-height: 160px;
+  overflow: auto;
+  border-radius: 10px;
+  background: #1c1914;
+  color: #f5f0e6;
+  padding: 10px 12px;
+  font-size: 0.72rem;
+}
+
+.rd-queue-list,
+.rd-audit-list {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.rd-queue-list button {
+  width: 100%;
+  text-align: left;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fffdf8;
+  padding: 10px 12px;
+  display: grid;
+  gap: 4px;
+  cursor: pointer;
+  font: inherit;
+}
+
+.rd-queue-list button.active {
+  border-color: var(--gold);
+  box-shadow: inset 0 0 0 1px rgba(161, 98, 7, 0.35);
+}
+
+.rd-queue-method {
+  font-weight: 700;
+}
+
+.rd-queue-status {
+  font-family: var(--mono);
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+.rd-queue-scenario {
+  font-size: 0.86rem;
+}
+
+.rd-audit-list li {
+  display: grid;
+  gap: 2px;
+  border-top: 1px solid var(--line);
+  padding-top: 8px;
+  font-size: 0.82rem;
+}
+
+.rd-audit-at {
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  color: var(--muted);
+}
+
+.rd-audit-action {
+  font-weight: 700;
+}
+
+@media (max-width: 900px) {
+  .rd-pipeline,
+  .rd-stats,
+  .rd-detail-grid,
+  .rd-fields-grid {
+    grid-template-columns: 1fr 1fr;
+  }
 }
 
 @media (max-width: 720px) {
-  .risk-discovery-page {
-    min-height: calc(100dvh - 210px);
-  }
-
-  .risk-discovery-frame-wrap,
-  .risk-discovery-frame {
-    min-height: calc(100dvh - 300px);
-    height: calc(100dvh - 300px);
-    border-radius: 12px;
-  }
-
   .risk-discovery-actions {
     justify-content: flex-start;
+  }
+
+  .rd-pipeline,
+  .rd-stats,
+  .rd-detail-grid,
+  .rd-fields-grid {
+    grid-template-columns: 1fr;
   }
 }
