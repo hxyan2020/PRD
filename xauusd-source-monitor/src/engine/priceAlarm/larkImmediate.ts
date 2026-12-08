@@ -87,7 +87,7 @@ export function markBreachesPushed(breaches: ImmediateDeskBreach[], now = Date.n
 
 export async function pushImmediateBreachesToYan(opts: {
   breaches: ImmediateDeskBreach[]
-  lang: 'zh-Hans' | 'zh-Hant'
+  lang: 'en' | 'zh-Hans' | 'zh-Hant'
   dry?: boolean
 }): Promise<{
   ok: boolean

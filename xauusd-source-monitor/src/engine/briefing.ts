@@ -2,8 +2,12 @@ import type { AppLang } from '../i18n/messages'
 import type { Briefing, BriefingSeverity, SourceHealth, TriggerEvent } from '../types'
 import { citationsToLegacyLines, collectCitations, staticCitationCatalog } from './citations'
 
+function isZh(lang: AppLang): boolean {
+  return lang === 'zh-Hans' || isZh(lang)
+}
+
 function directionWord(bps: number, lang: AppLang): string {
-  if (lang === 'zh-Hant') {
+  if (isZh(lang)) {
     if (bps > 5) return '買盤上抬 / 賣盤被抬'
     if (bps < -5) return '賣盤下壓 / 買盤被打'
     return '雙向但分布不均'
@@ -15,7 +19,7 @@ function directionWord(bps: number, lang: AppLang): string {
 
 function sessionBucket(d = new Date(), lang: AppLang = 'en'): string {
   const h = d.getUTCHours()
-  if (lang === 'zh-Hant') {
+  if (isZh(lang)) {
     if (h >= 0 && h < 7) return '亞洲尾盤 / 倫敦開盤前'
     if (h >= 7 && h < 12) return '倫敦現貨黃金時段'
     if (h >= 12 && h < 17) return '倫敦–紐約重疊時段'
@@ -29,7 +33,7 @@ function sessionBucket(d = new Date(), lang: AppLang = 'en'): string {
 
 function techNote(history: { t: number; px: number }[], composite: number, lang: AppLang): string {
   if (history.length < 5) {
-    return lang === 'zh-Hant'
+    return isZh(lang)
       ? '本地 tick 不足以計算 RSI/MA；改以跨場所結構為主。'
       : 'Insufficient local ticks for RSI/MA; relying on cross-venue structure.'
   }
@@ -41,7 +45,7 @@ function techNote(history: { t: number; px: number }[], composite: number, lang:
   const max = Math.max(...highs)
   const min = Math.min(...highs)
   const rangeBps = ((max - min) / last) * 10_000
-  if (lang === 'zh-Hant') {
+  if (isZh(lang)) {
     return `本地 ${window.length} tick 視窗：${ret >= 0 ? '+' : ''}${ret.toFixed(3)}%，振幅 ${rangeBps.toFixed(1)} bps；最新 ${last.toFixed(2)} vs 高 ${max.toFixed(2)} / 低 ${min.toFixed(2)}。`
   }
   return `Local ${window.length}-tick window: ${ret >= 0 ? '+' : ''}${ret.toFixed(3)}%, range ${rangeBps.toFixed(1)} bps; last ${last.toFixed(2)} vs window high ${max.toFixed(2)} / low ${min.toFixed(2)}.`
@@ -73,13 +77,13 @@ function titleForCause(args: {
   const { lang, severity, breachedCount, cause } = args
   const undeclared =
     cause.kind === 'undeclared'
-      ? lang === 'zh-Hant'
+      ? isZh(lang)
         ? '排查後未發現造成異常變動的明確原因'
         : 'no clear cause found after checks'
       : null
-  const known = cause.kind === 'known' ? (lang === 'zh-Hant' ? cause.zh : cause.en) : null
+  const known = cause.kind === 'known' ? (isZh(lang) ? cause.zh : cause.en) : null
 
-  if (lang === 'zh-Hant') {
+  if (isZh(lang)) {
     if (severity === 'critical') {
       return undeclared
         ? `【紅】突發衝擊 — ${breachedCount} 源越界；${undeclared}`
@@ -152,7 +156,7 @@ export async function generateBriefing(args: {
   const observations: string[] = []
   const causes: string[] = []
 
-  if (lang === 'zh-Hant') {
+  if (isZh(lang)) {
     observations.push(`觸發：${trigger.reason}。時段背景：${session}（UTC）。`)
     observations.push(
       `綜合中位數 ${composite.toFixed(2)}；5 分鐘綜合變動 ${move >= 0 ? '+' : ''}${move.toFixed(1)} bps；越界源平均 |偏離| ${avgDev.toFixed(1)} bps（${directionWord(move, lang)}）。`,
@@ -281,7 +285,7 @@ function buildImpactActions(args: {
     basis == null ? null : `${basis >= 0 ? '+' : ''}${basis.toFixed(1)} bps`
   const sevHi = severity === 'critical' || severity === 'alert'
 
-  if (lang === 'zh-Hant') {
+  if (isZh(lang)) {
     return {
       impact: [
         `指數/標記/交易者：越界源 ${names}（均偏 ${avgDev.toFixed(1)} bps，5m ${moveTxt}）若仍入籃，公允與標記相對同行漂移；高槓桿 XAUUSD 永續易見跳動、對手基差擴大與強平風險上升。`,
@@ -311,7 +315,7 @@ function buildImpactActions(args: {
 }
 
 function normalizeBriefing(b: Briefing): Briefing {
-  const lang = b.lang === 'zh-Hant' ? 'zh-Hant' : 'en'
+  const lang: AppLang = b.lang === 'zh-Hans' || b.lang === 'zh-Hant' ? b.lang : 'en'
   const citations =
     b.citations?.length
       ? b.citations
@@ -325,7 +329,7 @@ function normalizeBriefing(b: Briefing): Briefing {
   const causes =
     b.causes?.length
       ? b.causes
-      : lang === 'zh-Hant'
+      : isZh(lang)
         ? ['（舊版簡報）未分欄「原因」；請以可驗證來源中的新聞/宏觀鏈接自行核對。']
         : ['(Legacy briefing) Causes were not split; verify news/macro links below.']
   return {

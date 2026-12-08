@@ -1,8 +1,18 @@
-export type AppLang = 'en' | 'zh-Hant'
+export type AppLang = 'en' | 'zh-Hans' | 'zh-Hant'
 
 export const LANG_LABEL: Record<AppLang, string> = {
   en: 'EN',
+  'zh-Hans': '简中',
   'zh-Hant': '繁中',
+}
+
+export function isZhLang(lang: AppLang): boolean {
+  return lang === 'zh-Hans' || lang === 'zh-Hant'
+}
+
+/** Map desk locale → Lark card locale. */
+export function toLarkLang(lang: AppLang): 'en' | 'zh-Hans' | 'zh-Hant' {
+  return lang
 }
 
 type Dict = Record<string, string>
@@ -164,6 +174,19 @@ const en: Dict = {
   paLogsSpreadEmpty: 'No spread logs yet.',
   paLogsSpreadRun: 'Spread check',
   paLogsBreaches: 'breaches',
+  paLangSwitch: 'Language',
+  paErrNoRows: 'No quote rows parsed',
+  paCrawlDone: 'Done: {ok}/{total} servers · {rows} rows',
+  paCrawlAllFailed:
+    'All servers failed ({n}). Use same-network desk or paste JSON.',
+  paNoSourceMatched: 'No quote source matched',
+  paPriceTimeMax: 'priceTime max',
+  paSrcNoPublicApi: 'No public API',
+  paSrcHours: 'Hours',
+  paSrcClosed: 'Closed',
+  paSrcWeekend: 'Weekend/holiday',
+  paSrcFees: 'Fees',
+  paSrcFreq: 'Frequency',
   aoTitle: 'Alert optimize / General analysis',
   aoSub:
     'Two entries: Alert optimize (three optional data slots + directions) or General analysis (free-form CSV/API + question). Both run live status → readback/charts → answer → data issues → assumptions → report/copy.',
@@ -799,6 +822,18 @@ const zhHant: Dict = {
   paLogsSpreadEmpty: '尚無價差日誌。',
   paLogsSpreadRun: '價差檢查',
   paLogsBreaches: '超閾',
+  paLangSwitch: '語言',
+  paErrNoRows: '沒有解析到報價列',
+  paCrawlDone: '完成：{ok}/{total} 台 · {rows} 行',
+  paCrawlAllFailed: '全部 Server 拉取失敗（{n} 台）。請確認同網段或改用貼 JSON。',
+  paNoSourceMatched: '沒有匹配報價源',
+  paPriceTimeMax: 'priceTime max',
+  paSrcNoPublicApi: '無公開 API',
+  paSrcHours: '時段',
+  paSrcClosed: '休盤',
+  paSrcWeekend: '週末/假期',
+  paSrcFees: '收費',
+  paSrcFreq: '頻率',
   aoTitle: '告警優化／通用分析',
   aoSub:
     '兩個入口：告警優化（三槽數據源 + 優化方向）或通用分析（自由 CSV／API + 問題）。均走即時狀態 → 讀到什麼／圖表 → 答案 → 數據問題 → 假設 → 報告／複製。',
@@ -1256,7 +1291,118 @@ const zhHant: Dict = {
   subtitleShort: 'CFD 定價風控台：跨資產行情、Skills、知識庫、排查與即時統計。',
 }
 
-export const messages: Record<AppLang, Dict> = { en, 'zh-Hant': zhHant }
+/** Simplified Chinese — share Traditional pack, override UI-facing labels. */
+const zhHans: Dict = {
+  ...zhHant,
+  menuLanguage: '语言',
+  menuClose: '关闭',
+  menuOpen: '打开菜单',
+  menuAccount: '账户',
+  menuNav: '导航',
+  menuAbout: '关于',
+  authLogout: '退出',
+  paKicker: '价差告警 · Price alarm',
+  paTitle: '价差告警',
+  paSub:
+    '接入 Quote API（sym / bid / ask / priceTime）；取中间价 mid=(bid+ask)/2 再与市场相似中间价比较；存档、分类（无匹配不乱配）、≥10 热门报价源；阈值默认 5%；priceTime 未变则拒收。',
+  paSubShort: '拉取 → mid=(bid+ask)/2 → 对比市场中间价 → 超阈告警；priceTime 未更新则拒收。',
+  paIngestHintShort: '内网地址请贴 JSON／样例，或同网段用 HTTP 打开桌面再拉取。',
+  paIngestShow: '展开',
+  paIngestHide: '收起',
+  paActiveAlarms: '进行中告警',
+  paStaleTitle: 'priceTime 未更新 — 未采纳本次数据',
+  paStaleBody: '本次拉取的 max priceTime 与上次已采纳快照相同，数据未写入。可强制再拉，或忽略本次提示。',
+  paPullRetry: '再次拉取（强制采纳）',
+  paDismiss: '忽略',
+  paIngestTitle: 'API 接入与存档',
+  paIngestHint:
+    '内网地址（如 192.168.x）无法从 Vercel HTTPS 代理 — 请粘贴 JSON、使用样例，或在同网段用 HTTP 打开桌面。',
+  paApiUrl: 'Quote API URL',
+  paPull: '拉取数据',
+  paPulling: '拉取中…',
+  paPasteJson: '粘贴 JSON',
+  paLoadSample: '加载样例',
+  paApplyPaste: '应用粘贴的 JSON',
+  paGlobalThreshold: '全局价差阈值',
+  paLastAccepted: '上次采纳',
+  paSymbols: '个商品',
+  paComparing: '对比报价源中…',
+  paSearchPh: '筛选 symbol…',
+  paFilterAll: '全部类别',
+  paAlarmsOnly: '仅告警／待复核',
+  paRefreshSpreads: '刷新 vs 报价源',
+  paColSymbol: '商品',
+  paColClass: '资产类别',
+  paColBidAsk: 'Bid / Ask',
+  paColPriceTime: 'Price time',
+  paColSource: '报价源',
+  paColInternal: 'API 买卖宽度',
+  paColVsSource: '中间价 vs 市场',
+  paColThr: '阈值',
+  paColActions: '操作',
+  paEmpty: '尚无商品 — 请拉取 API、粘贴 JSON 或加载样例。',
+  paNoSource: '无匹配',
+  paAlarmActive: '价差告警进行中',
+  paReview: '复核',
+  paArchiveTitle: '存档（近期拉取）',
+  paArchiveEmpty: '尚无存档。',
+  paAccepted: '已采纳',
+  paRejected: '已拒绝',
+  paReviewTitle: '复核／重配',
+  paNoGuess: '不会臆造类别',
+  paPerSymbolThreshold: '单商品阈值 %（空白＝用全局）',
+  paNotes: '备注',
+  paSourceCatalog: '报价源目录（≥10，按热门）',
+  paNoSourceCatalog: '无目录 — 资产类别未匹配。',
+  paResetSuggest: '重置为建议报价源',
+  paSaveReview: '保存',
+  paLarkTitle: 'Lark · 仅 Yan 私聊',
+  paLarkHint:
+    '超过价差阈值时立即推送 @Yan Haixiang 私聊（商品 · 价差 · 阈值 · 时间戳）。每小时 cron 仍会巡检。可预览 dry-run 或以当前表整表发送。',
+  paLarkDry: '预览卡片（dry）',
+  paLarkSend: '立即推给 Yan',
+  paLarkBusy: '呼叫 Lark…',
+  paCrawlAll: '爬取全部 ServerUno',
+  paServerStats: '服务器',
+  paFilterAllServers: '全部 Server',
+  paColServer: 'Server',
+  paScanAt: '扫描时间',
+  paScanSymbols: '商品数',
+  paScanNoPrice: '无价格',
+  paScanNotUpdated: '价格未更新',
+  paScanServers: 'Servers OK',
+  paScanHealth: 'Server 健康',
+  paScanHealthy: '全部健康',
+  paScanUnhealthy: '{n} 台不健康',
+  paScanEmptyServer: '无报价行',
+  paLogsTitle: '扫描与价差日志',
+  paLogsScan: '扫描日志',
+  paLogsSpread: '价差日志',
+  paLogsExport: '导出 JSON',
+  paLogsClear: '清空本页',
+  paLogsScanEmpty: '尚无扫描日志。',
+  paLogsSpreadEmpty: '尚无价差日志。',
+  paLogsSpreadRun: '价差检查',
+  paLogsBreaches: '超阈',
+  paLangSwitch: '语言',
+  paErrNoRows: '没有解析到报价列',
+  paCrawlDone: '完成：{ok}/{total} 台 · {rows} 行',
+  paCrawlAllFailed: '全部 Server 拉取失败（{n} 台）。请确认同网段或改用贴 JSON。',
+  paNoSourceMatched: '没有匹配报价源',
+  paPriceTimeMax: 'priceTime max',
+  paSrcNoPublicApi: '无公开 API',
+  paSrcHours: '时段',
+  paSrcClosed: '休盘',
+  paSrcWeekend: '周末/假期',
+  paSrcFees: '收费',
+  paSrcFreq: '频率',
+}
+
+export const messages: Record<AppLang, Dict> = {
+  en,
+  'zh-Hans': zhHans,
+  'zh-Hant': zhHant,
+}
 
 export const RULE_KEYS = [
   { id: 'dev-watch', title: 'ruleWatchTitle', detail: 'ruleWatchDetail' },

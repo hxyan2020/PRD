@@ -114,8 +114,9 @@ export function analyzeWithRules(args: {
   lang?: AppLang
   dataSources?: { label: string; url: string }[]
 }): RuleAnalysis {
-  const lang: AppLang = args.lang === 'zh-Hant' ? 'zh-Hant' : 'en'
-  const zh = lang === 'zh-Hant'
+  const lang: AppLang =
+    args.lang === 'zh-Hans' || args.lang === 'zh-Hant' ? args.lang : 'en'
+  const zh = lang === 'zh-Hans' || lang === 'zh-Hant'
   const startedAt = args.startedAt ?? Date.now()
   const l1Pool = args.skills.filter((s) => s.level === 'L1')
   const l2Pool = args.skills.filter((s) => s.level === 'L2')

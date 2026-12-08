@@ -157,7 +157,8 @@ export async function runLlm(args: {
   lang?: AppLang
 }): Promise<string> {
   const { settings } = args
-  const lang: AppLang = args.lang === 'en' ? 'en' : 'zh-Hant'
+  const lang: AppLang =
+    args.lang === 'en' ? 'en' : args.lang === 'zh-Hans' ? 'zh-Hans' : 'zh-Hant'
   if (settings.provider === 'rules') {
     throw new Error('规则模式请使用本地分析，不走 LLM。')
   }

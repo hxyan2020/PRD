@@ -4341,6 +4341,17 @@ td.mono,
 .pa-alarm-badge-inline {
   vertical-align: middle;
 }
+.pa-panel-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+.pa-lang-switch {
+  flex-shrink: 0;
+  margin-top: 0.15rem;
+}
 .pa-banner {
   display: flex;
   flex-wrap: wrap;

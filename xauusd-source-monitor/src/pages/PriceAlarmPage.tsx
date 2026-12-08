@@ -128,8 +128,7 @@ function toImmediateBreach(
 }
 
 export function PriceAlarmPage() {
-  const { lang, t } = useLocale()
-  const zh = lang === 'zh-Hant'
+  const { lang, t, tf, setLang, langLabel, zh, larkLang } = useLocale()
 
   const [state, setState] = useState<PriceAlarmState>(() => loadState())
   const [busy, setBusy] = useState(false)
@@ -234,7 +233,7 @@ export function PriceAlarmPage() {
       if (!mapped.length) return
       void pushImmediateBreachesToYan({
         breaches: mapped,
-        lang: zh ? 'zh-Hant' : 'zh-Hans',
+        lang: larkLang,
       })
         .then((r) => {
           if (r.skipped) return
@@ -257,7 +256,7 @@ export function PriceAlarmPage() {
           setLarkOut(e instanceof Error ? e.message : String(e))
         })
     },
-    [zh],
+    [larkLang],
   )
 
   const commitRows = useCallback(
@@ -268,7 +267,7 @@ export function PriceAlarmPage() {
       serverResults?: ServerCrawlResult[],
       source: ScanLogSource = 'crawl',
     ) => {
-      if (!parsed.length) throw new Error(zh ? '沒有解析到報價列' : 'No quote rows parsed')
+      if (!parsed.length) throw new Error(t('paErrNoRows'))
       const priced = parsed.filter(rowHasPrice)
       const maxPt = maxPriceTimeKey(priced.length ? priced : parsed)
       const now = Date.now()
@@ -396,7 +395,7 @@ export function PriceAlarmPage() {
         }
       })
     },
-    [zh],
+    [t],
   )
 
   const runCrawl = async (forceAccept: boolean) => {
@@ -416,17 +415,15 @@ export function PriceAlarmPage() {
       })
       const okServers = crawled.results.filter((r) => r.ok).length
       if (!crawled.rows.length) {
-        throw new Error(
-          zh
-            ? `全部 Server 拉取失敗（${crawled.results.length} 台）。請確認同網段或改用貼 JSON。`
-            : `All servers failed (${crawled.results.length}). Use same-network desk or paste JSON.`,
-        )
+        throw new Error(tf('paCrawlAllFailed', { n: crawled.results.length }))
       }
       commitRows(crawled.rows, base, forceAccept, crawled.results, forceAccept ? 'force' : 'crawl')
       setCrawlProgress(
-        zh
-          ? `完成：${okServers}/${crawled.results.length} 台 · ${crawled.rows.length} 行`
-          : `Done: ${okServers}/${crawled.results.length} servers · ${crawled.rows.length} rows`,
+        tf('paCrawlDone', {
+          ok: okServers,
+          total: crawled.results.length,
+          rows: crawled.rows.length,
+        }),
       )
     } catch (e) {
       setErr(e instanceof Error ? e.message : String(e))
@@ -494,7 +491,7 @@ export function PriceAlarmPage() {
               apiMid,
               spreadPct: null,
               internalPct: internal,
-              error: zh ? '沒有匹配報價源' : 'No quote source matched',
+              error: t('paNoSourceMatched'),
             }
             // No market mid available — fall back to API bid/ask width for review only
             if (rowHasPrice(r) && internal >= thr) {
@@ -595,7 +592,7 @@ export function PriceAlarmPage() {
       }
       setLiveBusy(false)
     },
-    [zh, state.globalThresholdPct, notifyYanImmediate],
+    [t, state.globalThresholdPct, notifyYanImmediate],
   )
 
   useEffect(() => {
@@ -640,7 +637,7 @@ export function PriceAlarmPage() {
         dry: mode === 'dry',
         sample: !payload,
         thresholdPct: state.globalThresholdPct,
-        lang: zh ? 'zh-Hant' : 'zh-Hans',
+        lang: larkLang,
         force: mode === 'send',
       }
       if (payload) body.payload = payload
@@ -733,6 +730,18 @@ export function PriceAlarmPage() {
           </h2>
           <p className="muted pa-sub desktop-copy">{t('paSub')}</p>
           <p className="muted pa-sub mobile-copy">{t('paSubShort')}</p>
+        </div>
+        <div className="lang-switch pa-lang-switch" role="group" aria-label={t('paLangSwitch')}>
+          {(Object.keys(langLabel) as Array<keyof typeof langLabel>).map((code) => (
+            <button
+              key={code}
+              type="button"
+              className={lang === code ? 'active' : ''}
+              onClick={() => setLang(code)}
+            >
+              {langLabel[code]}
+            </button>
+          ))}
         </div>
       </header>
 
@@ -950,7 +959,7 @@ export function PriceAlarmPage() {
               </div>
               {state.lastScanSummary.maxPriceTime && (
                 <p className="pa-scan-maxpt muted">
-                  priceTime max <code>{state.lastScanSummary.maxPriceTime}</code>
+                  {t('paPriceTimeMax')} <code>{state.lastScanSummary.maxPriceTime}</code>
                   {liveBusy ? ` · ${t('paComparing')}` : ''}
                 </p>
               )}
@@ -1497,17 +1506,17 @@ export function PriceAlarmPage() {
                         <span className="muted">{zh ? s.introZh : s.introEn}</span>
                         <br />
                         <span className="pa-src-meta">
-                          API: {s.publicApi || (zh ? '無公開 API' : 'No public API')}
+                          API: {s.publicApi || t('paSrcNoPublicApi')}
                           <br />
-                          {zh ? '時段' : 'Hours'}: {s.sessionHours}
+                          {t('paSrcHours')}: {s.sessionHours}
                           <br />
-                          {zh ? '休盤' : 'Closed'}: {s.closedWhen}
+                          {t('paSrcClosed')}: {s.closedWhen}
                           <br />
-                          {zh ? '週末/假期' : 'Weekend/holiday'}: {s.weekendHoliday}
+                          {t('paSrcWeekend')}: {s.weekendHoliday}
                           <br />
-                          {zh ? '收費' : 'Fees'}: {s.feeTier}
+                          {t('paSrcFees')}: {s.feeTier}
                           <br />
-                          {zh ? '頻率' : 'Frequency'}: {s.quoteFrequency}
+                          {t('paSrcFreq')}: {s.quoteFrequency}
                         </span>
                       </span>
                     </label>
