@@ -466,11 +466,18 @@ export function normalizeImmediateBreaches(raw: unknown): ImmediateBreach[] {
     const thresholdPct = Number(o.thresholdPct)
     if (!symbol || !Number.isFinite(spreadPct) || !Number.isFinite(thresholdPct)) continue
     if (!(spreadPct >= thresholdPct)) continue
+    // Require a real peer/market mid — drop empty 友商价格 rows.
+    const marketMidRaw = Number(o.marketMid)
+    if (!Number.isFinite(marketMidRaw) || !(marketMidRaw > 0)) continue
+    const trigger =
+      o.trigger === 'internal' || o.trigger === 'vs_source' || o.trigger === 'both'
+        ? o.trigger
+        : 'vs_source'
+    if (trigger === 'internal') continue
     const detectedAt = Number(o.detectedAt)
     const bid = Number.isFinite(Number(o.bid)) ? Number(o.bid) : undefined
     const ask = Number.isFinite(Number(o.ask)) ? Number(o.ask) : undefined
     const apiMidRaw = Number(o.apiMid)
-    const marketMidRaw = Number(o.marketMid)
     const apiMid = Number.isFinite(apiMidRaw)
       ? apiMidRaw
       : bid != null && ask != null
@@ -485,14 +492,11 @@ export function normalizeImmediateBreaches(raw: unknown): ImmediateBreach[] {
       bid,
       ask,
       apiMid,
-      marketMid: Number.isFinite(marketMidRaw) ? marketMidRaw : null,
+      marketMid: marketMidRaw,
       priceTime: o.priceTime != null ? String(o.priceTime) : undefined,
       priceTimeLabel: o.priceTimeLabel != null ? String(o.priceTimeLabel) : undefined,
       detectedAt: Number.isFinite(detectedAt) ? detectedAt : Date.now(),
-      trigger:
-        o.trigger === 'internal' || o.trigger === 'vs_source' || o.trigger === 'both'
-          ? o.trigger
-          : undefined,
+      trigger: trigger === 'both' ? 'vs_source' : trigger,
     })
   }
   out.sort((a, b) => b.spreadPct - a.spreadPct)

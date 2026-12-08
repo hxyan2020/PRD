@@ -54,7 +54,11 @@ function dedupeId(b: ImmediateDeskBreach): string {
   return `${b.key}|${b.trigger}`
 }
 
-/** Keep breaches that are new or whose spread moved ≥ 1pp since last Yan DM. */
+function hasLivePeerMid(b: ImmediateDeskBreach): boolean {
+  return b.marketMid != null && Number.isFinite(b.marketMid) && b.marketMid > 0
+}
+
+/** Keep breaches that have a live peer mid, are over threshold, and are new / moved. */
 export function filterBreachesForLark(
   breaches: ImmediateDeskBreach[],
   now = Date.now(),
@@ -62,6 +66,9 @@ export function filterBreachesForLark(
   const map = loadDedupe()
   const out: ImmediateDeskBreach[] = []
   for (const b of breaches) {
+    // Never DM Yan when 友商/market mid is missing — those are desk-only reviews.
+    if (!hasLivePeerMid(b)) continue
+    if (b.trigger === 'internal') continue
     if (!(b.spreadPct >= b.thresholdPct)) continue
     const id = dedupeId(b)
     const prev = map[id]
