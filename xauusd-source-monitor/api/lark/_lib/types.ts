@@ -15,6 +15,8 @@ export type Intent =
   | 'daily_market'
   | 'inv_report'
   | 'alert_optimize'
+  | 'lp_quality'
+  | 'risk_discovery'
   | 'offtopic'
   | 'safety'
   | 'ack_mention'
@@ -76,6 +78,8 @@ export type PendingCommandIntent =
   | 'oscillation'
   | 'daily_market'
   | 'alert_optimize'
+  | 'lp_quality'
+  | 'risk_discovery'
 
 /** One atomic Skill.check step in the guided investigation path. */
 export interface GuideStep {

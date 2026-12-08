@@ -855,6 +855,8 @@ async function main() {
       g.includes('**行情**') &&
       g.includes('**排查**') &&
       (g.includes('**告警优化**') || g.includes('**告警優化**')) &&
+      (g.includes('**LP 质量自动化筛查**') || g.includes('**LP 質量自動化篩查**')) &&
+      (g.includes('**未知风险发现**') || g.includes('**未知風險發現**')) &&
       g.includes('**技能**') &&
       (g.includes('**知识库**') || g.includes('**知識庫**')) &&
       (g.includes('**帮助**') || g.includes('**幫助**'))
@@ -862,6 +864,8 @@ async function main() {
       g.includes('**market**') &&
       g.includes('investigate') &&
       g.includes('alert optimize') &&
+      g.includes('**LP quality**') &&
+      g.includes('**risk discovery**') &&
       g.includes('**skills**') &&
       (g.includes('**knowledge**') || g.includes('**kb**'))
     const triggerHint =
@@ -894,13 +898,15 @@ async function main() {
         triggerHint &&
         noScreenshotPitch &&
         noApprovalPitch &&
-        /📈|🔍|🛠️|📊|🧩|📚/.test(g),
+        /📈|🔍|🛠️|🧪|🔎|📊|🧩|📚/.test(g),
       g.slice(0, 120),
     )
   }
   record('cmd.zh_market', classifyIntent('行情', {}) === 'market', '')
   record('cmd.zh_investigate', classifyIntent('排查', {}) === 'investigate', '')
   record('cmd.zh_alert_optimize', classifyIntent('告警优化', {}) === 'alert_optimize', '')
+  record('cmd.zh_lp_quality', classifyIntent('LP质量', {}) === 'lp_quality', '')
+  record('cmd.zh_risk_discovery', classifyIntent('未知风险', {}) === 'risk_discovery', '')
   record(
     'cmd.en_alert_optimize',
     classifyIntent('alert optimize', {}) === 'alert_optimize',
@@ -1190,12 +1196,16 @@ async function main() {
         greetZhBlob.includes('**行情**') &&
         greetZhBlob.includes('**排查**') &&
         greetZhBlob.includes('**告警优化**') &&
+        greetZhBlob.includes('**LP 质量自动化筛查**') &&
+        greetZhBlob.includes('**未知风险发现**') &&
         greetZhBlob.includes('**技能**') &&
         greetZhBlob.includes('**知识库**') &&
         greetZhBlob.includes('@我') &&
         (greetZhBlob.includes('自然语言') || greetZhBlob.includes('不必先打出关键词')) &&
         greetZhBlob.includes('[Skills](https://quote-ai-troubleshooting-bot.vercel.app/#/skills)') &&
         greetZhBlob.includes('[知识库](https://quote-ai-troubleshooting-bot.vercel.app/#/knowledge)') &&
+        greetZhBlob.includes('#/lp-quality') &&
+        greetZhBlob.includes('#/risk-discovery') &&
         !greetZhBlob.includes('Token 消耗') &&
         !greetZhBlob.includes('Token 用量') &&
         !greetZhBlob.includes('截图欢迎') &&
@@ -1226,6 +1236,8 @@ async function main() {
         helpBlob.includes('**market**') &&
         helpBlob.includes('investigate') &&
         helpBlob.includes('alert optimize') &&
+        helpBlob.includes('LP quality') &&
+        helpBlob.includes('risk discovery') &&
         helpBlob.includes('lark_md'),
     ),
     helpBlob.slice(0, 160),
@@ -1238,6 +1250,24 @@ async function main() {
       (aoTurn.blob.includes('告警优化') || aoTurn.blob.includes('Alert optimize')) &&
       aoTurn.blob.includes('quote-ai-troubleshooting-bot.vercel.app/#/alert-optimize'),
     aoTurn.blob.slice(0, 200),
+  )
+  clearSession('smoke_chat', 'lpq_cmd')
+  const lpqTurn = await turn('lp-quality', 'LP质量', 'lpq_cmd')
+  record(
+    'turn.lp_quality_card',
+    Boolean(lpqTurn.reply?.card) &&
+      (lpqTurn.blob.includes('LP 质量') || lpqTurn.blob.includes('LP quality')) &&
+      lpqTurn.blob.includes('quote-ai-troubleshooting-bot.vercel.app/#/lp-quality'),
+    lpqTurn.blob.slice(0, 200),
+  )
+  clearSession('smoke_chat', 'rd_cmd')
+  const rdTurn = await turn('risk-discovery', '未知风险', 'rd_cmd')
+  record(
+    'turn.risk_discovery_card',
+    Boolean(rdTurn.reply?.card) &&
+      (rdTurn.blob.includes('未知风险') || rdTurn.blob.includes('risk discovery')) &&
+      rdTurn.blob.includes('quote-ai-troubleshooting-bot.vercel.app/#/risk-discovery'),
+    rdTurn.blob.slice(0, 200),
   )
   clearSession('smoke_chat', 'help_zh')
   const helpZh = await turn('help-zh', '帮助', 'help_zh')
@@ -2421,6 +2451,8 @@ async function main() {
       greetLater.includes('**文档**') &&
       greetLater.includes('**行情**') &&
       greetLater.includes('**告警优化**') &&
+      greetLater.includes('**LP 质量自动化筛查**') &&
+      greetLater.includes('**未知风险发现**') &&
       greetLater.includes('震荡行情预警') &&
       !greetLater.includes('半小时行情') &&
       !greetLater.includes('每日 24h') &&

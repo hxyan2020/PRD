@@ -20,6 +20,22 @@ const KNOWLEDGE_URL = 'https://quote-ai-troubleshooting-bot.vercel.app/#/knowled
 const MARKET_URL = 'https://quote-ai-troubleshooting-bot.vercel.app/#/market'
 const DASHBOARD_URL = 'https://quote-ai-troubleshooting-bot.vercel.app/#/reports'
 const ALERT_OPTIMIZE_URL = 'https://quote-ai-troubleshooting-bot.vercel.app/#/alert-optimize'
+const LP_QUALITY_URL = 'https://quote-ai-troubleshooting-bot.vercel.app/#/lp-quality'
+const RISK_DISCOVERY_URL = 'https://quote-ai-troubleshooting-bot.vercel.app/#/risk-discovery'
+
+function deskUrlButton(label: string, url: string, type: 'primary' | 'default' = 'default') {
+  return {
+    tag: 'button',
+    text: { tag: 'plain_text', content: label },
+    type,
+    multi_url: {
+      url,
+      pc_url: url,
+      android_url: url,
+      ios_url: url,
+    },
+  }
+}
 
 /** Desk entry for alert-threshold / CSV+API analysis. */
 export function alertOptimizeCard(lang: Lang): Record<string, unknown> {
@@ -62,6 +78,114 @@ export function alertOptimizeCard(lang: Lang): Record<string, unknown> {
           `[Open Alert optimize](${ALERT_OPTIMIZE_URL})`,
         ].join('\n')
   return simpleCard(title, body, 'turquoise')
+}
+
+/** Desk entry for LP quality auto-assess / LP Scanner. */
+export function lpQualityCard(lang: Lang): Record<string, unknown> {
+  const hans = lang === 'zh-Hans'
+  const zh = isZh(lang)
+  const title = hans
+    ? 'LP 质量自动化筛查'
+    : zh
+      ? 'LP 質量自動化篩查'
+      : 'LP quality auto-assess'
+  const body = hans
+    ? [
+        '🧪 **LP 质量自动化筛查（桌面）**',
+        '',
+        '• 按 **产品**（如 XAUUSD）或 **LP 名称** 扫描排序',
+        '• 结合 Vantage 在用／候选 LP 与质量研究',
+        '• 与 [lp-scanner.vercel.app](https://lp-scanner.vercel.app) 同一套工具',
+        '',
+        `[打开 LP 质量自动评估](${LP_QUALITY_URL})`,
+      ].join('\n')
+    : zh
+      ? [
+          '🧪 **LP 質量自動化篩查（桌面）**',
+          '',
+          '• 按 **產品**（如 XAUUSD）或 **LP 名稱** 掃描排序',
+          '• 結合 Vantage 在用／候選 LP 與質量研究',
+          '• 與 [lp-scanner.vercel.app](https://lp-scanner.vercel.app) 同一套工具',
+          '',
+          `[打開 LP 質量自動評估](${LP_QUALITY_URL})`,
+        ].join('\n')
+      : [
+          '🧪 **LP quality auto-assess (web desk)**',
+          '',
+          '• Scan/rank by **product** (e.g. XAUUSD) or **LP name**',
+          '• Vantage-used + candidate LPs with quality research',
+          '• Same toolkit as [lp-scanner.vercel.app](https://lp-scanner.vercel.app)',
+          '',
+          `[Open LP quality desk](${LP_QUALITY_URL})`,
+        ].join('\n')
+  return {
+    ...simpleCard(title, body, 'indigo'),
+    elements: [
+      { tag: 'div', text: { tag: 'lark_md', content: body } },
+      {
+        tag: 'action',
+        actions: [
+          deskUrlButton(
+            hans ? '打开桌面' : zh ? '打開桌面' : 'Open desk',
+            LP_QUALITY_URL,
+            'primary',
+          ),
+        ],
+      },
+    ],
+  }
+}
+
+/** Desk entry for unknown risk discovery (simulated statistical anomalies → RO review). */
+export function riskDiscoveryCard(lang: Lang): Record<string, unknown> {
+  const hans = lang === 'zh-Hans'
+  const zh = isZh(lang)
+  const title = hans ? '未知风险发现' : zh ? '未知風險發現' : 'Unknown risk discovery'
+  const body = hans
+    ? [
+        '🔎 **未知风险发现（桌面 · 模拟数据）**',
+        '',
+        '• 模拟 Monitor 2.0 历史序列 + 7 种统计／ML 异常方法',
+        '• 候选入队 → MOCK 分析 → **人工 RO 复核**是否构成新风险',
+        '• 核准不会自动部署（maker≠checker）',
+        '',
+        `[打开未知风险发现](${RISK_DISCOVERY_URL})`,
+      ].join('\n')
+    : zh
+      ? [
+          '🔎 **未知風險發現（桌面 · 模擬數據）**',
+          '',
+          '• 模擬 Monitor 2.0 歷史序列 + 7 種統計／ML 異常方法',
+          '• 候選入隊 → MOCK 分析 → **人工 RO 複核**是否構成新風險',
+          '• 核准不會自動部署（maker≠checker）',
+          '',
+          `[打開未知風險發現](${RISK_DISCOVERY_URL})`,
+        ].join('\n')
+      : [
+          '🔎 **Unknown risk discovery (web desk · simulated)**',
+          '',
+          '• Simulated Monitor 2.0 history + 7 statistical / ML anomaly methods',
+          '• Candidate queue → MOCK analyse → **human RO review** (is this a real new risk?)',
+          '• Approve never auto-deploys (maker≠checker)',
+          '',
+          `[Open risk discovery desk](${RISK_DISCOVERY_URL})`,
+        ].join('\n')
+  return {
+    ...simpleCard(title, body, 'orange'),
+    elements: [
+      { tag: 'div', text: { tag: 'lark_md', content: body } },
+      {
+        tag: 'action',
+        actions: [
+          deskUrlButton(
+            hans ? '打开桌面' : zh ? '打開桌面' : 'Open desk',
+            RISK_DISCOVERY_URL,
+            'primary',
+          ),
+        ],
+      },
+    ],
+  }
 }
 
 function severityEmoji(sev: string): string {
@@ -1634,10 +1758,10 @@ function deskFooterNote(lang: Lang): Record<string, unknown> {
   const hans = lang === 'zh-Hans'
   const zh = isZh(lang)
   const text = hans
-    ? `桌面完整页 · [Skills](${SKILLS_URL}) · [知识库](${KNOWLEDGE_URL}) · [看板](${DASHBOARD_URL}) · [行情](${MARKET_URL})`
+    ? `桌面完整页 · [Skills](${SKILLS_URL}) · [知识库](${KNOWLEDGE_URL}) · [看板](${DASHBOARD_URL}) · [行情](${MARKET_URL}) · [LP质量](${LP_QUALITY_URL}) · [未知风险](${RISK_DISCOVERY_URL})`
     : zh
-      ? `桌面完整頁 · [Skills](${SKILLS_URL}) · [知識庫](${KNOWLEDGE_URL}) · [看板](${DASHBOARD_URL}) · [行情](${MARKET_URL})`
-      : `Full desk · [Skills](${SKILLS_URL}) · [Knowledge](${KNOWLEDGE_URL}) · [Board](${DASHBOARD_URL}) · [Market](${MARKET_URL})`
+      ? `桌面完整頁 · [Skills](${SKILLS_URL}) · [知識庫](${KNOWLEDGE_URL}) · [看板](${DASHBOARD_URL}) · [行情](${MARKET_URL}) · [LP質量](${LP_QUALITY_URL}) · [未知風險](${RISK_DISCOVERY_URL})`
+      : `Full desk · [Skills](${SKILLS_URL}) · [Knowledge](${KNOWLEDGE_URL}) · [Board](${DASHBOARD_URL}) · [Market](${MARKET_URL}) · [LP quality](${LP_QUALITY_URL}) · [Risk discovery](${RISK_DISCOVERY_URL})`
   return {
     tag: 'div',
     text: { tag: 'lark_md', content: text },
@@ -1660,6 +1784,21 @@ export function greetingCard(lang: Lang, body: string): Record<string, unknown> 
     },
     elements: [
       { tag: 'div', text: { tag: 'lark_md', content: body } },
+      {
+        tag: 'action',
+        actions: [
+          deskUrlButton(
+            hans ? 'LP 质量自动化筛查' : zh ? 'LP 質量自動化篩查' : 'LP quality',
+            LP_QUALITY_URL,
+            'primary',
+          ),
+          deskUrlButton(
+            hans ? '未知风险发现' : zh ? '未知風險發現' : 'Risk discovery',
+            RISK_DISCOVERY_URL,
+            'default',
+          ),
+        ],
+      },
       deskFooterNote(lang),
     ],
   }
