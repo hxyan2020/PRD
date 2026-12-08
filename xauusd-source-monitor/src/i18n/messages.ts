@@ -90,6 +90,13 @@ const en: Dict = {
   navAlertOptimizeShort: 'Opt',
   navPriceAlarm: 'Price alarm',
   navPriceAlarmShort: 'Spread',
+  navLpQuality: 'LP quality auto-assess',
+  navLpQualityShort: 'LP QA',
+  lpQualityKicker: 'LP Scanner · Vantage CFD',
+  lpQualityTitle: 'LP quality auto-assessment',
+  lpQualitySub:
+    'Scan by product or LP name, rank Vantage-used and candidate LPs, then run stepwise liquidity quality research — same desk as lp-scanner.vercel.app.',
+  lpQualityOpenExternal: 'Open full LP Scanner',
   paKicker: '价差告警 · Price alarm',
   paTitle: 'Price spread alarm',
   paSub:
@@ -738,6 +745,13 @@ const zhHant: Dict = {
   navAlertOptimizeShort: '優化',
   navPriceAlarm: '价差告警',
   navPriceAlarmShort: '价差',
+  navLpQuality: 'LP 質量自動評估',
+  navLpQualityShort: 'LP評估',
+  lpQualityKicker: 'LP Scanner · Vantage CFD',
+  lpQualityTitle: 'LP 質量自動評估',
+  lpQualitySub:
+    '按產品或 LP 名稱掃描、對 Vantage 在用與候選 LP 排序，並跑分步流動性質量研究 — 與 lp-scanner.vercel.app 同一套工具。',
+  lpQualityOpenExternal: '打開完整 LP Scanner',
   paKicker: '价差告警 · Price alarm',
   paTitle: '价差告警',
   paSub:
@@ -1396,6 +1410,13 @@ const zhHans: Dict = {
   paSrcWeekend: '周末/假期',
   paSrcFees: '收费',
   paSrcFreq: '频率',
+  navLpQuality: 'LP 质量自动评估',
+  navLpQualityShort: 'LP评估',
+  lpQualityKicker: 'LP Scanner · Vantage CFD',
+  lpQualityTitle: 'LP 质量自动评估',
+  lpQualitySub:
+    '按产品或 LP 名称扫描、对 Vantage 在用与候选 LP 排序，并跑分步流动性质量研究 — 与 lp-scanner.vercel.app 同一套工具。',
+  lpQualityOpenExternal: '打开完整 LP Scanner',
 }
 
 export const messages: Record<AppLang, Dict> = {

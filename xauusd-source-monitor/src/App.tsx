@@ -13,11 +13,13 @@ import { ReportsDashboardPage } from './pages/ReportsDashboardPage'
 import { LarkBotPage } from './pages/LarkBotPage'
 import { AlertOptimizePage } from './pages/AlertOptimizePage'
 import { PriceAlarmPage } from './pages/PriceAlarmPage'
+import { LpQualityPage } from './pages/LpQualityPage'
 
 const NAV = [
   { to: '/investigate', full: 'navInvestigate', short: 'navInvestigateShort' },
   { to: '/alert-optimize', full: 'navAlertOptimize', short: 'navAlertOptimizeShort' },
   { to: '/price-alarm', full: 'navPriceAlarm', short: 'navPriceAlarmShort' },
+  { to: '/lp-quality', full: 'navLpQuality', short: 'navLpQualityShort' },
   { to: '/market', full: 'navMarket', short: 'navMarketShort' },
   { to: '/skills', full: 'navSkills', short: 'navSkillsShort' },
   { to: '/knowledge', full: 'navKnowledge', short: 'navKnowledgeShort' },
@@ -31,6 +33,7 @@ const BOTTOM_NAV = NAV.filter(
     item.to === '/investigate' ||
     item.to === '/alert-optimize' ||
     item.to === '/price-alarm' ||
+    item.to === '/lp-quality' ||
     item.to === '/market' ||
     item.to === '/reports' ||
     item.to === '/lark',
@@ -206,6 +209,7 @@ export default function App() {
           <Route path="/investigate" element={<InvestigatePage />} />
           <Route path="/alert-optimize" element={<AlertOptimizePage />} />
           <Route path="/price-alarm" element={<PriceAlarmPage />} />
+          <Route path="/lp-quality" element={<LpQualityPage />} />
           <Route path="/reports" element={<ReportsDashboardPage />} />
           <Route path="/stats" element={<Navigate to="/reports" replace />} />
           <Route path="/alerts" element={<Navigate to="/reports" replace />} />
