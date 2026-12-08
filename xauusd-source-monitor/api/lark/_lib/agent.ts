@@ -275,9 +275,9 @@ function formatSkillHitLine(hits: { id: string; name: string }[], max = 3): stri
     .join('；')
 }
 
-/** Quote the operator's screenshot / message / forwarded alert on the overview. */
+/** Quote every user alert / screenshot / forward on the overview (no hard cap). */
 function formatEvidenceBlock(lang: Lang, facts: string[]): string {
-  const items = evidenceFacts(facts).slice(0, 3)
+  const items = evidenceFacts(facts)
   if (!items.length) return ''
   const hans = lang === 'zh-Hans'
   const hant = lang === 'zh-Hant'
@@ -286,13 +286,16 @@ function formatEvidenceBlock(lang: Lang, facts: string[]): string {
     : hant
       ? '📥 **使用者告警／截圖／轉發**'
       : '📥 **User alert / screenshot / forward**'
+  // Keep Feishu overview readable: shorten each row as the batch grows, never drop rows.
+  const n = items.length
+  const rowMax = n <= 3 ? 420 : n <= 6 ? 220 : n <= 12 ? 140 : n <= 24 ? 96 : 72
   const lines = items.map((raw, i) => {
     const one = raw
       .replace(/\[(forwarded_card|merge_forward|replied_alert)\]\s*/gi, '')
       .replace(/\s+/g, ' ')
       .trim()
-      .slice(0, 420)
-    const more = raw.replace(/\s+/g, ' ').trim().length > 420 ? '…' : ''
+      .slice(0, rowMax)
+    const more = raw.replace(/\s+/g, ' ').trim().length > rowMax ? '…' : ''
     return `${i + 1}. ${one || (hans ? '（附件已摄入，正文较短）' : hant ? '（附件已攝入，正文較短）' : '(attachment ingested)')}${more}`
   })
   return [head, '', ...lines].join('\n')
@@ -2512,6 +2515,41 @@ function normalizeGatherFact(text: string): string {
   return text.trim().replace(/\s+/g, ' ')
 }
 
+/**
+ * True when durable facts already cover a (possibly truncated) button-stash clip.
+ * Full session text must win — never treat a shorter stash as a second alert.
+ */
+function factCoversStashClip(fact: string, stash: string): boolean {
+  const f = normalizeGatherFact(fact)
+  const s = normalizeGatherFact(stash)
+  if (!s) return true
+  if (!f || f.startsWith('[chat-history]')) return false
+  if (f === s) return true
+  if (f.startsWith(s)) return true
+  const titleRe = /【([^】]{2,80})】/
+  const ft = f.match(titleRe)?.[1]
+  const st = s.match(titleRe)?.[1]
+  if (ft && st && ft === st) return true
+  return false
+}
+
+/** Merge button-stashed clips into session without duplicating durable full alerts. */
+function mergeStashedAlertsIntoSession(
+  session: InvestigationState,
+  stashedAlerts: string[],
+): number {
+  let added = 0
+  for (const a of stashedAlerts) {
+    const clip = a.trim()
+    if (!clip) continue
+    const covered = session.facts.some((f) => factCoversStashClip(f, clip))
+    if (covered) continue
+    session.facts.push(clip)
+    added += 1
+  }
+  return added
+}
+
 /** True alert rows for gather cards — exclude chat-history and [补充] notes. */
 function gatherAlertFacts(facts: string[]): string[] {
   return facts.filter((f) => {
@@ -2863,7 +2901,8 @@ async function runInvestigation(args: {
       question: reasonPrompt,
       context: [
         `USER_QUESTION:\n${args.newFact.slice(0, 1500)}`,
-        `FACTS:\n${blob.slice(0, 4000)}`,
+        // Keep every gathered alert when possible — large multi-alert pastes must not drop the last ones.
+        `FACTS:\n${blob.slice(0, 14000)}`,
         `SKILLS:\n${hits
           .map((h) => `${h.id} ${h.name}\nCHECK: ${h.check}\nACTION: ${h.action}`)
           .join('\n\n')}`,
@@ -3039,23 +3078,16 @@ async function hydrateStartAnalysisSession(args: {
       if (!args.langFromValue) lang = session.preferredLang || lang
     }
   }
-  if (!hasAlerts && stashedAlerts.length) {
-    for (const a of stashedAlerts) {
-      const norm = normalizeGatherFact(a)
-      if (
-        !session.facts.some(
-          (f) =>
-            !f.startsWith('[chat-history]') &&
-            (f === a || normalizeGatherFact(f) === norm),
-        )
-      ) {
-        session.facts.push(a)
-      }
+  // Always merge button clips that durable session is missing (empty session or
+  // partial recover) — never leave the Nth alert behind when stash still has it.
+  if (stashedAlerts.length) {
+    const added = mergeStashedAlertsIntoSession(session, stashedAlerts)
+    if (added > 0 || session.facts.some((f) => !f.startsWith('[chat-history]'))) {
+      session.mode = session.mode === 'investigate' ? session.mode : 'gather_alerts'
+      session.preferredLang = lang
+      hasAlerts = true
+      if (!chatId) chatId = String(args.value.chatId || args.chatId || '').trim()
     }
-    session.mode = 'gather_alerts'
-    session.preferredLang = lang
-    hasAlerts = true
-    if (!chatId) chatId = String(args.value.chatId || args.chatId || '').trim()
   }
   if (!hasAlerts) {
     return { chatId, sessionUser, session, lang, hasAlerts: false }
@@ -3129,23 +3161,14 @@ export async function persistStartAnalysisStash(args: {
       hasAlerts = session.facts.some((f) => !f.startsWith('[chat-history]'))
     }
   }
-  if (!hasAlerts && stashedAlerts.length) {
-    for (const a of stashedAlerts) {
-      const norm = normalizeGatherFact(a)
-      if (
-        !session.facts.some(
-          (f) =>
-            !f.startsWith('[chat-history]') &&
-            (f === a || normalizeGatherFact(f) === norm),
-        )
-      ) {
-        session.facts.push(a)
-      }
+  if (stashedAlerts.length) {
+    const added = mergeStashedAlertsIntoSession(session, stashedAlerts)
+    if (added > 0 || session.facts.some((f) => !f.startsWith('[chat-history]'))) {
+      session.mode = session.mode === 'investigate' ? session.mode : 'gather_alerts'
+      session.preferredLang = lang
+      hasAlerts = true
+      if (!chatId) chatId = String(args.value.chatId || '').trim()
     }
-    session.mode = 'gather_alerts'
-    session.preferredLang = lang
-    hasAlerts = true
-    if (!chatId) chatId = String(args.value.chatId || '').trim()
   }
   if (!hasAlerts) return { hasAlerts: false, chatId }
   if (session.mode !== 'gather_alerts' && session.mode !== 'investigate') {
