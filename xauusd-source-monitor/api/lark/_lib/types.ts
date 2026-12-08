@@ -148,6 +148,11 @@ export interface InvestigationState {
   pathStepIndex?: number
   /** Waiting for evidence (after Done), required-skip reply, or escalate feedback. */
   stepAwaiting?: StepAwaiting
+  /**
+   * 「结束排查」ask-card choice. pending = prompt shown; once end_and_report /
+   * end_without_report is set, further taps on that card are rejected.
+   */
+  endAskChoice?: 'pending' | 'end_and_report' | 'end_without_report'
   /** Current escalate handoff (operator side). */
   escalation?: EscalationState
   /** Soft command awaiting confirm (yes → run; no → chat). */

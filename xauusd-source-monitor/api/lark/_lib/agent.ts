@@ -1682,6 +1682,95 @@ function forbiddenGuideStepOptionReply(
 }
 
 /** Fast pre-check for card.action toast (Feishu 3s) before waitUntil work. */
+export type EndAskOptionLock =
+  | { locked: false }
+  | { locked: true; reason: 'resolved'; choice: 'end_and_report' | 'end_without_report' }
+
+/** After one choice on the「结束排查」ask card, other / repeat taps are forbidden. */
+export function endAskOptionLock(
+  session: InvestigationState,
+): EndAskOptionLock {
+  const choice = session.endAskChoice
+  if (choice === 'end_and_report' || choice === 'end_without_report') {
+    return { locked: true, reason: 'resolved', choice }
+  }
+  return { locked: false }
+}
+
+function forbiddenEndAskOptionReply(
+  lang: Lang,
+  lock: Extract<EndAskOptionLock, { locked: true }>,
+): BotReply {
+  const title =
+    lang === 'zh-Hans'
+      ? '结束选项已选过'
+      : lang === 'zh-Hant'
+        ? '結束選項已選過'
+        : 'End option already used'
+  const picked =
+    lock.choice === 'end_and_report'
+      ? lang === 'zh-Hans'
+        ? '生成报告'
+        : lang === 'zh-Hant'
+          ? '生成報告'
+          : 'Generate report'
+      : lang === 'zh-Hans'
+        ? '不生成报告'
+        : lang === 'zh-Hant'
+          ? '不生成報告'
+          : 'No report'
+  const body =
+    lang === 'zh-Hans'
+      ? `已选择 **${picked}**。请使用最新卡片继续，勿再点旧「结束排查」卡片上的其他选项。`
+      : lang === 'zh-Hant'
+        ? `已選擇 **${picked}**。請使用最新卡片繼續，勿再點舊「結束排查」卡片上的其他選項。`
+        : `Already chose **${picked}**. Use the latest card — don’t tap another option on the old end-investigation card.`
+  return { card: simpleCard(title, body, 'orange') }
+}
+
+export async function peekEndAskOptionLock(args: {
+  openId: string
+  chatId: string
+  chatType?: string
+  value: Record<string, unknown>
+}): Promise<
+  | { locked: true; lang: Lang; reply: BotReply }
+  | { locked: false; lang: Lang }
+> {
+  const chatType =
+    args.chatType === 'group' || args.chatType === 'p2p'
+      ? args.chatType
+      : String(args.value.chatType || '') === 'group'
+        ? 'group'
+        : String(args.value.chatType || '') === 'p2p'
+          ? 'p2p'
+          : 'p2p'
+  const stashedChatId = String(args.value.chatId || args.value.openChatId || '').trim()
+  let chatId = stashedChatId || String(args.chatId || '').trim()
+  let sessionUser = sessionOpenIdFor(chatType, args.openId)
+  let session = await getSessionDurable(chatId, sessionUser)
+  const sessionHasWork = (s: InvestigationState) =>
+    s.mode !== 'idle' ||
+    s.facts.some((f) => !f.startsWith('[chat-history]')) ||
+    Boolean(s.endAskChoice && s.endAskChoice !== 'pending')
+  if (!sessionHasWork(session) && args.openId.startsWith('ou_') && chatId) {
+    const altUser = sessionUser === '__group__' ? args.openId : '__group__'
+    const alt = await getSessionDurable(chatId, altUser)
+    if (sessionHasWork(alt)) {
+      sessionUser = altUser
+      session = alt
+    }
+  }
+  const langFromValue = String(args.value.lang || '').trim()
+  const lang: Lang =
+    langFromValue === 'zh-Hans' || langFromValue === 'zh-Hant' || langFromValue === 'en'
+      ? (langFromValue as Lang)
+      : session.preferredLang || 'zh-Hans'
+  const lock = endAskOptionLock(session)
+  if (!lock.locked) return { locked: false, lang }
+  return { locked: true, lang, reply: forbiddenEndAskOptionReply(lang, lock) }
+}
+
 export async function peekGuideStepOptionLock(args: {
   openId: string
   chatId: string
@@ -2464,6 +2553,7 @@ function clearCaseEvidence(session: InvestigationState) {
   session.stepAwaiting = 'none'
   session.pendingPrompt = undefined
   session.escalation = undefined
+  session.endAskChoice = undefined
 }
 
 /** Full mid-case reset used by end / forgo / new-alert replace (keeps chat-history facts). */
@@ -2482,6 +2572,7 @@ function resetInvestigationSession(
   session.stepAwaiting = 'none'
   session.pendingPrompt = undefined
   session.escalation = undefined
+  session.endAskChoice = undefined
   session.lastReportMarkdown = undefined
   session.mode = 'idle'
   if (opts?.reason) {
@@ -3717,8 +3808,12 @@ async function handleCardActionCore(args: {
   }
 
   if (action === 'end_investigation') {
+    // Already chose 生成报告 / 不生成报告 — don't reset to pending (that would unlock old buttons).
+    const priorEnd = endAskOptionLock(session)
+    if (priorEnd.locked) return forbiddenEndAskOptionReply(lang, priorEnd)
     closeOpenSupplementRound(session, 'end_investigation', args.messageId)
     session.stepAwaiting = 'none'
+    session.endAskChoice = 'pending'
     pushInteraction(session, {
       role: 'user',
       kind: 'command',
@@ -3738,6 +3833,10 @@ async function handleCardActionCore(args: {
   }
 
   if (action === 'end_and_report' || action === 'generate_report') {
+    const endLock = endAskOptionLock(session)
+    if (endLock.locked) return forbiddenEndAskOptionReply(lang, endLock)
+    session.endAskChoice = 'end_and_report'
+    await saveSessionDurable(chatId || args.chatId, sessionUser, session)
     return replyProceedInvestigationReport({
       session,
       lang,
@@ -3879,6 +3978,11 @@ async function handleCardActionCore(args: {
   }
 
   if (action === 'end_without_report') {
+    const endLock = endAskOptionLock(session)
+    if (endLock.locked) return forbiddenEndAskOptionReply(lang, endLock)
+    // Persist lock before slow I/O so a concurrent tap of the other option sees it.
+    session.endAskChoice = 'end_without_report'
+    await saveSessionDurable(chatId || args.chatId, sessionUser, session)
     await clearEscalationsForCase(chatId || args.chatId)
     const endedId = incidentId || session.lastReportId || ''
     // Mid-exit: record as investigated · 无风险 (no formal archive-after-report).
@@ -3892,6 +3996,8 @@ async function handleCardActionCore(args: {
     session.lastReportMarkdown = undefined
     // Drop prior alerts so the next paste cannot show「已收集 2 条」with this case.
     clearCaseEvidence(session)
+    // clearCaseEvidence wipes endAskChoice — restore so old ask-card buttons stay locked.
+    session.endAskChoice = 'end_without_report'
     pushInteraction(session, {
       role: 'user',
       kind: 'command',
@@ -5050,6 +5156,7 @@ async function handleMessageCore(msg: IncomingMessage): Promise<BotReply | null>
       session.stepAwaiting = 'none'
       session.pendingPrompt = undefined
       session.escalation = undefined
+      session.endAskChoice = undefined
       session.mode = 'idle'
       await saveSessionDurable(inbound.chatId, inbound.openId, session)
       const { own: draftOwn, repliedAlert: draftQuoted } =
@@ -6003,6 +6110,7 @@ async function handleMessageCore(msg: IncomingMessage): Promise<BotReply | null>
       session.stepAwaiting = 'none'
       session.pendingPrompt = undefined
       session.escalation = undefined
+      session.endAskChoice = undefined
       session.pendingCommand = undefined
       session.pendingCommandText = undefined
       session.pendingCommandAt = undefined
