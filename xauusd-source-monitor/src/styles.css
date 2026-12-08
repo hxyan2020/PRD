@@ -5013,3 +5013,62 @@ td.mono,
     border-radius: 12px;
   }
 }
+
+.risk-discovery-page {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: min(78vh, 920px);
+}
+
+.risk-discovery-head {
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.risk-discovery-sub {
+  margin: 6px 0 0;
+  max-width: 56rem;
+}
+
+.risk-discovery-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+.risk-discovery-frame-wrap {
+  flex: 1;
+  min-height: min(68vh, 820px);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  overflow: hidden;
+  background: #10233a;
+}
+
+.risk-discovery-frame {
+  display: block;
+  width: 100%;
+  height: min(68vh, 820px);
+  min-height: 560px;
+  border: 0;
+  background: #10233a;
+}
+
+@media (max-width: 720px) {
+  .risk-discovery-page {
+    min-height: calc(100dvh - 210px);
+  }
+
+  .risk-discovery-frame-wrap,
+  .risk-discovery-frame {
+    min-height: calc(100dvh - 300px);
+    height: calc(100dvh - 300px);
+    border-radius: 12px;
+  }
+
+  .risk-discovery-actions {
+    justify-content: flex-start;
+  }
+}

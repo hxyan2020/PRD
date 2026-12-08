@@ -97,6 +97,16 @@ const en: Dict = {
   lpQualitySub:
     'Scan by product or LP name, rank Vantage-used and candidate LPs, then run stepwise liquidity quality research — same desk as lp-scanner.vercel.app.',
   lpQualityOpenExternal: 'Open full LP Scanner',
+  navRiskDiscovery: 'Unknown risk discovery',
+  navRiskDiscoveryShort: 'Discover',
+  riskDiscoveryKicker: 'CRMP · Unknown risk discovery',
+  riskDiscoveryTitle: 'Unknown risk discovery',
+  riskDiscoverySub:
+    'Historical + statistical / ML anomaly methods (isolation forest, CUSUM, Mahalanobis, LOF, subgroup, lead-lag, corr network) surface candidates for human RO review — is this a real new risk? Same CRMP Admin discovery desk + Colab notebook.',
+  riskDiscoveryOpenExternal: 'Open full CRMP discovery',
+  riskDiscoveryNotebookHtml: 'Notebook (HTML)',
+  riskDiscoveryNotebookIpynb: '.ipynb',
+  riskDiscoveryNotebookColab: 'Colab',
   paKicker: '价差告警 · Price alarm',
   paTitle: 'Price spread alarm',
   paSub:
@@ -752,6 +762,16 @@ const zhHant: Dict = {
   lpQualitySub:
     '按產品或 LP 名稱掃描、對 Vantage 在用與候選 LP 排序，並跑分步流動性質量研究 — 與 lp-scanner.vercel.app 同一套工具。',
   lpQualityOpenExternal: '打開完整 LP Scanner',
+  navRiskDiscovery: '未知風險發現',
+  navRiskDiscoveryShort: '發現',
+  riskDiscoveryKicker: 'CRMP · 未知風險發現',
+  riskDiscoveryTitle: '未知風險發現',
+  riskDiscoverySub:
+    '用歷史序列 + 統計／ML 異常方法（孤立森林、CUSUM、Mahalanobis、LOF、子群切片、領先—滯後、相關網路）找出候選，推給人工 RO 複核是否構成新風險 — 與 CRMP Admin Discovery 及 Colab notebook 同一套。',
+  riskDiscoveryOpenExternal: '打開完整 CRMP Discovery',
+  riskDiscoveryNotebookHtml: 'Notebook（HTML）',
+  riskDiscoveryNotebookIpynb: '.ipynb',
+  riskDiscoveryNotebookColab: 'Colab',
   paKicker: '价差告警 · Price alarm',
   paTitle: '价差告警',
   paSub:
@@ -1417,6 +1437,16 @@ const zhHans: Dict = {
   lpQualitySub:
     '按产品或 LP 名称扫描、对 Vantage 在用与候选 LP 排序，并跑分步流动性质量研究 — 与 lp-scanner.vercel.app 同一套工具。',
   lpQualityOpenExternal: '打开完整 LP Scanner',
+  navRiskDiscovery: '未知风险发现',
+  navRiskDiscoveryShort: '发现',
+  riskDiscoveryKicker: 'CRMP · 未知风险发现',
+  riskDiscoveryTitle: '未知风险发现',
+  riskDiscoverySub:
+    '用历史序列 + 统计／ML 异常方法（孤立森林、CUSUM、Mahalanobis、LOF、子群切片、领先—滞后、相关网络）找出候选，推给人工 RO 复核是否构成新风险 — 与 CRMP Admin Discovery 及 Colab notebook 同一套。',
+  riskDiscoveryOpenExternal: '打开完整 CRMP Discovery',
+  riskDiscoveryNotebookHtml: 'Notebook（HTML）',
+  riskDiscoveryNotebookIpynb: '.ipynb',
+  riskDiscoveryNotebookColab: 'Colab',
 }
 
 export const messages: Record<AppLang, Dict> = {
