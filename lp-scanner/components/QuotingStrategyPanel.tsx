@@ -1,9 +1,10 @@
 "use client";
 
+import { useState } from "react";
 import { LpLogo } from "@/components/LpLogo";
 import { useI18n } from "@/lib/i18n/context";
 import type { MessageKey } from "@/lib/i18n/messages";
-import type { QuotingStrategy } from "@/lib/quoting-strategy";
+import type { QuoteApiPaste, QuotingStrategy } from "@/lib/quoting-strategy";
 import type { ScoreBand } from "@/lib/quality-research";
 
 function bandClass(band: ScoreBand): string {
@@ -34,6 +35,9 @@ export function QuotingStrategyPanel({ strategy }: { strategy: QuotingStrategy }
       : strategy.mode === "cascade"
         ? t("quality.strategy.priorityShare")
         : t("quality.strategy.allocation");
+
+  const quote = strategy.referenceQuote;
+  const apis = strategy.quoteApis ?? [];
 
   return (
     <div className="rounded-xl border border-teal/40 bg-teal-soft/30 px-4 py-4">
@@ -112,7 +116,86 @@ export function QuotingStrategyPanel({ strategy }: { strategy: QuotingStrategy }
           <li key={i}>{line}</li>
         ))}
       </ul>
+
+      {(quote || apis.length > 0) && (
+        <div className="mt-4 rounded-lg border border-navy/15 bg-white/85 px-3 py-3 sm:px-4">
+          <p className="text-xs font-semibold uppercase tracking-wide text-teal">
+            {t("quality.strategy.quoteApis")}
+          </p>
+          <p className="mt-1 text-xs text-mist">{t("quality.strategy.quoteApisHint")}</p>
+
+          {quote && (
+            <div className="mt-3 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+              <span className="font-display text-lg text-navy">{quote.symbol}</span>
+              {quote.mid != null && (
+                <span className="font-mono text-sm text-navy">
+                  mid=<strong>{quote.mid}</strong>
+                </span>
+              )}
+              {quote.bid != null && quote.ask != null && (
+                <span className="font-mono text-sm text-navy-2">
+                  bbo={quote.bid}/{quote.ask}
+                </span>
+              )}
+              {quote.spreadBps != null && (
+                <span className="font-mono text-xs text-mist">
+                  spread={quote.spreadBps.toFixed(2)}bps
+                </span>
+              )}
+              <span className="text-xs text-mist">
+                {quote.source} · {quote.asOf}
+              </span>
+            </div>
+          )}
+
+          <ul className="mt-3 space-y-2">
+            {apis.map((api) => (
+              <QuoteApiRow key={api.url} api={api} />
+            ))}
+          </ul>
+        </div>
+      )}
+
       <p className="mt-3 text-xs text-mist">{strategy.dataNote}</p>
     </div>
+  );
+}
+
+function QuoteApiRow({ api }: { api: QuoteApiPaste }) {
+  const { t } = useI18n();
+  const [copied, setCopied] = useState(false);
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(api.url);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1600);
+    } catch {
+      // Fallback: select via prompt for environments without clipboard API
+      window.prompt(t("quality.strategy.copyPrompt"), api.url);
+    }
+  }
+
+  return (
+    <li className="rounded-md border border-line/80 bg-foam/70 px-2.5 py-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="min-w-0">
+          <p className="text-sm font-semibold text-navy">{api.label}</p>
+          {api.priceNote && (
+            <p className="mt-0.5 font-mono text-xs text-teal">{api.priceNote}</p>
+          )}
+        </div>
+        <button
+          type="button"
+          onClick={() => void copy()}
+          className="shrink-0 rounded border border-teal/40 bg-teal-soft/50 px-2.5 py-1 text-xs font-semibold text-teal hover:border-teal"
+        >
+          {copied ? t("quality.strategy.copied") : t("quality.strategy.copyUrl")}
+        </button>
+      </div>
+      <p className="mt-1.5 break-all font-mono text-[11px] leading-relaxed text-navy-2 select-all">
+        {api.url}
+      </p>
+    </li>
   );
 }

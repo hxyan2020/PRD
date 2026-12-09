@@ -16,7 +16,11 @@ import {
   buildIntegrationFeasibility,
   type IntegrationFeasibility,
 } from "@/lib/lp-integration";
-import { buildQuotingStrategy, type QuotingStrategy } from "@/lib/quoting-strategy";
+import {
+  attachQuoteApis,
+  buildQuotingStrategy,
+  type QuotingStrategy,
+} from "@/lib/quoting-strategy";
 import { formatOptimalRegions, resolveOptimalRegions } from "@/lib/regions";
 import { resolveProduct, type ProductProfile } from "@/lib/products";
 import type { Locale, LpRecord, RankedLp } from "@/lib/types";
@@ -972,12 +976,15 @@ export function buildQualityReport(args: {
 
   const quotingStrategy =
     mode === "product" && symbol
-      ? buildQuotingStrategy({
-          locale,
-          product: symbol,
-          subjects: subjectScores,
-          lps: subjects,
-        })
+      ? attachQuoteApis(
+          buildQuotingStrategy({
+            locale,
+            product: symbol,
+            subjects: subjectScores,
+            lps: subjects,
+          }),
+          liveApi,
+        )
       : undefined;
 
   const prioritySlugs = new Set(
@@ -1355,6 +1362,37 @@ export function buildPrintableHtml(
           )
           .join("")}</ul>
         <ul>${report.quotingStrategy.howToApply.map((h) => `<li>${esc(h)}</li>`).join("")}</ul>
+        ${
+          report.quotingStrategy.referenceQuote || (report.quotingStrategy.quoteApis?.length ?? 0) > 0
+            ? `<h3 style="margin-top:14px">${zh ? "参考价格 · 可复制报价 API" : "Reference price · copy-paste quote APIs"}</h3>
+        ${
+          report.quotingStrategy.referenceQuote
+            ? `<p><strong>${esc(report.quotingStrategy.referenceQuote.symbol)}</strong>
+                ${report.quotingStrategy.referenceQuote.mid != null ? ` mid=<code>${report.quotingStrategy.referenceQuote.mid}</code>` : ""}
+                ${
+                  report.quotingStrategy.referenceQuote.bid != null &&
+                  report.quotingStrategy.referenceQuote.ask != null
+                    ? ` bbo=<code>${report.quotingStrategy.referenceQuote.bid}/${report.quotingStrategy.referenceQuote.ask}</code>`
+                    : ""
+                }
+                ${
+                  report.quotingStrategy.referenceQuote.spreadBps != null
+                    ? ` spread=<code>${report.quotingStrategy.referenceQuote.spreadBps.toFixed(2)}bps</code>`
+                    : ""
+                }
+                · ${esc(report.quotingStrategy.referenceQuote.source)}
+                @ ${esc(report.quotingStrategy.referenceQuote.asOf)}</p>`
+            : ""
+        }
+        <p class="meta">${zh ? "下列 URL 可直接粘贴到浏览器或 curl 拉取公开报价（非 LP 可成交盘口）：" : "Paste these URLs into a browser or curl to re-fetch the public quote (not LP executable books):"}</p>
+        <ul>${(report.quotingStrategy.quoteApis ?? [])
+          .map(
+            (q) =>
+              `<li><strong>${esc(q.label)}</strong>${q.priceNote ? ` · <code>${esc(q.priceNote)}</code>` : ""}<br/><code style="word-break:break-all;user-select:all">${esc(q.url)}</code></li>`,
+          )
+          .join("")}</ul>`
+            : ""
+        }
         <p class="meta">${esc(report.quotingStrategy.dataNote)}</p>
       </div>`
       : ""

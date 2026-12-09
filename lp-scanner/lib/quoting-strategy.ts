@@ -1,4 +1,5 @@
 import { isZh } from "@/lib/i18n/locale";
+import type { QualityLiveApiBundle } from "@/lib/quality-live-apis";
 import type { ScoreBand } from "@/lib/quality-research";
 import type { Locale, LpRecord } from "@/lib/types";
 
@@ -17,6 +18,26 @@ export type QuotingLeg = {
   usedByVantage: boolean;
 };
 
+/** Reference public quote shown next to config recommendations. */
+export type ReferenceQuote = {
+  symbol: string;
+  mid?: number;
+  bid?: number;
+  ask?: number;
+  spreadBps?: number;
+  source: string;
+  sourceUrl: string;
+  asOf: string;
+};
+
+/** Copy-pasteable HTTP URL that returns a quote / mid for desk verification. */
+export type QuoteApiPaste = {
+  label: string;
+  url: string;
+  /** Price / summary from this run, shown beside the URL. */
+  priceNote?: string;
+};
+
 export type QuotingStrategy = {
   mode: QuotingMode;
   modeLabel: string;
@@ -29,6 +50,10 @@ export type QuotingStrategy = {
   legs: QuotingLeg[];
   howToApply: string[];
   dataNote: string;
+  /** Public reference price attached after the recommendation. */
+  referenceQuote?: ReferenceQuote;
+  /** Paste-ready API URLs that fetch the quote directly. */
+  quoteApis?: QuoteApiPaste[];
 };
 
 export type StrategySubject = {
@@ -276,5 +301,82 @@ export function buildQuotingStrategy(args: {
     legs,
     howToApply,
     dataNote,
+  };
+}
+
+const QUOTE_API_RE =
+  /spot|price|ticker|book|orderbook|frankfurter|er-api|exchange-rates|coinbase|coingecko|binance|kraken|okx|bybit/i;
+
+function formatMarketPriceNote(q: ReferenceQuote): string {
+  const parts: string[] = [];
+  if (q.mid != null) parts.push(`mid=${q.mid}`);
+  if (q.bid != null && q.ask != null) parts.push(`bbo=${q.bid}/${q.ask}`);
+  else {
+    if (q.bid != null) parts.push(`bid=${q.bid}`);
+    if (q.ask != null) parts.push(`ask=${q.ask}`);
+  }
+  if (q.spreadBps != null) parts.push(`spread=${q.spreadBps.toFixed(2)}bps`);
+  return parts.join(" · ");
+}
+
+/**
+ * Attach public reference price + copy-paste quote API URLs after config advice.
+ * Desk staff can paste these URLs into a browser/curl to re-fetch the same quote.
+ */
+export function attachQuoteApis(
+  strategy: QuotingStrategy,
+  liveApi?: QualityLiveApiBundle | null,
+): QuotingStrategy {
+  if (!liveApi) return strategy;
+
+  const quoteApis: QuoteApiPaste[] = [];
+  const seen = new Set<string>();
+  const push = (label: string, url: string, priceNote?: string) => {
+    const u = url?.trim();
+    if (!u || !/^https?:\/\//i.test(u) || seen.has(u)) return;
+    seen.add(u);
+    quoteApis.push({ label, url: u, priceNote });
+  };
+
+  let referenceQuote: ReferenceQuote | undefined;
+  if (liveApi.market?.sourceUrl) {
+    const m = liveApi.market;
+    referenceQuote = {
+      symbol: m.symbol,
+      mid: m.mid,
+      bid: m.bid,
+      ask: m.ask,
+      spreadBps: m.spreadBps,
+      source: m.source,
+      sourceUrl: m.sourceUrl,
+      asOf: m.asOf,
+    };
+    push(m.source, m.sourceUrl, formatMarketPriceNote(referenceQuote));
+  }
+
+  if (liveApi.bookDepth?.sourceUrl) {
+    const d = liveApi.bookDepth;
+    const note = [
+      d.bidSize != null ? `bidSz=${d.bidSize}` : null,
+      d.askSize != null ? `askSz=${d.askSize}` : null,
+      `levels=${d.levels}`,
+    ]
+      .filter(Boolean)
+      .join(" · ");
+    push(d.source, d.sourceUrl, note || undefined);
+  }
+
+  for (const a of liveApi.attempts) {
+    if (!a.ok || a.access === "paid") continue;
+    if (!QUOTE_API_RE.test(`${a.id} ${a.name} ${a.url}`)) continue;
+    push(a.name, a.url, a.summary);
+  }
+
+  if (!referenceQuote && !quoteApis.length) return strategy;
+
+  return {
+    ...strategy,
+    referenceQuote,
+    quoteApis: quoteApis.length ? quoteApis : undefined,
   };
 }
