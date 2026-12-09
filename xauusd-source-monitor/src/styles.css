@@ -5174,6 +5174,7 @@ a.pa-chip-closed-src:hover {
   border-collapse: separate;
   border-spacing: 0;
   font-size: 0.85rem;
+  font-family: var(--sans);
 }
 .pa-table th,
 .pa-table td {
@@ -5187,6 +5188,7 @@ a.pa-chip-closed-src:hover {
   top: 0;
   z-index: 4;
   font-size: 0.75rem;
+  font-family: var(--sans);
   text-transform: uppercase;
   letter-spacing: 0.03em;
   color: var(--muted);
@@ -5240,18 +5242,37 @@ a.pa-chip-closed-src:hover {
   letter-spacing: 0;
   text-transform: none;
 }
+/* Monitor body cells: one size + one family across every column. */
+.pa-table td,
+.pa-table td.mono,
 .pa-table .mono,
+.pa-table td code,
+.pa-table td .pa-sym-main,
+.pa-table td .pa-kind,
+.pa-table td .pa-live-err,
+.pa-table td .pa-chip-inline,
+.pa-table td .pa-unmatched,
+.pa-table td .pa-coverage-src-name,
+.pa-table td .pa-src-toggle,
+.pa-table td .pa-src-order,
+.pa-table td .pa-src-order-name,
+.pa-table td .pa-src-inuse,
+.pa-table td .pa-src-rank,
+.pa-table td .pa-src-chevron,
+.pa-table td .pa-src-count,
+.pa-table td .pa-actions-cell,
+.pa-table td .text-link,
+.pa-table td .muted {
+  font-size: inherit;
+  font-family: inherit;
+}
+.pa-table td.mono,
+.pa-table .mono {
+  font-variant-numeric: tabular-nums;
+}
 .pa-card .mono {
   font-family: var(--mono);
   font-size: 0.8rem;
-}
-/* Symbol / bare symbol match other mono cells (avoid nested <code> UA shrink). */
-.pa-table td.pa-col-symbol,
-.pa-table td.pa-col-base {
-  font-size: 0.8rem;
-}
-.pa-table td.pa-col-symbol .pa-sym-main {
-  font-size: inherit;
 }
 /* No source / priceTime lag */
 .pa-row-yellow {
