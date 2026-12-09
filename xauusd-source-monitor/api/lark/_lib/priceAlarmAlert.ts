@@ -363,7 +363,7 @@ export function buildPriceAlarmCard(
       ].join('\n')
     : n > 0
       ? [
-          `🔴 **API 买卖价差 ≥ ${fmtPct(evalResult.thresholdPct)}**（可编辑阈值）`,
+          `🔴 **我方买卖宽度 ≥ ${fmtPct(evalResult.thresholdPct)}**（可编辑阈值）`,
           `扫描 **${evalResult.rowCount}** 个商品 · max priceTime \`${evalResult.maxPriceTime || '—'}\``,
           `来源：${evalResult.source}`,
         ].join('\n')
@@ -576,7 +576,7 @@ export function localizePaNote(note: string | null | undefined, zh: boolean): st
     no_market: '无市场中间价',
     stale_priceTime_vs_scan: '价格时间相对扫描滞后',
     mid_vs_market: '中间价相对市场超阈',
-    scan_internal_width: 'API 买卖宽度超阈',
+    scan_internal_width: '我方买卖宽度超阈',
     'no-binance-mapping': '无 Binance 映射',
     'no-okx-mapping': '无 OKX 映射',
     'not-fx-pair': '非外汇货币对',
@@ -643,7 +643,7 @@ export function buildImmediateBreachCard(
           ? `市场中间价 \`—\``
           : `市场中间价 \`${mkt != null ? fmtPx(mkt) : '—'}\`（${srcLabel}）`
       return [
-        `${i + 1}. **${b.symbol}** · ${srv} · ${lead} · API中间价 \`${apiMid != null ? fmtPx(apiMid) : '—'}\` · ${mktPart}${bidAsk}`,
+        `${i + 1}. **${b.symbol}** · ${srv} · ${lead} · 我方中间价 \`${apiMid != null ? fmtPx(apiMid) : '—'}\` · ${mktPart}${bidAsk}`,
         `   _报价源 ${reason === 'no_market' ? '—' : srcLabel} · 阈值 ${fmtPct(b.thresholdPct)} · 最后一次价格更新 ${pt} · 扫描时间 ${ts}_`,
       ].join('\n')
     }),
