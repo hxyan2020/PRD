@@ -21,6 +21,7 @@ import {
   formatMid,
   formatSpreadPct,
   internalSpreadPct,
+  isQuoteStaleVsScan,
   maxPriceTimeKey,
   midPrice,
   parseQuoteApiPayload,
@@ -44,6 +45,7 @@ import {
 } from '../engine/priceAlarm/sourceCoverage'
 import {
   pushImmediateBreachesToYan,
+  resolveAlertReason,
   type ImmediateDeskBreach,
 } from '../engine/priceAlarm/larkImmediate'
 import {
@@ -118,6 +120,8 @@ type RowView = {
   L: LiveMap[string] | undefined
   thr: number
   over: boolean
+  /** Apparent mid-over-threshold but quote priceTime far behind scan */
+  staleQuote: boolean
   yellow: boolean
   sourceMissing: boolean
 }
@@ -152,6 +156,8 @@ function toImmediateBreach(
   const bid = e.bid ?? 0
   const ask = e.ask ?? 0
   const marketSourceId = e.sourceId ?? null
+  const priceTime = e.priceTime || ''
+  const detectedAt = e.at
   return {
     key: e.key,
     symbol: e.symbol,
@@ -165,10 +171,15 @@ function toImmediateBreach(
     marketMid,
     marketSourceId,
     marketSourceName: marketSourceLabel(marketSourceId, undefined, preferZh),
-    priceTime: e.priceTime || '',
+    priceTime,
     priceTimeLabel,
-    detectedAt: e.at,
+    detectedAt,
     trigger: 'vs_source',
+    alertReason: resolveAlertReason({
+      priceTime,
+      priceTimeLabel,
+      detectedAt,
+    }),
   }
 }
 
@@ -665,6 +676,7 @@ export function PriceAlarmPage() {
             map[key].promoteSourceId = usedSourceId
           }
           if (spreadPct != null && spreadPct >= thr) {
+            const stale = isQuoteStaleVsScan(r.priceTime || r.priceTimeLabel, at)
             breaches.push(
               makeSpreadBreachLog({
                 at,
@@ -681,7 +693,7 @@ export function PriceAlarmPage() {
                 sourceMid: res.mid,
                 thresholdPct: thr,
                 trigger: 'vs_source',
-                note: 'mid_vs_market',
+                note: stale ? 'stale_priceTime_vs_scan' : 'mid_vs_market',
               }),
             )
           }
@@ -777,6 +789,7 @@ export function PriceAlarmPage() {
           continue
         }
         const marketSourceId = L.usedSourceId ?? L.promoteSourceId ?? cfg?.sourceId ?? null
+        const priceTime = String(r.priceTime)
         breaches.push({
           key,
           symbol: r.symbol,
@@ -790,10 +803,15 @@ export function PriceAlarmPage() {
           marketMid: L.mid,
           marketSourceId,
           marketSourceName: marketSourceLabel(marketSourceId, L.via, zh),
-          priceTime: String(r.priceTime),
+          priceTime,
           priceTimeLabel: r.priceTimeLabel,
           detectedAt: now,
           trigger: 'vs_source',
+          alertReason: resolveAlertReason({
+            priceTime,
+            priceTimeLabel: r.priceTimeLabel,
+            detectedAt: now,
+          }),
         })
       }
       if (!breaches.length) {
@@ -842,6 +860,9 @@ export function PriceAlarmPage() {
     const midOver = L?.spreadPct != null && L.spreadPct >= thr
     const noMarketInternalOver =
       L?.spreadPct == null && !cfg?.sourceId && L?.internalPct != null && L.internalPct >= thr
+    const scanAt = state.lastLiveAt ?? Date.now()
+    const staleQuote =
+      midOver && isQuoteStaleVsScan(r.priceTime || r.priceTimeLabel, scanAt)
     const over = !cfg?.alarmDismissed && (midOver || noMarketInternalOver)
     const yellow = Boolean(cfg?.needsReview || over)
     const sourceMissing = !cfg?.sourceId || ac === 'unmatched'
@@ -854,6 +875,7 @@ export function PriceAlarmPage() {
       L,
       thr,
       over,
+      staleQuote,
       yellow,
       sourceMissing,
     }
@@ -1104,7 +1126,11 @@ export function PriceAlarmPage() {
             {rowViews.map((v) => (
               <tr
                 key={v.key}
-                className={[v.yellow ? 'pa-row-yellow' : '', v.over ? 'pa-row-alarm' : '']
+                className={[
+                  v.yellow ? 'pa-row-yellow' : '',
+                  v.over && !v.staleQuote ? 'pa-row-alarm' : '',
+                  v.over && v.staleQuote ? 'pa-row-stale-quote' : '',
+                ]
                   .filter(Boolean)
                   .join(' ')}
               >
@@ -1120,7 +1146,15 @@ export function PriceAlarmPage() {
                 </td>
                 <td>
                   <code>{displaySymbol(v.r)}</code>
-                  {v.over && <span className="pa-dot" title={t('paAlarmActive')} />}
+                  {v.over && (
+                    <span
+                      className={`pa-dot${v.staleQuote ? ' is-stale' : ''}`}
+                      title={v.staleQuote ? t('paScanNotUpdated') : t('paAlarmActive')}
+                    />
+                  )}
+                  {v.over && v.staleQuote && (
+                    <span className="pa-chip-inline pa-chip-stale">{t('paScanNotUpdated')}</span>
+                  )}
                 </td>
                 <td>
                   <code>{displayBaseSymbol(v.r)}</code>
@@ -1153,8 +1187,15 @@ export function PriceAlarmPage() {
                 <td className="mono" title={v.L?.error || v.L?.via || ''}>
                   {v.L?.spreadPct != null ? (
                     <>
-                      {formatSpreadPct(v.L.spreadPct)}
+                      {v.staleQuote ? (
+                        <span className="pa-chip-inline pa-chip-stale">{t('paScanNotUpdated')}</span>
+                      ) : (
+                        formatSpreadPct(v.L.spreadPct)
+                      )}
                       <div className="pa-kind">
+                        {v.staleQuote
+                          ? `${t('paApparentSpread')} ${formatSpreadPct(v.L.spreadPct)} · `
+                          : ''}
                         {formatMid(v.L.apiMid)} → {formatMid(v.L.mid)}
                         {v.L.via ? ` · ${v.L.via}` : ''}
                       </div>

@@ -1,4 +1,5 @@
 import { loadSettings } from '../../copilot/storage'
+import { isQuoteStaleVsScan } from './parseQuoteApi'
 
 export const PA_LARK_URL = 'https://quote-ai-troubleshooting-bot.vercel.app/api/lark/price-alarm-alert'
 
@@ -6,6 +7,8 @@ const DEDUPE_KEY = 'cfd-desk-price-alarm-lark-dedupe-v1'
 /** Don't re-DM the same symbol+trigger within this window unless spread moved. */
 const COOLDOWN_MS = 10 * 60 * 1000
 const SPREAD_DELTA_PCT = 1
+
+export type ImmediateAlertReason = 'spread' | 'stale_price'
 
 export type ImmediateDeskBreach = {
   key: string
@@ -28,6 +31,8 @@ export type ImmediateDeskBreach = {
   priceTimeLabel?: string
   detectedAt: number
   trigger: 'internal' | 'vs_source' | 'both'
+  /** spread = real mid deviation; stale_price = priceTime too far behind scan */
+  alertReason?: ImmediateAlertReason
 }
 
 type DedupeMap = Record<string, { at: number; spread: number }>
@@ -54,11 +59,21 @@ function saveDedupe(map: DedupeMap): void {
 }
 
 function dedupeId(b: ImmediateDeskBreach): string {
-  return `${b.key}|${b.trigger}`
+  const reason = b.alertReason || 'spread'
+  return `${b.key}|${b.trigger}|${reason}`
 }
 
 function hasLivePeerMid(b: ImmediateDeskBreach): boolean {
   return b.marketMid != null && Number.isFinite(b.marketMid) && b.marketMid > 0
+}
+
+export function resolveAlertReason(
+  b: Pick<ImmediateDeskBreach, 'priceTime' | 'priceTimeLabel' | 'detectedAt' | 'alertReason'>,
+): ImmediateAlertReason {
+  if (b.alertReason === 'stale_price' || b.alertReason === 'spread') return b.alertReason
+  return isQuoteStaleVsScan(b.priceTime || b.priceTimeLabel, b.detectedAt)
+    ? 'stale_price'
+    : 'spread'
 }
 
 /** Keep breaches that have a live peer mid, are over threshold, and are new / moved. */
@@ -73,16 +88,20 @@ export function filterBreachesForLark(
     if (!hasLivePeerMid(b)) continue
     if (b.trigger === 'internal') continue
     if (!(b.spreadPct >= b.thresholdPct)) continue
-    const id = dedupeId(b)
+    const withReason: ImmediateDeskBreach = {
+      ...b,
+      alertReason: resolveAlertReason(b),
+    }
+    const id = dedupeId(withReason)
     const prev = map[id]
     if (
       prev &&
       now - prev.at < COOLDOWN_MS &&
-      Math.abs(prev.spread - b.spreadPct) < SPREAD_DELTA_PCT
+      Math.abs(prev.spread - withReason.spreadPct) < SPREAD_DELTA_PCT
     ) {
       continue
     }
-    out.push(b)
+    out.push(withReason)
   }
   return out
 }
@@ -138,6 +157,7 @@ export async function pushImmediateBreachesToYan(opts: {
       priceTimeLabel: b.priceTimeLabel,
       detectedAt: b.detectedAt,
       trigger: b.trigger,
+      alertReason: b.alertReason ?? resolveAlertReason(b),
     })),
   }
 
