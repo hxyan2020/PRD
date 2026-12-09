@@ -1249,7 +1249,9 @@ export function PriceAlarmPage() {
           </NavLink>
           <NavLink to="/price-alarm/sources">
             {t('paTabSources')}
-            {sourceCoverage.unmatchedCount > 0 ? ` (${sourceCoverage.unmatchedCount})` : ''}
+            {sourceCoverage.connectableSources > 0
+              ? ` (${sourceCoverage.connectableSources})`
+              : ''}
           </NavLink>
           <NavLink to="/price-alarm/logs">{t('paTabLogs')}</NavLink>
         </div>
@@ -1794,9 +1796,8 @@ export function PriceAlarmPage() {
               </div>
               <p className="pa-coverage-summary muted">
                 {t('paCoverageSummary')
-                  .replace('{matched}', String(sourceCoverage.totalSymbols - sourceCoverage.unmatchedCount))
-                  .replace('{total}', String(sourceCoverage.totalSymbols))
-                  .replace('{unmatched}', String(sourceCoverage.unmatchedCount))}
+                  .replace('{connectable}', String(sourceCoverage.connectableSources))
+                  .replace('{total}', String(sourceCoverage.totalSources))}
               </p>
               <div className="pa-coverage-grid">
                 {sourceCoverage.classes.map((c) => {
@@ -1837,7 +1838,8 @@ export function PriceAlarmPage() {
                       <header>
                         <strong>{assetClassLabel(c.assetClass, zh ? 'zh' : 'en')}</strong>
                         <span className="pa-coverage-count">
-                          {c.matchedCount}/{c.symbolCount} · {c.liveCount} {t('paCoverageLive')}
+                          {c.catalogConnectableCount}/{c.catalog.length} · {c.catalogConnectableCount}{' '}
+                          {t('paCoverageLive')}
                         </span>
                       </header>
                       <p className="pa-coverage-default">
@@ -1877,7 +1879,10 @@ export function PriceAlarmPage() {
                       )}
                       <details className="pa-coverage-catalog">
                         <summary>
-                          {t('paCoverageCatalog').replace('{n}', String(c.catalog.length))}
+                          {t('paCoverageCatalog').replace(
+                            '{n}',
+                            String(c.catalogConnectableCount),
+                          )}
                         </summary>
                         <ol>
                           {c.catalog.map((s) => {
