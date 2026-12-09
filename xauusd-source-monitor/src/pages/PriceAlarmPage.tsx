@@ -207,6 +207,11 @@ export function PriceAlarmPage() {
   const [reviewSym, setReviewSym] = useState<string | null>(null)
   const [live, setLive] = useState<LiveMap>({})
   const [liveBusy, setLiveBusy] = useState(false)
+  const [liveProgress, setLiveProgress] = useState<{
+    done: number
+    total: number
+    symbol: string
+  } | null>(null)
   const [alarmsOnly, setAlarmsOnly] = useState(false)
   const [larkBusy, setLarkBusy] = useState(false)
   const [larkOut, setLarkOut] = useState<string | null>(null)
@@ -610,7 +615,17 @@ export function PriceAlarmPage() {
       const map: LiveMap = {}
       const breaches: SpreadLogEntry[] = []
       const at = Date.now()
+      const total = targetRows.length
+      let done = 0
+      setLiveProgress({ done: 0, total, symbol: '…' })
+      setLive({})
+      try {
       const queue = [...targetRows]
+      const markDone = (symbol: string) => {
+        done += 1
+        setLive({ ...map })
+        setLiveProgress({ done, total, symbol })
+      }
       const workers = Array.from({ length: 4 }, async () => {
         while (queue.length) {
           const r = queue.shift()
@@ -653,6 +668,7 @@ export function PriceAlarmPage() {
                 }),
               )
             }
+            markDone(r.symbol)
             continue
           }
           const res = await fetchBestSourceMid(matchSymbol(r), srcId, ac)
@@ -697,10 +713,12 @@ export function PriceAlarmPage() {
               }),
             )
           }
+          markDone(r.symbol)
         }
       })
       await Promise.all(workers)
-      setLive(map)
+      setLive({ ...map })
+      setLiveProgress({ done: total, total, symbol: '' })
       setState((prev) => {
         let configsNext = prev.configs
         for (const [key, L] of Object.entries(map)) {
@@ -744,9 +762,16 @@ export function PriceAlarmPage() {
         })
         notifyYanImmediate(undismissed, labels)
       }
-      setLiveBusy(false)
+      } finally {
+        setLiveBusy(false)
+        setLiveProgress({ done: total, total, symbol: '' })
+        // Keep final progress visible briefly, then clear.
+        window.setTimeout(() => {
+          setLiveProgress((cur) => (cur && cur.done >= cur.total ? null : cur))
+        }, 1800)
+      }
     },
-    [t, state.globalThresholdPct, notifyYanImmediate],
+    [t, tf, state.globalThresholdPct, notifyYanImmediate],
   )
 
   useEffect(() => {
@@ -1094,9 +1119,36 @@ export function PriceAlarmPage() {
           disabled={!rows.length || liveBusy}
           onClick={() => void refreshLiveSpreads(rows, state.configs)}
         >
-          {t('paRefreshSpreads')}
+          {liveBusy ? t('paComparing') : t('paRefreshSpreads')}
         </button>
       </section>
+
+      {(liveBusy || liveProgress) && (
+        <div className="pa-live-status" role="status" aria-live="polite">
+          <div className="pa-live-status-text">
+            {liveBusy && liveProgress
+              ? tf('paLiveProgress', {
+                  done: String(liveProgress.done),
+                  total: String(liveProgress.total),
+                  symbol: liveProgress.symbol || '…',
+                })
+              : liveProgress
+                ? tf('paLiveProgressDone', { total: String(liveProgress.total) })
+                : t('paComparing')}
+          </div>
+          {liveProgress && liveProgress.total > 0 && (
+            <div
+              className="pa-live-status-bar"
+              style={{
+                ['--pa-live-pct' as string]: `${Math.min(
+                  100,
+                  Math.round((liveProgress.done / liveProgress.total) * 100),
+                )}%`,
+              }}
+            />
+          )}
+        </div>
+      )}
 
       <div className="pa-table-wrap" aria-live="polite">
         <table className="pa-table">
@@ -1110,6 +1162,8 @@ export function PriceAlarmPage() {
               <th>{t('paColPriceTime')}</th>
               <th>{t('paColSource')}</th>
               <th>{t('paColInternal')}</th>
+              <th>{t('paColApiMid')}</th>
+              <th>{t('paColMarketMid')}</th>
               <th>{t('paColVsSource')}</th>
               <th>{t('paColThr')}</th>
               <th>{t('paColActions')}</th>
@@ -1118,7 +1172,7 @@ export function PriceAlarmPage() {
           <tbody>
             {!rowViews.length && (
               <tr>
-                <td colSpan={11} className="muted">
+                <td colSpan={13} className="muted">
                   {t('paEmpty')}
                 </td>
               </tr>
@@ -1168,9 +1222,6 @@ export function PriceAlarmPage() {
                 </td>
                 <td className="mono">
                   {v.r.bid} / {v.r.ask}
-                  <div className="pa-kind">
-                    mid {formatMid(v.L?.apiMid ?? midPrice(v.r.bid, v.r.ask))}
-                  </div>
                 </td>
                 <td className="mono">{v.r.priceTimeLabel}</td>
                 <td>
@@ -1184,25 +1235,38 @@ export function PriceAlarmPage() {
                   )}
                 </td>
                 <td className="mono">{formatSpreadPct(v.L?.internalPct)}</td>
-                <td className="mono" title={v.L?.error || v.L?.via || ''}>
-                  {v.L?.spreadPct != null ? (
+                <td className="mono">
+                  {formatMid(v.L?.apiMid ?? midPrice(v.r.bid, v.r.ask))}
+                </td>
+                <td className="mono" title={v.L?.via || undefined}>
+                  {v.L?.mid != null ? (
                     <>
-                      {v.staleQuote ? (
-                        <span className="pa-chip-inline pa-chip-stale">{t('paScanNotUpdated')}</span>
-                      ) : (
-                        formatSpreadPct(v.L.spreadPct)
-                      )}
-                      <div className="pa-kind">
-                        {v.staleQuote
-                          ? `${t('paApparentSpread')} ${formatSpreadPct(v.L.spreadPct)} · `
-                          : ''}
-                        {formatMid(v.L.apiMid)} → {formatMid(v.L.mid)}
-                        {v.L.via ? ` · ${v.L.via}` : ''}
-                      </div>
+                      {formatMid(v.L.mid)}
+                      {v.L.via ? <div className="pa-kind">{v.L.via}</div> : null}
                     </>
                   ) : v.L?.error ? (
                     <span className="pa-live-err">{v.L.error}</span>
-                  ) : liveBusy ? (
+                  ) : liveBusy && !v.L ? (
+                    '…'
+                  ) : (
+                    '—'
+                  )}
+                </td>
+                <td className="mono" title={v.L?.error || undefined}>
+                  {v.L?.spreadPct != null ? (
+                    v.staleQuote ? (
+                      <>
+                        <span className="pa-chip-inline pa-chip-stale">{t('paScanNotUpdated')}</span>
+                        <div className="pa-kind">
+                          {t('paApparentSpread')} {formatSpreadPct(v.L.spreadPct)}
+                        </div>
+                      </>
+                    ) : (
+                      formatSpreadPct(v.L.spreadPct)
+                    )
+                  ) : v.L?.error ? (
+                    <span className="pa-live-err">{v.L.error}</span>
+                  ) : liveBusy && !v.L ? (
                     '…'
                   ) : (
                     '—'
