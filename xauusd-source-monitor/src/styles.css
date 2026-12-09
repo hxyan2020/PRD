@@ -4871,7 +4871,8 @@ button.pa-chip-api:focus-visible {
   transition: width 0.15s ease-out;
 }
 .pa-table-wrap {
-  overflow-x: auto;
+  overflow: auto;
+  max-height: min(70vh, 48rem);
   margin: 0 0 1.25rem;
   border: 1px solid var(--line);
   border-radius: 10px;
@@ -4879,7 +4880,8 @@ button.pa-chip-api:focus-visible {
 }
 .pa-table {
   width: 100%;
-  border-collapse: collapse;
+  border-collapse: separate;
+  border-spacing: 0;
   font-size: 0.85rem;
 }
 .pa-table th,
@@ -4890,12 +4892,16 @@ button.pa-chip-api:focus-visible {
   vertical-align: top;
 }
 .pa-table th {
+  position: sticky;
+  top: 0;
+  z-index: 4;
   font-size: 0.75rem;
   text-transform: uppercase;
   letter-spacing: 0.03em;
   color: var(--muted);
-  background: rgba(28, 25, 20, 0.03);
+  background: #f7f4ee;
   white-space: nowrap;
+  box-shadow: inset 0 -1px 0 var(--line);
 }
 .pa-table .mono,
 .pa-card .mono {
@@ -5365,7 +5371,8 @@ button.pa-chip-api:focus-visible {
   }
   .pa-table-wrap {
     display: block;
-    overflow-x: auto;
+    overflow: auto;
+    max-height: min(68vh, 40rem);
     -webkit-overflow-scrolling: touch;
     margin: 0 -0.15rem 1rem;
     border-radius: 10px;
@@ -5402,7 +5409,8 @@ button.pa-chip-api:focus-visible {
     min-width: 5.2rem;
   }
   .pa-table thead th.pa-col-symbol {
-    background: rgba(28, 25, 20, 0.04);
+    z-index: 5;
+    background: #f7f4ee;
   }
   .pa-row-yellow td.pa-col-symbol {
     background: #fef08a;

@@ -8,7 +8,7 @@ import type { ArchiveSnap, PriceAlarmState, QuoteRow, SymbolConfig } from './typ
 export function hydrateQuoteRow(r: QuoteRow): QuoteRow {
   return {
     ...r,
-    baseSymbol: r.baseSymbol || bareSymbol(r.symbol) || r.symbol,
+    baseSymbol: bareSymbol(r.symbol) || r.baseSymbol || r.symbol,
   }
 }
 

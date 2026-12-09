@@ -294,10 +294,13 @@ export async function fetchBestSourceMid(
     if (s.liveFetch && s.liveFetch !== 'none' && !order.includes(s.id)) order.push(s.id)
   }
   let last: LiveQuoteResult = { mid: null, error: 'No quote source matched' }
+  let primaryFail: LiveQuoteResult | null = null
   for (const id of order) {
     const res = await fetchSourceMid(symbol, id)
     if (res.mid != null) return { ...res, usedSourceId: id }
+    // Keep the configured / primary venue's error so UI source ≠ Binance/OKX mismatch
+    if (primaryId && id === primaryId) primaryFail = res
     last = res
   }
-  return { ...last, usedSourceId: primaryId }
+  return { ...(primaryFail ?? last), usedSourceId: primaryId }
 }
