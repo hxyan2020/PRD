@@ -46,6 +46,7 @@ import {
   sourcesForClass,
   suggestSourceId,
 } from '../engine/priceAlarm/quoteSources'
+import { compareAlarmsOnlyRows } from '../engine/priceAlarm/alarmSort'
 import {
   buildSourceCoverage,
   rematchConfigs,
@@ -1303,6 +1304,9 @@ export function PriceAlarmPage() {
         sourceMissing: flags.sourceMissing,
       }
     })
+    if (alarmsOnly) {
+      return [...views].sort(compareAlarmsOnlyRows)
+    }
     if (!monitorSort) return views
     const classLabelOf = (v: RowView) => assetClassLabel(v.ac, zh ? 'zh' : 'en')
     return [...views].sort((a, b) => compareMonitorRows(a, b, monitorSort, classLabelOf))
@@ -1315,6 +1319,7 @@ export function PriceAlarmPage() {
     live,
     zh,
     monitorSort,
+    alarmsOnly,
   ])
 
   const onMonitorHeaderDblClick = (key: MonitorSortKey) => {
