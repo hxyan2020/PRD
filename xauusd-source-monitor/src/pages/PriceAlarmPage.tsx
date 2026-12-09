@@ -142,6 +142,83 @@ type RowView = {
 
 type LiveCell = LiveMap[string] | undefined
 
+type MonitorSortKey =
+  | 'server'
+  | 'symbol'
+  | 'base'
+  | 'class'
+  | 'bidask'
+  | 'ptime'
+  | 'source'
+  | 'internal'
+  | 'apimid'
+  | 'mktmid'
+  | 'spread'
+  | 'thr'
+
+type MonitorSort = { key: MonitorSortKey; dir: 'asc' | 'desc' }
+
+function cmpNullLast(a: number | null | undefined, b: number | null | undefined): number {
+  const aOk = a != null && Number.isFinite(a)
+  const bOk = b != null && Number.isFinite(b)
+  if (!aOk && !bOk) return 0
+  if (!aOk) return 1
+  if (!bOk) return -1
+  return a! - b!
+}
+
+function cmpStr(a: string, b: string): number {
+  return a.localeCompare(b, undefined, { sensitivity: 'base', numeric: true })
+}
+
+function monitorSortValue(v: RowView, key: MonitorSortKey, classLabel: string): string | number | null {
+  switch (key) {
+    case 'server':
+      return v.r.serverUno ?? null
+    case 'symbol':
+      return displaySymbol(v.r)
+    case 'base':
+      return displayBaseSymbol(v.r)
+    case 'class':
+      return classLabel
+    case 'bidask':
+      return midPrice(v.r.bid, v.r.ask)
+    case 'ptime':
+      return v.r.priceTime || v.r.priceTimeLabel || ''
+    case 'source':
+      return v.srcName || ''
+    case 'internal':
+      return v.L?.internalPct ?? null
+    case 'apimid':
+      return v.L?.apiMid ?? midPrice(v.r.bid, v.r.ask)
+    case 'mktmid':
+      return v.L?.mid ?? null
+    case 'spread':
+      return v.L?.spreadPct ?? null
+    case 'thr':
+      return v.thr
+  }
+}
+
+function compareMonitorRows(
+  a: RowView,
+  b: RowView,
+  sort: MonitorSort,
+  classLabelOf: (v: RowView) => string,
+): number {
+  const av = monitorSortValue(a, sort.key, classLabelOf(a))
+  const bv = monitorSortValue(b, sort.key, classLabelOf(b))
+  let c =
+    typeof av === 'string' && typeof bv === 'string'
+      ? cmpStr(av, bv)
+      : cmpNullLast(
+          typeof av === 'number' ? av : null,
+          typeof bv === 'number' ? bv : null,
+        )
+  if (c === 0) c = cmpStr(a.key, b.key)
+  return sort.dir === 'asc' ? c : -c
+}
+
 /** Shared alarm flags — filter「仅告警」and row colors must stay in sync. */
 function computeRowAlarmFlags(opts: {
   r: QuoteRow
@@ -311,6 +388,7 @@ export function PriceAlarmPage() {
   const [larkOut, setLarkOut] = useState<string | null>(null)
   const [crawlProgress, setCrawlProgress] = useState<string | null>(null)
   const [serverFilter, setServerFilter] = useState<string>('all')
+  const [monitorSort, setMonitorSort] = useState<MonitorSort | null>(null)
   const [candidateQuery, setCandidateQuery] = useState('')
   const [candidateErr, setCandidateErr] = useState<string | null>(null)
   const [logTab, setLogTab] = useState<'scan' | 'spread' | 'archive'>('scan')
@@ -1199,31 +1277,76 @@ export function PriceAlarmPage() {
   const reviewRawSymbol = reviewSymParts?.symbol || reviewSym || ''
   const reviewMatchSymbol = bareSymbol(reviewRawSymbol) || reviewRawSymbol
 
-  const rowViews: RowView[] = filtered.map((r) => {
-    const key = configKeyForRow(r)
-    const cfg = state.configs[key]
-    const ac = cfg?.assetClass || classifyAsset(matchSymbol(r))
-    const src = findSource(cfg?.sourceId)
-    const L = live[key]
-    const thr = thresholdFor(cfg, state.globalThresholdPct)
-    const scanAt = state.lastLiveAt ?? state.lastScanSummary?.scannedAt ?? Date.now()
-    const flags = computeRowAlarmFlags({ r, cfg, ac, L, thr, scanAt })
-    return {
-      r,
-      key,
-      ac,
-      srcId: cfg?.sourceId ?? null,
-      srcName: src ? (zh ? src.nameZh : src.name) : cfg?.sourceId || null,
-      srcKind: src ? kindLabel(src.kind, zh) : null,
-      L,
-      thr,
-      over: flags.over,
-      staleQuote: flags.staleQuote,
-      rowRed: flags.rowRed,
-      rowYellow: flags.rowYellow,
-      sourceMissing: flags.sourceMissing,
-    }
-  })
+  const rowViews: RowView[] = useMemo(() => {
+    const views = filtered.map((r) => {
+      const key = configKeyForRow(r)
+      const cfg = state.configs[key]
+      const ac = cfg?.assetClass || classifyAsset(matchSymbol(r))
+      const src = findSource(cfg?.sourceId)
+      const L = live[key]
+      const thr = thresholdFor(cfg, state.globalThresholdPct)
+      const scanAt = state.lastLiveAt ?? state.lastScanSummary?.scannedAt ?? Date.now()
+      const flags = computeRowAlarmFlags({ r, cfg, ac, L, thr, scanAt })
+      return {
+        r,
+        key,
+        ac,
+        srcId: cfg?.sourceId ?? null,
+        srcName: src ? (zh ? src.nameZh : src.name) : cfg?.sourceId || null,
+        srcKind: src ? kindLabel(src.kind, zh) : null,
+        L,
+        thr,
+        over: flags.over,
+        staleQuote: flags.staleQuote,
+        rowRed: flags.rowRed,
+        rowYellow: flags.rowYellow,
+        sourceMissing: flags.sourceMissing,
+      }
+    })
+    if (!monitorSort) return views
+    const classLabelOf = (v: RowView) => assetClassLabel(v.ac, zh ? 'zh' : 'en')
+    return [...views].sort((a, b) => compareMonitorRows(a, b, monitorSort, classLabelOf))
+  }, [
+    filtered,
+    state.configs,
+    state.globalThresholdPct,
+    state.lastLiveAt,
+    state.lastScanSummary?.scannedAt,
+    live,
+    zh,
+    monitorSort,
+  ])
+
+  const onMonitorHeaderDblClick = (key: MonitorSortKey) => {
+    setMonitorSort((prev) => {
+      if (prev?.key === key) {
+        return { key, dir: prev.dir === 'asc' ? 'desc' : 'asc' }
+      }
+      // Spreads / thresholds: start high→low; everything else A→Z / low→high
+      const descFirst = key === 'spread' || key === 'internal' || key === 'thr'
+      return { key, dir: descFirst ? 'desc' : 'asc' }
+    })
+  }
+
+  const sortMark = (key: MonitorSortKey) => {
+    if (monitorSort?.key !== key) return null
+    return (
+      <span className="pa-sort-mark" aria-hidden>
+        {monitorSort.dir === 'asc' ? ' ↑' : ' ↓'}
+      </span>
+    )
+  }
+
+  const sortableTh = (key: MonitorSortKey, className: string, label: string) => (
+    <th
+      className={`${className}${monitorSort?.key === key ? ' is-sorted' : ''} pa-th-sortable`}
+      onDoubleClick={() => onMonitorHeaderDblClick(key)}
+      title={t('paSortDblClick')}
+    >
+      {label}
+      {sortMark(key)}
+    </th>
+  )
 
   const renderActions = (v: RowView) => (
     <div className="pa-actions-cell">
@@ -1478,18 +1601,18 @@ export function PriceAlarmPage() {
         <table className="pa-table">
           <thead>
             <tr>
-              <th className="pa-col-server">{t('paColServer')}</th>
-              <th className="pa-col-symbol">{t('paColSymbol')}</th>
-              <th className="pa-col-base">{t('paColBaseSymbol')}</th>
-              <th className="pa-col-class">{t('paColClass')}</th>
-              <th className="pa-col-bidask">{t('paColBidAsk')}</th>
-              <th className="pa-col-ptime">{t('paColPriceTime')}</th>
-              <th className="pa-col-source">{t('paColSource')}</th>
-              <th className="pa-col-internal">{t('paColInternal')}</th>
-              <th className="pa-col-apimid">{t('paColApiMid')}</th>
-              <th className="pa-col-mktmid">{t('paColMarketMid')}</th>
-              <th className="pa-col-spread">{t('paColVsSource')}</th>
-              <th className="pa-col-thr">{t('paColThr')}</th>
+              {sortableTh('server', 'pa-col-server', t('paColServer'))}
+              {sortableTh('symbol', 'pa-col-symbol', t('paColSymbol'))}
+              {sortableTh('base', 'pa-col-base', t('paColBaseSymbol'))}
+              {sortableTh('class', 'pa-col-class', t('paColClass'))}
+              {sortableTh('bidask', 'pa-col-bidask', t('paColBidAsk'))}
+              {sortableTh('ptime', 'pa-col-ptime', t('paColPriceTime'))}
+              {sortableTh('source', 'pa-col-source', t('paColSource'))}
+              {sortableTh('internal', 'pa-col-internal', t('paColInternal'))}
+              {sortableTh('apimid', 'pa-col-apimid', t('paColApiMid'))}
+              {sortableTh('mktmid', 'pa-col-mktmid', t('paColMarketMid'))}
+              {sortableTh('spread', 'pa-col-spread', t('paColVsSource'))}
+              {sortableTh('thr', 'pa-col-thr', t('paColThr'))}
               <th className="pa-col-actions">{t('paColActions')}</th>
             </tr>
           </thead>
