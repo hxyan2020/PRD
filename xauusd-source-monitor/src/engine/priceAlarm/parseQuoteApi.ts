@@ -22,9 +22,11 @@ function findIndex(headers: string[], aliases: string[]): number {
   return -1
 }
 
-const SGT_OFFSET_MS = 8 * 60 * 60 * 1000
-/** Allow clock skew / feed delay before treating a reading as "in the future". */
-const FUTURE_SLACK_MS = 2 * 60 * 60 * 1000
+/**
+ * Quote API `priceTime` wall clock is UTC+2 (feed/server local), not UTC and not SGT.
+ * Empirically: raw 04:15 vs 最近扫描 10:15 SGT → +6h to Singapore (= UTC+2 → UTC+8).
+ */
+export const QUOTE_FEED_TZ_OFFSET_MS = 2 * 60 * 60 * 1000
 
 /** Format epoch ms → `YYYY-MM-DD HH:mm:ss SGT` (same zone as 最近扫描). */
 export function formatSgtStamp(ms: number): string {
@@ -47,24 +49,11 @@ export function formatSgtStamp(ms: number): string {
 }
 
 /**
- * Format Quote API YYYYMMDDHHMMSS → convert to SGT wall clock, then append ` SGT`.
- * Digits are UTC from the feed ({@link priceTimeToMs}); never slap SGT on raw digits.
+ * Format Quote API YYYYMMDDHHMMSS → convert feed UTC+2 → SGT, then append ` SGT`.
  */
-export function formatPriceTime(raw: number | string, scanAt = Date.now()): string {
-  const ms = priceTimeToMs(raw, scanAt)
+export function formatPriceTime(raw: number | string, _scanAt = Date.now()): string {
+  const ms = priceTimeToMs(raw)
   if (ms != null) return formatSgtStamp(ms)
-  const s = String(raw).replace(/\D/g, '')
-  if (s.length < 14) return String(raw)
-  // Last-resort: still treat digits as UTC and convert before labeling
-  const fallback = Date.UTC(
-    Number(s.slice(0, 4)),
-    Number(s.slice(4, 6)) - 1,
-    Number(s.slice(6, 8)),
-    Number(s.slice(8, 10)),
-    Number(s.slice(10, 12)),
-    Number(s.slice(12, 14)),
-  )
-  if (Number.isFinite(fallback)) return formatSgtStamp(fallback)
   return String(raw)
 }
 
@@ -77,13 +66,11 @@ export const QUOTE_STALE_VS_SCAN_MS = 15 * 60 * 1000
 
 /**
  * Parse YYYYMMDDHHMMSS priceTime to epoch ms.
- * Quote API digits are UTC → convert for SGT display via {@link formatSgtStamp}.
- * If UTC reading is >2h ahead of `scanAt`, treat digits as SGT wall clock instead
- * (feeds that already emit Singapore local).
+ * Digits are Quote API local time (UTC+2); subtract that offset to get true UTC.
  */
 export function priceTimeToMs(
   raw: number | string | null | undefined,
-  scanAt = Date.now(),
+  _scanAt = Date.now(),
 ): number | null {
   if (raw == null) return null
   const s = String(raw).replace(/\D/g, '')
@@ -95,11 +82,8 @@ export function priceTimeToMs(
   const mi = Number(s.slice(10, 12))
   const sec = Number(s.slice(12, 14))
   if (![y, mo, d, h, mi, sec].every((n) => Number.isFinite(n))) return null
-  const asUtc = Date.UTC(y, mo - 1, d, h, mi, sec)
-  const asSgtWall = asUtc - SGT_OFFSET_MS
-  // Default: UTC digits. Only if that lands far in the future, assume SGT wall clock.
-  if (asUtc - scanAt > FUTURE_SLACK_MS) return asSgtWall
-  return asUtc
+  // Wall clock in feed TZ (UTC+2) → UTC epoch
+  return Date.UTC(y, mo - 1, d, h, mi, sec) - QUOTE_FEED_TZ_OFFSET_MS
 }
 
 /** Milliseconds scanAt is ahead of priceTime; null if priceTime unparseable. */
