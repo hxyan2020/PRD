@@ -82,6 +82,18 @@ export function isQuoteStaleVsScan(
   return lag >= maxLagMs
 }
 
+/** Our-side (Quote API) priceTime missing / unparseable / lagging scan → 价格未更新. */
+export function isOurPriceNotUpdated(
+  priceTime: number | string | null | undefined,
+  scanAt = Date.now(),
+  maxLagMs = QUOTE_STALE_VS_SCAN_MS,
+): boolean {
+  if (priceTime == null || String(priceTime).trim() === '') return true
+  const digits = String(priceTime).replace(/\D/g, '')
+  if (digits.length < 14) return true
+  return isQuoteStaleVsScan(priceTime, scanAt, maxLagMs)
+}
+
 /**
  * Parse Quote/getSummary style payload:
  * { header: ["sym","bid","ask","priceTime"], data: [["AUDCAD", 0.93, 0.94, 20261208061800], ...] }

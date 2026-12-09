@@ -48,7 +48,7 @@ export type PaEvalResult = {
   priorMaxPriceTime: string | null
 }
 
-export type ImmediateAlertReason = 'spread' | 'stale_price' | 'no_market'
+export type ImmediateAlertReason = 'no_price' | 'stale_price' | 'no_market' | 'spread'
 
 /** Desk → Lark immediate push payload (one or more anomaly symbols). */
 export type ImmediateBreach = {
@@ -71,7 +71,7 @@ export type ImmediateBreach = {
   priceTimeLabel?: string
   detectedAt: number
   trigger?: 'internal' | 'vs_source' | 'both'
-  /** spread / stale_price / no_market */
+  /** no_price / stale_price / no_market / spread */
   alertReason?: ImmediateAlertReason
   note?: string
 }
@@ -130,6 +130,35 @@ export function isQuoteStaleVsScan(
   const pt = priceTimeToMs(priceTime, scanAt)
   if (pt == null) return false
   return scanAt - pt >= maxLagMs
+}
+
+/** Our-side priceTime missing / unparseable / lagging scan. */
+export function isOurPriceNotUpdated(
+  priceTime: number | string | null | undefined,
+  scanAt = Date.now(),
+  maxLagMs = QUOTE_STALE_VS_SCAN_MS,
+): boolean {
+  if (priceTime == null || String(priceTime).trim() === '') return true
+  const digits = String(priceTime).replace(/\D/g, '')
+  if (digits.length < 14) return true
+  return isQuoteStaleVsScan(priceTime, scanAt, maxLagMs)
+}
+
+function hasOurPrice(b: { bid?: number; ask?: number; apiMid?: number }): boolean {
+  if (b.apiMid != null && Number.isFinite(b.apiMid) && b.apiMid > 0) return true
+  return (
+    b.bid != null &&
+    b.ask != null &&
+    Number.isFinite(b.bid) &&
+    Number.isFinite(b.ask) &&
+    b.bid > 0 &&
+    b.ask > 0
+  )
+}
+
+/** Lark lark_md red highlight for error phrases. */
+export function redErr(text: string): string {
+  return `<font color='red'>${text}</font>`
 }
 
 export function parseQuotePayload(raw: unknown): PaQuoteRow[] {
@@ -463,9 +492,10 @@ function formatSgt(ms: number): string {
 }
 
 function reasonRank(r: ImmediateAlertReason | undefined): number {
-  if (r === 'no_market') return 0
+  if (r === 'no_price') return 0
   if (r === 'stale_price') return 1
-  return 2
+  if (r === 'no_market') return 2
+  return 3
 }
 
 export function normalizeImmediateBreaches(raw: unknown): ImmediateBreach[] {
@@ -509,6 +539,7 @@ export function normalizeImmediateBreaches(raw: unknown): ImmediateBreach[] {
     const priceTimeLabel = o.priceTimeLabel != null ? String(o.priceTimeLabel) : undefined
     const note = o.note != null && String(o.note).trim() ? String(o.note).trim() : undefined
     const explicit =
+      o.alertReason === 'no_price' ||
       o.alertReason === 'stale_price' ||
       o.alertReason === 'spread' ||
       o.alertReason === 'no_market'
@@ -516,13 +547,14 @@ export function normalizeImmediateBreaches(raw: unknown): ImmediateBreach[] {
         : null
     let alertReason: ImmediateAlertReason | null = explicit
     if (!alertReason) {
-      if (!hasMarket) alertReason = 'no_market'
-      else if (isQuoteStaleVsScan(priceTime || priceTimeLabel, detected)) alertReason = 'stale_price'
+      if (!hasOurPrice({ bid, ask, apiMid })) alertReason = 'no_price'
+      else if (isOurPriceNotUpdated(priceTime || priceTimeLabel, detected)) alertReason = 'stale_price'
+      else if (!hasMarket) alertReason = 'no_market'
       else if (spreadPct >= thresholdPct) alertReason = 'spread'
       else alertReason = null
     }
     if (!alertReason) continue
-    // Spread reason still requires over-threshold; stale/no_market always keep.
+    // Spread reason still requires over-threshold; other reasons always keep.
     if (alertReason === 'spread' && !(spreadPct >= thresholdPct)) continue
     out.push({
       symbol,
@@ -539,7 +571,12 @@ export function normalizeImmediateBreaches(raw: unknown): ImmediateBreach[] {
       priceTime,
       priceTimeLabel,
       detectedAt: detected,
-      trigger: alertReason === 'no_market' ? 'internal' : trigger === 'both' ? 'vs_source' : trigger,
+      trigger:
+        alertReason === 'no_market' || alertReason === 'no_price'
+          ? 'internal'
+          : trigger === 'both'
+            ? 'vs_source'
+            : trigger,
       alertReason,
       note,
     })
@@ -574,6 +611,7 @@ export function localizePaNote(note: string | null | undefined, zh: boolean): st
   const map: Record<string, string> = {
     no_source: '没有匹配报价源',
     no_market: '无市场中间价',
+    no_price: '我方无可用买卖价',
     stale_priceTime_vs_scan: '价格时间相对扫描滞后',
     mid_vs_market: '中间价相对市场超阈',
     scan_internal_width: '我方买卖宽度超阈',
@@ -598,15 +636,17 @@ export function buildImmediateBreachCard(
   // Price-alarm Lark pushes are always Chinese (lang hint ignored).
   void _lang
   const n = breaches.length
+  const noPriceN = breaches.filter((b) => b.alertReason === 'no_price').length
   const noMarketN = breaches.filter((b) => b.alertReason === 'no_market').length
   const staleN = breaches.filter((b) => b.alertReason === 'stale_price').length
   const spreadN = breaches.filter((b) => b.alertReason === 'spread').length
   const partsZh: string[] = []
-  if (noMarketN) partsZh.push(`无市场源 ${noMarketN}`)
+  if (noPriceN) partsZh.push(`我方无价格 ${noPriceN}`)
   if (staleN) partsZh.push(`价格未更新 ${staleN}`)
+  if (noMarketN) partsZh.push(`无市场源 ${noMarketN}`)
   if (spreadN) partsZh.push(`价差超阈 ${spreadN}`)
   const title = partsZh.length ? `${partsZh.join(' / ')} · ${n}` : `异常告警 ${n}`
-  const head = `🔔 **共 ${n} 个异常商品**（价差超阈 / 价格未更新 / 没有市场数据源）— 全部列出 · 仅 @Yan Haixiang`
+  const head = `🔔 **共 ${n} 个异常商品**（我方无价格 / 价格未更新 / 没有市场数据源 / 价差超阈）— 全部列出 · 仅 @Yan Haixiang`
 
   const top = breaches.slice(0, IMMEDIATE_ALARM_LIST_MAX)
   const more = Math.max(0, n - top.length)
@@ -616,32 +656,47 @@ export function buildImmediateBreachCard(
     const ts = formatSgt(b.detectedAt)
     const pt = b.priceTimeLabel || b.priceTime || '—'
     const srcLabel = b.marketSourceName || b.marketSourceId || '—'
-    const apiMid =
+    const ourMidOk =
       b.apiMid != null
+        ? Number.isFinite(b.apiMid) && b.apiMid > 0
+        : b.bid != null &&
+          b.ask != null &&
+          Number.isFinite(b.bid) &&
+          Number.isFinite(b.ask) &&
+          b.bid > 0 &&
+          b.ask > 0
+    const apiMid = ourMidOk
+      ? b.apiMid != null
         ? b.apiMid
-        : b.bid != null && b.ask != null
-          ? (b.bid + b.ask) / 2
-          : null
+        : (b.bid! + b.ask!) / 2
+      : null
     const mkt = b.marketMid
     const bidAsk =
       b.bid != null && b.ask != null ? ` · bid/ask \`${fmtPx(b.bid)}\` / \`${fmtPx(b.ask)}\`` : ''
     const reason = b.alertReason || 'spread'
     const noteZh = localizePaNote(b.note, true)
     let lead: string
-    if (reason === 'no_market') {
-      lead = `没有市场数据源${noteZh ? `（${noteZh}）` : ''}`
+    if (reason === 'no_price') {
+      lead = `${redErr('我方无价格')}${noteZh ? `（${noteZh}）` : ''}`
+    } else if (reason === 'no_market') {
+      lead = `${redErr('没有市场数据源')}${noteZh ? `（${noteZh}）` : ''}`
     } else if (reason === 'stale_price') {
-      lead = `价格未更新 · 表观价差 \`${fmtPct(b.spreadPct)}\``
+      lead = `${redErr('价格未更新')}${
+        Number.isFinite(b.spreadPct) && b.spreadPct > 0
+          ? ` · 表观价差 \`${fmtPct(b.spreadPct)}\``
+          : ''
+      }`
     } else {
-      lead = `价差 \`${fmtPct(b.spreadPct)}\``
+      lead = `${redErr(`价差 ${fmtPct(b.spreadPct)}`)}`
     }
     const mktPart =
-      reason === 'no_market'
+      reason === 'no_market' || reason === 'no_price'
         ? `市场中间价 \`—\``
         : `市场中间价 \`${mkt != null ? fmtPx(mkt) : '—'}\`（${srcLabel}）`
+    const ourMidPart = `我方中间价 \`${apiMid != null ? fmtPx(apiMid) : '—'}\``
     return [
-      `${i + 1}. **${b.symbol}** · ${srv} · ${lead} · 我方中间价 \`${apiMid != null ? fmtPx(apiMid) : '—'}\` · ${mktPart}${bidAsk}`,
-      `   _报价源 ${reason === 'no_market' ? '—' : srcLabel} · 阈值 ${fmtPct(b.thresholdPct)} · 最后一次价格更新 ${pt} · 扫描时间 ${ts}_`,
+      `${i + 1}. **${b.symbol}** · ${srv} · ${lead} · ${ourMidPart} · ${mktPart}${bidAsk}`,
+      `   _报价源 ${reason === 'no_market' || reason === 'no_price' ? '—' : srcLabel} · 阈值 ${fmtPct(b.thresholdPct)} · 最后一次价格更新 ${pt} · 扫描时间 ${ts}_`,
     ].join('\n')
   })
   // Blank line between each alert item for readability in Lark.
