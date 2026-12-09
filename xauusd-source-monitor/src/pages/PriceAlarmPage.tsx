@@ -62,6 +62,7 @@ import {
   type ImmediateDeskBreach,
 } from '../engine/priceAlarm/larkImmediate'
 import { SourceLogo } from '../components/SourceLogo'
+import { usePaTip } from '../components/PaTip'
 import {
   exportLogsJson,
   makeScanLog,
@@ -418,6 +419,7 @@ function paTabFromPath(pathname: string): PaTab {
 
 export function PriceAlarmPage() {
   const { lang, t, tf, setLang, langLabel, zh } = useLocale()
+  const tip = usePaTip()
   const location = useLocation()
   const tab = paTabFromPath(location.pathname)
 
@@ -1553,27 +1555,40 @@ export function PriceAlarmPage() {
     )
   }
 
-  const sortableTh = (key: MonitorSortKey, className: string, label: string) => (
+  const sortableTh = (key: MonitorSortKey, className: string, label: string, tipKey: string) => (
     <th
-      className={`${className}${monitorSort?.key === key ? ' is-sorted' : ''} pa-th-sortable`}
-      onDoubleClick={() => onMonitorHeaderDblClick(key)}
-      title={t('paSortDblClick')}
+      {...tip.bind(`th-${key}`, `${t(tipKey)} · ${t('paSortDblClick')}`, {
+        className: `${className}${monitorSort?.key === key ? ' is-sorted' : ''} pa-th-sortable`,
+        onDoubleClick: () => onMonitorHeaderDblClick(key),
+      })}
     >
       {label}
       {sortMark(key)}
     </th>
   )
 
+  const plainTh = (id: string, tipKey: string, label: string, className = '') => (
+    <th {...tip.bind(id, t(tipKey), { className })}>{label}</th>
+  )
+
   const renderActions = (v: RowView) => (
     <div className="pa-actions-cell">
-      <button type="button" className="text-link" onClick={() => setReviewSym(v.key)}>
+      <button
+        type="button"
+        {...tip.bind(`review-${v.key}`, t('paTipBtnReview'), {
+          className: 'text-link',
+          onClick: () => setReviewSym(v.key),
+        })}
+      >
         {t('paReview')}
       </button>
       {v.over && (
         <button
           type="button"
-          className="text-link"
-          onClick={() => updateConfig(v.key, { alarmDismissed: true })}
+          {...tip.bind(`dismiss-${v.key}`, t('paTipBtnDismiss'), {
+            className: 'text-link',
+            onClick: () => updateConfig(v.key, { alarmDismissed: true }),
+          })}
         >
           {t('paDismiss')}
         </button>
@@ -1601,8 +1616,14 @@ export function PriceAlarmPage() {
     void refreshLiveSpreads(rows, configs)
   }
 
+  const tipTabIngest = tip.bind('tab-ingest', t('paTipTabIngest'))
+  const tipTabMonitor = tip.bind('tab-monitor', t('paTipTabMonitor'))
+  const tipTabSources = tip.bind('tab-sources', t('paTipTabSources'))
+  const tipTabLogs = tip.bind('tab-logs', t('paTipTabLogs'))
+
   return (
     <div className="panel price-alarm-page">
+      {tip.layer}
       <header className="panel-head pa-panel-head">
         <div>
           <p className="kicker">{t('paKicker')}</p>
@@ -1620,8 +1641,10 @@ export function PriceAlarmPage() {
             <button
               key={code}
               type="button"
-              className={lang === code ? 'active' : ''}
-              onClick={() => setLang(code)}
+              {...tip.bind(`lang-${code}`, t('paTipBtnLang'), {
+                className: lang === code ? 'active' : '',
+                onClick: () => setLang(code),
+              })}
             >
               {langLabel[code]}
             </button>
@@ -1638,16 +1661,20 @@ export function PriceAlarmPage() {
           <div className="pa-banner-actions">
             <button
               type="button"
-              className="archive-btn primary-archive"
               disabled={busy}
-              onClick={() => void onForcePullRetry()}
+              {...tip.bind('btn-pull-retry', t('paTipBtnPullRetry'), {
+                className: 'archive-btn primary-archive',
+                onClick: () => void onForcePullRetry(),
+              })}
             >
               {t('paPullRetry')}
             </button>
             <button
               type="button"
-              className="archive-btn"
-              onClick={() => setState((s) => ({ ...s, staleAlarmDismissed: true }))}
+              {...tip.bind('btn-stale-dismiss', t('paTipBtnDismiss'), {
+                className: 'archive-btn',
+                onClick: () => setState((s) => ({ ...s, staleAlarmDismissed: true })),
+              })}
             >
               {t('paDismiss')}
             </button>
@@ -1657,18 +1684,47 @@ export function PriceAlarmPage() {
 
       <div className="subnav-scroll" data-scroll-hint="1">
         <div className="subnav" role="tablist" aria-label={t('paTabAria')}>
-          <NavLink to="/price-alarm/ingest">{t('paTabIngest')}</NavLink>
-          <NavLink to="/price-alarm" end>
+          <NavLink
+            to="/price-alarm/ingest"
+            {...tipTabIngest}
+            className={({ isActive }) =>
+              `${tipTabIngest.className}${isActive ? ' active' : ''}`
+            }
+          >
+            {t('paTabIngest')}
+          </NavLink>
+          <NavLink
+            to="/price-alarm"
+            end
+            {...tipTabMonitor}
+            className={({ isActive }) =>
+              `${tipTabMonitor.className}${isActive ? ' active' : ''}`
+            }
+          >
             {t('paTabMonitor')}
             {alarmCount > 0 ? ` (${alarmCount})` : ''}
           </NavLink>
-          <NavLink to="/price-alarm/sources">
+          <NavLink
+            to="/price-alarm/sources"
+            {...tipTabSources}
+            className={({ isActive }) =>
+              `${tipTabSources.className}${isActive ? ' active' : ''}`
+            }
+          >
             {t('paTabSources')}
             {sourceCoverage.connectableSources > 0
               ? ` (${sourceCoverage.connectableSources})`
               : ''}
           </NavLink>
-          <NavLink to="/price-alarm/logs">{t('paTabLogs')}</NavLink>
+          <NavLink
+            to="/price-alarm/logs"
+            {...tipTabLogs}
+            className={({ isActive }) =>
+              `${tipTabLogs.className}${isActive ? ' active' : ''}`
+            }
+          >
+            {t('paTabLogs')}
+          </NavLink>
         </div>
       </div>
 
@@ -1676,7 +1732,13 @@ export function PriceAlarmPage() {
         <div className="pa-error-panel" role="alert">
           <div className="pa-error-panel-head">
             <strong>{t('paCrawlErrorLog')}</strong>
-            <button type="button" className="text-link" onClick={() => setErr(null)}>
+            <button
+              type="button"
+              {...tip.bind('btn-err-dismiss', t('paTipBtnErrDismiss'), {
+                className: 'text-link',
+                onClick: () => setErr(null),
+              })}
+            >
               {t('paDismiss')}
             </button>
           </div>
@@ -1727,9 +1789,11 @@ export function PriceAlarmPage() {
         <div className="pa-row-actions">
           <button
             type="button"
-            className="archive-btn primary-archive"
             disabled={busy}
-            onClick={() => void onPull()}
+            {...tip.bind('btn-monitor-pull', t('paTipBtnPull'), {
+              className: 'archive-btn primary-archive',
+              onClick: () => void onPull(),
+            })}
           >
             {busy ? t('paPulling') : t('paPull')}
           </button>
@@ -1769,15 +1833,17 @@ export function PriceAlarmPage() {
             ))}
           </select>
         </div>
-        <label className="pa-check">
+        <label className="pa-check" title={t('paTipAlarmsOnly')}>
           <input type="checkbox" checked={alarmsOnly} onChange={(e) => setAlarmsOnly(e.target.checked)} />
           {t('paAlarmsOnly')}
         </label>
         <button
           type="button"
-          className="archive-btn"
           disabled={!rows.length || liveBusy}
-          onClick={() => void refreshLiveSpreads(rows, state.configs)}
+          {...tip.bind('btn-refresh-spreads', t('paTipBtnRefresh'), {
+            className: 'archive-btn',
+            onClick: () => void refreshLiveSpreads(rows, state.configs),
+          })}
         >
           {liveBusy ? t('paComparing') : t('paRefreshSpreads')}
         </button>
@@ -1814,20 +1880,25 @@ export function PriceAlarmPage() {
         <table className="pa-table">
           <thead>
             <tr>
-              {sortableTh('server', 'pa-col-server', t('paColServer'))}
-              {sortableTh('symbol', 'pa-col-symbol', t('paColSymbol'))}
-              {sortableTh('base', 'pa-col-base', t('paColBaseSymbol'))}
-              {sortableTh('class', 'pa-col-class', t('paColClass'))}
-              {sortableTh('bidask', 'pa-col-bidask', t('paColBidAsk'))}
-              {sortableTh('ptime', 'pa-col-ptime', t('paColOurPriceTime'))}
-              {sortableTh('mktptime', 'pa-col-mktptime', t('paColMarketPriceTime'))}
-              {sortableTh('source', 'pa-col-source', t('paColSource'))}
-              {sortableTh('internal', 'pa-col-internal', t('paColInternal'))}
-              {sortableTh('apimid', 'pa-col-apimid', t('paColApiMid'))}
-              {sortableTh('mktmid', 'pa-col-mktmid', t('paColMarketMid'))}
-              {sortableTh('spread', 'pa-col-spread', t('paColVsSource'))}
-              {sortableTh('thr', 'pa-col-thr', t('paColThr'))}
-              <th className="pa-col-actions">{t('paColActions')}</th>
+              {sortableTh('server', 'pa-col-server', t('paColServer'), 'paTipColServer')}
+              {sortableTh('symbol', 'pa-col-symbol', t('paColSymbol'), 'paTipColSymbol')}
+              {sortableTh('base', 'pa-col-base', t('paColBaseSymbol'), 'paTipColBase')}
+              {sortableTh('class', 'pa-col-class', t('paColClass'), 'paTipColClass')}
+              {sortableTh('bidask', 'pa-col-bidask', t('paColBidAsk'), 'paTipColBidAsk')}
+              {sortableTh('ptime', 'pa-col-ptime', t('paColOurPriceTime'), 'paTipColOurPriceTime')}
+              {sortableTh(
+                'mktptime',
+                'pa-col-mktptime',
+                t('paColMarketPriceTime'),
+                'paTipColMarketPriceTime',
+              )}
+              {sortableTh('source', 'pa-col-source', t('paColSource'), 'paTipColSource')}
+              {sortableTh('internal', 'pa-col-internal', t('paColInternal'), 'paTipColInternal')}
+              {sortableTh('apimid', 'pa-col-apimid', t('paColApiMid'), 'paTipColApiMid')}
+              {sortableTh('mktmid', 'pa-col-mktmid', t('paColMarketMid'), 'paTipColMarketMid')}
+              {sortableTh('spread', 'pa-col-spread', t('paColVsSource'), 'paTipColVsSource')}
+              {sortableTh('thr', 'pa-col-thr', t('paColThr'), 'paTipColThr')}
+              {plainTh('th-actions', 'paTipColActions', t('paColActions'), 'pa-col-actions')}
             </tr>
           </thead>
           <tbody>
@@ -2050,19 +2121,23 @@ export function PriceAlarmPage() {
               </datalist>
               <button
                 type="button"
-                className="archive-btn"
-                onClick={() => addCandidateName(candidateQuery)}
+                {...tip.bind('btn-add-candidate', t('paTipBtnAddCandidate'), {
+                  className: 'archive-btn',
+                  onClick: () => addCandidateName(candidateQuery),
+                })}
               >
                 {t('paCrawlCandidatesAdd')}
               </button>
               {(state.crawlServerNames || []).length > 0 && (
                 <button
                   type="button"
-                  className="archive-btn"
-                  onClick={() => {
-                    setState((s) => ({ ...s, crawlServerNames: [], crawlAllServers: true }))
-                    setCandidateErr(null)
-                  }}
+                  {...tip.bind('btn-clear-candidates', t('paTipBtnClearCandidates'), {
+                    className: 'archive-btn',
+                    onClick: () => {
+                      setState((s) => ({ ...s, crawlServerNames: [], crawlAllServers: true }))
+                      setCandidateErr(null)
+                    },
+                  })}
                 >
                   {t('paCrawlCandidatesClear')}
                 </button>
@@ -2073,22 +2148,23 @@ export function PriceAlarmPage() {
               <ul className="pa-candidate-chips">
                 {(state.crawlServerNames || []).map((name) => {
                   const hit = resolveServersByCandidates([name])[0]
+                  const label = hit ? formatServerLabel(hit.serverUno, hit.serverName) : name
                   return (
                     <li key={name}>
                       <button
                         type="button"
-                        className="pa-chip-inline pa-chip-api is-ok"
-                        title={hit ? formatServerLabel(hit.serverUno, hit.serverName) : name}
-                        onClick={() =>
-                          setState((s) => {
-                            const next = (s.crawlServerNames || []).filter((n) => n !== name)
-                            return {
-                              ...s,
-                              crawlServerNames: next,
-                              crawlAllServers: next.length === 0,
-                            }
-                          })
-                        }
+                        {...tip.bind(`cand-${name}`, `${t('paTipBtnRemoveCandidate')} · ${label}`, {
+                          className: 'pa-chip-inline pa-chip-api is-ok',
+                          onClick: () =>
+                            setState((s) => {
+                              const next = (s.crawlServerNames || []).filter((n) => n !== name)
+                              return {
+                                ...s,
+                                crawlServerNames: next,
+                                crawlAllServers: next.length === 0,
+                              }
+                            }),
+                        })}
                       >
                         {hit ? `${hit.serverName} (#${hit.serverUno})` : name} ×
                       </button>
@@ -2100,13 +2176,32 @@ export function PriceAlarmPage() {
           </label>
         </div>
         <div className="pa-row-actions">
-          <button type="button" className="archive-btn primary-archive" disabled={busy} onClick={onPull}>
+          <button
+            type="button"
+            disabled={busy}
+            {...tip.bind('btn-ingest-pull', t('paTipBtnPull'), {
+              className: 'archive-btn primary-archive',
+              onClick: onPull,
+            })}
+          >
             {busy ? t('paPulling') : t('paPull')}
           </button>
-          <button type="button" className="archive-btn" onClick={() => setPasteOpen((v) => !v)}>
+          <button
+            type="button"
+            {...tip.bind('btn-paste', t('paTipBtnPaste'), {
+              className: 'archive-btn',
+              onClick: () => setPasteOpen((v) => !v),
+            })}
+          >
             {t('paPasteJson')}
           </button>
-          <button type="button" className="archive-btn" onClick={onLoadSample}>
+          <button
+            type="button"
+            {...tip.bind('btn-sample', t('paTipBtnSample'), {
+              className: 'archive-btn',
+              onClick: onLoadSample,
+            })}
+          >
             {t('paLoadSample')}
           </button>
         </div>
@@ -2120,7 +2215,13 @@ export function PriceAlarmPage() {
                 placeholder='{"header":["sym","bid","ask","priceTime"],"data":[...]}'
                 spellCheck={false}
               />
-              <button type="button" className="archive-btn primary-archive" onClick={onPasteApply}>
+              <button
+                type="button"
+                {...tip.bind('btn-apply-paste', t('paTipBtnApplyPaste'), {
+                  className: 'archive-btn primary-archive',
+                  onClick: onPasteApply,
+                })}
+              >
                 {t('paApplyPaste')}
               </button>
             </div>
@@ -2219,11 +2320,11 @@ export function PriceAlarmPage() {
                 <table className="pa-source-health-table">
                   <thead>
                     <tr>
-                      <th>{t('paColServer')}</th>
-                      <th>{t('paSourceHealthStatus')}</th>
-                      <th>{t('paSourcePullAt')}</th>
-                      <th>{t('paSourceUploadAt')}</th>
-                      <th>{t('paScanSymbols')}</th>
+                      {plainTh('th-health-server', 'paTipColServer', t('paColServer'))}
+                      {plainTh('th-health-status', 'paTipColHealth', t('paSourceHealthStatus'))}
+                      {plainTh('th-health-pull', 'paTipColPullAt', t('paSourcePullAt'))}
+                      {plainTh('th-health-upload', 'paTipColUploadAt', t('paSourceUploadAt'))}
+                      {plainTh('th-health-syms', 'paTipColScanSymbols', t('paScanSymbols'))}
                     </tr>
                   </thead>
                   <tbody>
@@ -2270,9 +2371,11 @@ export function PriceAlarmPage() {
           <div className="pa-ingest-settings">
             <button
               type="button"
-              className="archive-btn pa-settings-toggle"
               aria-expanded={ingestSettingsOpen}
-              onClick={() => setIngestSettingsOpen((v) => !v)}
+              {...tip.bind('btn-settings', t('paTipBtnSettings'), {
+                className: 'archive-btn pa-settings-toggle',
+                onClick: () => setIngestSettingsOpen((v) => !v),
+              })}
             >
               {ingestSettingsOpen ? t('paSettingsHide') : t('paSettingsShow')}
             </button>
@@ -2316,23 +2419,25 @@ export function PriceAlarmPage() {
                     </label>
                     <button
                       type="button"
-                      className="archive-btn primary-archive"
-                      onClick={() => {
-                        const pct = Math.max(0.01, Number(batchThrAll) || DEFAULT_THRESHOLD_PCT)
-                        setState((s) => {
-                          const configs = { ...s.configs }
-                          for (const [k, c] of Object.entries(configs)) {
-                            configs[k] = { ...c, thresholdPct: pct }
-                          }
-                          for (const r of s.lastLive || []) {
-                            const key = configKeyForRow(r)
-                            if (!configs[key]) continue
-                            configs[key] = { ...configs[key], thresholdPct: pct }
-                          }
-                          return { ...s, globalThresholdPct: pct, configs }
-                        })
-                        setBatchThrAll(String(pct))
-                      }}
+                      {...tip.bind('btn-batch-all', t('paTipBtnBatchAll'), {
+                        className: 'archive-btn primary-archive',
+                        onClick: () => {
+                          const pct = Math.max(0.01, Number(batchThrAll) || DEFAULT_THRESHOLD_PCT)
+                          setState((s) => {
+                            const configs = { ...s.configs }
+                            for (const [k, c] of Object.entries(configs)) {
+                              configs[k] = { ...c, thresholdPct: pct }
+                            }
+                            for (const r of s.lastLive || []) {
+                              const key = configKeyForRow(r)
+                              if (!configs[key]) continue
+                              configs[key] = { ...configs[key], thresholdPct: pct }
+                            }
+                            return { ...s, globalThresholdPct: pct, configs }
+                          })
+                          setBatchThrAll(String(pct))
+                        },
+                      })}
                     >
                       {t('paBatchThrAllApply')}
                     </button>
@@ -2371,23 +2476,25 @@ export function PriceAlarmPage() {
                     </label>
                     <button
                       type="button"
-                      className="archive-btn primary-archive"
-                      onClick={() => {
-                        const pct = Math.max(
-                          0.01,
-                          Number(batchThrClassPct) || DEFAULT_THRESHOLD_PCT,
-                        )
-                        setState((s) => {
-                          const configs = { ...s.configs }
-                          for (const [k, c] of Object.entries(configs)) {
-                            const ac = c.assetClass || 'unmatched'
-                            if (ac !== batchThrClass) continue
-                            configs[k] = { ...c, thresholdPct: pct }
-                          }
-                          return { ...s, configs }
-                        })
-                        setBatchThrClassPct(String(pct))
-                      }}
+                      {...tip.bind('btn-batch-class', t('paTipBtnBatchClass'), {
+                        className: 'archive-btn primary-archive',
+                        onClick: () => {
+                          const pct = Math.max(
+                            0.01,
+                            Number(batchThrClassPct) || DEFAULT_THRESHOLD_PCT,
+                          )
+                          setState((s) => {
+                            const configs = { ...s.configs }
+                            for (const [k, c] of Object.entries(configs)) {
+                              const ac = c.assetClass || 'unmatched'
+                              if (ac !== batchThrClass) continue
+                              configs[k] = { ...c, thresholdPct: pct }
+                            }
+                            return { ...s, configs }
+                          })
+                          setBatchThrClassPct(String(pct))
+                        },
+                      })}
                     >
                       {t('paBatchThrClassApply')}
                     </button>
@@ -2459,9 +2566,11 @@ export function PriceAlarmPage() {
                 </div>
                 <button
                   type="button"
-                  className="archive-btn"
                   disabled={!rows.length}
-                  onClick={onRematchSources}
+                  {...tip.bind('btn-rematch', t('paTipBtnRematch'), {
+                    className: 'archive-btn',
+                    onClick: onRematchSources,
+                  })}
                 >
                   {t('paCoverageRematch')}
                 </button>
@@ -2488,11 +2597,16 @@ export function PriceAlarmPage() {
                       return (
                         <button
                           type="button"
-                          className={`pa-chip-inline pa-chip-health pa-chip-api ${
-                            status.live ? 'is-ok' : 'is-api'
-                          }`}
-                          onClick={() => openApi(title, status.url!, status.live)}
-                          title={status.url}
+                          {...tip.bind(
+                            `api-${title}-${status.url}`,
+                            `${t('paTipBtnApiChip')} · ${status.url}`,
+                            {
+                              className: `pa-chip-inline pa-chip-health pa-chip-api ${
+                                status.live ? 'is-ok' : 'is-api'
+                              }`,
+                              onClick: () => openApi(title, status.url!, status.live),
+                            },
+                          )}
                         >
                           {status.live ? liveLabel : t('paCoverageLive')}
                         </button>
@@ -2594,17 +2708,21 @@ export function PriceAlarmPage() {
         <div className="pa-row-actions">
           <button
             type="button"
-            className="archive-btn"
             disabled={larkBusy}
-            onClick={() => void pushLark('dry')}
+            {...tip.bind('btn-lark-dry', t('paTipBtnLarkDry'), {
+              className: 'archive-btn',
+              onClick: () => void pushLark('dry'),
+            })}
           >
             {larkBusy ? t('paLarkBusy') : t('paLarkDry')}
           </button>
           <button
             type="button"
-            className="archive-btn primary-archive"
             disabled={larkBusy}
-            onClick={() => void pushLark('send')}
+            {...tip.bind('btn-lark-send', t('paTipBtnLarkSend'), {
+              className: 'archive-btn primary-archive',
+              onClick: () => void pushLark('send'),
+            })}
           >
             {t('paLarkSend')}
           </button>
@@ -2618,33 +2736,35 @@ export function PriceAlarmPage() {
           <div className="pa-row-actions pa-logs-actions">
             <button
               type="button"
-              className="archive-btn"
-              onClick={() =>
-                exportLogsJson(
-                  {
-                    exportedAt: new Date().toISOString(),
-                    scanLogs: state.scanLogs || [],
-                    spreadLogs: state.spreadLogs || [],
-                  },
-                  `price-alarm-logs-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.json`,
-                )
-              }
+              {...tip.bind('btn-logs-export', t('paTipBtnLogsExport'), {
+                className: 'archive-btn',
+                onClick: () =>
+                  exportLogsJson(
+                    {
+                      exportedAt: new Date().toISOString(),
+                      scanLogs: state.scanLogs || [],
+                      spreadLogs: state.spreadLogs || [],
+                    },
+                    `price-alarm-logs-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.json`,
+                  ),
+              })}
             >
               {t('paLogsExport')}
             </button>
             <button
               type="button"
-              className="archive-btn"
-              onClick={() =>
-                setState((s) =>
-                  logTab === 'scan'
-                    ? { ...s, scanLogs: [] }
-                    : logTab === 'spread'
-                      ? { ...s, spreadLogs: [] }
-                      : s,
-                )
-              }
               disabled={logTab === 'archive'}
+              {...tip.bind('btn-logs-clear', t('paTipBtnLogsClear'), {
+                className: 'archive-btn',
+                onClick: () =>
+                  setState((s) =>
+                    logTab === 'scan'
+                      ? { ...s, scanLogs: [] }
+                      : logTab === 'spread'
+                        ? { ...s, spreadLogs: [] }
+                        : s,
+                  ),
+              })}
             >
               {t('paLogsClear')}
             </button>
@@ -2655,8 +2775,10 @@ export function PriceAlarmPage() {
             type="button"
             role="tab"
             aria-selected={logTab === 'scan'}
-            className={`archive-btn${logTab === 'scan' ? ' primary-archive' : ''}`}
-            onClick={() => setLogTab('scan')}
+            {...tip.bind('btn-logs-scan', t('paTipBtnLogsScan'), {
+              className: `archive-btn${logTab === 'scan' ? ' primary-archive' : ''}`,
+              onClick: () => setLogTab('scan'),
+            })}
           >
             {t('paLogsScan')} ({(state.scanLogs || []).length})
           </button>
@@ -2664,8 +2786,10 @@ export function PriceAlarmPage() {
             type="button"
             role="tab"
             aria-selected={logTab === 'spread'}
-            className={`archive-btn${logTab === 'spread' ? ' primary-archive' : ''}`}
-            onClick={() => setLogTab('spread')}
+            {...tip.bind('btn-logs-spread', t('paTipBtnLogsSpread'), {
+              className: `archive-btn${logTab === 'spread' ? ' primary-archive' : ''}`,
+              onClick: () => setLogTab('spread'),
+            })}
           >
             {t('paLogsSpread')} ({(state.spreadLogs || []).length})
           </button>
@@ -2673,8 +2797,10 @@ export function PriceAlarmPage() {
             type="button"
             role="tab"
             aria-selected={logTab === 'archive'}
-            className={`archive-btn${logTab === 'archive' ? ' primary-archive' : ''}`}
-            onClick={() => setLogTab('archive')}
+            {...tip.bind('btn-logs-archive', t('paTipBtnLogsArchive'), {
+              className: `archive-btn${logTab === 'archive' ? ' primary-archive' : ''}`,
+              onClick: () => setLogTab('archive'),
+            })}
           >
             {t('paArchiveTitle')}
           </button>
@@ -2818,8 +2944,10 @@ export function PriceAlarmPage() {
               </h3>
               <button
                 type="button"
-                className="archive-btn pa-modal-close"
-                onClick={() => setApiPopup(null)}
+                {...tip.bind('btn-api-close', t('paTipBtnModalClose'), {
+                  className: 'archive-btn pa-modal-close',
+                  onClick: () => setApiPopup(null),
+                })}
               >
                 ✕
               </button>
@@ -2834,24 +2962,28 @@ export function PriceAlarmPage() {
             </pre>
             <div className="pa-row-actions pa-modal-actions">
               <a
-                className="archive-btn primary-archive"
                 href={apiPopup.url}
                 target="_blank"
                 rel="noreferrer"
+                {...tip.bind('btn-api-open', t('paTipBtnApiOpen'), {
+                  className: 'archive-btn primary-archive',
+                })}
               >
                 {t('paCoverageApiOpen')}
               </a>
               <button
                 type="button"
-                className="archive-btn"
-                onClick={async () => {
-                  try {
-                    await navigator.clipboard.writeText(apiPopup.url)
-                    setApiCopied(true)
-                  } catch {
-                    setApiCopied(false)
-                  }
-                }}
+                {...tip.bind('btn-api-copy', t('paTipBtnApiCopy'), {
+                  className: 'archive-btn',
+                  onClick: async () => {
+                    try {
+                      await navigator.clipboard.writeText(apiPopup.url)
+                      setApiCopied(true)
+                    } catch {
+                      setApiCopied(false)
+                    }
+                  },
+                })}
               >
                 {apiCopied ? t('paCoverageApiCopied') : t('paCoverageApiCopy')}
               </button>
@@ -2878,7 +3010,13 @@ export function PriceAlarmPage() {
                     : reviewSym}
                 </code>
               </h3>
-              <button type="button" className="archive-btn pa-modal-close" onClick={() => setReviewSym(null)}>
+              <button
+                type="button"
+                {...tip.bind('btn-review-close', t('paTipBtnModalClose'), {
+                  className: 'archive-btn pa-modal-close',
+                  onClick: () => setReviewSym(null),
+                })}
+              >
                 ✕
               </button>
             </header>
@@ -2994,31 +3132,35 @@ export function PriceAlarmPage() {
             <div className="pa-row-actions pa-modal-actions">
               <button
                 type="button"
-                className="archive-btn"
-                onClick={() => {
-                  const rawSym = reviewSymParts?.symbol || reviewSym
-                  const matchSym = bareSymbol(rawSym) || rawSym
-                  const ac = classifyAsset(matchSym)
-                  updateConfig(reviewSym, {
-                    assetClass: ac,
-                    sourceId: suggestSourceId(matchSym, ac),
-                    needsReview: false,
-                  })
-                }}
+                {...tip.bind('btn-reset-suggest', t('paTipBtnResetSuggest'), {
+                  className: 'archive-btn',
+                  onClick: () => {
+                    const rawSym = reviewSymParts?.symbol || reviewSym
+                    const matchSym = bareSymbol(rawSym) || rawSym
+                    const ac = classifyAsset(matchSym)
+                    updateConfig(reviewSym, {
+                      assetClass: ac,
+                      sourceId: suggestSourceId(matchSym, ac),
+                      needsReview: false,
+                    })
+                  },
+                })}
               >
                 {t('paResetSuggest')}
               </button>
               <button
                 type="button"
-                className="archive-btn primary-archive"
-                onClick={() => {
-                  updateConfig(reviewSym, { needsReview: false })
-                  setReviewSym(null)
-                  void refreshLiveSpreads(rows, {
-                    ...state.configs,
-                    [reviewSym]: { ...reviewCfg, needsReview: false },
-                  })
-                }}
+                {...tip.bind('btn-save-review', t('paTipBtnSaveReview'), {
+                  className: 'archive-btn primary-archive',
+                  onClick: () => {
+                    updateConfig(reviewSym, { needsReview: false })
+                    setReviewSym(null)
+                    void refreshLiveSpreads(rows, {
+                      ...state.configs,
+                      [reviewSym]: { ...reviewCfg, needsReview: false },
+                    })
+                  },
+                })}
               >
                 {t('paSaveReview')}
               </button>
