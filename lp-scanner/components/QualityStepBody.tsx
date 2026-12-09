@@ -4,6 +4,7 @@ import { QualityBarChart } from "@/components/QualityBarChart";
 import { QualityCandleChart } from "@/components/QualityCandleChart";
 import { TypingText } from "@/components/TypingText";
 import { useI18n } from "@/lib/i18n/context";
+import type { MessageKey } from "@/lib/i18n/messages";
 import type { QualityDataSource, QualityStep } from "@/lib/quality-research";
 
 type UiStatus = "pending" | "running" | "done" | "warn" | "skipped";
@@ -12,7 +13,10 @@ type Props = {
   step: QualityStep & { uiStatus: UiStatus };
 };
 
-function accessChip(access: QualityDataSource["access"], t: (k: string) => string) {
+function accessChip(
+  access: QualityDataSource["access"],
+  t: (k: MessageKey) => string,
+): string | null {
   if (access === "open") return t("quality.access.open");
   if (access === "paid") return t("quality.access.paid");
   if (access === "closed") return t("quality.access.closed");
