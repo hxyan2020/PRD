@@ -85,7 +85,33 @@ describe("product-relative quality scores", () => {
     const dataStep = report.steps.find((s) => s.id === "data")!;
     expect(dataStep.dataSources!.some((d) => d.available)).toBe(true);
     expect(dataStep.dataSources!.some((d) => !d.available && d.howToGet)).toBe(true);
-    expect(report.steps.every((s) => (s.dataSources ?? []).every((d) => !!d.url))).toBe(true);
+    // Available sources must have a real URL; unavailable may omit URL when howToGet explains the gap.
+    expect(
+      report.steps.every((s) =>
+        (s.dataSources ?? []).every((d) => (d.available ? !!d.url : !!(d.url || d.howToGet))),
+      ),
+    ).toBe(true);
+    // Every non-skipped step keeps at least one chart/table/empty viz (never silent).
+    expect(
+      report.steps
+        .filter((s) => s.status !== "skipped")
+        .every((s) => (s.charts?.length ?? 0) > 0),
+    ).toBe(true);
+    // lastlook / stress must not invent reject-rate or plan-score bars when unpaid.
+    for (const id of ["lastlook", "stress"] as const) {
+      const step = report.steps.find((s) => s.id === id);
+      if (!step) continue;
+      expect(step.charts?.some((c) => c.kind === "empty" || c.origin === "unavailable")).toBe(true);
+      expect(step.charts?.every((c) => c.id !== "lastlook-proxy" && c.id !== "stress-plan")).toBe(
+        true,
+      );
+    }
+    expect(report.metricsScorecard.dimensions.some((d) => d.id === "fill-reject" && !d.measured)).toBe(
+      true,
+    );
+    expect(report.metricsScorecard.dimensions.some((d) => d.id === "stress" && d.score == null)).toBe(
+      true,
+    );
     expect(report.metricsScorecard.metrics.every((m) => m.links.length > 0)).toBe(true);
     const html = buildPrintableHtml(report);
     expect(html).toContain("Liquidity Quality Research Report");

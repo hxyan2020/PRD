@@ -43,9 +43,11 @@ export type ScorecardDimension = {
   id: string;
   name: string;
   weightPct: number;
-  score: number;
-  band: ScoreBand;
+  /** null when live samples are missing — excluded from the weighted roll-up. */
+  score: number | null;
+  band: ScoreBand | "gap";
   note: string;
+  measured: boolean;
 };
 
 export type QualityMetricsScorecard = {
@@ -404,16 +406,27 @@ export function buildQualityMetricsScorecard(args: {
       Math.round((lp.scoreHints[scoreKey] ?? 50) * 0.7 + hoursFit(lp.hours, session) * 0.3 + (offers ? 10 : 0)),
     );
   });
-  // Stress / fill-reject stay conservative when live samples missing
-  const stressScore = Math.round(avg(integrityScores) * 0.55 + avg(latencyScores) * 0.25 + 20);
-  const fillRejectScore = 35; // unavailable live → red/yellow floor
   const tcoScore = avg(costScores);
 
-  const dimDefs: { id: string; weightPct: number; score: number; nameEn: string; nameZh: string; nameTw: string; noteEn: string; noteZh: string; noteTw: string }[] = [
+  // Stress / fill-reject: no live samples → score null (excluded from weighted roll-up).
+  // Do not invent floors like 35 or blend integrity into a fake stress score.
+  const dimDefs: {
+    id: string;
+    weightPct: number;
+    score: number | null;
+    measured: boolean;
+    nameEn: string;
+    nameZh: string;
+    nameTw: string;
+    noteEn: string;
+    noteZh: string;
+    noteTw: string;
+  }[] = [
     {
       id: "exec-cost",
       weightPct: 30,
       score: avg([...costScores, ...depthScores]),
+      measured: true,
       nameEn: "Executable cost at ticket size",
       nameZh: "客户真实单量下的可成交成本",
       nameTw: "客戶真實單量下的可成交成本",
@@ -424,29 +437,32 @@ export function buildQualityMetricsScorecard(args: {
     {
       id: "stress",
       weightPct: 20,
-      score: stressScore,
+      score: null,
+      measured: false,
       nameEn: "Stress / news behaviour",
       nameZh: "压力 / 新闻表现",
       nameTw: "壓力 / 新聞表現",
-      noteEn: "No stress fills yet — conservative proxy from integrity/latency",
-      noteZh: "尚无压力窗成交 — 用完整性/延迟作保守代理",
-      noteTw: "尚無壓力窗成交 — 用完整性/延遲作保守代理",
+      noteEn: "No stress fills — excluded from weighted score until live samples exist",
+      noteZh: "尚无压力窗成交 — 有实盘样本前不计入加权分",
+      noteTw: "尚無壓力窗成交 — 有實盤樣本前不計入加權分",
     },
     {
       id: "fill-reject",
       weightPct: 18,
-      score: fillRejectScore,
+      score: null,
+      measured: false,
       nameEn: "Fill & reject quality (last look)",
       nameZh: "成交与拒单质量（含 last look）",
       nameTw: "成交與拒單質量（含 last look）",
-      noteEn: "Live fill/reject samples missing — scored as data gap",
-      noteZh: "缺少实盘成交/拒单样本 — 按数据缺口计分",
-      noteTw: "缺少實盤成交/拒單樣本 — 按資料缺口計分",
+      noteEn: "No live fill/reject samples — excluded (not scored as 35)",
+      noteZh: "缺少实盘成交/拒单样本 — 排除计分（不做 35 分假分）",
+      noteTw: "缺少實盤成交/拒單樣本 — 排除計分（不做 35 分假分）",
     },
     {
       id: "latency",
       weightPct: 12,
       score: avg(latencyScores),
+      measured: true,
       nameEn: "Latency & tech resilience",
       nameZh: "延迟与技术韧性",
       nameTw: "延遲與技術韌性",
@@ -458,6 +474,7 @@ export function buildQualityMetricsScorecard(args: {
       id: "credit",
       weightPct: 12,
       score: avg(creditScores),
+      measured: true,
       nameEn: "Credit / legal / safeguarding",
       nameZh: "授信 / 法律 / 资金安全",
       nameTw: "授信 / 法律 / 資金安全",
@@ -469,6 +486,7 @@ export function buildQualityMetricsScorecard(args: {
       id: "coverage",
       weightPct: 10,
       score: avg(coverageScores),
+      measured: true,
       nameEn: "Coverage fit (symbols / sessions)",
       nameZh: "覆盖契合度（品种、时段）",
       nameTw: "覆蓋契合度（品種、時段）",
@@ -480,6 +498,7 @@ export function buildQualityMetricsScorecard(args: {
       id: "tco",
       weightPct: 8,
       score: tcoScore,
+      measured: true,
       nameEn: "Commercial total cost of ownership",
       nameZh: "商业综合持有成本",
       nameTw: "商業綜合持有成本",
@@ -488,10 +507,23 @@ export function buildQualityMetricsScorecard(args: {
       noteTw: "與成本檔/定價代理對齊",
     },
   ];
-  // renormalize weights to 100 (30+20+18+12+12+10+8 = 110) → scale
-  const rawW = dimDefs.reduce((a, d) => a + d.weightPct, 0);
+
+  // Renormalize weights across measured dimensions only
+  const measuredDefs = dimDefs.filter((d) => d.measured && d.score != null);
+  const rawMeasuredW = measuredDefs.reduce((a, d) => a + d.weightPct, 0) || 1;
   const dimensions: ScorecardDimension[] = dimDefs.map((d) => {
-    const weightPct = Math.round((100 * d.weightPct) / rawW);
+    if (!d.measured || d.score == null) {
+      return {
+        id: d.id,
+        name: tw ? d.nameTw : zh ? d.nameZh : d.nameEn,
+        weightPct: 0,
+        score: null,
+        band: "gap",
+        note: tw ? d.noteTw : zh ? d.noteZh : d.noteEn,
+        measured: false,
+      };
+    }
+    const weightPct = Math.round((100 * d.weightPct) / rawMeasuredW);
     return {
       id: d.id,
       name: tw ? d.nameTw : zh ? d.nameZh : d.nameEn,
@@ -499,14 +531,15 @@ export function buildQualityMetricsScorecard(args: {
       score: d.score,
       band: band(d.score),
       note: tw ? d.noteTw : zh ? d.noteZh : d.noteEn,
+      measured: true,
     };
   });
-  // fix rounding drift on first weight
-  const drift = 100 - dimensions.reduce((a, d) => a + d.weightPct, 0);
-  if (dimensions[0]) dimensions[0].weightPct += drift;
+  const measuredDims = dimensions.filter((d) => d.measured);
+  const drift = 100 - measuredDims.reduce((a, d) => a + d.weightPct, 0);
+  if (measuredDims[0]) measuredDims[0].weightPct += drift;
 
   const weightedScore = Math.round(
-    dimensions.reduce((a, d) => a + (d.score * d.weightPct) / 100, 0),
+    measuredDims.reduce((a, d) => a + ((d.score ?? 0) * d.weightPct) / 100, 0),
   );
 
   return {

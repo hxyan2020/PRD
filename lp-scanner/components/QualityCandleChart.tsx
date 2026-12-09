@@ -1,5 +1,6 @@
 "use client";
 
+import { ChartOriginBadge } from "@/components/ChartOriginBadge";
 import type { QualityChart } from "@/lib/quality-research";
 
 type Props = {
@@ -72,7 +73,10 @@ export function QualityCandleChart({ chart }: Props) {
     <div className="rounded-md border border-line bg-white/90 p-3">
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-wide text-teal">{chart.title}</p>
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="text-xs font-semibold uppercase tracking-wide text-teal">{chart.title}</p>
+            <ChartOriginBadge origin={chart.origin} />
+          </div>
           {meta && (
             <p className="mt-0.5 text-[11px] text-mist">
               {meta.source} · {meta.interval} · {meta.bars} bars

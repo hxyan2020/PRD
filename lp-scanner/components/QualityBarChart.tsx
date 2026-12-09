@@ -1,5 +1,6 @@
 "use client";
 
+import { ChartOriginBadge } from "@/components/ChartOriginBadge";
 import type { QualityChart } from "@/lib/quality-research";
 
 function barColor(value: number, band?: string): string {
@@ -23,7 +24,10 @@ export function QualityBarChart({ chart, animate = true }: Props) {
 
   return (
     <div className="rounded-md border border-line bg-white/90 p-3">
-      <p className="text-xs font-semibold uppercase tracking-wide text-teal">{chart.title}</p>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-xs font-semibold uppercase tracking-wide text-teal">{chart.title}</p>
+        <ChartOriginBadge origin={chart.origin} />
+      </div>
       <svg
         viewBox={`0 0 ${w} ${h}`}
         className="mt-2 h-auto w-full"

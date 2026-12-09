@@ -2,10 +2,21 @@
 
 import { QualityBarChart } from "@/components/QualityBarChart";
 import { QualityCandleChart } from "@/components/QualityCandleChart";
+import { QualityEmptyChart } from "@/components/QualityEmptyChart";
+import { QualityLineChart } from "@/components/QualityLineChart";
+import { QualityTableChart } from "@/components/QualityTableChart";
 import { TypingText } from "@/components/TypingText";
 import { useI18n } from "@/lib/i18n/context";
 import type { MessageKey } from "@/lib/i18n/messages";
-import type { QualityDataSource, QualityStep } from "@/lib/quality-research";
+import type { QualityChart, QualityDataSource, QualityStep } from "@/lib/quality-research";
+
+function renderChart(c: QualityChart) {
+  if (c.kind === "candles") return <QualityCandleChart key={c.id} chart={c} />;
+  if (c.kind === "table") return <QualityTableChart key={c.id} chart={c} />;
+  if (c.kind === "line") return <QualityLineChart key={c.id} chart={c} />;
+  if (c.kind === "empty") return <QualityEmptyChart key={c.id} chart={c} />;
+  return <QualityBarChart key={c.id} chart={c} />;
+}
 
 type UiStatus = "pending" | "running" | "done" | "warn" | "skipped";
 
@@ -158,20 +169,18 @@ export function QualityStepBody({ step }: Props) {
         </ul>
       )}
 
-      {finished && (step.charts?.length ?? 0) > 0 && (
+      {finished && (
         <div className="mt-3 space-y-2">
           <p className="text-xs font-semibold uppercase tracking-wide text-teal">
             {t("quality.charts")}
           </p>
-          <div className="grid gap-2 sm:grid-cols-1">
-            {step.charts!.map((c) =>
-              c.kind === "candles" ? (
-                <QualityCandleChart key={c.id} chart={c} />
-              ) : (
-                <QualityBarChart key={c.id} chart={c} />
-              ),
-            )}
-          </div>
+          {(step.charts?.length ?? 0) > 0 ? (
+            <div className="grid gap-2 sm:grid-cols-1">{step.charts!.map(renderChart)}</div>
+          ) : (
+            <div className="rounded-md border border-dashed border-rose-300 bg-rose-50/40 px-3 py-2 text-sm text-navy-2">
+              {t("quality.chartEmpty")}: {t("quality.chartEmpty.stepDefault")}
+            </div>
+          )}
         </div>
       )}
 

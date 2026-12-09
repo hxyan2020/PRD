@@ -66,10 +66,19 @@ export type QualityCandlePoint = {
   v?: number;
 };
 
+/** Where the plotted numbers actually came from — never omit when charting. */
+export type ChartDataOrigin = "live" | "repo-proxy" | "synthetic" | "unavailable";
+
+export type QualityLinePoint = {
+  /** Unix seconds */
+  t: number;
+  v: number;
+};
+
 export type QualityChart = {
   id: string;
   title: string;
-  kind: "bar" | "hbar" | "candles";
+  kind: "bar" | "hbar" | "candles" | "table" | "empty" | "line";
   unit?: string;
   series: QualityChartSeries[];
   /** Present when kind === "candles". */
@@ -83,6 +92,15 @@ export type QualityChart = {
     from?: string;
     to?: string;
   };
+  /** Present when kind === "table". */
+  tableHeaders?: string[];
+  tableRows?: string[][];
+  /** Present when kind === "line". */
+  linePoints?: QualityLinePoint[];
+  /** Provenance badge — required for honest display. */
+  origin?: ChartDataOrigin;
+  /** When kind === "empty": why there is no plot. */
+  emptyReason?: string;
   analysis: string;
 };
 
@@ -1129,11 +1147,81 @@ export function buildPrintableHtml(
     return `${meta}<svg viewBox="0 0 ${w} ${h}" width="100%" height="220" role="img" aria-label="${esc(c.title)}">${bodies}</svg>`;
   };
 
-  const chartHtml = (s: QualityStep) =>
-    (s.charts ?? [])
+  const originBadge = (o?: string) =>
+    o
+      ? `<span class="origin">${esc(
+          o === "live"
+            ? zh
+              ? "真实拉取"
+              : "Live fetch"
+            : o === "repo-proxy"
+              ? zh
+                ? "仓库代理"
+                : "Repo proxy"
+              : o === "synthetic"
+                ? zh
+                  ? "合成/代理"
+                  : "Synthetic"
+                : zh
+                  ? "无数据"
+                  : "No data",
+        )}</span>`
+      : "";
+
+  const chartHtml = (s: QualityStep) => {
+    const charts = s.charts ?? [];
+    if (!charts.length) {
+      return `<div class="chart empty"><h4>${zh ? "支撑本步结论的图表" : "Charts supporting this step"}</h4>
+        <p class="chart-note">${zh ? "本步无图表：缺少可绘制的真实样本，未捏造数据。" : "No chart: missing plottable samples — nothing invented."}</p></div>`;
+    }
+    return charts
       .map((c) => {
+        const head = `<h4>${esc(c.title)} ${originBadge(c.origin)}</h4>`;
         if (c.kind === "candles") {
-          return `<div class="chart"><h4>${esc(c.title)}</h4>${candleSvg(c)}<p class="chart-note">${esc(c.analysis)}</p></div>`;
+          return `<div class="chart">${head}${candleSvg(c)}<p class="chart-note">${esc(c.analysis)}</p></div>`;
+        }
+        if (c.kind === "empty") {
+          return `<div class="chart empty">${head}<p><strong>${zh ? "无数据" : "No data"}:</strong> ${esc(c.emptyReason ?? "")}</p><p class="chart-note">${esc(c.analysis)}</p></div>`;
+        }
+        if (c.kind === "table") {
+          const th = (c.tableHeaders ?? []).map((h) => `<th>${esc(h)}</th>`).join("");
+          const tr = (c.tableRows ?? [])
+            .map((row) => `<tr>${row.map((cell) => `<td>${esc(cell)}</td>`).join("")}</tr>`)
+            .join("");
+          return `<div class="chart">${head}<table class="data"><thead><tr>${th}</tr></thead><tbody>${tr}</tbody></table><p class="chart-note">${esc(c.analysis)}</p></div>`;
+        }
+        if (c.kind === "line") {
+          const pts = c.linePoints ?? [];
+          if (!pts.length) {
+            return `<div class="chart empty">${head}<p class="chart-note">${esc(c.analysis)}</p></div>`;
+          }
+          const maxDraw = 120;
+          const step = pts.length > maxDraw ? Math.ceil(pts.length / maxDraw) : 1;
+          const drawn =
+            step === 1 ? pts : pts.filter((_, i) => i % step === 0 || i === pts.length - 1);
+          let yMin = Infinity;
+          let yMax = -Infinity;
+          for (const p of drawn) {
+            if (p.v < yMin) yMin = p.v;
+            if (p.v > yMax) yMax = p.v;
+          }
+          const pad = (yMax - yMin) * 0.06 || 1;
+          yMin -= pad;
+          yMax += pad;
+          const span = yMax - yMin || 1;
+          const w = 640;
+          const h = 180;
+          const path = drawn
+            .map((p, i) => {
+              const x = 40 + ((w - 52) * i) / Math.max(drawn.length - 1, 1);
+              const y = 12 + ((yMax - p.v) / span) * (h - 36);
+              return `${i === 0 ? "M" : "L"}${x.toFixed(1)},${y.toFixed(1)}`;
+            })
+            .join(" ");
+          return `<div class="chart">${head}<svg viewBox="0 0 ${w} ${h}" width="100%" height="180"><path d="${path}" fill="none" stroke="#1d4ed8" stroke-width="2"/></svg><p class="chart-note">${esc(c.analysis)}</p></div>`;
+        }
+        if (!c.series.length) {
+          return `<div class="chart empty">${head}<p class="chart-note">${esc(c.analysis)}</p></div>`;
         }
         const max = Math.max(100, ...c.series.map((x) => x.value), 1);
         const bars = c.series
@@ -1152,9 +1240,10 @@ export function buildPrintableHtml(
               <span class="bar-val">${x.value}${esc(c.unit ?? "")}</span></div>`;
           })
           .join("");
-        return `<div class="chart"><h4>${esc(c.title)}</h4>${bars}<p class="chart-note">${esc(c.analysis)}</p></div>`;
+        return `<div class="chart">${head}${bars}<p class="chart-note">${esc(c.analysis)}</p></div>`;
       })
       .join("");
+  };
 
   const sourcesHtml = (s: QualityStep) => {
     const list = s.dataSources ?? [];
@@ -1258,6 +1347,11 @@ export function buildPrintableHtml(
   .badge { font-size: 11px; color: #0f766e; font-weight: 600; text-transform: uppercase; }
   .chart { margin: 10px 0; padding: 8px 10px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; }
   .chart-note { font-size: 12px; color: #5a6b7c; margin: 8px 0 0; }
+  .chart.empty { border-style: dashed; border-color: #fecaca; background: #fff1f2; }
+  .origin { display:inline-block; margin-left:8px; font-size:10px; font-weight:600; text-transform:uppercase; letter-spacing:.04em; color:#0f766e; background:#ecfeff; border:1px solid #a5f3fc; border-radius:999px; padding:1px 8px; vertical-align:middle; }
+  table.data { width:100%; border-collapse:collapse; font-size:12px; margin-top:6px; }
+  table.data th, table.data td { border-bottom:1px solid #e2e8f0; padding:6px 8px; text-align:left; }
+  table.data th { color:#64748b; font-size:10px; text-transform:uppercase; letter-spacing:.04em; }
   .bar-row { display: flex; align-items: center; gap: 8px; margin: 4px 0; font-size: 12px; }
   .bar-label { width: 96px; flex-shrink: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .bar-track { flex: 1; height: 12px; background: #e8eef4; border-radius: 3px; overflow: hidden; }
@@ -1326,7 +1420,7 @@ export function buildPrintableHtml(
       <ul>${report.metricsScorecard.dimensions
         .map(
           (d) =>
-            `<li><strong>${esc(d.name)}</strong> (${d.weightPct}%) · ${d.score}/100 · ${esc(d.note)}</li>`,
+            `<li><strong>${esc(d.name)}</strong> (${d.measured ? `${d.weightPct}%` : zh ? "缺口·不计权" : "gap·unweighted"}) · ${d.score == null ? (zh ? "无数据" : "no data") : `${d.score}/100`} · ${esc(d.note)}</li>`,
         )
         .join("")}</ul>
       <table style="width:100%;border-collapse:collapse;font-size:12px;margin-top:10px">

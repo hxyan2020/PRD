@@ -222,8 +222,47 @@ export function applyUnavailableStepSkips(
               : `Gap · ${d.name}${d.howToGet ? `: ${d.howToGet}` : ""}`,
           ) ?? []),
       ],
-      // Keep sources for transparency; clear charts (nothing measured).
-      charts: [],
+      // Keep sources for transparency; show an explicit empty/gap viz — never invent scores.
+      charts: [
+        {
+          id: `${step.id}-skip-gap`,
+          title: tw
+            ? "本步所需資料（無）"
+            : zh
+              ? "本步所需数据（无）"
+              : "Data required for this step (none)",
+          kind: "table" as const,
+          series: [],
+          origin: "unavailable" as const,
+          tableHeaders: tw || zh ? ["來源", "狀態", "說明"] : ["Source", "Status", "Note"],
+          tableRows: (required.length ? required : missing).map((a) => {
+            const access = classifyApiAccess(a);
+            const tag =
+              access === "paid"
+                ? tw || zh
+                  ? "需购买/商务"
+                  : "paid/commercial"
+                : tw || zh
+                  ? "不开放/失败"
+                  : "closed/failed";
+            return [a.name, tag, a.howToGet || a.error || "—"];
+          }),
+          analysis: skipNote,
+        },
+        {
+          id: `${step.id}-skip-empty`,
+          title: tw
+            ? "實測圖表（故意留空）"
+            : zh
+              ? "实测图表（故意留空）"
+              : "Measured chart (intentionally empty)",
+          kind: "empty" as const,
+          series: [],
+          origin: "unavailable" as const,
+          emptyReason: why,
+          analysis: skipNote,
+        },
+      ],
       pros: [],
       cons: [skipNote],
       skipReason: skipNote,

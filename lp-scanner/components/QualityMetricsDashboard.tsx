@@ -9,13 +9,15 @@ import type {
 } from "@/lib/quality-metrics-scorecard";
 import type { ScoreBand } from "@/lib/quality-research";
 
-function bandClass(band: ScoreBand): string {
+function bandClass(band: ScoreBand | "gap"): string {
+  if (band === "gap") return "bg-slate/40 text-mist border-line";
   if (band === "green") return "bg-emerald-100 text-emerald-800 border-emerald-300";
   if (band === "yellow") return "bg-amber-soft text-amber border-amber/40";
   return "bg-rose-100 text-rose-800 border-rose-300";
 }
 
-function bandBar(band: ScoreBand): string {
+function bandBar(band: ScoreBand | "gap"): string {
+  if (band === "gap") return "bg-slate/50";
   if (band === "green") return "bg-emerald-600";
   if (band === "yellow") return "bg-amber";
   return "bg-rose-600";
@@ -140,13 +142,13 @@ export function QualityMetricsDashboard({ scorecard, apiPrefetch }: Props) {
                 <span
                   className={`rounded-full border px-2 py-0.5 text-xs font-semibold ${bandClass(d.band)}`}
                 >
-                  {d.score}/100
+                  {d.score == null ? t("quality.chartEmpty.default") : `${d.score}/100`}
                 </span>
               </div>
               <div className="mt-1.5 h-1.5 overflow-hidden rounded bg-slate/40">
                 <div
                   className={`h-full rounded ${bandBar(d.band)}`}
-                  style={{ width: `${Math.min(100, d.score)}%` }}
+                  style={{ width: `${d.score == null ? 0 : Math.min(100, d.score)}%` }}
                 />
               </div>
               <p className="mt-1 text-xs text-mist">{d.note}</p>

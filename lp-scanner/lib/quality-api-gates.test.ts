@@ -135,7 +135,14 @@ describe("quality API gates", () => {
     expect(last.status).toBe("skipped");
     expect(stress.status).toBe("skipped");
     expect(last.skipReason).toMatch(/Skipped|last-look/i);
-    expect(stress.charts).toEqual([]);
+    const stressCharts = stress.charts ?? [];
+    expect(stressCharts.length).toBeGreaterThan(0);
+    expect(
+      stressCharts.every(
+        (c) => c.origin === "unavailable" || c.kind === "empty" || c.kind === "table",
+      ),
+    ).toBe(true);
+    expect(stressCharts.some((c) => c.kind === "empty")).toBe(true);
   });
 
   it("skips lastlook/stress even without liveApi prefetch", () => {
