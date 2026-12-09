@@ -23,7 +23,6 @@ import {
   formatSpreadPct,
   internalSpreadPct,
   isOurPriceNotUpdated,
-  isQuoteStaleVsScan,
   maxPriceTimeKey,
   midPrice,
   parseQuoteApiPayload,
@@ -133,6 +132,63 @@ type RowView = {
   /** No data source or price lag → row yellow */
   rowYellow: boolean
   sourceMissing: boolean
+}
+
+type LiveCell = LiveMap[string] | undefined
+
+/** Shared alarm flags — filter「仅告警」and row colors must stay in sync. */
+function computeRowAlarmFlags(opts: {
+  r: QuoteRow
+  cfg: SymbolConfig | undefined
+  ac: AssetClass
+  L: LiveCell
+  thr: number
+  scanAt: number
+}): {
+  priced: boolean
+  staleQuote: boolean
+  sourceMissing: boolean
+  peerMidMissing: boolean
+  midOver: boolean
+  noMarketInternalOver: boolean
+  rowRed: boolean
+  rowYellow: boolean
+  over: boolean
+  alarmHit: boolean
+} {
+  const { r, cfg, ac, L, thr, scanAt } = opts
+  const dismissed = Boolean(cfg?.alarmDismissed)
+  const priced = rowHasPrice(r)
+  const staleQuote = priced && isOurPriceNotUpdated(r.priceTime || r.priceTimeLabel, scanAt)
+  const sourceMissing = !cfg?.sourceId || ac === 'unmatched'
+  const peerMidMissing =
+    priced && L !== undefined && !(L.mid != null && Number.isFinite(L.mid) && L.mid > 0)
+  const midOver = L?.spreadPct != null && L.spreadPct >= thr
+  const noMarketInternalOver =
+    L?.spreadPct == null && !cfg?.sourceId && L?.internalPct != null && L.internalPct >= thr
+  const rowRed = Boolean(!dismissed && midOver && !staleQuote)
+  const rowYellow = Boolean(
+    !rowRed &&
+      !dismissed &&
+      (sourceMissing || peerMidMissing || staleQuote || noMarketInternalOver || cfg?.needsReview),
+  )
+  const over = Boolean(
+    !dismissed && ((midOver && !staleQuote) || noMarketInternalOver || staleQuote),
+  )
+  // 「仅告警 / 待复核」= colored alarm rows or needsReview (even if dismissed cleared color).
+  const alarmHit = rowRed || rowYellow || Boolean(cfg?.needsReview && !dismissed)
+  return {
+    priced,
+    staleQuote,
+    sourceMissing,
+    peerMidMissing,
+    midOver,
+    noMarketInternalOver,
+    rowRed,
+    rowYellow,
+    over,
+    alarmHit,
+  }
 }
 
 function thresholdFor(cfg: SymbolConfig | undefined, globalPct: number): number {
@@ -285,17 +341,16 @@ export function PriceAlarmPage() {
         return false
       }
       if (alarmsOnly) {
-        const thr = thresholdFor(cfg, state.globalThresholdPct)
-        const L = live[key]
-        const midHit = L?.spreadPct != null && L.spreadPct >= thr && !cfg?.alarmDismissed
-        const noMarketInternal =
-          L?.spreadPct == null &&
-          L?.internalPct != null &&
-          L.internalPct >= thr &&
-          !cfg?.sourceId &&
-          !cfg?.alarmDismissed
-        const hit = midHit || noMarketInternal || cfg?.needsReview
-        if (!hit) return false
+        const ac = cfg?.assetClass || classifyAsset(matchSymbol(r))
+        const flags = computeRowAlarmFlags({
+          r,
+          cfg,
+          ac,
+          L: live[key],
+          thr: thresholdFor(cfg, state.globalThresholdPct),
+          scanAt: state.lastLiveAt ?? state.lastScanSummary?.scannedAt ?? Date.now(),
+        })
+        if (!flags.alarmHit) return false
       }
       return true
     })
@@ -307,6 +362,8 @@ export function PriceAlarmPage() {
     alarmsOnly,
     state.configs,
     state.globalThresholdPct,
+    state.lastLiveAt,
+    state.lastScanSummary?.scannedAt,
     live,
   ])
 
@@ -1072,32 +1129,8 @@ export function PriceAlarmPage() {
     const src = findSource(cfg?.sourceId)
     const L = live[key]
     const thr = thresholdFor(cfg, state.globalThresholdPct)
-    const midOver = L?.spreadPct != null && L.spreadPct >= thr
-    const noMarketInternalOver =
-      L?.spreadPct == null && !cfg?.sourceId && L?.internalPct != null && L.internalPct >= thr
     const scanAt = state.lastLiveAt ?? state.lastScanSummary?.scannedAt ?? Date.now()
-    const priced = rowHasPrice(r)
-    const staleQuote =
-      priced && isQuoteStaleVsScan(r.priceTime || r.priceTimeLabel, scanAt)
-    const sourceMissing = !cfg?.sourceId || ac === 'unmatched'
-    const peerMidMissing =
-      priced &&
-      L !== undefined &&
-      !(L.mid != null && Number.isFinite(L.mid) && L.mid > 0)
-    const noSourceWarn = sourceMissing || peerMidMissing
-    // Red only for real mid-vs-market spread over threshold (not stale lag).
-    const rowRed = Boolean(
-      !cfg?.alarmDismissed && midOver && !staleQuote,
-    )
-    // Yellow: no data source / no peer mid, or priceTime lag vs scan.
-    const rowYellow = Boolean(
-      !rowRed &&
-        !cfg?.alarmDismissed &&
-        (noSourceWarn || staleQuote || noMarketInternalOver),
-    )
-    const over =
-      !cfg?.alarmDismissed &&
-      ((midOver && !staleQuote) || noMarketInternalOver || staleQuote)
+    const flags = computeRowAlarmFlags({ r, cfg, ac, L, thr, scanAt })
     return {
       r,
       key,
@@ -1107,11 +1140,11 @@ export function PriceAlarmPage() {
       srcKind: src ? kindLabel(src.kind, zh) : null,
       L,
       thr,
-      over,
-      staleQuote,
-      rowRed,
-      rowYellow,
-      sourceMissing,
+      over: flags.over,
+      staleQuote: flags.staleQuote,
+      rowRed: flags.rowRed,
+      rowYellow: flags.rowYellow,
+      sourceMissing: flags.sourceMissing,
     }
   })
 
