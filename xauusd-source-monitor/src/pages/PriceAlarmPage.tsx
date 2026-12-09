@@ -534,11 +534,47 @@ export function PriceAlarmPage() {
   >('pull')
   const [ingestSettingsOpen, setIngestSettingsOpen] = useState(false)
   const [batchThrAll, setBatchThrAll] = useState(String(DEFAULT_THRESHOLD_PCT))
-  const [batchThrClass, setBatchThrClass] = useState<AssetClass | 'all'>('forex')
-  const [batchThrClassPct, setBatchThrClassPct] = useState(String(DEFAULT_THRESHOLD_PCT))
+  const [thrClassRows, setThrClassRows] = useState<
+    { id: string; assetClass: AssetClass; pct: string }[]
+  >(() => [
+    {
+      id: `thr-${Date.now().toString(36)}`,
+      assetClass: 'forex',
+      pct: String(DEFAULT_THRESHOLD_PCT),
+    },
+  ])
+  const [batchStaleOurAll, setBatchStaleOurAll] = useState(String(DEFAULT_STALE_LAG_MINUTES))
+  const [batchStaleMktAll, setBatchStaleMktAll] = useState(String(DEFAULT_STALE_LAG_MINUTES))
+  const [staleClassRows, setStaleClassRows] = useState<
+    { id: string; assetClass: AssetClass; ourMin: string; marketMin: string }[]
+  >(() => [
+    {
+      id: `stale-${Date.now().toString(36)}`,
+      assetClass: 'forex',
+      ourMin: String(DEFAULT_STALE_LAG_MINUTES),
+      marketMin: String(DEFAULT_STALE_LAG_MINUTES),
+    },
+  ])
+  const [settingsToast, setSettingsToast] = useState<{ ok: boolean; msg: string } | null>(
+    null,
+  )
+  const settingsToastTimer = useRef<number | null>(null)
   const catalogNames = useMemo(() => catalogServerNames(), [])
   const globalOurStaleMin = state.ourStaleLagMinutes ?? DEFAULT_STALE_LAG_MINUTES
   const globalMarketStaleMin = state.marketStaleLagMinutes ?? DEFAULT_STALE_LAG_MINUTES
+  const settingsAssetClasses: AssetClass[] = [
+    'forex',
+    'crypto',
+    'commodity',
+    'equity',
+    'index',
+    'unmatched',
+  ]
+  const showSettingsToast = useCallback((ok: boolean, msg: string) => {
+    if (settingsToastTimer.current != null) window.clearTimeout(settingsToastTimer.current)
+    setSettingsToast({ ok, msg })
+    settingsToastTimer.current = window.setTimeout(() => setSettingsToast(null), 3200)
+  }, [])
   /** Global market lag for peer-scan chips; row paths use marketStaleLagMsFor(cfg). */
   const marketStaleLagMs = useMemo(
     () => staleLagMinutesToMs(globalMarketStaleMin),
@@ -2976,30 +3012,26 @@ export function PriceAlarmPage() {
             </button>
             {ingestSettingsOpen && (
               <div className="pa-ingest-settings-body">
+                {settingsToast && (
+                  <div
+                    className={`pa-settings-toast ${settingsToast.ok ? 'is-ok' : 'is-err'}`}
+                    role="status"
+                    aria-live="polite"
+                  >
+                    {settingsToast.msg}
+                    <button
+                      type="button"
+                      className="pa-settings-toast-close"
+                      aria-label="close"
+                      onClick={() => setSettingsToast(null)}
+                    >
+                      ✕
+                    </button>
+                  </div>
+                )}
                 <section className="pa-settings-block">
                   <h4>{t('paSettingsThrTitle')}</h4>
                   <p className="muted pa-hint">{t('paSettingsThrHint')}</p>
-                  <label className="pa-thresh pa-settings-row">
-                    <span>{t('paGlobalThreshold')}</span>
-                    <input
-                      type="number"
-                      min={0.01}
-                      step={0.01}
-                      inputMode="decimal"
-                      value={state.globalThresholdPct}
-                      onChange={(e) =>
-                        setState((s) => ({
-                          ...s,
-                          globalThresholdPct: Math.max(
-                            0.01,
-                            Number(e.target.value) || DEFAULT_THRESHOLD_PCT,
-                          ),
-                        }))
-                      }
-                    />
-                    <span>%</span>
-                  </label>
-                  <hr className="pa-settings-rule" />
                   <div className="pa-settings-row pa-settings-batch">
                     <label className="ao-field">
                       <span>{t('paBatchThrAll')}</span>
@@ -3017,20 +3049,30 @@ export function PriceAlarmPage() {
                       {...tip.bind('btn-batch-all', t('paTipBtnBatchAll'), {
                         className: 'archive-btn primary-archive',
                         onClick: () => {
-                          const pct = Math.max(0.01, Number(batchThrAll) || DEFAULT_THRESHOLD_PCT)
-                          setState((s) => {
-                            const configs = { ...s.configs }
-                            for (const [k, c] of Object.entries(configs)) {
-                              configs[k] = { ...c, thresholdPct: pct }
-                            }
-                            for (const r of s.lastLive || []) {
-                              const key = configKeyForRow(r)
-                              if (!configs[key]) continue
-                              configs[key] = { ...configs[key], thresholdPct: pct }
-                            }
-                            return { ...s, globalThresholdPct: pct, configs }
-                          })
-                          setBatchThrAll(String(pct))
+                          const raw = Number(batchThrAll)
+                          if (!Number.isFinite(raw) || raw <= 0) {
+                            showSettingsToast(false, t('paSettingsApplyFail'))
+                            return
+                          }
+                          const pct = Math.max(0.01, raw)
+                          try {
+                            setState((s) => {
+                              const configs = { ...s.configs }
+                              for (const [k, c] of Object.entries(configs)) {
+                                configs[k] = { ...c, thresholdPct: pct }
+                              }
+                              for (const r of s.lastLive || []) {
+                                const key = configKeyForRow(r)
+                                if (!configs[key]) continue
+                                configs[key] = { ...configs[key], thresholdPct: pct }
+                              }
+                              return { ...s, globalThresholdPct: pct, configs }
+                            })
+                            setBatchThrAll(String(pct))
+                            showSettingsToast(true, t('paSettingsApplyOk'))
+                          } catch {
+                            showSettingsToast(false, t('paSettingsApplyFail'))
+                          }
                         },
                       })}
                     >
@@ -3038,62 +3080,118 @@ export function PriceAlarmPage() {
                     </button>
                   </div>
                   <hr className="pa-settings-rule" />
-                  <div className="pa-settings-row pa-settings-batch">
-                    <label className="ao-field">
-                      <span>{t('paBatchThrClass')}</span>
-                      <select
-                        className="ao-select"
-                        value={batchThrClass}
-                        onChange={(e) => setBatchThrClass(e.target.value as AssetClass | 'all')}
-                      >
-                        <option value="forex">{assetClassLabel('forex', zh ? 'zh' : 'en')}</option>
-                        <option value="crypto">{assetClassLabel('crypto', zh ? 'zh' : 'en')}</option>
-                        <option value="commodity">
-                          {assetClassLabel('commodity', zh ? 'zh' : 'en')}
-                        </option>
-                        <option value="equity">{assetClassLabel('equity', zh ? 'zh' : 'en')}</option>
-                        <option value="index">{assetClassLabel('index', zh ? 'zh' : 'en')}</option>
-                        <option value="unmatched">
-                          {assetClassLabel('unmatched', zh ? 'zh' : 'en')}
-                        </option>
-                      </select>
-                    </label>
-                    <label className="ao-field">
-                      <span>{t('paBatchThrClassPct')}</span>
-                      <input
-                        type="number"
-                        min={0.01}
-                        step={0.01}
-                        inputMode="decimal"
-                        value={batchThrClassPct}
-                        onChange={(e) => setBatchThrClassPct(e.target.value)}
-                      />
-                    </label>
+                  <div className="pa-settings-class-head">
+                    <strong>{t('paBatchThrByClass')}</strong>
                     <button
                       type="button"
-                      {...tip.bind('btn-batch-class', t('paTipBtnBatchClass'), {
-                        className: 'archive-btn primary-archive',
-                        onClick: () => {
-                          const pct = Math.max(
-                            0.01,
-                            Number(batchThrClassPct) || DEFAULT_THRESHOLD_PCT,
-                          )
-                          setState((s) => {
-                            const configs = { ...s.configs }
-                            for (const [k, c] of Object.entries(configs)) {
-                              const ac = c.assetClass || 'unmatched'
-                              if (ac !== batchThrClass) continue
-                              configs[k] = { ...c, thresholdPct: pct }
-                            }
-                            return { ...s, configs }
-                          })
-                          setBatchThrClassPct(String(pct))
-                        },
-                      })}
+                      className="archive-btn pa-settings-add-row"
+                      onClick={() =>
+                        setThrClassRows((rows) => [
+                          ...rows,
+                          {
+                            id: `thr-${Date.now().toString(36)}-${rows.length}`,
+                            assetClass: 'equity',
+                            pct: String(DEFAULT_THRESHOLD_PCT),
+                          },
+                        ])
+                      }
                     >
-                      {t('paBatchThrClassApply')}
+                      {t('paSettingsAddRow')}
                     </button>
                   </div>
+                  {thrClassRows.map((row) => (
+                    <div key={row.id} className="pa-settings-row pa-settings-batch">
+                      <label className="ao-field">
+                        <span>{t('paBatchThrClass')}</span>
+                        <select
+                          className="ao-select"
+                          value={row.assetClass}
+                          onChange={(e) => {
+                            const assetClass = e.target.value as AssetClass
+                            setThrClassRows((rows) =>
+                              rows.map((r) =>
+                                r.id === row.id ? { ...r, assetClass } : r,
+                              ),
+                            )
+                          }}
+                        >
+                          {settingsAssetClasses.map((ac) => (
+                            <option key={ac} value={ac}>
+                              {assetClassLabel(ac, zh ? 'zh' : 'en')}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <label className="ao-field">
+                        <span>{t('paBatchThrClassPct')}</span>
+                        <input
+                          type="number"
+                          min={0.01}
+                          step={0.01}
+                          inputMode="decimal"
+                          value={row.pct}
+                          onChange={(e) => {
+                            const pct = e.target.value
+                            setThrClassRows((rows) =>
+                              rows.map((r) => (r.id === row.id ? { ...r, pct } : r)),
+                            )
+                          }}
+                        />
+                      </label>
+                      <button
+                        type="button"
+                        className="archive-btn primary-archive"
+                        onClick={() => {
+                          const raw = Number(row.pct)
+                          if (!Number.isFinite(raw) || raw <= 0) {
+                            showSettingsToast(false, t('paSettingsApplyFail'))
+                            return
+                          }
+                          const pct = Math.max(0.01, raw)
+                          try {
+                            let n = 0
+                            setState((s) => {
+                              const configs = { ...s.configs }
+                              for (const [k, c] of Object.entries(configs)) {
+                                const ac = c.assetClass || 'unmatched'
+                                if (ac !== row.assetClass) continue
+                                configs[k] = { ...c, thresholdPct: pct }
+                                n++
+                              }
+                              return { ...s, configs }
+                            })
+                            setThrClassRows((rows) =>
+                              rows.map((r) =>
+                                r.id === row.id ? { ...r, pct: String(pct) } : r,
+                              ),
+                            )
+                            showSettingsToast(
+                              true,
+                              tf('paSettingsApplyOkClass', { n: String(Math.max(n, 0)) }),
+                            )
+                          } catch {
+                            showSettingsToast(false, t('paSettingsApplyFail'))
+                          }
+                        }}
+                      >
+                        {t('paBatchThrClassApply')}
+                      </button>
+                      <button
+                        type="button"
+                        className="archive-btn pa-settings-del-row"
+                        disabled={thrClassRows.length <= 1}
+                        aria-label={t('paSettingsRemoveRow')}
+                        title={t('paSettingsRemoveRow')}
+                        onClick={() =>
+                          setThrClassRows((rows) =>
+                            rows.length <= 1 ? rows : rows.filter((r) => r.id !== row.id),
+                          )
+                        }
+                      >
+                        −
+                      </button>
+                    </div>
+                  ))}
                 </section>
 
                 <hr className="pa-settings-rule" />
@@ -3101,47 +3199,234 @@ export function PriceAlarmPage() {
                 <section className="pa-settings-block">
                   <h4>{t('paSettingsStaleTitle')}</h4>
                   <p className="muted pa-hint">{t('paSettingsStaleHint')}</p>
-                  <label className="pa-thresh pa-settings-row">
-                    <span>{t('paOurStaleLag')}</span>
-                    <input
-                      type="number"
-                      min={1}
-                      step={1}
-                      inputMode="numeric"
-                      value={state.ourStaleLagMinutes ?? DEFAULT_STALE_LAG_MINUTES}
-                      onChange={(e) =>
-                        setState((s) => ({
-                          ...s,
-                          ourStaleLagMinutes: Math.max(
-                            1,
-                            Math.round(Number(e.target.value) || DEFAULT_STALE_LAG_MINUTES),
-                          ),
-                        }))
-                      }
-                    />
-                    <span>{t('paMinutes')}</span>
-                  </label>
+                  <div className="pa-settings-row pa-settings-batch">
+                    <label className="ao-field">
+                      <span>{t('paBatchStaleOurAll')}</span>
+                      <input
+                        type="number"
+                        min={1}
+                        step={1}
+                        inputMode="numeric"
+                        value={batchStaleOurAll}
+                        onChange={(e) => setBatchStaleOurAll(e.target.value)}
+                      />
+                    </label>
+                    <label className="ao-field">
+                      <span>{t('paBatchStaleMktAll')}</span>
+                      <input
+                        type="number"
+                        min={1}
+                        step={1}
+                        inputMode="numeric"
+                        value={batchStaleMktAll}
+                        onChange={(e) => setBatchStaleMktAll(e.target.value)}
+                      />
+                    </label>
+                    <button
+                      type="button"
+                      className="archive-btn primary-archive"
+                      onClick={() => {
+                        const ourRaw = Number(batchStaleOurAll)
+                        const mktRaw = Number(batchStaleMktAll)
+                        if (
+                          !Number.isFinite(ourRaw) ||
+                          ourRaw <= 0 ||
+                          !Number.isFinite(mktRaw) ||
+                          mktRaw <= 0
+                        ) {
+                          showSettingsToast(false, t('paSettingsApplyFail'))
+                          return
+                        }
+                        const ourMin = Math.max(1, Math.round(ourRaw))
+                        const mktMin = Math.max(1, Math.round(mktRaw))
+                        try {
+                          setState((s) => {
+                            const configs = { ...s.configs }
+                            for (const [k, c] of Object.entries(configs)) {
+                              configs[k] = {
+                                ...c,
+                                ourStaleLagMinutes: ourMin,
+                                marketStaleLagMinutes: mktMin,
+                              }
+                            }
+                            for (const r of s.lastLive || []) {
+                              const key = configKeyForRow(r)
+                              if (!configs[key]) continue
+                              configs[key] = {
+                                ...configs[key],
+                                ourStaleLagMinutes: ourMin,
+                                marketStaleLagMinutes: mktMin,
+                              }
+                            }
+                            return {
+                              ...s,
+                              ourStaleLagMinutes: ourMin,
+                              marketStaleLagMinutes: mktMin,
+                              configs,
+                            }
+                          })
+                          setBatchStaleOurAll(String(ourMin))
+                          setBatchStaleMktAll(String(mktMin))
+                          showSettingsToast(true, t('paSettingsApplyOk'))
+                        } catch {
+                          showSettingsToast(false, t('paSettingsApplyFail'))
+                        }
+                      }}
+                    >
+                      {t('paBatchStaleAllApply')}
+                    </button>
+                  </div>
                   <hr className="pa-settings-rule" />
-                  <label className="pa-thresh pa-settings-row">
-                    <span>{t('paMarketStaleLag')}</span>
-                    <input
-                      type="number"
-                      min={1}
-                      step={1}
-                      inputMode="numeric"
-                      value={state.marketStaleLagMinutes ?? DEFAULT_STALE_LAG_MINUTES}
-                      onChange={(e) =>
-                        setState((s) => ({
-                          ...s,
-                          marketStaleLagMinutes: Math.max(
-                            1,
-                            Math.round(Number(e.target.value) || DEFAULT_STALE_LAG_MINUTES),
-                          ),
-                        }))
+                  <div className="pa-settings-class-head">
+                    <strong>{t('paBatchStaleByClass')}</strong>
+                    <button
+                      type="button"
+                      className="archive-btn pa-settings-add-row"
+                      onClick={() =>
+                        setStaleClassRows((rows) => [
+                          ...rows,
+                          {
+                            id: `stale-${Date.now().toString(36)}-${rows.length}`,
+                            assetClass: 'equity',
+                            ourMin: String(DEFAULT_STALE_LAG_MINUTES),
+                            marketMin: String(DEFAULT_STALE_LAG_MINUTES),
+                          },
+                        ])
                       }
-                    />
-                    <span>{t('paMinutes')}</span>
-                  </label>
+                    >
+                      {t('paSettingsAddRow')}
+                    </button>
+                  </div>
+                  {staleClassRows.map((row) => (
+                    <div key={row.id} className="pa-settings-row pa-settings-batch">
+                      <label className="ao-field">
+                        <span>{t('paBatchThrClass')}</span>
+                        <select
+                          className="ao-select"
+                          value={row.assetClass}
+                          onChange={(e) => {
+                            const assetClass = e.target.value as AssetClass
+                            setStaleClassRows((rows) =>
+                              rows.map((r) =>
+                                r.id === row.id ? { ...r, assetClass } : r,
+                              ),
+                            )
+                          }}
+                        >
+                          {settingsAssetClasses.map((ac) => (
+                            <option key={ac} value={ac}>
+                              {assetClassLabel(ac, zh ? 'zh' : 'en')}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <label className="ao-field">
+                        <span>{t('paOurStaleLag')}</span>
+                        <input
+                          type="number"
+                          min={1}
+                          step={1}
+                          inputMode="numeric"
+                          value={row.ourMin}
+                          onChange={(e) => {
+                            const ourMin = e.target.value
+                            setStaleClassRows((rows) =>
+                              rows.map((r) =>
+                                r.id === row.id ? { ...r, ourMin } : r,
+                              ),
+                            )
+                          }}
+                        />
+                      </label>
+                      <label className="ao-field">
+                        <span>{t('paMarketStaleLag')}</span>
+                        <input
+                          type="number"
+                          min={1}
+                          step={1}
+                          inputMode="numeric"
+                          value={row.marketMin}
+                          onChange={(e) => {
+                            const marketMin = e.target.value
+                            setStaleClassRows((rows) =>
+                              rows.map((r) =>
+                                r.id === row.id ? { ...r, marketMin } : r,
+                              ),
+                            )
+                          }}
+                        />
+                      </label>
+                      <button
+                        type="button"
+                        className="archive-btn primary-archive"
+                        onClick={() => {
+                          const ourRaw = Number(row.ourMin)
+                          const mktRaw = Number(row.marketMin)
+                          if (
+                            !Number.isFinite(ourRaw) ||
+                            ourRaw <= 0 ||
+                            !Number.isFinite(mktRaw) ||
+                            mktRaw <= 0
+                          ) {
+                            showSettingsToast(false, t('paSettingsApplyFail'))
+                            return
+                          }
+                          const ourMin = Math.max(1, Math.round(ourRaw))
+                          const mktMin = Math.max(1, Math.round(mktRaw))
+                          try {
+                            let n = 0
+                            setState((s) => {
+                              const configs = { ...s.configs }
+                              for (const [k, c] of Object.entries(configs)) {
+                                const ac = c.assetClass || 'unmatched'
+                                if (ac !== row.assetClass) continue
+                                configs[k] = {
+                                  ...c,
+                                  ourStaleLagMinutes: ourMin,
+                                  marketStaleLagMinutes: mktMin,
+                                }
+                                n++
+                              }
+                              return { ...s, configs }
+                            })
+                            setStaleClassRows((rows) =>
+                              rows.map((r) =>
+                                r.id === row.id
+                                  ? {
+                                      ...r,
+                                      ourMin: String(ourMin),
+                                      marketMin: String(mktMin),
+                                    }
+                                  : r,
+                              ),
+                            )
+                            showSettingsToast(
+                              true,
+                              tf('paSettingsApplyOkClass', { n: String(Math.max(n, 0)) }),
+                            )
+                          } catch {
+                            showSettingsToast(false, t('paSettingsApplyFail'))
+                          }
+                        }}
+                      >
+                        {t('paBatchStaleClassApply')}
+                      </button>
+                      <button
+                        type="button"
+                        className="archive-btn pa-settings-del-row"
+                        disabled={staleClassRows.length <= 1}
+                        aria-label={t('paSettingsRemoveRow')}
+                        title={t('paSettingsRemoveRow')}
+                        onClick={() =>
+                          setStaleClassRows((rows) =>
+                            rows.length <= 1 ? rows : rows.filter((r) => r.id !== row.id),
+                          )
+                        }
+                      >
+                        −
+                      </button>
+                    </div>
+                  ))}
                 </section>
               </div>
             )}
