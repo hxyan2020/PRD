@@ -2527,7 +2527,7 @@ export function PriceAlarmPage() {
                 <td className="mono pa-col-server">
                   {v.r.serverUno != null ? formatServerLabel(v.r.serverUno, v.r.serverName) : '—'}
                 </td>
-                <td className="pa-col-symbol">
+                <td className="mono pa-col-symbol">
                   <span className="pa-sym-main">
                     {!v.sourceMissing && (
                       <SourceLogo
@@ -2537,7 +2537,7 @@ export function PriceAlarmPage() {
                         className="pa-mobile-only"
                       />
                     )}
-                    <code>{displaySymbol(v.r)}</code>
+                    {displaySymbol(v.r)}
                   </span>
                   <div className="pa-kind pa-mobile-only pa-sym-meta">
                     {(() => {
@@ -2547,9 +2547,7 @@ export function PriceAlarmPage() {
                     {v.r.serverUno != null ? ` · ${v.r.serverUno}` : ''}
                   </div>
                 </td>
-                <td className="pa-col-base">
-                  <code>{displayBaseSymbol(v.r)}</code>
-                </td>
+                <td className="mono pa-col-base">{displayBaseSymbol(v.r)}</td>
                 <td className="pa-col-class">
                   {v.ac === 'unmatched' ? (
                     <span className="pa-unmatched">{assetClassLabel(v.ac, zh ? 'zh' : 'en')}</span>

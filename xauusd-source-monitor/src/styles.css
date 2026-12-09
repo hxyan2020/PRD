@@ -5245,6 +5245,14 @@ a.pa-chip-closed-src:hover {
   font-family: var(--mono);
   font-size: 0.8rem;
 }
+/* Symbol / bare symbol match other mono cells (avoid nested <code> UA shrink). */
+.pa-table td.pa-col-symbol,
+.pa-table td.pa-col-base {
+  font-size: 0.8rem;
+}
+.pa-table td.pa-col-symbol .pa-sym-main {
+  font-size: inherit;
+}
 /* No source / priceTime lag */
 .pa-row-yellow {
   background: rgba(250, 204, 21, 0.28);
