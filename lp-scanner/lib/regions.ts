@@ -4,20 +4,52 @@ export type { OptimalRegionCode };
 
 export type RegionMeta = {
   code: OptimalRegionCode;
+  /** Text fallback (emoji); UI prefers `flagSrc` image icons. */
   flag: string;
+  /** Local SVG under /flags — avoids emoji rendering as letter codes (e.g. GB). */
+  flagSrc: string;
   labelEn: string;
   labelZh: string;
   labelZhTw: string;
 };
 
 export const REGION_META: Record<OptimalRegionCode, RegionMeta> = {
-  UK: { code: "UK", flag: "🇬🇧", labelEn: "UK", labelZh: "英国", labelZhTw: "英國" },
-  EU: { code: "EU", flag: "🇪🇺", labelEn: "EU", labelZh: "欧盟", labelZhTw: "歐盟" },
-  US: { code: "US", flag: "🇺🇸", labelEn: "US", labelZh: "美国", labelZhTw: "美國" },
-  SG: { code: "SG", flag: "🇸🇬", labelEn: "Singapore", labelZh: "新加坡", labelZhTw: "新加坡" },
+  UK: {
+    code: "UK",
+    flag: "🇬🇧",
+    flagSrc: "/flags/gb.svg",
+    labelEn: "UK",
+    labelZh: "英国",
+    labelZhTw: "英國",
+  },
+  EU: {
+    code: "EU",
+    flag: "🇪🇺",
+    flagSrc: "/flags/eu.svg",
+    labelEn: "EU",
+    labelZh: "欧盟",
+    labelZhTw: "歐盟",
+  },
+  US: {
+    code: "US",
+    flag: "🇺🇸",
+    flagSrc: "/flags/us.svg",
+    labelEn: "US",
+    labelZh: "美国",
+    labelZhTw: "美國",
+  },
+  SG: {
+    code: "SG",
+    flag: "🇸🇬",
+    flagSrc: "/flags/sg.svg",
+    labelEn: "Singapore",
+    labelZh: "新加坡",
+    labelZhTw: "新加坡",
+  },
   AU: {
     code: "AU",
     flag: "🇦🇺",
+    flagSrc: "/flags/au.svg",
     labelEn: "Australia",
     labelZh: "澳大利亚",
     labelZhTw: "澳大利亞",
@@ -25,19 +57,83 @@ export const REGION_META: Record<OptimalRegionCode, RegionMeta> = {
   AE: {
     code: "AE",
     flag: "🇦🇪",
+    flagSrc: "/flags/ae.svg",
     labelEn: "UAE / Dubai",
     labelZh: "阿联酋 / 迪拜",
     labelZhTw: "阿聯酋 / 杜拜",
   },
-  JP: { code: "JP", flag: "🇯🇵", labelEn: "Japan", labelZh: "日本", labelZhTw: "日本" },
-  HK: { code: "HK", flag: "🇭🇰", labelEn: "Hong Kong", labelZh: "香港", labelZhTw: "香港" },
-  CY: { code: "CY", flag: "🇨🇾", labelEn: "Cyprus", labelZh: "塞浦路斯", labelZhTw: "賽普勒斯" },
-  ZA: { code: "ZA", flag: "🇿🇦", labelEn: "South Africa", labelZh: "南非", labelZhTw: "南非" },
-  DK: { code: "DK", flag: "🇩🇰", labelEn: "Denmark", labelZh: "丹麦", labelZhTw: "丹麥" },
-  GI: { code: "GI", flag: "🇬🇮", labelEn: "Gibraltar", labelZh: "直布罗陀", labelZhTw: "直布羅陀" },
-  CA: { code: "CA", flag: "🇨🇦", labelEn: "Canada", labelZh: "加拿大", labelZhTw: "加拿大" },
-  ASIA: { code: "ASIA", flag: "🌏", labelEn: "Asia", labelZh: "亚洲", labelZhTw: "亞洲" },
-  GLOBAL: { code: "GLOBAL", flag: "🌐", labelEn: "Global", labelZh: "全球", labelZhTw: "全球" },
+  JP: {
+    code: "JP",
+    flag: "🇯🇵",
+    flagSrc: "/flags/jp.svg",
+    labelEn: "Japan",
+    labelZh: "日本",
+    labelZhTw: "日本",
+  },
+  HK: {
+    code: "HK",
+    flag: "🇭🇰",
+    flagSrc: "/flags/hk.svg",
+    labelEn: "Hong Kong",
+    labelZh: "香港",
+    labelZhTw: "香港",
+  },
+  CY: {
+    code: "CY",
+    flag: "🇨🇾",
+    flagSrc: "/flags/cy.svg",
+    labelEn: "Cyprus",
+    labelZh: "塞浦路斯",
+    labelZhTw: "賽普勒斯",
+  },
+  ZA: {
+    code: "ZA",
+    flag: "🇿🇦",
+    flagSrc: "/flags/za.svg",
+    labelEn: "South Africa",
+    labelZh: "南非",
+    labelZhTw: "南非",
+  },
+  DK: {
+    code: "DK",
+    flag: "🇩🇰",
+    flagSrc: "/flags/dk.svg",
+    labelEn: "Denmark",
+    labelZh: "丹麦",
+    labelZhTw: "丹麥",
+  },
+  GI: {
+    code: "GI",
+    flag: "🇬🇮",
+    flagSrc: "/flags/gi.svg",
+    labelEn: "Gibraltar",
+    labelZh: "直布罗陀",
+    labelZhTw: "直布羅陀",
+  },
+  CA: {
+    code: "CA",
+    flag: "🇨🇦",
+    flagSrc: "/flags/ca.svg",
+    labelEn: "Canada",
+    labelZh: "加拿大",
+    labelZhTw: "加拿大",
+  },
+  ASIA: {
+    code: "ASIA",
+    flag: "🌏",
+    flagSrc: "/flags/asia.svg",
+    labelEn: "Asia",
+    labelZh: "亚洲",
+    labelZhTw: "亞洲",
+  },
+  GLOBAL: {
+    code: "GLOBAL",
+    flag: "🌐",
+    flagSrc: "/flags/global.svg",
+    labelEn: "Global",
+    labelZh: "全球",
+    labelZhTw: "全球",
+  },
 };
 
 /** Optimal trading / coverage regions per seeded LP (desk fit, not legal footprint). */
