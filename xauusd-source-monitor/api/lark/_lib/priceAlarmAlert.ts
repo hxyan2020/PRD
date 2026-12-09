@@ -96,31 +96,21 @@ export const PA_SAMPLE_PAYLOAD = {
 const SGT_OFFSET_MS = 8 * 60 * 60 * 1000
 const FUTURE_SLACK_MS = 2 * 60 * 60 * 1000
 
-function formatSgtStamp(ms: number): string {
-  try {
-    const parts = new Intl.DateTimeFormat('en-GB', {
-      timeZone: 'Asia/Singapore',
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-      hour: '2-digit',
-      minute: '2-digit',
-      second: '2-digit',
-      hour12: false,
-    }).formatToParts(new Date(ms))
-    const get = (t: string) => parts.find((p) => p.type === t)?.value || ''
-    return `${get('year')}-${get('month')}-${get('day')} ${get('hour')}:${get('minute')}:${get('second')} SGT`
-  } catch {
-    return new Date(ms).toISOString()
-  }
-}
-
 function formatPriceTime(raw: number | string, scanAt = Date.now()): string {
   const ms = priceTimeToMs(raw, scanAt)
-  if (ms != null) return formatSgtStamp(ms)
+  if (ms != null) return formatSgt(ms)
   const s = String(raw).replace(/\D/g, '')
   if (s.length < 14) return String(raw)
-  return `${s.slice(0, 4)}-${s.slice(4, 6)}-${s.slice(6, 8)} ${s.slice(8, 10)}:${s.slice(10, 12)}:${s.slice(12, 14)}`
+  const fallback = Date.UTC(
+    Number(s.slice(0, 4)),
+    Number(s.slice(4, 6)) - 1,
+    Number(s.slice(6, 8)),
+    Number(s.slice(8, 10)),
+    Number(s.slice(10, 12)),
+    Number(s.slice(12, 14)),
+  )
+  if (Number.isFinite(fallback)) return formatSgt(fallback)
+  return String(raw)
 }
 
 function parsePriceTimeKey(raw: number | string): string {
@@ -142,9 +132,10 @@ function priceTimeToMs(raw: number | string | null | undefined, scanAt = Date.no
   const sec = Number(s.slice(12, 14))
   if (![y, mo, d, h, mi, sec].every((n) => Number.isFinite(n))) return null
   const asUtc = Date.UTC(y, mo - 1, d, h, mi, sec)
-  const asSgt = asUtc - SGT_OFFSET_MS
-  if (asSgt - scanAt > FUTURE_SLACK_MS) return asUtc
-  return asSgt
+  const asSgtWall = asUtc - SGT_OFFSET_MS
+  // Quote API digits are UTC; SGT wall-clock only if UTC is absurdly ahead of scan.
+  if (asUtc - scanAt > FUTURE_SLACK_MS) return asSgtWall
+  return asUtc
 }
 
 export function isQuoteStaleVsScan(
@@ -679,7 +670,9 @@ export function buildImmediateBreachCard(
     const srv =
       b.serverUno != null ? `${b.serverUno}${b.serverName ? ' ' + b.serverName : ''}` : '—'
     const ts = formatSgt(b.detectedAt)
-    const pt = b.priceTimeLabel || b.priceTime || '—'
+    // Same SGT locale stamp as 扫描时间 (never leave raw YYYYMMDDHHMMSS).
+    const ptRaw = b.priceTime || b.priceTimeLabel || ''
+    const pt = ptRaw ? formatPriceTime(ptRaw, b.detectedAt) : '—'
     const srcLabel = b.marketSourceName || b.marketSourceId || '—'
     const ourMidOk =
       b.apiMid != null
