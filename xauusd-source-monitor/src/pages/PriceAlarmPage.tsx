@@ -37,6 +37,7 @@ import {
   isOurPriceNotUpdated,
   maxPriceTimeKey,
   midPrice,
+  extractPayloadServerUno,
   parseQuoteApiPayload,
   staleLagMinutesToMs,
   vsSourceSpreadPct,
@@ -51,6 +52,7 @@ import {
   parseServerUnoFromUrl,
   resolveServersByCandidates,
   serverNameOf,
+  withServerUnoInUrl,
 } from '../engine/priceAlarm/quoteServers'
 import {
   availableSourcesOrdered,
@@ -509,6 +511,8 @@ export function PriceAlarmPage() {
   const [err, setErr] = useState<string | null>(null)
   const [pasteOpen, setPasteOpen] = useState(false)
   const [pasteText, setPasteText] = useState('')
+  /** Explicit ServerUno for paste when JSON rows omit it (do not silently keep URL 137). */
+  const [pasteServerUno, setPasteServerUno] = useState('')
   const [filter, setFilter] = useState('')
   const [classFilter, setClassFilter] = useState<AssetClass | 'all'>('all')
   const [reviewSym, setReviewSym] = useState<string | null>(null)
@@ -1092,14 +1096,29 @@ export function PriceAlarmPage() {
     setErr(null)
     try {
       const raw = JSON.parse(pasteText)
+      const payloadUno = extractPayloadServerUno(raw)
+      const overrideRaw = pasteServerUno.trim()
+      const overrideUno = overrideRaw ? Number(overrideRaw) : null
+      if (overrideRaw && (!Number.isFinite(overrideUno) || (overrideUno as number) <= 0)) {
+        throw new Error(t('paPasteServerUnoInvalid'))
+      }
       const urlUno = parseServerUnoFromUrl(state.apiUrl)
+      // Prefer: per-row → JSON top-level → explicit paste field.
+      // Do NOT silently fall back to URL ServerUno (that kept showing 137 for a 127 paste).
+      const defaultUno =
+        payloadUno ??
+        (overrideUno != null && Number.isFinite(overrideUno) ? overrideUno : null)
+      if (defaultUno == null) {
+        throw new Error(
+          urlUno != null
+            ? tf('paPasteServerUnoNeedConfirm', { uno: String(urlUno) })
+            : t('paPasteServerUnoMissing'),
+        )
+      }
       const parsed = parseQuoteApiPayload(raw).map((r) => {
-        // Prefer payload ServerUno, else URL ServerUno — never hardcode 45/IV.
-        const uno = r.serverUno ?? urlUno
+        const uno = r.serverUno ?? defaultUno
         if (uno == null || !Number.isFinite(uno)) {
-          throw new Error(
-            'Paste JSON missing ServerUno — set Quote API URL ServerUno=… or include serverUno in rows',
-          )
+          throw new Error(t('paPasteServerUnoMissing'))
         }
         return {
           ...r,
@@ -1107,14 +1126,19 @@ export function PriceAlarmPage() {
           serverName: serverNameOf(uno),
         }
       })
+      if (!parsed.length) throw new Error(t('paPasteEmpty'))
+      const appliedUno = parsed[0].serverUno as number
+      // Keep Quote API URL ServerUno in sync with the pasted desk (avoid leftover 137).
+      const nextUrl = withServerUnoInUrl(state.apiUrl || DEFAULT_QUOTE_BASE, appliedUno)
       const pulledAt = Date.now()
       commitRows(
         parsed,
-        state.apiUrl || 'pasted://json',
+        nextUrl,
         false,
         serverResultsFromRows(parsed, pulledAt),
         'paste',
       )
+      setPasteServerUno(String(appliedUno))
       setPasteOpen(false)
     } catch (e) {
       setErr(e instanceof Error ? e.message : String(e))
@@ -2897,7 +2921,13 @@ export function PriceAlarmPage() {
             type="button"
             {...tip.bind('btn-paste', t('paTipBtnPaste'), {
               className: 'archive-btn',
-              onClick: () => setPasteOpen((v) => !v),
+              onClick: () =>
+                setPasteOpen((v) => {
+                  const next = !v
+                  // Do not auto-fill from URL — that kept tagging paste as 137.
+                  if (next && !pasteServerUno.trim()) setPasteServerUno('')
+                  return next
+                }),
             })}
           >
             {t('paPasteJson')}
@@ -2933,11 +2963,34 @@ export function PriceAlarmPage() {
         )}
           {pasteOpen && (
             <div className="pa-paste">
+              <p className="muted pa-hint">{t('paPasteServerUnoHint')}</p>
+              <label className="ao-field pa-paste-uno">
+                <span>{t('paPasteServerUno')}</span>
+                <input
+                  type="number"
+                  min={1}
+                  step={1}
+                  inputMode="numeric"
+                  value={pasteServerUno}
+                  placeholder="127"
+                  onChange={(e) => setPasteServerUno(e.target.value)}
+                />
+              </label>
               <textarea
                 rows={6}
                 value={pasteText}
-                onChange={(e) => setPasteText(e.target.value)}
-                placeholder='{"header":["sym","bid","ask","priceTime"],"data":[...]}'
+                onChange={(e) => {
+                  const text = e.target.value
+                  setPasteText(text)
+                  try {
+                    const raw = JSON.parse(text)
+                    const fromJson = extractPayloadServerUno(raw)
+                    if (fromJson != null) setPasteServerUno(String(fromJson))
+                  } catch {
+                    /* incomplete JSON while typing */
+                  }
+                }}
+                placeholder='{"ServerUno":127,"header":["sym","bid","ask","priceTime"],"data":[...]}'
                 spellCheck={false}
               />
               <button

@@ -6,6 +6,40 @@ type RawPayload = {
   data?: unknown
   Header?: unknown
   Data?: unknown
+  ServerUno?: unknown
+  serverUno?: unknown
+  server_uno?: unknown
+  Uno?: unknown
+  uno?: unknown
+  server?: unknown
+  Server?: unknown
+  meta?: unknown
+}
+
+/** Top-level ServerUno on a pasted Quote payload (rows often omit it). */
+export function extractPayloadServerUno(raw: unknown): number | null {
+  if (!raw || typeof raw !== 'object') return null
+  const obj = raw as RawPayload & Record<string, unknown>
+  const candidates: unknown[] = [
+    obj.ServerUno,
+    obj.serverUno,
+    obj.server_uno,
+    obj.Uno,
+    obj.uno,
+    obj.Server,
+    obj.server,
+  ]
+  const meta = obj.meta
+  if (meta && typeof meta === 'object') {
+    const m = meta as Record<string, unknown>
+    candidates.push(m.ServerUno, m.serverUno, m.server_uno, m.Uno, m.uno)
+  }
+  for (const c of candidates) {
+    if (c == null || c === '') continue
+    const n = Number(c)
+    if (Number.isFinite(n) && n > 0) return Math.round(n)
+  }
+  return null
 }
 
 function asHeaderList(raw: unknown): string[] {
