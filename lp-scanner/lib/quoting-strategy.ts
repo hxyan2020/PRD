@@ -1,5 +1,6 @@
 import { isZh } from "@/lib/i18n/locale";
 import { lookupLpApiConnect, type ApiConnectStatus } from "@/lib/lp-integration";
+import { describeLpHours } from "@/lib/lp-hours";
 import {
   buildLpProductQuoteApi,
   buildReferenceProductQuoteApis,
@@ -30,6 +31,11 @@ export type QuotingLeg = {
   /** Product-specific public quote URL for this strategy product. */
   productQuoteUrl?: string;
   productQuoteLabel?: string;
+  /** Open session chip (24/5, 24/7, …). */
+  hoursOpen?: string;
+  /** Explicit closed / holiday window. */
+  hoursClosed?: string;
+  hoursClosedDetail?: string;
   /** Avg of available proxy quantitative metrics (0–100), if any. */
   metricsScore?: number;
   /** Short breakdown e.g. "cost 84 · depth 99". */
@@ -343,6 +349,7 @@ export function enrichQuotingLegsColumns(
   lps: LpRecord[],
   scorecard?: QualityMetricsScorecard | null,
   assetClass?: AssetClass | string,
+  locale: Locale = "en",
 ): QuotingStrategy {
   const bySlug = new Map(lps.map((l) => [l.slug, l]));
   const product = strategy.product;
@@ -352,6 +359,7 @@ export function enrichQuotingLegsColumns(
     const productApi = lp
       ? buildLpProductQuoteApi(lp, product, assetClass as AssetClass | undefined)
       : null;
+    const hours = lp ? describeLpHours(lp, locale) : undefined;
     const metrics = summarizeScorecardMetricsForLp(leg.slug, scorecard);
     const apiConnect: ApiConnectStatus | undefined = productApi
       ? "yes"
@@ -367,6 +375,9 @@ export function enrichQuotingLegsColumns(
       apiDocsUrl: productApi?.url,
       productQuoteUrl: productApi?.url,
       productQuoteLabel: productApi?.label,
+      hoursOpen: hours?.openShort,
+      hoursClosed: hours?.closedShort,
+      hoursClosedDetail: hours?.closedDetail,
       metricsScore: metrics.score,
       metricsDetail: metrics.detail,
     };

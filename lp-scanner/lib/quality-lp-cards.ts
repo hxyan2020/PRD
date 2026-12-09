@@ -1,5 +1,6 @@
 import { localizedLpLists } from "@/lib/i18n/lp-display";
 import { isZh } from "@/lib/i18n/locale";
+import { describeLpHours } from "@/lib/lp-hours";
 import type { ScoreBand } from "@/lib/quality-research";
 import type { Locale, LpRecord, RankedLp } from "@/lib/types";
 
@@ -103,8 +104,17 @@ export function buildQualityLpCards(args: {
       },
       {
         key: "hours",
-        label: tw ? "時段" : zh ? "时段" : "Hours",
+        label: tw ? "開市時段" : zh ? "开市时段" : "Open hours",
         value: lp.hours,
+        fromLp: true,
+      },
+      {
+        key: "closedHours",
+        label: tw ? "休市時段" : zh ? "休市时段" : "Closed hours",
+        value: (() => {
+          const s = describeLpHours(lp, locale);
+          return `${s.closedShort} — ${s.closedDetail}`;
+        })(),
         fromLp: true,
       },
       {

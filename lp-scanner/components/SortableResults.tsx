@@ -10,7 +10,7 @@ import {
   formatLpCompactMeta,
   labelCategory,
   labelCost,
-  labelHours,
+  labelHoursWithClosed,
   labelLatency,
   localizedLpLists,
 } from "@/lib/i18n/lp-display";
@@ -356,7 +356,23 @@ export function SortableResults({
                   </span>
                 </td>
                 <td className="px-3 py-2">{labelCategory(locale, r.lp.category)}</td>
-                <td className="px-3 py-2">{labelHours(locale, r.lp.hours)}</td>
+                <td className="px-3 py-2">
+                  {(() => {
+                    const h = labelHoursWithClosed(locale, r.lp);
+                    return (
+                      <div className="max-w-[11rem]" title={h.title}>
+                        <p className="text-navy">
+                          <span className="text-[10px] uppercase text-mist">{t("col.hours.open")}</span>{" "}
+                          {h.open}
+                        </p>
+                        <p className="mt-0.5 text-[11px] text-amber">
+                          <span className="text-[10px] uppercase text-mist">{t("col.hours.closed")}</span>{" "}
+                          {h.closed}
+                        </p>
+                      </div>
+                    );
+                  })()}
+                </td>
                 <td className="px-3 py-2">{labelCost(locale, r.lp.costTier)}</td>
                 <td className="px-3 py-2">{r.lp.pricingQuality}/5</td>
                 <td className="max-w-[220px] px-3 py-2">

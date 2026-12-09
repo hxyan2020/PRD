@@ -2,7 +2,8 @@ import { buildLpProductQuoteApi } from "@/lib/product-quote-apis";
 import { resolveProduct } from "@/lib/products";
 import type { Locale, LpRecord, RankedLp } from "@/lib/types";
 import { isZh } from "@/lib/i18n/locale";
-import { labelCost, labelHours, localizedLpLists } from "@/lib/i18n/lp-display";
+import { labelCost, labelHours, labelHoursWithClosed, localizedLpLists } from "@/lib/i18n/lp-display";
+import { describeLpHours } from "@/lib/lp-hours";
 
 function offersProduct(lp: LpRecord, symbol: string, assetClass: string): boolean {
   const s = symbol.toUpperCase();
@@ -83,6 +84,8 @@ export function rankExplanations(
   const lists = localizedLpLists(lp, locale);
   const costLabel = labelCost(locale, lp.costTier);
   const hoursLabel = labelHours(locale, lp.hours);
+  const hoursClosed = labelHoursWithClosed(locale, lp);
+  const hoursSchedule = describeLpHours(lp, locale);
   const sessionLabel = labelHours(
     locale,
     (session === "24/7" || session === "24/5" || session === "mixed" || session === "market-hours"
@@ -168,10 +171,17 @@ export function rankExplanations(
 
   reasons.push(
     tw
-      ? `交易時段 ${hoursLabel}（品種需求 ${sessionLabel}）`
+      ? `開市 ${hoursLabel} · 休市 ${hoursClosed.closed}（品種需求 ${sessionLabel}）`
       : zh
-        ? `交易时段 ${hoursLabel}（品种需求 ${sessionLabel}）`
-        : `Hours ${hoursLabel} vs product session ${sessionLabel}`,
+        ? `开市 ${hoursLabel} · 休市 ${hoursClosed.closed}（品种需求 ${sessionLabel}）`
+        : `Open ${hoursLabel} · closed ${hoursClosed.closed} (product needs ${sessionLabel})`,
+  );
+  liveNotes.push(
+    tw
+      ? `休市說明：${hoursSchedule.closedDetail}`
+      : zh
+        ? `休市说明：${hoursSchedule.closedDetail}`
+        : `Closed-session note: ${hoursSchedule.closedDetail}`,
   );
 
   if (lp.usedByVantage) {

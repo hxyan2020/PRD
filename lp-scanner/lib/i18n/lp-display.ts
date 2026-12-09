@@ -1,4 +1,5 @@
 import { LP_ZH } from "@/lib/data/lp-zh";
+import { describeLpHours } from "@/lib/lp-hours";
 import type { Locale, LpRecord } from "@/lib/types";
 import { t, type MessageKey } from "@/lib/i18n/messages";
 import { isZh } from "@/lib/i18n/locale";
@@ -45,6 +46,19 @@ export function labelHours(locale: Locale, hours: LpRecord["hours"]): string {
   return t(locale, `label.hours.${hours}` as MessageKey);
 }
 
+/** Open code + explicit closed window for table/meta display. */
+export function labelHoursWithClosed(
+  locale: Locale,
+  lp: Pick<LpRecord, "hours" | "category">,
+): { open: string; closed: string; title: string } {
+  const s = describeLpHours(lp, locale);
+  return {
+    open: s.openShort,
+    closed: s.closedShort,
+    title: `${s.openDetail}\n${s.closedDetail}`,
+  };
+}
+
 export function labelVantageBadge(locale: Locale, used: boolean): string {
   return used ? t(locale, "label.vantage") : t(locale, "label.candidate");
 }
@@ -76,20 +90,21 @@ export function formatLpMeta(lp: LpRecord, locale: Locale): string {
   const lists = localizedLpLists(lp, locale);
   const cost = labelCost(locale, lp.costTier);
   const latency = labelLatency(locale, lp.latencyProfile);
-  const hours = labelHours(locale, lp.hours);
+  const h = labelHoursWithClosed(locale, lp);
   if (locale === "zh-TW") {
-    return `${lists.regions.join(" · ")} · ${hours} · 成本 ${cost} · 定價 ${lp.pricingQuality}/5 · ${latency}`;
+    return `${lists.regions.join(" · ")} · ${h.open}（休市：${h.closed}） · 成本 ${cost} · 定價 ${lp.pricingQuality}/5 · ${latency}`;
   }
   if (locale === "zh-CN") {
-    return `${lists.regions.join(" · ")} · ${hours} · 成本 ${cost} · 定价 ${lp.pricingQuality}/5 · ${latency}`;
+    return `${lists.regions.join(" · ")} · ${h.open}（休市：${h.closed}） · 成本 ${cost} · 定价 ${lp.pricingQuality}/5 · ${latency}`;
   }
-  return `${lists.regions.join(" · ")} · ${hours} · cost ${cost} · pricing ${lp.pricingQuality}/5 · ${latency}`;
+  return `${lists.regions.join(" · ")} · ${h.open} (closed: ${h.closed}) · cost ${cost} · pricing ${lp.pricingQuality}/5 · ${latency}`;
 }
 
 export function formatLpCompactMeta(lp: LpRecord, locale: Locale): string {
+  const h = labelHoursWithClosed(locale, lp);
   return [
     labelCategory(locale, lp.category),
-    labelHours(locale, lp.hours),
+    `${h.open} / ${h.closed}`,
     labelCost(locale, lp.costTier),
     labelLatency(locale, lp.latencyProfile),
   ].join(" · ");

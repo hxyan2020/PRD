@@ -509,8 +509,8 @@ export function buildQualityReport(args: {
       : `Candidates: ${subjects.map((s) => s.name).join(", ")}; primary: ${primary?.name ?? "—"}.`,
     details: subjects.map((s) =>
       zh
-        ? `${s.name} · ${s.category} · Vantage在用:${s.usedByVantage ? "是" : "否"} · 时段 ${s.hours}`
-        : `${s.name} · ${s.category} · Vantage-used:${s.usedByVantage ? "yes" : "no"} · hours ${s.hours}`,
+        ? `${s.name} · ${s.category} · Vantage在用:${s.usedByVantage ? "是" : "否"} · 开市 ${s.hours} · 休市见仓库时段列`
+        : `${s.name} · ${s.category} · Vantage-used:${s.usedByVantage ? "yes" : "no"} · open ${s.hours} · closed window on hours column`,
     ),
     status: subjects.length < 2 ? "warn" : "done",
     pros: primary
@@ -1001,6 +1001,7 @@ export function buildQualityReport(args: {
             subjects,
             metricsScorecard,
             ctx.assetClass,
+            locale,
           ),
           liveApi,
           { lps: subjects, assetClass: ctx.assetClass },
@@ -1362,6 +1363,7 @@ export function buildPrintableHtml(
             <th style="text-align:left;border-bottom:1px solid #c5d0db;padding:4px">${zh ? "角色" : "Role"}</th>
             <th style="text-align:left;border-bottom:1px solid #c5d0db;padding:4px">${zh ? "权重" : "Weight"}</th>
             <th style="text-align:left;border-bottom:1px solid #c5d0db;padding:4px">${zh ? "适配分" : "Score"}</th>
+            <th style="text-align:left;border-bottom:1px solid #c5d0db;padding:4px">${zh ? "开市·休市" : "Open / closed"}</th>
             <th style="text-align:left;border-bottom:1px solid #c5d0db;padding:4px">${zh ? "API 可连接" : "API connect"}</th>
             <th style="text-align:left;border-bottom:1px solid #c5d0db;padding:4px">${zh ? "量化指标" : "Metrics"}</th>
             <th style="text-align:left;border-bottom:1px solid #c5d0db;padding:4px">${zh ? "费用 / 商务" : "Fees / BD"}</th>
@@ -1384,6 +1386,10 @@ export function buildPrintableHtml(
                 l.metricsScore != null
                   ? `${l.metricsScore}/100${l.metricsDetail ? ` · ${esc(l.metricsDetail)}` : ""}`
                   : "—";
+              const hoursLabel =
+                l.hoursOpen || l.hoursClosed
+                  ? `${esc(l.hoursOpen ?? "—")}<br/><span class="meta">${zh ? "休市" : "Closed"}: ${esc(l.hoursClosed ?? "—")}</span>`
+                  : "—";
               const integ = report.integrationFeasibility?.profiles.find((p) => p.slug === l.slug);
               const feeBd = integ
                 ? `${esc(integ.fees.howCalculated)}<br/>${esc(integ.contact.note)}`
@@ -1394,6 +1400,7 @@ export function buildPrintableHtml(
               <td style="padding:4px;border-bottom:1px solid #e8eef4">${esc(l.role)}</td>
               <td style="padding:4px;border-bottom:1px solid #e8eef4">${l.weightPct}%</td>
               <td style="padding:4px;border-bottom:1px solid #e8eef4">${l.score}/100</td>
+              <td style="padding:4px;border-bottom:1px solid #e8eef4">${hoursLabel}</td>
               <td style="padding:4px;border-bottom:1px solid #e8eef4">${apiLabel}${l.apiDocsUrl ? `<br/><a href="${esc(l.apiDocsUrl)}">${esc(l.apiDocsUrl)}</a>` : ""}</td>
               <td style="padding:4px;border-bottom:1px solid #e8eef4">${metricsLabel}</td>
               <td style="padding:4px;border-bottom:1px solid #e8eef4">${feeBd}</td>

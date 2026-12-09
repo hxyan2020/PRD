@@ -27,7 +27,9 @@ const en = {
   "col.name": "LP",
   "col.vantage": "Vantage",
   "col.category": "Category",
-  "col.hours": "Hours",
+  "col.hours": "Hours / closed",
+  "col.hours.open": "Open",
+  "col.hours.closed": "Closed",
   "col.cost": "Cost",
   "col.pricing": "Pricing",
   "col.regions": "Regions",
@@ -49,7 +51,7 @@ const en = {
   "col.help.category":
     "LP business type in the repository: traditional, crypto, hybrid, or technology layer.",
   "col.help.hours":
-    "Quoted trading hours for this LP (24/5, 24/7, mixed, market hours). Compared to the product’s session need in the score.",
+    "LP open session (24/5, 24/7, mixed, market hours) plus an explicit closed / holiday window (weekend close, exchange holidays, or no fixed weekly close for crypto). Compared to the product’s session need in the score.",
   "col.help.cost":
     "Indicative all-in cost tier from the knowledge base: low, medium, high, or negotiated.",
   "col.help.pricing":
@@ -301,7 +303,9 @@ const zh = {
   "col.name": "LP",
   "col.vantage": "Vantage",
   "col.category": "类别",
-  "col.hours": "时段",
+  "col.hours": "时段·休市",
+  "col.hours.open": "开市",
+  "col.hours.closed": "休市",
   "col.cost": "成本",
   "col.pricing": "定价",
   "col.regions": "区域",
@@ -321,7 +325,7 @@ const zh = {
     "是 = 已标记为 Vantage 在用（信用/接入路径已知）。否 = 扩展候选。",
   "col.help.category": "仓库中的 LP 类型：传统、加密、混合或技术层。",
   "col.help.hours":
-    "该 LP 的报价时段（24/5、24/7、混合、交易时段）。会与品种所需时段一起计入得分。",
+    "该 LP 的开市时段（24/5、24/7、混合、交易时段），并标明休市窗口（周末休市、交易所假日，或加密无固定周末休市）。会与品种所需时段一起计入得分。",
   "col.help.cost": "知识库中的综合成本档位：低、中、高或协商。",
   "col.help.pricing": "报价/定价质量的台面评级（1–5，5 最好）。计入得分时 ×4。",
   "col.help.optimalRegions":
@@ -565,7 +569,9 @@ const zhTW: { [K in keyof typeof en]: string } = {
   "col.name": "LP",
   "col.vantage": "Vantage",
   "col.category": "類別",
-  "col.hours": "時段",
+  "col.hours": "時段·休市",
+  "col.hours.open": "開市",
+  "col.hours.closed": "休市",
   "col.cost": "成本",
   "col.pricing": "定價",
   "col.regions": "區域",
@@ -585,7 +591,7 @@ const zhTW: { [K in keyof typeof en]: string } = {
     "是 = 已標記為 Vantage 在用（信用/接入路徑已知）。否 = 擴展候選。",
   "col.help.category": "倉庫中的 LP 類型：傳統、加密、混合或技術層。",
   "col.help.hours":
-    "該 LP 的報價時段（24/5、24/7、混合、交易時段）。會與品種所需時段一起計入得分。",
+    "該 LP 的開市時段（24/5、24/7、混合、交易時段），並標明休市窗口（週末休市、交易所假日，或加密無固定週末休市）。會與品種所需時段一起計入得分。",
   "col.help.cost": "知識庫中的綜合成本檔位：低、中、高或協商。",
   "col.help.pricing": "報價/定價品質的檯面評級（1–5，5 最好）。計入得分時 ×4。",
   "col.help.optimalRegions":

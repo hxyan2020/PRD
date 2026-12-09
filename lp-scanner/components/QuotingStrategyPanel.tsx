@@ -74,6 +74,7 @@ export function QuotingStrategyPanel({
               <th className="py-1 pr-3">{t("quality.strategy.role")}</th>
               <th className="py-1 pr-3">{weightLabel}</th>
               <th className="py-1 pr-3">{t("quality.score")}</th>
+              <th className="py-1 pr-3">{t("col.hours")}</th>
               <th className="py-1 pr-3">{t("col.apiConnect")}</th>
               <th className="py-1 pr-3">{t("col.metrics")}</th>
               <th className="py-1">{t("quality.strategy.detail")}</th>
@@ -116,6 +117,22 @@ export function QuotingStrategyPanel({
                       </span>
                     </td>
                     <td className="py-2 pr-3">
+                      {leg.hoursOpen || leg.hoursClosed ? (
+                        <div className="max-w-[10rem]" title={leg.hoursClosedDetail}>
+                          <p className="text-navy">
+                            <span className="text-[10px] uppercase text-mist">{t("col.hours.open")}</span>{" "}
+                            {leg.hoursOpen}
+                          </p>
+                          <p className="mt-0.5 text-[11px] text-amber">
+                            <span className="text-[10px] uppercase text-mist">{t("col.hours.closed")}</span>{" "}
+                            {leg.hoursClosed}
+                          </p>
+                        </div>
+                      ) : (
+                        <span className="text-mist">—</span>
+                      )}
+                    </td>
+                    <td className="py-2 pr-3">
                       <ApiConnectCell
                         status={leg.apiConnect}
                         protocols={leg.apiProtocols}
@@ -154,7 +171,7 @@ export function QuotingStrategyPanel({
                   </tr>
                   {open && profile ? (
                     <tr className="border-t border-line/40 bg-white/70">
-                      <td colSpan={8} className="px-3 py-3">
+                      <td colSpan={9} className="px-3 py-3">
                         <IntegrationInline profile={profile} />
                       </td>
                     </tr>
