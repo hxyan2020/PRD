@@ -1,6 +1,7 @@
 import { configKeyForRow } from './crawlServers'
 import {
   isMarketPriceNotUpdated,
+  isOurPriceNotUpdated,
   isQuoteStaleVsScan,
   maxPriceTimeKey,
   parsePriceTimeKey,
@@ -24,10 +25,33 @@ export type PeerLiveMidMap = Record<
   {
     mid: number | null
     marketPriceTimeMs?: number | null
-    /** Peer session closed — excluded from 市场无报价 / 市场价格未更新 chips */
+    /** Peer session closed — excluded from 市场无报价 / 市场价格未更新 / 我方价格未更新 chips */
     marketClosed?: boolean
   } | undefined
 >
+
+/**
+ * Our-side 我方价格未更新 chip (after live refresh entries exist).
+ * Aligns with row yellow: lag vs scan over threshold, 休市 excluded.
+ */
+export function computeOurNotUpdatedCount(opts: {
+  rows: QuoteRow[]
+  live: PeerLiveMidMap
+  scannedAt?: number
+  ourStaleLagMs?: number
+}): number {
+  const at = opts.scannedAt ?? Date.now()
+  const ourLag = opts.ourStaleLagMs ?? QUOTE_STALE_VS_SCAN_MS
+  let n = 0
+  for (const r of opts.rows) {
+    if (!rowHasPrice(r)) continue
+    const L = opts.live[configKeyForRow(r)]
+    if (L === undefined) continue
+    if (L.marketClosed) continue
+    if (isOurPriceNotUpdated(r.priceTime || r.priceTimeLabel, at, ourLag)) n++
+  }
+  return n
+}
 
 /**
  * Peer/友商 side of the scan strip (after live refresh entries exist):

@@ -251,7 +251,8 @@ const en: Dict = {
   paGuideHandle1: 'Do not treat missing peer mid or wide apparent spread as an alarm — peer alarms are suppressed while closed.',
   paGuideHandle2: 'Wait for the session to reopen (see tip end time in SGT); then Refresh spreads.',
   paGuideHandle3: 'If another peer for the class is still open, failover may switch automatically; check Source switch logs.',
-  paGuideHandle4: 'Our-side no quote / our price not updated still matter when closed — fix Quote API / desk feed first.',
+  paGuideHandle4:
+    'When closed, our-side no quote still matters — fix Quote API / desk feed. Our price-not-updated is suppressed during closed sessions (same as market chips).',
   paGuideLabelsTitle: 'Red labels (ours vs market)',
   paGuideLabelsBody:
     '我方无报价 / 市场无报价 and 我方价格未更新 / 市场价格未更新 always name the side. Lark card titles use the same wording.',
@@ -1133,7 +1134,8 @@ const zhHant: Dict = {
   paGuideHandle1: '休市期間缺少友商 mid 或表觀價差偏大不視為告警 — 系統會抑制友商側告警。',
   paGuideHandle2: '等到 tip 中的開市時間（SGT）後，再點「刷新價差」。',
   paGuideHandle3: '若同類另有開市源，可能自動切換；到日誌「價格源切換」核對。',
-  paGuideHandle4: '休市時我方無報價／我方價格未更新仍要處理 — 先修 Quote API／桌面行情。',
+  paGuideHandle4:
+    '休市時我方無報價仍要處理 — 先修 Quote API／桌面行情；我方價格未更新在休市時段不計入（與市場側芯片一致）。',
   paGuideLabelsTitle: '紅色文案（我方／市場）',
   paGuideLabelsBody:
     '我方無報價／市場無報價、我方價格未更新／市場價格未更新一律標明側別；Lark 標題同文案。',
@@ -1887,7 +1889,8 @@ const zhHans: Dict = {
   paGuideHandle1: '休市期间缺少友商 mid 或表观价差偏大不视为告警 — 系统会抑制友商侧告警。',
   paGuideHandle2: '等到 tip 中的开市时间（SGT）后，再点「刷新价差」。',
   paGuideHandle3: '若同类另有开市源，可能自动切换；到日志「价格源切换」核对。',
-  paGuideHandle4: '休市时我方无报价／我方价格未更新仍要处理 — 先修 Quote API／桌面行情。',
+  paGuideHandle4:
+    '休市时我方无报价仍要处理 — 先修 Quote API／桌面行情；我方价格未更新在休市时段不计入（与市场侧芯片一致）。',
   paGuideLabelsTitle: '红色文案（我方／市场）',
   paGuideLabelsBody:
     '我方无报价／市场无报价、我方价格未更新／市场价格未更新一律标明侧别；Lark 标题同文案。',

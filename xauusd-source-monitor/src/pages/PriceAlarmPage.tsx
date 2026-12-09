@@ -87,6 +87,7 @@ import {
   prependSpreadLogs,
 } from '../engine/priceAlarm/logs'
 import {
+  computeOurNotUpdatedCount,
   computePeerScanStats,
   computeScanSummary,
   isServerUnhealthy,
@@ -732,8 +733,21 @@ export function PriceAlarmPage() {
         rows,
         live,
         scannedAt: state.lastScanSummary?.scannedAt,
+        marketStaleLagMs: staleLagMinutesToMs(globalMarketStaleMin),
       }),
-    [rows, live, state.lastScanSummary?.scannedAt],
+    [rows, live, state.lastScanSummary?.scannedAt, globalMarketStaleMin],
+  )
+
+  /** 我方价格未更新 chip — lag vs scan; 休市 excluded (same as row yellow). */
+  const ourNotUpdatedCount = useMemo(
+    () =>
+      computeOurNotUpdatedCount({
+        rows,
+        live,
+        scannedAt: state.lastScanSummary?.scannedAt,
+        ourStaleLagMs: staleLagMinutesToMs(globalOurStaleMin),
+      }),
+    [rows, live, state.lastScanSummary?.scannedAt, globalOurStaleMin],
   )
 
   const notifyYanImmediate = useCallback(
@@ -1591,6 +1605,12 @@ export function PriceAlarmPage() {
         scannedAt: at,
         marketStaleLagMs,
       })
+      const ourNotUpdated = computeOurNotUpdatedCount({
+        rows: targetRows,
+        live: map,
+        scannedAt: at,
+        ourStaleLagMs: staleLagMinutesToMs(globalOurStaleMin),
+      })
       // Promote logs before setState (avoid StrictMode double-append into opBatch).
       for (const [key, L] of Object.entries(map)) {
         if (!L.promoteSourceId) continue
@@ -1664,6 +1684,7 @@ export function PriceAlarmPage() {
         const lastScanSummary = prev.lastScanSummary
           ? {
               ...prev.lastScanSummary,
+              notUpdatedCount: ourNotUpdated,
               peerNoPriceCount: peerStats.peerNoPriceCount,
               peerNotUpdatedCount: peerStats.peerNotUpdatedCount,
             }
@@ -1674,6 +1695,7 @@ export function PriceAlarmPage() {
                 ...entry,
                 summary: {
                   ...entry.summary,
+                  notUpdatedCount: ourNotUpdated,
                   peerNoPriceCount: peerStats.peerNoPriceCount,
                   peerNotUpdatedCount: peerStats.peerNotUpdatedCount,
                 },
@@ -1689,6 +1711,7 @@ export function PriceAlarmPage() {
             meta: {
               checked: targetRows.length,
               breaches: breaches.length,
+              ourNotUpdated,
               peerNoPrice: peerStats.peerNoPriceCount,
               peerNotUpdated: peerStats.peerNotUpdatedCount,
             },
@@ -2385,8 +2408,11 @@ export function PriceAlarmPage() {
               </span>
               <span className="pa-chip-inline pa-chip-stale">
                 {' '}
-                · {t('paScanOurNotUpdated')} {state.lastScanSummary.notUpdatedCount} ·{' '}
-                {t('paScanMarketNotUpdated')} {peerScanStats.peerNotUpdatedCount}
+                · {t('paScanOurNotUpdated')}{' '}
+                {Object.keys(live).length
+                  ? ourNotUpdatedCount
+                  : state.lastScanSummary.notUpdatedCount}{' '}
+                · {t('paScanMarketNotUpdated')} {peerScanStats.peerNotUpdatedCount}
               </span>
               <span
                 className={`pa-chip-inline ${
@@ -3041,7 +3067,9 @@ export function PriceAlarmPage() {
                 </span>
                 <span
                   className={`pa-chip pa-chip-stale${
-                    state.lastScanSummary.notUpdatedCount > 0 ||
+                    (Object.keys(live).length
+                      ? ourNotUpdatedCount
+                      : state.lastScanSummary.notUpdatedCount) > 0 ||
                     (state.lastScanSummary.peerNotUpdatedCount ??
                       peerScanStats.peerNotUpdatedCount) > 0
                       ? ' is-hot'
@@ -3052,7 +3080,10 @@ export function PriceAlarmPage() {
                     {t('paScanOurNotUpdated')}/{t('paScanMarketNotUpdated')}
                   </em>
                   <strong>
-                    {state.lastScanSummary.notUpdatedCount}/
+                    {Object.keys(live).length
+                      ? ourNotUpdatedCount
+                      : state.lastScanSummary.notUpdatedCount}
+                    /
                     {state.lastScanSummary.peerNotUpdatedCount ??
                       peerScanStats.peerNotUpdatedCount}
                   </strong>
