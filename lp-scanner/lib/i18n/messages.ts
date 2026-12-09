@@ -141,6 +141,10 @@ const en = {
   "quality.dataUnavailable": "Not free here",
   "quality.howToGet": "How to get",
   "quality.charts": "Charts supporting this step",
+  "quality.historyKline": "Historical market data",
+  "quality.historyKline.title": "Price K-line for quoting quality",
+  "quality.historyKline.hint":
+    "Enough daily history is pulled from public APIs and plotted as candlesticks for volatility context.",
   "quality.strategy": "Priority LPs & quoting mode",
   "quality.strategy.agg": "Weighted aggregation",
   "quality.strategy.fv": "Cascade fail-over",
@@ -348,6 +352,10 @@ const zh = {
   "quality.dataUnavailable": "无法免费获取",
   "quality.howToGet": "如何获取",
   "quality.charts": "支撑本步结论的图表",
+  "quality.historyKline": "历史行情数据",
+  "quality.historyKline.title": "报价质量 · 历史价格 K 线",
+  "quality.historyKline.hint":
+    "已从公开 API 拉取足够多的日 K 历史，并以蜡烛图展示波动背景。",
   "quality.strategy": "优先 LP 与报价模式",
   "quality.strategy.agg": "权重聚合",
   "quality.strategy.fv": "级联备援",
@@ -555,6 +563,10 @@ const zhTW: { [K in keyof typeof en]: string } = {
   "quality.dataUnavailable": "無法免費取得",
   "quality.howToGet": "如何取得",
   "quality.charts": "支撐本步結論的圖表",
+  "quality.historyKline": "歷史行情資料",
+  "quality.historyKline.title": "報價質量 · 歷史價格 K 線",
+  "quality.historyKline.hint":
+    "已從公開 API 拉取足夠多的日 K 歷史，並以蠟燭圖展示波動背景。",
   "quality.strategy": "優先 LP 與報價模式",
   "quality.strategy.agg": "權重聚合",
   "quality.strategy.fv": "級聯備援",

@@ -6,6 +6,7 @@ import { QualityLpCardList } from "@/components/QualityLpCardList";
 import { QualityMetricsScorecardPanel } from "@/components/QualityMetricsScorecard";
 import { QualityStepBody } from "@/components/QualityStepBody";
 import { IntegrationFeasibilityPanel } from "@/components/IntegrationFeasibilityPanel";
+import { QualityHistoryKlinePanel } from "@/components/QualityHistoryKlinePanel";
 import { QuotingStrategyPanel } from "@/components/QuotingStrategyPanel";
 import { useI18n } from "@/lib/i18n/context";
 import { isZh } from "@/lib/i18n/locale";
@@ -444,6 +445,10 @@ export function QualityResearchRunner({
         {(strategy || report?.quotingStrategy) && (
           <QuotingStrategyPanel strategy={strategy ?? report!.quotingStrategy!} />
         )}
+
+        {report?.liveApi?.candles?.bars?.length ? (
+          <QualityHistoryKlinePanel candles={report.liveApi.candles} locale={locale} />
+        ) : null}
 
         {report?.integrationFeasibility && (
           <IntegrationFeasibilityPanel feasibility={report.integrationFeasibility} />

@@ -31,6 +31,9 @@ describe("quality live APIs (real network)", () => {
         ),
       ).toBe(true);
       expect(bundle.market?.mid).toBeGreaterThan(1000);
+      expect(bundle.candles?.bars.length).toBeGreaterThanOrEqual(100);
+      expect(bundle.candles?.stats?.bars).toBeGreaterThanOrEqual(100);
+      expect(bundle.attempts.some((a) => a.id === "history-candles" && a.ok)).toBe(true);
 
       for (const id of ["lp-fix", "lp-tca", "lp-lastlook", "lp-stress"]) {
         const gap = bundle.attempts.find((a) => a.id === id)!;
@@ -57,6 +60,8 @@ describe("quality live APIs (real network)", () => {
       expect(frank?.ok).toBe(true);
       expect(bundle.market?.mid).toBeGreaterThan(0.5);
       expect(bundle.market?.mid).toBeLessThan(2);
+      expect(bundle.candles?.bars.length).toBeGreaterThanOrEqual(100);
+      expect(bundle.candles?.note || bundle.candles?.source).toMatch(/Frankfurter|ECB|合成|Synthetic/i);
       const bbo = bundle.attempts.find((a) => a.id === "fx-bbo")!;
       expect(bbo.ok).toBe(false);
       expect(bbo.howToGet).toMatch(/无法|FIX|bid\/ask/i);
@@ -130,6 +135,11 @@ describe("quality live APIs (real network)", () => {
     }
 
     const dataStep = report.steps.find((s) => s.id === "data")!;
+    expect(report.liveApi?.candles?.bars.length).toBeGreaterThanOrEqual(100);
+    const costStep = report.steps.find((s) => s.id === "cost")!;
+    expect(costStep.charts!.some((c) => c.kind === "candles" && (c.candles?.length ?? 0) > 50)).toBe(
+      true,
+    );
     expect(dataStep.dataSources!.some((d) => d.id === "coinbase-ticker" && d.available)).toBe(
       true,
     );

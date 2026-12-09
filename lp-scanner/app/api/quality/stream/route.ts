@@ -80,8 +80,8 @@ export async function GET(request: Request) {
           send("status", {
             phase: "live_apis",
             message: isZh(locale)
-              ? `正在用真实公开 API 拉取 ${ranked.product} 行情/盘口/官网探测…`
-              : `Fetching real public APIs for ${ranked.product} (tick/book/website probes)…`,
+              ? `正在用真实公开 API 拉取 ${ranked.product} 行情/盘口/历史日 K/官网探测…`
+              : `Fetching real public APIs for ${ranked.product} (tick/book/history K-line/website probes)…`,
           });
           const profile = resolveProduct(ranked.product);
           const liveApi = await fetchQualityLiveApis({

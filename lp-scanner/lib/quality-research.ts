@@ -44,12 +44,33 @@ export type QualityChartSeries = {
   band?: ScoreBand;
 };
 
+export type QualityCandlePoint = {
+  /** Unix seconds */
+  t: number;
+  o: number;
+  h: number;
+  l: number;
+  c: number;
+  v?: number;
+};
+
 export type QualityChart = {
   id: string;
   title: string;
-  kind: "bar" | "hbar";
+  kind: "bar" | "hbar" | "candles";
   unit?: string;
   series: QualityChartSeries[];
+  /** Present when kind === "candles". */
+  candles?: QualityCandlePoint[];
+  candleMeta?: {
+    source: string;
+    sourceUrl?: string;
+    interval: string;
+    note?: string;
+    bars: number;
+    from?: string;
+    to?: string;
+  };
   analysis: string;
 };
 
@@ -436,6 +457,14 @@ export function buildQualityReport(args: {
       zh
         ? `公开L1深度 ${liveApi.bookDepth.source}: bidSz=${liveApi.bookDepth.bidSize ?? "—"} askSz=${liveApi.bookDepth.askSize ?? "—"}`
         : `Public L1 depth ${liveApi.bookDepth.source}: bidSz=${liveApi.bookDepth.bidSize ?? "—"} askSz=${liveApi.bookDepth.askSize ?? "—"}`,
+    );
+  }
+  if (liveApi?.candles?.stats) {
+    const st = liveApi.candles.stats;
+    apiLiveNotes.push(
+      zh
+        ? `历史日K ${liveApi.candles.source}: ${st.bars}根 ${st.from}→${st.to} 收益${st.returnPct.toFixed(2)}%`
+        : `Historical daily K-line ${liveApi.candles.source}: ${st.bars} bars ${st.from}→${st.to} return ${st.returnPct.toFixed(2)}%`,
     );
   }
   const failedApi = (liveApi?.attempts ?? [])
@@ -988,9 +1017,61 @@ export function buildPrintableHtml(
   const esc = (s: string) =>
     s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
+  const candleSvg = (c: QualityChart) => {
+    const raw = c.candles ?? [];
+    if (!raw.length) {
+      return `<p class="chart-note">${esc(c.analysis)}</p>`;
+    }
+    const maxDraw = 160;
+    const step = raw.length > maxDraw ? Math.ceil(raw.length / maxDraw) : 1;
+    const drawn =
+      step === 1 ? raw : raw.filter((_, i) => i % step === 0 || i === raw.length - 1);
+    const padL = 48;
+    const padR = 8;
+    const padT = 12;
+    const padB = 24;
+    const w = 640;
+    const h = 220;
+    const plotW = w - padL - padR;
+    const plotH = h - padT - padB;
+    let yMin = Infinity;
+    let yMax = -Infinity;
+    for (const b of drawn) {
+      if (b.l < yMin) yMin = b.l;
+      if (b.h > yMax) yMax = b.h;
+    }
+    const yPad = (yMax - yMin) * 0.04 || 1;
+    yMin -= yPad;
+    yMax += yPad;
+    const ySpan = yMax - yMin || 1;
+    const slot = plotW / Math.max(drawn.length, 1);
+    const bodyW = Math.max(1.2, Math.min(7, slot * 0.6));
+    const yScale = (v: number) => padT + ((yMax - v) / ySpan) * plotH;
+    const bodies = drawn
+      .map((b, i) => {
+        const x = padL + slot * i + slot / 2;
+        const up = b.c >= b.o;
+        const color = up ? "#15803d" : "#b91c1c";
+        const yO = yScale(b.o);
+        const yC = yScale(b.c);
+        const bodyTop = Math.min(yO, yC);
+        const bodyH = Math.max(1, Math.abs(yC - yO));
+        return `<line x1="${x}" x2="${x}" y1="${yScale(b.h)}" y2="${yScale(b.l)}" stroke="${color}" stroke-width="1"/>
+          <rect x="${x - bodyW / 2}" y="${bodyTop}" width="${bodyW}" height="${bodyH}" fill="${color}"/>`;
+      })
+      .join("");
+    const meta = c.candleMeta
+      ? `<p class="meta">${esc(c.candleMeta.source)} · ${esc(c.candleMeta.interval)} · ${c.candleMeta.bars} bars${c.candleMeta.from && c.candleMeta.to ? ` · ${esc(c.candleMeta.from)} → ${esc(c.candleMeta.to)}` : ""}</p>`
+      : "";
+    return `${meta}<svg viewBox="0 0 ${w} ${h}" width="100%" height="220" role="img" aria-label="${esc(c.title)}">${bodies}</svg>`;
+  };
+
   const chartHtml = (s: QualityStep) =>
     (s.charts ?? [])
       .map((c) => {
+        if (c.kind === "candles") {
+          return `<div class="chart"><h4>${esc(c.title)}</h4>${candleSvg(c)}<p class="chart-note">${esc(c.analysis)}</p></div>`;
+        }
         const max = Math.max(100, ...c.series.map((x) => x.value), 1);
         const bars = c.series
           .map((x) => {

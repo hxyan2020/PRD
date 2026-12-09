@@ -1,6 +1,7 @@
 "use client";
 
 import { QualityBarChart } from "@/components/QualityBarChart";
+import { QualityCandleChart } from "@/components/QualityCandleChart";
 import { TypingText } from "@/components/TypingText";
 import { useI18n } from "@/lib/i18n/context";
 import type { QualityDataSource, QualityStep } from "@/lib/quality-research";
@@ -106,9 +107,13 @@ export function QualityStepBody({ step }: Props) {
             {t("quality.charts")}
           </p>
           <div className="grid gap-2 sm:grid-cols-1">
-            {step.charts!.map((c) => (
-              <QualityBarChart key={c.id} chart={c} />
-            ))}
+            {step.charts!.map((c) =>
+              c.kind === "candles" ? (
+                <QualityCandleChart key={c.id} chart={c} />
+              ) : (
+                <QualityBarChart key={c.id} chart={c} />
+              ),
+            )}
           </div>
         </div>
       )}

@@ -91,6 +91,7 @@ describe("product-relative quality scores", () => {
     expect(html).toContain("Integration feasibility");
     expect(html).toContain("<details");
     expect(html).toContain("Per-LP quality reports");
+    // Without liveApi candles, printable still builds; candle SVG covered in live-api tests.
     expect(html).toContain("Quantitative metrics");
     expect(html).toContain("Effective spread");
     expect(html).toContain("Fill ratio");

@@ -50,6 +50,37 @@ export type WebsiteProbe = {
   error?: string;
 };
 
+/** Daily (or other) OHLC bar for K-line charts. */
+export type CandleBar = {
+  /** Unix seconds (UTC). */
+  t: number;
+  o: number;
+  h: number;
+  l: number;
+  c: number;
+  v?: number;
+};
+
+export type HistoricalCandles = {
+  symbol: string;
+  interval: "1d";
+  source: string;
+  sourceUrl: string;
+  /** e.g. PAXG proxy for XAU */
+  note?: string;
+  bars: CandleBar[];
+  stats?: {
+    bars: number;
+    from: string;
+    to: string;
+    firstClose: number;
+    lastClose: number;
+    returnPct: number;
+    rangeHigh: number;
+    rangeLow: number;
+  };
+};
+
 export type QualityLiveApiBundle = {
   fetchedAt: string;
   symbol?: string;
@@ -57,6 +88,8 @@ export type QualityLiveApiBundle = {
   attempts: LiveApiAttempt[];
   market?: MarketTick;
   bookDepth?: BookDepth;
+  /** Historical OHLC for quoting-quality K-line charts (when public API allows). */
+  candles?: HistoricalCandles;
   websiteProbes: WebsiteProbe[];
   productWiki?: { title: string; extract: string; url: string };
 };
@@ -602,6 +635,219 @@ async function probeWebsite(lp: LpRecord): Promise<WebsiteProbe> {
   }
 }
 
+function candleStats(bars: CandleBar[]): HistoricalCandles["stats"] | undefined {
+  if (!bars.length) return undefined;
+  const first = bars[0]!;
+  const last = bars[bars.length - 1]!;
+  let hi = -Infinity;
+  let lo = Infinity;
+  for (const b of bars) {
+    if (b.h > hi) hi = b.h;
+    if (b.l < lo) lo = b.l;
+  }
+  const returnPct = first.c ? ((last.c - first.c) / first.c) * 100 : 0;
+  return {
+    bars: bars.length,
+    from: new Date(first.t * 1000).toISOString().slice(0, 10),
+    to: new Date(last.t * 1000).toISOString().slice(0, 10),
+    firstClose: first.c,
+    lastClose: last.c,
+    returnPct,
+    rangeHigh: hi,
+    rangeLow: lo,
+  };
+}
+
+function mergeCandleBars(batches: CandleBar[][]): CandleBar[] {
+  const byT = new Map<number, CandleBar>();
+  for (const batch of batches) {
+    for (const b of batch) byT.set(b.t, b);
+  }
+  return [...byT.values()].sort((a, b) => a.t - b.t);
+}
+
+/** Coinbase Exchange daily candles — paginate to get ~600 trading days. */
+async function fetchCoinbaseDailyCandles(
+  product: string,
+  symbol: string,
+  locale: Locale,
+  opts?: { note?: string; daysWanted?: number },
+): Promise<{ attempt: LiveApiAttempt; candles?: HistoricalCandles }> {
+  const daysWanted = opts?.daysWanted ?? 600;
+  const granularity = 86400;
+  const batches: CandleBar[][] = [];
+  const urls: string[] = [];
+  let lastError: string | undefined;
+  let lastStatus: number | undefined;
+  let totalMs = 0;
+
+  // Coinbase caps ~300 candles per call; walk backwards in 300-day windows.
+  const windowDays = 300;
+  const windows = Math.ceil(daysWanted / windowDays);
+  const now = Date.now();
+  for (let w = 0; w < windows; w++) {
+    const endMs = now - w * windowDays * 86400_000;
+    const startMs = endMs - windowDays * 86400_000;
+    const start = new Date(startMs).toISOString();
+    const end = new Date(endMs).toISOString();
+    const url = `https://api.exchange.coinbase.com/products/${product}/candles?granularity=${granularity}&start=${encodeURIComponent(start)}&end=${encodeURIComponent(end)}`;
+    urls.push(url);
+    const { res, ms, error } = await timedFetch(url);
+    totalMs += ms;
+    if (!res || !res.ok) {
+      lastError = error ?? `HTTP ${res?.status ?? "n/a"}`;
+      lastStatus = res?.status;
+      continue;
+    }
+    const raw = (await res.json()) as number[][];
+    if (!Array.isArray(raw) || !raw.length) {
+      lastError = "empty candle array";
+      lastStatus = res.status;
+      continue;
+    }
+    // Coinbase: [ time, low, high, open, close, volume ]
+    const bars: CandleBar[] = raw
+      .filter((row) => Array.isArray(row) && row.length >= 5)
+      .map((row) => ({
+        t: Number(row[0]),
+        l: Number(row[1]),
+        h: Number(row[2]),
+        o: Number(row[3]),
+        c: Number(row[4]),
+        v: row[5] != null ? Number(row[5]) : undefined,
+      }))
+      .filter((b) => Number.isFinite(b.t) && Number.isFinite(b.c));
+    batches.push(bars);
+  }
+
+  const bars = mergeCandleBars(batches);
+  if (bars.length < 30) {
+    return {
+      attempt: {
+        id: "history-candles",
+        name: "Historical daily K-line (Coinbase)",
+        url: urls[0] ?? "",
+        ok: false,
+        httpStatus: lastStatus,
+        latencyMs: totalMs,
+        error: lastError ?? `only ${bars.length} bars`,
+        howToGet: howNoPublicApi(locale, `${symbol} historical daily OHLC`),
+      },
+    };
+  }
+
+  const stats = candleStats(bars)!;
+  return {
+    attempt: {
+      id: "history-candles",
+      name: "Historical daily K-line (Coinbase)",
+      url: urls[0],
+      ok: true,
+      latencyMs: totalMs,
+      summary: `${product} ${stats.bars}d ${stats.from}→${stats.to} ret=${stats.returnPct.toFixed(1)}%`,
+    },
+    candles: {
+      symbol,
+      interval: "1d",
+      source: "Coinbase Exchange",
+      sourceUrl: urls[0]!,
+      note: opts?.note,
+      bars,
+      stats,
+    },
+  };
+}
+
+/** Frankfurter ECB daily mids → synthetic OHLC (O=prev close, H/L from adjacent mids). */
+async function fetchFrankfurterHistoryCandles(
+  base: string,
+  quote: string,
+  symbol: string,
+  locale: Locale,
+): Promise<{ attempt: LiveApiAttempt; candles?: HistoricalCandles }> {
+  const start = new Date(Date.now() - 750 * 86400_000).toISOString().slice(0, 10);
+  const url = `https://api.frankfurter.app/${start}..?from=${base}&to=${quote}`;
+  const { res, ms, error } = await timedFetch(url);
+  if (!res || !res.ok) {
+    return {
+      attempt: {
+        id: "history-candles",
+        name: "Historical daily K-line (Frankfurter)",
+        url,
+        ok: false,
+        httpStatus: res?.status,
+        latencyMs: ms,
+        error: error ?? `HTTP ${res?.status ?? "n/a"}`,
+        howToGet: howNoPublicApi(locale, `${symbol} historical FX mids`),
+      },
+    };
+  }
+  const data = (await res.json()) as {
+    start_date?: string;
+    end_date?: string;
+    rates?: Record<string, Record<string, number>>;
+  };
+  const dates = Object.keys(data.rates ?? {}).sort();
+  if (dates.length < 30) {
+    return {
+      attempt: {
+        id: "history-candles",
+        name: "Historical daily K-line (Frankfurter)",
+        url,
+        ok: false,
+        httpStatus: res.status,
+        latencyMs: ms,
+        error: `only ${dates.length} sessions`,
+        howToGet: howNoPublicApi(locale, `${symbol} historical FX mids`),
+      },
+    };
+  }
+  const bars: CandleBar[] = [];
+  let prev: number | undefined;
+  for (const d of dates) {
+    const mid = data.rates![d]![quote];
+    if (mid == null || !Number.isFinite(mid)) continue;
+    const o = prev ?? mid;
+    const c = mid;
+    const h = Math.max(o, c);
+    const l = Math.min(o, c);
+    bars.push({
+      t: Math.floor(new Date(`${d}T00:00:00Z`).getTime() / 1000),
+      o,
+      h,
+      l,
+      c,
+    });
+    prev = c;
+  }
+  const stats = candleStats(bars)!;
+  return {
+    attempt: {
+      id: "history-candles",
+      name: "Historical daily K-line (Frankfurter/ECB)",
+      url,
+      ok: true,
+      httpStatus: res.status,
+      latencyMs: ms,
+      summary: `${base}/${quote} ${stats.bars} sessions ${stats.from}→${stats.to} (synthetic OHLC from ECB mid)`,
+    },
+    candles: {
+      symbol,
+      interval: "1d",
+      source: "Frankfurter (ECB mid)",
+      sourceUrl: url,
+      note:
+        locale === "zh-TW"
+          ? "ECB 日終中間價合成 K 線（非可成交盤口 OHLC）"
+          : isZh(locale)
+            ? "ECB 日终中间价合成 K 线（非可成交盘口 OHLC）"
+            : "Synthetic OHLC from ECB daily mid (not executable book OHLC)",
+      bars,
+      stats,
+    },
+  };
+}
+
 /**
  * Fetch all free public APIs relevant to a quality run for `symbol`.
  * Always returns attempts[] — failed ones include howToGet.
@@ -616,6 +862,7 @@ export async function fetchQualityLiveApis(args: {
   const attempts: LiveApiAttempt[] = [];
   let market: MarketTick | undefined;
   let bookDepth: BookDepth | undefined;
+  let candles: HistoricalCandles | undefined;
   let productWiki: QualityLiveApiBundle["productWiki"];
 
   const product = coinbaseProduct(symbol);
@@ -639,6 +886,12 @@ export async function fetchQualityLiveApis(args: {
       if (market && cg.change24hPct != null) market.change24hPct = cg.change24hPct;
       if (market && cg.vol != null && market.volume == null) market.volume = cg.vol;
     }
+
+    const hist = await fetchCoinbaseDailyCandles(product, symbol ?? product, locale, {
+      daysWanted: 600,
+    });
+    attempts.push(hist.attempt);
+    if (hist.candles) candles = hist.candles;
   } else if (product && (assetClass === "metals" || sym.startsWith("XAU") || sym.startsWith("XAG"))) {
     // Prefer spot for metals; also try exchange ticker
     const spot = await fetchCoinbaseSpot(product, symbol ?? product, locale);
@@ -658,6 +911,19 @@ export async function fetchQualityLiveApis(args: {
       attempts.push(book.attempt);
       if (book.book) bookDepth = book.book;
     }
+
+    // XAU/XAG spot product often lacks Exchange candles — use PAXG-USD as gold proxy when needed
+    const candleProduct = sym.startsWith("XAU") ? "PAXG-USD" : product;
+    const hist = await fetchCoinbaseDailyCandles(candleProduct, symbol ?? product, locale, {
+      daysWanted: 600,
+      note: candleProduct === "PAXG-USD"
+        ? isZh(locale)
+          ? "公开源用 PAXG-USD 日 K 作为 XAU 历史代理（非 LBMA 实盘金）"
+          : "PAXG-USD daily K-line used as public XAU history proxy (not LBMA loco London)"
+        : undefined,
+    });
+    attempts.push(hist.attempt);
+    if (hist.candles) candles = hist.candles;
   } else if (pair || assetClass === "fx") {
     const base = pair?.base ?? "EUR";
     const quote = pair?.quote ?? "USD";
@@ -674,6 +940,9 @@ export async function fetchQualityLiveApis(args: {
       error: "no free public BBO API",
       howToGet: howNoPublicApi(locale, "FX executable bid/ask (needs LP FIX / paid feed)"),
     });
+    const hist = await fetchFrankfurterHistoryCandles(base, quote, symbol ?? `${base}${quote}`, locale);
+    attempts.push(hist.attempt);
+    if (hist.candles) candles = hist.candles;
   } else {
     attempts.push({
       id: "market-tick",
@@ -684,6 +953,17 @@ export async function fetchQualityLiveApis(args: {
       howToGet: howNoPublicApi(
         locale,
         `${symbol ?? assetClass ?? "this product"} market tick`,
+      ),
+    });
+    attempts.push({
+      id: "history-candles",
+      name: "Historical daily K-line",
+      url: "",
+      ok: false,
+      error: `no free public OHLC mapped for ${symbol ?? assetClass ?? "unknown"}`,
+      howToGet: howNoPublicApi(
+        locale,
+        `${symbol ?? assetClass ?? "this product"} historical K-line / OHLC`,
       ),
     });
   }
@@ -758,6 +1038,7 @@ export async function fetchQualityLiveApis(args: {
     attempts,
     market,
     bookDepth,
+    candles,
     websiteProbes,
     productWiki,
   };
