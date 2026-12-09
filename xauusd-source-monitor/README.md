@@ -6,12 +6,17 @@
 
 **https://quote-ai-troubleshooting-bot.vercel.app**
 
-Investigate entry: **https://quote-ai-troubleshooting-bot.vercel.app/#/investigate**
+Investigate: **https://quote-ai-troubleshooting-bot.vercel.app/#/investigate**  
+Price alarm ingest: **https://quote-ai-troubleshooting-bot.vercel.app/#/price-alarm/ingest**
 
 OpenAI runs **server-side only** (`OPENAI_API_KEY` on the Vercel project). The browser never asks for an API key.
 
-GitHub Pages mirror (proxies LLM to the Vercel host):  
-https://hxyan2020.github.io/PRD/xauusd-source-monitor/#/investigate
+### GitHub Pages mirror (use if `vercel.app` is blocked)
+
+https://hxyan2020.github.io/PRD/xauusd-source-monitor/  
+Price alarm ingest: **https://hxyan2020.github.io/PRD/xauusd-source-monitor/#/price-alarm/ingest**
+
+LLM / API proxy still points at the Vercel host (`public/llm-config.json` → `proxyBase`).
 
 ## Product tabs
 
