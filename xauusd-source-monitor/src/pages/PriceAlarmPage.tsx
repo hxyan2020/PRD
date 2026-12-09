@@ -213,7 +213,7 @@ function paTabFromPath(pathname: string): PaTab {
 }
 
 export function PriceAlarmPage() {
-  const { lang, t, tf, setLang, langLabel, zh, larkLang } = useLocale()
+  const { lang, t, tf, setLang, langLabel, zh } = useLocale()
   const location = useLocation()
   const tab = paTabFromPath(location.pathname)
 
@@ -336,16 +336,16 @@ export function PriceAlarmPage() {
 
   const notifyYanImmediate = useCallback(
     (entries: SpreadLogEntry[], labelByKey?: Record<string, string>) => {
-      const preferZh = larkLang !== 'en'
+      // Lark price-alarm pushes are always Chinese.
       const mapped = entries
         .map((e) =>
-          toImmediateBreach(e, e.key ? labelByKey?.[e.key] : undefined, preferZh),
+          toImmediateBreach(e, e.key ? labelByKey?.[e.key] : undefined, true),
         )
         .filter((x): x is ImmediateDeskBreach => Boolean(x))
       if (!mapped.length) return
       void pushImmediateBreachesToYan({
         breaches: mapped,
-        lang: larkLang,
+        lang: 'zh-Hans',
       })
         .then((r) => {
           if (r.skipped) return
@@ -368,7 +368,7 @@ export function PriceAlarmPage() {
           setLarkOut(e instanceof Error ? e.message : String(e))
         })
     },
-    [larkLang],
+    [],
   )
 
   const commitRows = useCallback(
@@ -940,7 +940,7 @@ export function PriceAlarmPage() {
           apiMid: L?.apiMid ?? midPrice(r.bid, r.ask),
           marketMid,
           marketSourceId,
-          marketSourceName: marketSourceLabel(marketSourceId, L?.via, zh),
+          marketSourceName: marketSourceLabel(marketSourceId, L?.via, true),
           priceTime,
           priceTimeLabel: r.priceTimeLabel,
           detectedAt: now,
@@ -956,9 +956,7 @@ export function PriceAlarmPage() {
               ok: true,
               skipped: true,
               reason: 'no_anomalies',
-              hint: zh
-                ? '当前没有价差超阈 / 价格未更新 / 没有市场数据源的异常项。'
-                : 'No anomalies (spread / stale price / no market source).',
+              hint: '当前没有价差超阈 / 价格未更新 / 没有市场数据源的异常项。',
             },
             null,
             2,
@@ -968,7 +966,7 @@ export function PriceAlarmPage() {
       }
       const r = await pushImmediateBreachesToYan({
         breaches,
-        lang: larkLang,
+        lang: 'zh-Hans',
         dry: mode === 'dry',
       })
       setLarkOut(JSON.stringify(r.raw ?? r, null, 2))

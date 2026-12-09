@@ -210,7 +210,7 @@ const en: Dict = {
   paSaveReview: 'Save',
   paLarkTitle: 'Lark · Yan private DM',
   paLarkHint:
-    'Over-threshold breaches push immediately to @Yan Haixiang private DM (symbol · spread · threshold · timestamp). Hourly cron still runs. Preview dry-run or send the full table now.',
+    'Anomalies push immediately to @Yan Haixiang private DM in Chinese (symbol · spread · threshold · timestamp). Hourly cron still runs. Preview dry-run or send the full table now.',
   paLarkDry: 'Preview card (dry)',
   paLarkSend: 'Send to Yan now',
   paLarkBusy: 'Calling Lark…',
@@ -949,7 +949,7 @@ const zhHant: Dict = {
   paSaveReview: '保存',
   paLarkTitle: 'Lark · 僅 Yan 私聊',
   paLarkHint:
-    '超過價差閾值時立即推送 @Yan Haixiang 私聊（商品 · 價差 · 閾值 · 時間戳）。每小時 cron 仍會巡檢。可預覽 dry-run 或以當前表整表發送。',
+    '異常一律以中文立即推送 @Yan Haixiang 私聊（商品 · 價差 · 閾值 · 時間戳）。每小時 cron 仍會巡檢。可預覽 dry-run 或以當前表整表發送。',
   paLarkDry: '預覽卡片（dry）',
   paLarkSend: '立即推給 Yan',
   paLarkBusy: '呼叫 Lark…',
@@ -1554,7 +1554,7 @@ const zhHans: Dict = {
   paSaveReview: '保存',
   paLarkTitle: 'Lark · 仅 Yan 私聊',
   paLarkHint:
-    '超过价差阈值时立即推送 @Yan Haixiang 私聊（商品 · 价差 · 阈值 · 时间戳）。每小时 cron 仍会巡检。可预览 dry-run 或以当前表整表发送。',
+    '异常一律以中文立即推送 @Yan Haixiang 私聊（商品 · 价差 · 阈值 · 时间戳）。每小时 cron 仍会巡检。可预览 dry-run 或以当前表整表发送。',
   paLarkDry: '预览卡片（dry）',
   paLarkSend: '立即推给 Yan',
   paLarkBusy: '呼叫 Lark…',
