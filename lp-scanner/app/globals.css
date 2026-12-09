@@ -55,6 +55,11 @@ body {
   color: #0c1222;
 }
 
+/* Wide desktop shell — uses most of the viewport on large monitors */
+.shell {
+  @apply mx-auto w-full max-w-[1680px] px-3 sm:px-6 xl:px-10 2xl:px-12;
+}
+
 .panel {
   @apply rounded-md border border-line/90 bg-foam/90 shadow-panel backdrop-blur-[2px];
   position: relative;

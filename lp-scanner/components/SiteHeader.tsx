@@ -34,7 +34,7 @@ export function SiteHeader() {
 
   return (
     <header className="sticky top-0 z-40 border-b border-line/80 bg-foam/85 backdrop-blur-md safe-top">
-      <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3.5 sm:px-6 sm:py-4">
+      <div className="shell flex items-center justify-between gap-3 py-3.5 sm:py-4">
         <Link href="/" className="group min-w-0 flex-1 animate-rise">
           <p className="font-display text-[1.65rem] leading-none tracking-tight text-navy sm:text-4xl">
             {t("brand.name")}
