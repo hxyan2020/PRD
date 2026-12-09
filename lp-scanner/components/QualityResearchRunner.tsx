@@ -53,6 +53,8 @@ export function QualityResearchRunner({
   const { t, locale } = useI18n();
   const [running, setRunning] = useState(false);
   const [liveMsg, setLiveMsg] = useState("");
+  const [currentItem, setCurrentItem] = useState("");
+  const [progress, setProgress] = useState<{ index: number; total: number } | null>(null);
   const [steps, setSteps] = useState<UiStep[]>([]);
   const [lpCards, setLpCards] = useState<QualityLpCard[]>([]);
   const [strategy, setStrategy] = useState<QuotingStrategy | null>(null);
@@ -60,11 +62,26 @@ export function QualityResearchRunner({
   const [error, setError] = useState<string | null>(null);
   const [stepsOpen, setStepsOpen] = useState(true);
   const bottomRef = useRef<HTMLDivElement>(null);
+  const logEndRef = useRef<HTMLDivElement>(null);
   const started = useRef(false);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
   }, [steps, liveMsg, lpCards.length, strategy]);
+
+  useEffect(() => {
+    logEndRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }, [liveMsg, currentItem, steps.length, lpCards.length]);
+
+  // Lock page scroll / interaction while a run is in progress.
+  useEffect(() => {
+    if (!running) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prev;
+    };
+  }, [running]);
 
   useEffect(() => {
     if (autoStart && !started.current) {
@@ -83,6 +100,8 @@ export function QualityResearchRunner({
     setLpCards([]);
     setStrategy(null);
     setStepsOpen(true);
+    setCurrentItem("");
+    setProgress(null);
     setLiveMsg(isZh(locale) ? "启动实时质量研究…" : "Starting live quality research…");
 
     const params = new URLSearchParams({
@@ -130,6 +149,21 @@ export function QualityResearchRunner({
   function handleEvent(event: string, payload: Record<string, unknown>, loc: Locale) {
     if (event === "status") {
       setLiveMsg(String(payload.message ?? ""));
+      if (typeof payload.current === "string" && payload.current) {
+        setCurrentItem(payload.current);
+      }
+      const index = Number(payload.index);
+      const total = Number(payload.total);
+      if (Number.isFinite(index) && Number.isFinite(total) && total > 0) {
+        setProgress({ index, total });
+      }
+      return;
+    }
+    if (event === "meta") {
+      const total = Number(payload.stepCount);
+      if (Number.isFinite(total) && total > 0) {
+        setProgress((p) => p ?? { index: 0, total });
+      }
       return;
     }
     if (event === "step_start") {
@@ -137,6 +171,7 @@ export function QualityResearchRunner({
       const title = String(payload.title ?? "");
       const action = String(payload.action ?? "");
       const id = String(payload.id ?? index);
+      setCurrentItem(title);
       setLiveMsg(
         isZh(loc)
           ? `步骤 ${index}: ${title} — 执行中…`
@@ -171,6 +206,7 @@ export function QualityResearchRunner({
     }
     if (event === "lp_card") {
       const card = payload as unknown as QualityLpCard;
+      setCurrentItem(card.name);
       setLpCards((prev) => {
         if (prev.some((c) => c.id === card.id)) return prev;
         return [...prev, card];
@@ -188,6 +224,8 @@ export function QualityResearchRunner({
       if (full.quotingStrategy) setStrategy(full.quotingStrategy);
       // After a product multi-LP run, collapse the long shared step log so strategy + LP cards lead.
       if (full.mode === "product") setStepsOpen(false);
+      setCurrentItem("");
+      setProgress(null);
       setLiveMsg(isZh(loc) ? "研究完成" : "Research complete");
       return;
     }
@@ -225,6 +263,131 @@ export function QualityResearchRunner({
       w.document.write(html);
       w.document.close();
     }
+  }
+
+  const runningStep = steps.find((s) => s.uiStatus === "running");
+  const doneSteps = steps.filter((s) => s.uiStatus === "done" || s.uiStatus === "warn");
+  const pct =
+    progress && progress.total > 0
+      ? Math.min(100, Math.round((progress.index / progress.total) * 100))
+      : doneSteps.length && steps.length
+        ? Math.min(100, Math.round((doneSteps.length / Math.max(steps.length, 1)) * 100))
+        : 0;
+
+  // While running: freeze the rest of the UI and only show live status + current item.
+  if (running) {
+    return (
+      <div
+        className="fixed inset-0 z-[70] flex items-stretch justify-center bg-[#0c1222]/72 px-3 py-4 backdrop-blur-[2px] sm:px-6 sm:py-8"
+        role="dialog"
+        aria-modal="true"
+        aria-label={t("quality.focus.title")}
+      >
+        <section className="panel flex w-full max-w-2xl flex-col overflow-hidden animate-rise shadow-[0_24px_80px_rgba(12,18,34,0.45)]">
+          <div className="border-b border-line bg-navy px-4 py-4 text-foam sm:px-6">
+            <p className="text-[10px] uppercase tracking-[0.18em] text-teal-soft">
+              {t("quality.kicker")}
+            </p>
+            <h2 className="mt-1 font-display text-2xl sm:text-3xl">
+              {t("quality.focus.title")}
+            </h2>
+            <p className="mt-1 break-words text-sm text-slate">
+              {query || lpId}
+              {product ? ` · ${product}` : ""}
+            </p>
+            <p className="mt-2 text-xs text-teal-soft">{t("quality.focus.locked")}</p>
+          </div>
+
+          <div className="flex-1 space-y-4 overflow-y-auto overscroll-contain px-4 py-5 sm:px-6">
+            {error && (
+              <p className="rounded-md bg-amber-soft px-3 py-2 text-sm text-amber">{error}</p>
+            )}
+
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wide text-teal">
+                {t("quality.focus.live")}
+              </p>
+              <p className="mt-2 rounded-md border border-line bg-white/90 px-3 py-3 text-sm text-navy-2">
+                {liveMsg || t("quality.running")}
+              </p>
+            </div>
+
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wide text-teal">
+                {t("quality.focus.current")}
+              </p>
+              <div className="mt-2 rounded-md border border-teal/40 bg-teal-soft/40 px-3 py-3">
+                <p className="font-semibold text-navy">
+                  {currentItem || runningStep?.title || t("quality.focus.waiting")}
+                </p>
+                {runningStep?.action ? (
+                  <p className="mt-1 line-clamp-3 text-sm text-mist">{runningStep.action}</p>
+                ) : null}
+                {progress ? (
+                  <p className="mt-2 font-mono text-xs text-teal">
+                    {progress.index}/{progress.total}
+                  </p>
+                ) : null}
+              </div>
+            </div>
+
+            <div>
+              <div className="mb-1.5 flex items-center justify-between gap-2 text-xs">
+                <span className="font-semibold uppercase tracking-wide text-teal">
+                  {t("quality.focus.progress")}
+                </span>
+                <span className="font-mono text-mist">{pct}%</span>
+              </div>
+              <div className="h-2 overflow-hidden rounded-full bg-slate/60">
+                <div
+                  className="h-full rounded-full bg-teal transition-[width] duration-300"
+                  style={{ width: `${pct}%` }}
+                />
+              </div>
+            </div>
+
+            {doneSteps.length > 0 && (
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wide text-teal">
+                  {t("quality.focus.completed")}
+                </p>
+                <ul className="mt-2 max-h-40 space-y-1.5 overflow-y-auto text-sm">
+                  {doneSteps.map((s) => (
+                    <li
+                      key={s.id}
+                      className="flex items-center justify-between gap-2 rounded border border-line/70 bg-foam/80 px-2.5 py-1.5"
+                    >
+                      <span className="min-w-0 truncate text-navy-2">
+                        <span className="font-mono text-xs text-mist">{s.index}.</span> {s.title}
+                      </span>
+                      <span
+                        className={`chip shrink-0 ${
+                          s.uiStatus === "warn"
+                            ? "bg-amber-soft text-amber"
+                            : "bg-teal-soft text-teal"
+                        }`}
+                      >
+                        {s.uiStatus === "warn"
+                          ? t("quality.status.warn")
+                          : t("quality.status.done")}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            {lpCards.length > 0 && (
+              <p className="text-xs text-mist">
+                {t("quality.focus.lp")}: {lpCards.length}
+                {currentItem ? ` · ${currentItem}` : ""}
+              </p>
+            )}
+            <div ref={logEndRef} />
+          </div>
+        </section>
+      </div>
+    );
   }
 
   return (

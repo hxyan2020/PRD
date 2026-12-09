@@ -56,7 +56,18 @@ export async function GET(request: Request) {
           const liveBySlug: Record<string, string[]> = {};
           const liveFindings: string[] = [];
           // Live-research top names (cap to keep stream responsive); all LPs still use repo fields.
-          for (const row of pool.slice(0, 5)) {
+          const liveTargets = pool.slice(0, 5);
+          for (let i = 0; i < liveTargets.length; i++) {
+            const row = liveTargets[i]!;
+            send("status", {
+              phase: "live",
+              current: row.lp.name,
+              index: i + 1,
+              total: liveTargets.length,
+              message: isZh(locale)
+                ? `正在研究 ${row.lp.name}（${i + 1}/${liveTargets.length}）…`
+                : `Researching ${row.lp.name} (${i + 1}/${liveTargets.length})…`,
+            });
             const live = await researchLp(all, row.lp.name, locale).catch(() => null);
             if (!live) continue;
             liveBySlug[row.lp.slug] = live.liveFindings.slice(0, 4);
@@ -153,6 +164,15 @@ export async function GET(request: Request) {
         });
 
         for (const step of report.steps) {
+          send("status", {
+            phase: "steps",
+            current: step.title,
+            index: step.index,
+            total: report.steps.length,
+            message: isZh(locale)
+              ? `步骤 ${step.index}/${report.steps.length}：${step.title}`
+              : `Step ${step.index}/${report.steps.length}: ${step.title}`,
+          });
           send("step_start", {
             id: step.id,
             index: step.index,
@@ -164,13 +184,17 @@ export async function GET(request: Request) {
         }
 
         if (report.mode === "product" && report.lpCards?.length) {
-          send("status", {
-            phase: "lp_cards",
-            message: isZh(locale)
-              ? `正在汇总 ${report.lpCards.length} 份单 LP 质量卡（默认折叠）…`
-              : `Summarising ${report.lpCards.length} per-LP quality cards (collapsed by default)…`,
-          });
-          for (const card of report.lpCards) {
+          for (let i = 0; i < report.lpCards.length; i++) {
+            const card = report.lpCards[i]!;
+            send("status", {
+              phase: "lp_cards",
+              current: card.name,
+              index: i + 1,
+              total: report.lpCards.length,
+              message: isZh(locale)
+                ? `汇总 LP 质量卡 ${card.name}（${i + 1}/${report.lpCards.length}）…`
+                : `Summarising LP card ${card.name} (${i + 1}/${report.lpCards.length})…`,
+            });
             send("lp_card", card);
             await new Promise((r) => setTimeout(r, 80));
           }
