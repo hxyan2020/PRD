@@ -524,7 +524,14 @@ export function PriceAlarmPage() {
   const [alarmsOnly, setAlarmsOnly] = useState(false)
   const [larkBusy, setLarkBusy] = useState(false)
   const [larkOut, setLarkOut] = useState<string | null>(null)
-  const [crawlProgress, setCrawlProgress] = useState<string | null>(null)
+  const [crawlProgress, setCrawlProgress] = useState<{
+    phase: 'pulling' | 'done' | 'failed'
+    done: number
+    total: number
+    label?: string
+    ok?: number
+    rows?: number
+  } | null>(null)
   const [serverFilter, setServerFilter] = useState<string>('all')
   const [monitorSort, setMonitorSort] = useState<MonitorSort | null>(null)
   const [candidateQuery, setCandidateQuery] = useState('')
@@ -955,7 +962,7 @@ export function PriceAlarmPage() {
   const runCrawl = async (forceAccept: boolean) => {
     setBusy(true)
     setErr(null)
-    setCrawlProgress(null)
+    setCrawlProgress({ phase: 'pulling', done: 0, total: 0, label: '…' })
     try {
       const base = state.apiUrl.trim() || DEFAULT_QUOTE_BASE
       const selected = resolveServersByCandidates(state.crawlServerNames || [])
@@ -967,8 +974,15 @@ export function PriceAlarmPage() {
         servers: selected.length ? selected : undefined,
         concurrency: 4,
         onProgress: (p) => {
-          const name = p.current ? `${p.current.serverUno} ${p.current.serverName}` : ''
-          setCrawlProgress(`${p.done}/${p.total} ${name}`)
+          const label = p.current
+            ? `${p.current.serverUno} · ${p.current.serverName}`
+            : undefined
+          setCrawlProgress({
+            phase: 'pulling',
+            done: p.done,
+            total: p.total,
+            label,
+          })
         },
       })
       const okServers = crawled.results.filter((r) => r.ok && r.rowCount > 0).length
@@ -1002,23 +1016,39 @@ export function PriceAlarmPage() {
         }))
         const head = tf('paCrawlAllFailed', { n: crawled.results.length || failCount })
         setErr(failLog ? `${head}\n\n${failLog}` : head)
-        setCrawlProgress(null)
+        setCrawlProgress({
+          phase: 'failed',
+          done: crawled.results.length,
+          total: crawled.results.length,
+          ok: 0,
+          rows: 0,
+        })
+        window.setTimeout(() => {
+          setCrawlProgress((cur) => (cur?.phase === 'failed' ? null : cur))
+        }, 4000)
         return
       }
 
       commitRows(crawled.rows, base, forceAccept, crawled.results, forceAccept ? 'force' : 'crawl')
-      setCrawlProgress(
-        tf('paCrawlDone', {
-          ok: okServers,
-          total: crawled.results.length,
-          rows: crawled.rows.length,
-        }),
-      )
+      setCrawlProgress({
+        phase: 'done',
+        done: crawled.results.length,
+        total: crawled.results.length,
+        ok: okServers,
+        rows: crawled.rows.length,
+      })
+      window.setTimeout(() => {
+        setCrawlProgress((cur) => (cur?.phase === 'done' ? null : cur))
+      }, 3500)
       if (failCount > 0 && failLog) {
         setErr(`${tf('paCrawlPartialWarn', { fail: failCount, total: crawled.results.length })}\n\n${failLog}`)
       }
     } catch (e) {
       setErr(e instanceof Error ? e.message : String(e))
+      setCrawlProgress({ phase: 'failed', done: 0, total: 0 })
+      window.setTimeout(() => {
+        setCrawlProgress((cur) => (cur?.phase === 'failed' ? null : cur))
+      }, 4000)
     } finally {
       setBusy(false)
     }
@@ -2265,12 +2295,59 @@ export function PriceAlarmPage() {
         </div>
       )}
 
+      {(busy || crawlProgress) && (
+        <div
+          className={`pa-live-status pa-pull-status${
+            crawlProgress?.phase === 'failed' ? ' is-fail' : ''
+          }${crawlProgress?.phase === 'done' ? ' is-done' : ''}`}
+          role="status"
+          aria-live="polite"
+        >
+          <div className="pa-live-status-text">
+            {crawlProgress?.phase === 'pulling' || busy
+              ? tf('paPullProgress', {
+                  done: String(crawlProgress?.done ?? 0),
+                  total: String(crawlProgress?.total || '…'),
+                  server: crawlProgress?.label || '…',
+                })
+              : crawlProgress?.phase === 'done'
+                ? tf('paCrawlDone', {
+                    ok: String(crawlProgress.ok ?? crawlProgress.done),
+                    total: String(crawlProgress.total),
+                    rows: String(crawlProgress.rows ?? 0),
+                  })
+                : crawlProgress?.phase === 'failed'
+                  ? t('paPullFailed')
+                  : t('paPulling')}
+          </div>
+          {crawlProgress && crawlProgress.total > 0 && (
+            <div
+              className="pa-live-status-bar"
+              style={{
+                ['--pa-live-pct' as string]: `${Math.min(
+                  100,
+                  Math.round((crawlProgress.done / crawlProgress.total) * 100),
+                )}%`,
+              }}
+            />
+          )}
+        </div>
+      )}
+
       {tab === 'monitor' && (
       <>
       <div className="pa-monitor-strip cardish">
         <div className="pa-monitor-strip-main">
           <span className="muted">{t('paMonitorStrip')}</span>
-          {state.lastScanSummary ? (
+          {busy || crawlProgress?.phase === 'pulling' ? (
+            <span className="pa-meta pa-pull-strip-live">
+              {tf('paPullProgress', {
+                done: String(crawlProgress?.done ?? 0),
+                total: String(crawlProgress?.total || '…'),
+                server: crawlProgress?.label || '…',
+              })}
+            </span>
+          ) : state.lastScanSummary ? (
             <span className="pa-meta">
               {new Date(state.lastScanSummary.scannedAt).toLocaleString(zh ? 'zh-HK' : 'en-SG', {
                 timeZone: 'Asia/Singapore',
@@ -2837,7 +2914,25 @@ export function PriceAlarmPage() {
             {t('paLoadSample')}
           </button>
         </div>
-        {crawlProgress && <p className="muted pa-meta">{crawlProgress}</p>}
+        {(busy || crawlProgress) && (
+          <p className="muted pa-meta pa-pull-ingest-status" role="status" aria-live="polite">
+            {crawlProgress?.phase === 'pulling' || busy
+              ? tf('paPullProgress', {
+                  done: String(crawlProgress?.done ?? 0),
+                  total: String(crawlProgress?.total || '…'),
+                  server: crawlProgress?.label || '…',
+                })
+              : crawlProgress?.phase === 'done'
+                ? tf('paCrawlDone', {
+                    ok: String(crawlProgress.ok ?? crawlProgress.done),
+                    total: String(crawlProgress.total),
+                    rows: String(crawlProgress.rows ?? 0),
+                  })
+                : crawlProgress?.phase === 'failed'
+                  ? t('paPullFailed')
+                  : t('paPulling')}
+          </p>
+        )}
           {pasteOpen && (
             <div className="pa-paste">
               <textarea
