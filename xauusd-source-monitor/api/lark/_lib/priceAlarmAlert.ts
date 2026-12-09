@@ -60,6 +60,9 @@ export type ImmediateBreach = {
   apiMid?: number
   /** Market similar mid */
   marketMid?: number | null
+  /** Peer source that supplied marketMid */
+  marketSourceId?: string | null
+  marketSourceName?: string | null
   priceTime?: string
   priceTimeLabel?: string
   detectedAt: number
@@ -483,6 +486,14 @@ export function normalizeImmediateBreaches(raw: unknown): ImmediateBreach[] {
       : bid != null && ask != null
         ? (bid + ask) / 2
         : undefined
+    const marketSourceId =
+      o.marketSourceId != null && String(o.marketSourceId).trim()
+        ? String(o.marketSourceId).trim()
+        : null
+    const marketSourceName =
+      o.marketSourceName != null && String(o.marketSourceName).trim()
+        ? String(o.marketSourceName).trim()
+        : null
     out.push({
       symbol,
       serverUno: Number.isFinite(Number(o.serverUno)) ? Number(o.serverUno) : undefined,
@@ -493,6 +504,8 @@ export function normalizeImmediateBreaches(raw: unknown): ImmediateBreach[] {
       ask,
       apiMid,
       marketMid: marketMidRaw,
+      marketSourceId,
+      marketSourceName,
       priceTime: o.priceTime != null ? String(o.priceTime) : undefined,
       priceTimeLabel: o.priceTimeLabel != null ? String(o.priceTimeLabel) : undefined,
       detectedAt: Number.isFinite(detectedAt) ? detectedAt : Date.now(),
@@ -540,7 +553,7 @@ export function buildImmediateBreachCard(
         b.serverUno != null ? `${b.serverUno}${b.serverName ? ' ' + b.serverName : ''}` : '—'
       const ts = formatSgt(b.detectedAt)
       const pt = b.priceTimeLabel || b.priceTime || '—'
-      const trig = b.trigger ? ` · ${b.trigger}` : ''
+      const srcLabel = b.marketSourceName || b.marketSourceId || '—'
       const apiMid =
         b.apiMid != null
           ? b.apiMid
@@ -548,23 +561,17 @@ export function buildImmediateBreachCard(
             ? (b.bid + b.ask) / 2
             : null
       const mkt = b.marketMid
+      const bidAsk =
+        b.bid != null && b.ask != null ? ` · bid/ask \`${fmtPx(b.bid)}\` / \`${fmtPx(b.ask)}\`` : ''
       if (zh) {
         return [
-          `${i + 1}. **${b.symbol}** · ${srv}${trig}`,
-          `   价差 **${fmtPct(b.spreadPct)}** · 阈值 **${fmtPct(b.thresholdPct)}** · 时间 \`${ts}\``,
-          `   API中间价 \`${apiMid != null ? fmtPx(apiMid) : '—'}\` · 市场中间价 \`${mkt != null ? fmtPx(mkt) : '—'}\``,
-          b.bid != null && b.ask != null
-            ? `   bid/ask \`${fmtPx(b.bid)}\` / \`${fmtPx(b.ask)}\` · priceTime ${pt}`
-            : `   priceTime ${pt}`,
+          `${i + 1}. **${b.symbol}** · ${srv} · 价差 \`${fmtPct(b.spreadPct)}\` · API中间价 \`${apiMid != null ? fmtPx(apiMid) : '—'}\` · 市场中间价 \`${mkt != null ? fmtPx(mkt) : '—'}\`（${srcLabel}）${bidAsk}`,
+          `   _报价源 ${srcLabel} · 阈值 ${fmtPct(b.thresholdPct)} · 最后一次价格更新 ${pt} · 扫描时间 ${ts}_`,
         ].join('\n')
       }
       return [
-        `${i + 1}. **${b.symbol}** · ${srv}${trig}`,
-        `   Spread **${fmtPct(b.spreadPct)}** · Threshold **${fmtPct(b.thresholdPct)}** · Time \`${ts}\``,
-        `   API mid \`${apiMid != null ? fmtPx(apiMid) : '—'}\` · Market mid \`${mkt != null ? fmtPx(mkt) : '—'}\``,
-        b.bid != null && b.ask != null
-          ? `   bid/ask \`${fmtPx(b.bid)}\` / \`${fmtPx(b.ask)}\` · priceTime ${pt}`
-          : `   priceTime ${pt}`,
+        `${i + 1}. **${b.symbol}** · ${srv} · Spread \`${fmtPct(b.spreadPct)}\` · API mid \`${apiMid != null ? fmtPx(apiMid) : '—'}\` · Market mid \`${mkt != null ? fmtPx(mkt) : '—'}\` (${srcLabel})${bidAsk}`,
+        `   _Source ${srcLabel} · Threshold ${fmtPct(b.thresholdPct)} · Last price update ${pt} · Scan time ${ts}_`,
       ].join('\n')
     }),
     more > 0 ? (zh ? `\n_…另有 ${more} 个_` : `\n_…and ${more} more_`) : '',
