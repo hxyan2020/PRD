@@ -469,7 +469,7 @@ const zh = {
   "quality.running": "进行中…",
   "quality.download": "下载可打印报告",
   "quality.close": "关闭",
-  "quality.idle": "点击开始，逐步走完覆盖、成本、时段、延迟、last look、压力就绪、对手方与优劣势。",
+  "quality.idle": "点击开始，逐步走完覆盖、成本、时段、延迟、Last Look、压力就绪、对手方与优劣势。",
   "quality.action": "本步做什么",
   "quality.result": "结果",
   "quality.pros": "优势",
@@ -562,7 +562,7 @@ const zh = {
   "quality.metrics.target": "目标",
   "quality.metrics.note": "备注",
   "quality.dashboard.kicker": "最终报告 · 指标看板",
-  "quality.dashboard.title": "量化指标 Dashboard",
+  "quality.dashboard.title": "量化指标看板",
   "quality.dashboard.sub":
     "集中展示最终报告所需的全部评分：加权维度、执行指标（代理 / 实盘缺口）、API 覆盖与 LP 热力图。",
   "quality.dashboard.kpi.proxyHint": "本轮用公开/免费行情算出的代理分",
@@ -729,7 +729,7 @@ const zhTW: { [K in keyof typeof en]: string } = {
   "detail.reasons": "排名理由",
   "detail.live": "即時研究備註",
   "detail.strengths": "優勢",
-  "detail.weaknesses": "局限",
+  "detail.weaknesses": "侷限",
   "detail.bestFor": "最適合",
   "detail.optimalRegions": "最優區域",
   "detail.products": "品種",
@@ -771,11 +771,11 @@ const zhTW: { [K in keyof typeof en]: string } = {
   "quality.running": "進行中…",
   "quality.download": "下載可列印報告",
   "quality.close": "關閉",
-  "quality.idle": "點擊開始，逐步走完覆蓋、成本、時段、延遲、last look、壓力就緒、對手方與優劣勢。",
+  "quality.idle": "點擊開始，逐步走完覆蓋、成本、時段、延遲、Last Look、壓力就緒、對手方與優劣勢。",
   "quality.action": "本步做什麼",
   "quality.result": "結果",
   "quality.pros": "優勢",
-  "quality.cons": "局限",
+  "quality.cons": "侷限",
   "quality.verdict": "結論",
   "quality.score": "品種適配代理分",
   "quality.bands": "綠 ≥85 · 黃 65–84 · 紅 <65（相對該品種）",
@@ -864,7 +864,7 @@ const zhTW: { [K in keyof typeof en]: string } = {
   "quality.metrics.target": "目標",
   "quality.metrics.note": "備註",
   "quality.dashboard.kicker": "最終報告 · 指標看板",
-  "quality.dashboard.title": "量化指標 Dashboard",
+  "quality.dashboard.title": "量化指標看板",
   "quality.dashboard.sub":
     "集中展示最終報告所需的全部評分：加權維度、執行指標（代理 / 實盤缺口）、API 覆蓋與 LP 熱力圖。",
   "quality.dashboard.kpi.proxyHint": "本輪用公開/免費行情算出的代理分",
@@ -915,7 +915,7 @@ const zhTW: { [K in keyof typeof en]: string } = {
   "kb.edit.cost": "成本檔位",
   "kb.edit.pricing": "定價品質",
   "kb.edit.used": "Vantage 在用",
-  "footer": "LP Scanner · Vantage CFD 交易台工具",
+  "footer": "LP Scanner · Vantage CFD 交易臺工具",
 };
 
 export type MessageKey = keyof typeof en;

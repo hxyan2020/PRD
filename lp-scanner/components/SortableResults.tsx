@@ -14,7 +14,7 @@ import {
   labelLatency,
   localizedLpLists,
 } from "@/lib/i18n/lp-display";
-import { dateLocale, isZh } from "@/lib/i18n/locale";
+import { dateLocale, isZh, zhForLocale } from "@/lib/i18n/locale";
 import { buildLpTableExtras } from "@/lib/lp-table-extras";
 import { rankExplanations } from "@/lib/rank";
 import type { RankedLp } from "@/lib/types";
@@ -282,7 +282,9 @@ export function SortableResults({
                     );
                   })()}
                   <p className="text-sm text-mist">
-                    {isZh(locale) ? r.lp.kbBodyZh.slice(0, 180) : r.lp.kbBodyEn.slice(0, 180)}…
+                    {isZh(locale)
+                      ? zhForLocale(locale, r.lp.kbBodyZh).slice(0, 180)
+                      : r.lp.kbBodyEn.slice(0, 180)}…
                   </p>
                   <div className="mt-3 grid gap-3">
                     <Block title={t("detail.reasons")} items={explained.reasons} />
@@ -474,7 +476,9 @@ export function SortableResults({
                     size="sm"
                   />
                   <p className="mt-1 text-sm text-mist">
-                    {isZh(locale) ? r.lp.kbBodyZh.slice(0, 220) : r.lp.kbBodyEn.slice(0, 220)}…
+                    {isZh(locale)
+                      ? zhForLocale(locale, r.lp.kbBodyZh).slice(0, 220)
+                      : r.lp.kbBodyEn.slice(0, 220)}…
                   </p>
                 </div>
                 {onRunLpQuality && (

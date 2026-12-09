@@ -10,7 +10,7 @@ import { IntegrationFeasibilityPanel } from "@/components/IntegrationFeasibility
 import { QualityHistoryKlinePanel } from "@/components/QualityHistoryKlinePanel";
 import { QuotingStrategyPanel } from "@/components/QuotingStrategyPanel";
 import { useI18n } from "@/lib/i18n/context";
-import { isZh } from "@/lib/i18n/locale";
+import { localeText } from "@/lib/i18n/locale";
 import type { ApiPrefetchInventory } from "@/lib/quality-api-gates";
 import type { QualityLpCard } from "@/lib/quality-lp-cards";
 import type { QuotingStrategy } from "@/lib/quoting-strategy";
@@ -111,9 +111,7 @@ export function QualityResearchRunner({
     setCurrentItem("");
     setProgress(null);
     setLiveMsg(
-      isZh(locale)
-        ? "启动质量测试：先自动捞取 API…"
-        : "Starting quality test: prefetching APIs first…",
+      localeText(locale, "Starting quality test: prefetching APIs first…", "启动质量测试：先自动捞取 API…"),
     );
 
     const params = new URLSearchParams({
@@ -190,9 +188,7 @@ export function QualityResearchRunner({
       const id = String(payload.id ?? index);
       setCurrentItem(title);
       setLiveMsg(
-        isZh(loc)
-          ? `步骤 ${index}: ${title} — 执行中…`
-          : `Step ${index}: ${title} — running…`,
+        localeText(loc, `Step ${index}: ${title} — running…`, `步骤 ${index}: ${title} — 执行中…`),
       );
       setSteps((prev) => {
         const next = prev.filter((s) => s.id !== id);
@@ -249,7 +245,7 @@ export function QualityResearchRunner({
       if (full.mode === "product") setStepsOpen(false);
       setCurrentItem("");
       setProgress(null);
-      setLiveMsg(isZh(loc) ? "研究完成" : "Research complete");
+      setLiveMsg(localeText(loc, "Research complete", "研究完成"));
       return;
     }
     if (event === "error") {

@@ -25,7 +25,7 @@ import {
 import { formatOptimalRegions, resolveOptimalRegions } from "@/lib/regions";
 import { resolveProduct, type ProductProfile } from "@/lib/products";
 import type { Locale, LpRecord, RankedLp } from "@/lib/types";
-import { dateLocale, isZh } from "@/lib/i18n/locale";
+import { dateLocale, isZh, traditionalizeDeep, toTraditionalChinese } from "@/lib/i18n/locale";
 
 export type {
   QualityLpCard,
@@ -392,7 +392,8 @@ export function assessDataAvailability(args: {
       ? "当前代理数据足以做探索性排序，但仍非实盘质量证明。"
       : "Proxy data is enough for exploratory ranking, not a live quality proof.";
 
-  return { hit, message, gaps };
+  const out = { hit, message, gaps };
+  return locale === "zh-TW" ? traditionalizeDeep(out) : out;
 }
 
 function delayHint(ms: number) {
@@ -1047,7 +1048,7 @@ export function buildQualityReport(args: {
         })
       : undefined;
 
-  return {
+  const report: QualityReport = {
     mode,
     subject: mode === "product" ? symbol ?? "—" : primary?.name ?? "—",
     product: symbol,
@@ -1073,6 +1074,8 @@ export function buildQualityReport(args: {
       ? "本报告基于各 LP 仓库实档字段（产品表、定价、成本、延迟、时段、监管）、公开真实 API 行情/探测与检索，不能替代实盘 TCA、牌照法律意见或授信审批。红/黄/绿分为相对该品种的代理适配度。报价模式（权重聚合/级联备援/单一 LP）与接入可行性为建议，须用真实 FIX/成交样本与对方书面商务条款校准。若标明数据可得性是瓶颈或某步标注无法获取，须先补齐实盘样本再下质量定论。"
       : "This report uses each LP’s repository profile fields (products, pricing, cost, latency, hours, regulation), real public market/API probes, and public research. It does not replace live TCA, legal licence opinions, or credit approval. RYG scores are product-relative proxies. Quoting mode (weighted aggregation / cascade / single LP) and integration feasibility are advisory — calibrate with real FIX/fill samples and written commercial terms. When data availability is the bottleneck or a step marks data unavailable, obtain live samples before a quality call.",
   };
+
+  return locale === "zh-TW" ? traditionalizeDeep(report) : report;
 }
 
 export function stepDelayMs(index: number, status?: QualityStepStatus): number {
@@ -1317,7 +1320,7 @@ export function buildPrintableHtml(
     )
     .join("\n");
 
-  return `<!DOCTYPE html>
+  const html = `<!DOCTYPE html>
 <html lang="${report.locale}">
 <head>
 <meta charset="utf-8"/>
@@ -1599,4 +1602,6 @@ export function buildPrintableHtml(
   <script>window.addEventListener('load',()=>{ /* ready for print */ });</script>
 </body>
 </html>`;
+
+  return report.locale === "zh-TW" ? toTraditionalChinese(html) : html;
 }

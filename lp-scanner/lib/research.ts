@@ -6,7 +6,7 @@ import {
   localizedLpLists,
 } from "@/lib/i18n/lp-display";
 import type { Locale, LpRecord, LpResearchResult } from "@/lib/types";
-import { isZh } from "@/lib/i18n/locale";
+import { isZh, localeList, localeText, traditionalizeDeep } from "@/lib/i18n/locale";
 
 function normalize(s: string): string {
   return s.toLowerCase().replace(/[^a-z0-9\u4e00-\u9fff]+/g, "");
@@ -135,32 +135,30 @@ export async function researchLp(
     });
 
   if (matched) {
-    return {
+    const result = {
       query,
       matched,
       isNew: false,
-      summary:
-        isZh(locale)
-          ? `${matched.name}：${matched.kbBodyZh.slice(0, 280)}`
-          : `${matched.name}: ${matched.kbBodyEn.slice(0, 280)}`,
+      summary: localeText(
+        locale,
+        `${matched.name}: ${matched.kbBodyEn.slice(0, 280)}`,
+        `${matched.name}：${matched.kbBodyZh.slice(0, 280)}`,
+      ),
       goodFor: localizedLpLists(matched, locale).bestFor,
       recommendedProducts: matched.products.slice(0, 8),
       competitorComparison: competitors,
       liveFindings: [
-        ...(locale === "zh-TW"
-          ? [
-              `靜態知識庫已收錄，Vantage 使用標記：${matched.usedByVantage ? "是" : "否"}`,
-              `區域：${localizedLpLists(matched, locale).regions.join("、")}；監管：${matched.regulation.join("、")}`,
-            ]
-          : isZh(locale)
-            ? [
-                `静态知识库已收录，Vantage 使用标记：${matched.usedByVantage ? "是" : "否"}`,
-                `区域：${localizedLpLists(matched, locale).regions.join("、")}；监管：${matched.regulation.join("、")}`,
-              ]
-            : [
-                `In KB. Vantage-used: ${matched.usedByVantage ? "yes" : "no"}`,
-                `Regions: ${localizedLpLists(matched, locale).regions.join(", ")}; regulation: ${matched.regulation.join(", ")}`,
-              ]),
+        ...localeList(
+          locale,
+          [
+            `In KB. Vantage-used: ${matched.usedByVantage ? "yes" : "no"}`,
+            `Regions: ${localizedLpLists(matched, locale).regions.join(", ")}; regulation: ${matched.regulation.join(", ")}`,
+          ],
+          [
+            `静态知识库已收录，Vantage 使用标记：${matched.usedByVantage ? "是" : "否"}`,
+            `区域：${localizedLpLists(matched, locale).regions.join("、")}；监管：${matched.regulation.join("、")}`,
+          ],
+        ),
         ...live.map((f) => f.blurb),
       ],
       sources: [
@@ -169,25 +167,31 @@ export async function researchLp(
       ],
       researchedAt: new Date().toISOString(),
     };
+    return locale === "zh-TW" ? traditionalizeDeep(result) : result;
   }
 
   // Unknown LP — draft profile from live snippets + heuristics
   const qLower = query.toLowerCase();
   const looksCrypto = /bit|coin|crypto|swap|okx|gate|mexc|kucoin|deribit/.test(qLower);
-  return {
+  const result = {
     query,
     isNew: true,
-    summary:
-      isZh(locale)
-        ? `${query} 尚未在仓库中。以下基于实时公开检索与启发式分类（${looksCrypto ? "偏加密" : "偏传统/未知"}）。请人工核验后决定是否入库。`
-        : `${query} is not yet in the repository. Draft below combines live public research and heuristics (${looksCrypto ? "crypto-leaning" : "traditional/unknown"}). Verify before adding.`,
+    summary: localeText(
+      locale,
+      `${query} is not yet in the repository. Draft below combines live public research and heuristics (${looksCrypto ? "crypto-leaning" : "traditional/unknown"}). Verify before adding.`,
+      `${query} 尚未在仓库中。以下基于实时公开检索与启发式分类（${looksCrypto ? "偏加密" : "偏传统/未知"}）。请人工核验后决定是否入库。`,
+    ),
     goodFor: looksCrypto
-      ? isZh(locale)
-        ? ["加密对冲", "24/7 品种", "山寨币广度"]
-        : ["crypto hedging", "24/7 products", "alt breadth"]
-      : isZh(locale)
-        ? ["需核验的外汇/CFD 流动性", "可能的 PoP/技术中枢"]
-        : ["FX/CFD liquidity pending verification", "possible PoP or tech hub"],
+      ? localeList(locale, ["crypto hedging", "24/7 products", "alt breadth"], [
+          "加密对冲",
+          "24/7 品种",
+          "山寨币广度",
+        ])
+      : localeList(
+          locale,
+          ["FX/CFD liquidity pending verification", "possible PoP or tech hub"],
+          ["需核验的外汇/CFD 流动性", "可能的 PoP/技术中枢"],
+        ),
     recommendedProducts: looksCrypto
       ? ["BTCUSD", "ETHUSD", "SOLUSD"]
       : ["EURUSD", "XAUUSD", "US30"],
@@ -196,13 +200,16 @@ export async function researchLp(
       live.length > 0
         ? live.map((f) => f.blurb)
         : [
-            isZh(locale)
-              ? "实时检索未返回摘要；建议核验官网、牌照与 FIX/API 文档后再入库。"
-              : "Live lookup returned no abstract; verify website, licences and FIX/API docs before adding.",
+            localeText(
+              locale,
+              "Live lookup returned no abstract; verify website, licences and FIX/API docs before adding.",
+              "实时检索未返回摘要；建议核验官网、牌照与 FIX/API 文档后再入库。",
+            ),
           ],
     sources: live.map((f) => ({ title: f.title, url: f.url })),
     researchedAt: new Date().toISOString(),
   };
+  return locale === "zh-TW" ? traditionalizeDeep(result) : result;
 }
 
 export function draftLpFromResearch(query: string, research: LpResearchResult): LpRecord {

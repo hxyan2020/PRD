@@ -4,7 +4,7 @@ import {
   TEST_MODES,
 } from "@/lib/data/lp-quality-testing";
 import { localizedLpLists, labelVantageBadge } from "@/lib/i18n/lp-display";
-import { isZh } from "@/lib/i18n/locale";
+import { isZh, traditionalizeDeep } from "@/lib/i18n/locale";
 import { resolveProduct } from "@/lib/products";
 import { REGION_META, regionLabel, resolveOptimalRegions } from "@/lib/regions";
 import { findLp } from "@/lib/research";
@@ -40,11 +40,11 @@ const PRODUCT_RE =
   /\b(xauusd|xagusd|eurusd|gbpusd|usdjpy|audusd|nzdusd|usdcad|usdchf|us30|nas100|uk100|ger40|btcusd|ethusd|solusd|oil|brent|wti|黄金|白银|比特币|加密)\b/i;
 
 const METHOD_RE =
-  /test|testing|methodology|uat|demo|backtest|shadow|slippage|last.?look|fill.?rate|reject|latency|tca|best.?execution|poc|quote.?quality|执行质量|方法论|回测|影子|滑点|拒单|延迟|小额|实盘|uat|测试|报价质量|成交率/i;
+  /test|testing|methodology|uat|demo|backtest|shadow|slippage|last.?look|fill.?rate|reject|latency|tca|best.?execution|poc|quote.?quality|执行质量|執行質量|方法论|方法論|回测|回測|影子|滑点|滑點|拒单|拒單|延迟|延遲|小额|小額|实盘|實盤|uat|测试|測試|报价质量|報價質量|成交率/i;
 
-const COMPARE_RE = /\b(vs|versus|compare|comparison|对比|比较|哪个更好|which.*(better|best))\b/i;
-const REGION_RE = /region|optimal|flag|覆盖|区域|地区|旗|新加坡|英国|欧盟|asia|uk|eu|sg|au/i;
-const VANTAGE_RE = /vantage.*(use|used|lp)|used by vantage|在用|已接入|仓库有哪些/i;
+const COMPARE_RE = /\b(vs|versus|compare|comparison|对比|對比|比较|比較|哪个更好|哪個更好|which.*(better|best))\b/i;
+const REGION_RE = /region|optimal|flag|覆盖|覆蓋|区域|區域|地区|地區|旗|新加坡|英国|英國|欧盟|歐盟|asia|uk|eu|sg|au/i;
+const VANTAGE_RE = /vantage.*(use|used|lp)|used by vantage|在用|已接入|仓库有哪些|倉庫有哪些/i;
 
 function uniqSources(sources: ChatSource[]): ChatSource[] {
   const seen = new Set<string>();
@@ -616,24 +616,33 @@ export function buildChatAnswer(
   const mentioned = findMentionedLps(`${q} ${sel}`, lps);
   const product = extractProduct(q, sel);
 
+  let answer: ChatAnswer;
   switch (intent) {
     case "methodology":
-      return answerMethodology(locale, q, sel);
+      answer = answerMethodology(locale, q, sel);
+      break;
     case "product":
-      return answerProduct(locale, lps, product || q, q);
+      answer = answerProduct(locale, lps, product || q, q);
+      break;
     case "compare":
-      return answerCompare(locale, lps, mentioned);
+      answer = answerCompare(locale, lps, mentioned);
+      break;
     case "lp":
-      return answerLp(locale, mentioned[0]!, sel);
+      answer = answerLp(locale, mentioned[0]!, sel);
+      break;
     case "region":
-      return answerRegion(locale, lps, `${q} ${sel}`);
+      answer = answerRegion(locale, lps, `${q} ${sel}`);
+      break;
     case "vantage":
-      return answerVantage(locale, lps);
+      answer = answerVantage(locale, lps);
+      break;
     case "clarify":
-      return answerClarify(locale, q);
+      answer = answerClarify(locale, q);
+      break;
     default:
-      return answerGeneral(locale, lps, q, sel);
+      answer = answerGeneral(locale, lps, q, sel);
   }
+  return locale === "zh-TW" ? traditionalizeDeep(answer) : answer;
 }
 
 /** Flatten structured answer to plain text (API/log fallback). */
@@ -656,7 +665,8 @@ export function formatChatAnswerText(answer: ChatAnswer, locale: Locale): string
     lines.push("");
     lines.push(answer.disclaimer);
   }
-  return lines.join("\n").trim();
+  const text = lines.join("\n").trim();
+  return locale === "zh-TW" ? traditionalizeDeep(text) : text;
 }
 
 /** @deprecated Prefer buildChatAnswer; kept for simple string callers. */

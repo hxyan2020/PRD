@@ -6,7 +6,7 @@ import { rankLpsForProduct } from "@/lib/rank";
 import { findLp, researchLp } from "@/lib/research";
 import { resolveProduct } from "@/lib/products";
 import type { Locale, LpRecord } from "@/lib/types";
-import { isZh } from "@/lib/i18n/locale";
+import { localeText } from "@/lib/i18n/locale";
 
 export const dynamic = "force-dynamic";
 
@@ -32,9 +32,7 @@ export async function GET(request: Request) {
       try {
         send("status", {
           phase: "init",
-          message: isZh(locale)
-            ? "正在加载仓库…"
-            : "Loading repository…",
+          message: localeText(locale, "Loading repository…", "正在加载仓库…"),
         });
 
         const all = await listLps();
@@ -49,9 +47,7 @@ export async function GET(request: Request) {
           // 1) Prefetch APIs first — before step work
           send("status", {
             phase: "live_apis",
-            message: isZh(locale)
-              ? `开始质量测试：先自动捞取 ${rankedEarly.product} 公开 API…`
-              : `Quality test start: prefetching public APIs for ${rankedEarly.product}…`,
+            message: localeText(locale, `Quality test start: prefetching public APIs for ${rankedEarly.product}…`, `开始质量测试：先自动捞取 ${rankedEarly.product} 公开 API…`),
           });
           const liveApi = await fetchQualityLiveApis({
             locale,
@@ -68,16 +64,12 @@ export async function GET(request: Request) {
 
           send("status", {
             phase: "rank",
-            message: isZh(locale)
-              ? `正在对品种 ${query} 排序候选 LP…`
-              : `Ranking candidate LPs for ${query}…`,
+            message: localeText(locale, `Ranking candidate LPs for ${query}…`, `正在对品种 ${query} 排序候选 LP…`),
           });
           const ranked = rankedEarly;
           send("status", {
             phase: "live",
-            message: isZh(locale)
-              ? `正在拉取 ${pool.length} 家相关 LP 的仓库实档与公开资料…`
-              : `Pulling repository profiles + public sources for ${pool.length} related LPs…`,
+            message: localeText(locale, `Pulling repository profiles + public sources for ${pool.length} related LPs…`, `正在拉取 ${pool.length} 家相关 LP 的仓库实档与公开资料…`),
           });
           const liveBySlug: Record<string, string[]> = {};
           const liveFindings: string[] = [];
@@ -89,9 +81,7 @@ export async function GET(request: Request) {
               current: row.lp.name,
               index: i + 1,
               total: liveTargets.length,
-              message: isZh(locale)
-                ? `正在研究 ${row.lp.name}（${i + 1}/${liveTargets.length}）…`
-                : `Researching ${row.lp.name} (${i + 1}/${liveTargets.length})…`,
+              message: localeText(locale, `Researching ${row.lp.name} (${i + 1}/${liveTargets.length})…`, `正在研究 ${row.lp.name}（${i + 1}/${liveTargets.length}）…`),
             });
             const live = await researchLp(all, row.lp.name, locale).catch(() => null);
             if (!live) continue;
@@ -114,9 +104,7 @@ export async function GET(request: Request) {
         } else {
           send("status", {
             phase: "resolve",
-            message: isZh(locale)
-              ? `正在解析 LP ${query || lpId}…`
-              : `Resolving LP ${query || lpId}…`,
+            message: localeText(locale, `Resolving LP ${query || lpId}…`, `正在解析 LP ${query || lpId}…`),
           });
           const matched = lpId
             ? all.find((l) => l.id === lpId || l.slug === lpId)
@@ -170,9 +158,11 @@ export async function GET(request: Request) {
 
           send("status", {
             phase: "live_apis",
-            message: isZh(locale)
-              ? `开始质量测试：先自动捞取${profile?.symbol ? ` ${profile.symbol}` : ""} 公开 API…`
-              : `Quality test start: prefetching public APIs${profile?.symbol ? ` for ${profile.symbol}` : ""}…`,
+            message: localeText(
+              locale,
+              `Quality test start: prefetching public APIs${profile?.symbol ? ` for ${profile.symbol}` : ""}…`,
+              `开始质量测试：先自动捞取${profile?.symbol ? ` ${profile.symbol}` : ""} 公开 API…`,
+            ),
           });
           const liveApi = await fetchQualityLiveApis({
             locale,
@@ -189,9 +179,7 @@ export async function GET(request: Request) {
 
           send("status", {
             phase: "live",
-            message: isZh(locale)
-              ? "正在拉取公开资料与品种适配分…"
-              : "Pulling public sources + product-fit scores…",
+            message: localeText(locale, "Pulling public sources + product-fit scores…", "正在拉取公开资料与品种适配分…"),
           });
           const live = await researchLp(all, primary.name, locale).catch(() => null);
 
@@ -227,12 +215,8 @@ export async function GET(request: Request) {
             index: step.index,
             total: report.steps.length,
             message: skipped
-              ? isZh(locale)
-                ? `步骤 ${step.index}/${report.steps.length}：跳过 — ${step.title}`
-                : `Step ${step.index}/${report.steps.length}: skipped — ${step.title}`
-              : isZh(locale)
-                ? `步骤 ${step.index}/${report.steps.length}：${step.title}`
-                : `Step ${step.index}/${report.steps.length}: ${step.title}`,
+              ? localeText(locale, `Step ${step.index}/${report.steps.length}: skipped — ${step.title}`, `步骤 ${step.index}/${report.steps.length}：跳过 — ${step.title}`)
+              : localeText(locale, `Step ${step.index}/${report.steps.length}: ${step.title}`, `步骤 ${step.index}/${report.steps.length}：${step.title}`),
           });
           send("step_start", {
             id: step.id,
@@ -253,9 +237,7 @@ export async function GET(request: Request) {
               current: card.name,
               index: i + 1,
               total: report.lpCards.length,
-              message: isZh(locale)
-                ? `汇总 LP 质量卡 ${card.name}（${i + 1}/${report.lpCards.length}）…`
-                : `Summarising LP card ${card.name} (${i + 1}/${report.lpCards.length})…`,
+              message: localeText(locale, `Summarising LP card ${card.name} (${i + 1}/${report.lpCards.length})…`, `汇总 LP 质量卡 ${card.name}（${i + 1}/${report.lpCards.length}）…`),
             });
             send("lp_card", card);
             await new Promise((r) => setTimeout(r, 80));
@@ -269,9 +251,7 @@ export async function GET(request: Request) {
         if (report.integrationFeasibility) {
           send("status", {
             phase: "integration",
-            message: isZh(locale)
-              ? "正在汇总接入可行性（接口 / 费用 / 商务联系）…"
-              : "Summarising integration feasibility (API / fees / BD contacts)…",
+            message: localeText(locale, "Summarising integration feasibility (API / fees / BD contacts)…", "正在汇总接入可行性（接口 / 费用 / 商务联系）…"),
           });
           send("integration", report.integrationFeasibility);
         }
