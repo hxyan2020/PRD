@@ -1046,11 +1046,13 @@ export async function fetchQualityLiveApis(args: {
   const classified = attempts.map((a) => {
     if (a.access) return a;
     if (a.ok) return { ...a, access: "open" as const };
+    // Intentional commercial / LP-private gaps only — public fetch failures stay "closed".
+    if (a.id.startsWith("lp-") || a.id === "fx-bbo") {
+      return { ...a, access: "paid" as const };
+    }
     if (
-      a.id.startsWith("lp-") ||
-      a.id === "fx-bbo" ||
-      /paid|purchase|commercial|Demo\/UAT|付费|購買|购买|商用/i.test(
-        `${a.error ?? ""} ${a.howToGet ?? ""}`,
+      /not a public API|no free public|needs LP FIX|paid feed|purchase|commercial/i.test(
+        `${a.error ?? ""}`,
       )
     ) {
       return { ...a, access: "paid" as const };

@@ -34,15 +34,16 @@ export type ApiPrefetchInventory = {
 export function classifyApiAccess(a: LiveApiAttempt): ApiAccess {
   if (a.access) return a.access;
   if (a.ok) return "open";
+  // LP-private / intentional no-public-API gaps → paid/commercial.
+  if (a.id.startsWith("lp-") || a.id === "fx-bbo") return "paid";
   if (
-    a.id.startsWith("lp-") ||
-    a.id === "fx-bbo" ||
-    /paid|purchase|commercial|Demo\/UAT|付费|購買|购买|商用|商务|商務/i.test(
-      `${a.error ?? ""} ${a.howToGet ?? ""}`,
+    /not a public API|no free public|needs LP FIX|paid feed|purchase|commercial/i.test(
+      `${a.error ?? ""}`,
     )
   ) {
     return "paid";
   }
+  // Public endpoint that failed this run (HTTP/timeout/geo-block) → closed.
   return "closed";
 }
 
