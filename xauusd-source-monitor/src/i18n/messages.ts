@@ -159,7 +159,6 @@ const en: Dict = {
   paTabLogs: 'Logs',
   paTabAria: 'Price alarm sections',
   paMonitorStrip: 'Last scan',
-  paMonitorGoIngest: 'Pull / ingest',
   paIngestTitle: 'API ingest & archive',
   paIngestHint:
     'LAN URLs (e.g. 192.168.x) cannot be proxied from Vercel HTTPS — paste JSON, use sample, or open the desk over HTTP on the same network.',
@@ -909,7 +908,6 @@ const zhHant: Dict = {
   paTabLogs: '日誌',
   paTabAria: '價差告警分頁',
   paMonitorStrip: '最近掃描',
-  paMonitorGoIngest: '去拉取',
   paIngestTitle: 'API 接入與存檔',
   paIngestHint:
     '內網地址（如 192.168.x）無法經 Vercel HTTPS 代理 — 請貼 JSON、載入樣例，或在同網段用 HTTP 打開桌面再拉取。',
@@ -1525,7 +1523,6 @@ const zhHans: Dict = {
   paTabLogs: '日志',
   paTabAria: '价差告警分页',
   paMonitorStrip: '最近扫描',
-  paMonitorGoIngest: '去拉取',
   paIngestTitle: 'API 接入与存档',
   paIngestHint:
     '内网地址（如 192.168.x）无法从 Vercel HTTPS 代理 — 请粘贴 JSON、使用样例，或在同网段用 HTTP 打开桌面。',
