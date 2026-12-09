@@ -177,7 +177,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     if (!breaches.length) {
       return res.status(400).json({
         ok: false,
-        error: 'immediate requires breaches[] with symbol, spreadPct ≥ thresholdPct',
+        error:
+          'immediate requires breaches[] with symbol + anomaly (spread ≥ threshold, stale_price, or no_market)',
       })
     }
     const key = immediateDedupeKey(breaches)

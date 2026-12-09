@@ -4,11 +4,11 @@ import { isQuoteStaleVsScan } from './parseQuoteApi'
 export const PA_LARK_URL = 'https://quote-ai-troubleshooting-bot.vercel.app/api/lark/price-alarm-alert'
 
 const DEDUPE_KEY = 'cfd-desk-price-alarm-lark-dedupe-v1'
-/** Don't re-DM the same symbol+trigger within this window unless spread moved. */
+/** Don't re-DM the same symbol+reason within this window unless spread moved. */
 const COOLDOWN_MS = 10 * 60 * 1000
 const SPREAD_DELTA_PCT = 1
 
-export type ImmediateAlertReason = 'spread' | 'stale_price'
+export type ImmediateAlertReason = 'spread' | 'stale_price' | 'no_market'
 
 export type ImmediateDeskBreach = {
   key: string
@@ -31,8 +31,10 @@ export type ImmediateDeskBreach = {
   priceTimeLabel?: string
   detectedAt: number
   trigger: 'internal' | 'vs_source' | 'both'
-  /** spread = real mid deviation; stale_price = priceTime too far behind scan */
+  /** spread / stale_price / no_market */
   alertReason?: ImmediateAlertReason
+  /** Optional detail (fetch error, no_source, …) */
+  note?: string
 }
 
 type DedupeMap = Record<string, { at: number; spread: number }>
@@ -60,23 +62,48 @@ function saveDedupe(map: DedupeMap): void {
 
 function dedupeId(b: ImmediateDeskBreach): string {
   const reason = b.alertReason || 'spread'
-  return `${b.key}|${b.trigger}|${reason}`
+  return `${b.key}|${reason}`
 }
 
-function hasLivePeerMid(b: ImmediateDeskBreach): boolean {
+function hasLivePeerMid(b: Pick<ImmediateDeskBreach, 'marketMid'>): boolean {
   return b.marketMid != null && Number.isFinite(b.marketMid) && b.marketMid > 0
 }
 
+/**
+ * Classify desk anomaly for Lark:
+ * 1) no usable market mid → no_market
+ * 2) priceTime far behind scan → stale_price
+ * 3) mid spread ≥ threshold → spread
+ * otherwise not an alert.
+ */
 export function resolveAlertReason(
-  b: Pick<ImmediateDeskBreach, 'priceTime' | 'priceTimeLabel' | 'detectedAt' | 'alertReason'>,
-): ImmediateAlertReason {
-  if (b.alertReason === 'stale_price' || b.alertReason === 'spread') return b.alertReason
-  return isQuoteStaleVsScan(b.priceTime || b.priceTimeLabel, b.detectedAt)
-    ? 'stale_price'
-    : 'spread'
+  b: Pick<
+    ImmediateDeskBreach,
+    | 'priceTime'
+    | 'priceTimeLabel'
+    | 'detectedAt'
+    | 'alertReason'
+    | 'marketMid'
+    | 'spreadPct'
+    | 'thresholdPct'
+  >,
+): ImmediateAlertReason | null {
+  if (
+    b.alertReason === 'stale_price' ||
+    b.alertReason === 'spread' ||
+    b.alertReason === 'no_market'
+  ) {
+    return b.alertReason
+  }
+  if (!hasLivePeerMid(b)) return 'no_market'
+  if (isQuoteStaleVsScan(b.priceTime || b.priceTimeLabel, b.detectedAt)) return 'stale_price'
+  if (Number.isFinite(b.spreadPct) && Number.isFinite(b.thresholdPct) && b.spreadPct >= b.thresholdPct) {
+    return 'spread'
+  }
+  return null
 }
 
-/** Keep breaches that have a live peer mid, are over threshold, and are new / moved. */
+/** Keep every anomaly type (spread / stale / no market), with cooldown dedupe. */
 export function filterBreachesForLark(
   breaches: ImmediateDeskBreach[],
   now = Date.now(),
@@ -84,13 +111,12 @@ export function filterBreachesForLark(
   const map = loadDedupe()
   const out: ImmediateDeskBreach[] = []
   for (const b of breaches) {
-    // Never DM Yan when 友商/market mid is missing — those are desk-only reviews.
-    if (!hasLivePeerMid(b)) continue
-    if (b.trigger === 'internal') continue
-    if (!(b.spreadPct >= b.thresholdPct)) continue
+    const reason = resolveAlertReason(b)
+    if (!reason) continue
     const withReason: ImmediateDeskBreach = {
       ...b,
-      alertReason: resolveAlertReason(b),
+      alertReason: reason,
+      trigger: reason === 'no_market' ? 'internal' : b.trigger === 'internal' ? 'vs_source' : b.trigger,
     }
     const id = dedupeId(withReason)
     const prev = map[id]
@@ -158,6 +184,7 @@ export async function pushImmediateBreachesToYan(opts: {
       detectedAt: b.detectedAt,
       trigger: b.trigger,
       alertReason: b.alertReason ?? resolveAlertReason(b),
+      note: b.note,
     })),
   }
 

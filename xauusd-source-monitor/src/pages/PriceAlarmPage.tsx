@@ -145,19 +145,35 @@ function toImmediateBreach(
   preferZh = true,
 ): ImmediateDeskBreach | null {
   if (e.kind !== 'breach' || !e.symbol || !e.key || !e.trigger) return null
-  // Lark only: mid vs live peer. Skip internal / no_source / empty 友商 mid.
-  if (e.trigger !== 'vs_source' && e.trigger !== 'both') return null
-  const marketMid = e.sourceMid
-  if (marketMid == null || !Number.isFinite(marketMid) || !(marketMid > 0)) return null
-  const spread = e.vsSourceSpreadPct
-  if (spread == null || !Number.isFinite(spread)) return null
-  const thr = e.thresholdPct ?? 0
-  if (!(spread >= thr)) return null
   const bid = e.bid ?? 0
   const ask = e.ask ?? 0
+  const thr = e.thresholdPct ?? 0
+  const marketMid =
+    e.sourceMid != null && Number.isFinite(e.sourceMid) && e.sourceMid > 0 ? e.sourceMid : null
+  const spread =
+    e.vsSourceSpreadPct != null && Number.isFinite(e.vsSourceSpreadPct)
+      ? e.vsSourceSpreadPct
+      : e.internalSpreadPct ?? 0
   const marketSourceId = e.sourceId ?? null
   const priceTime = e.priceTime || ''
   const detectedAt = e.at
+  const note = e.note
+  const explicitReason =
+    note === 'no_source' || note === 'no_market' || e.trigger === 'internal'
+      ? ('no_market' as const)
+      : note === 'stale_priceTime_vs_scan'
+        ? ('stale_price' as const)
+        : undefined
+  const alertReason = resolveAlertReason({
+    priceTime,
+    priceTimeLabel,
+    detectedAt,
+    marketMid,
+    spreadPct: spread,
+    thresholdPct: thr,
+    alertReason: explicitReason,
+  })
+  if (!alertReason) return null
   return {
     key: e.key,
     symbol: e.symbol,
@@ -174,12 +190,9 @@ function toImmediateBreach(
     priceTime,
     priceTimeLabel,
     detectedAt,
-    trigger: 'vs_source',
-    alertReason: resolveAlertReason({
-      priceTime,
-      priceTimeLabel,
-      detectedAt,
-    }),
+    trigger: alertReason === 'no_market' ? 'internal' : 'vs_source',
+    alertReason,
+    note,
   }
 }
 
@@ -647,7 +660,8 @@ export function PriceAlarmPage() {
               internalPct: internal,
               error: t('paNoSourceMatched'),
             }
-            if (rowHasPrice(r) && internal >= thr) {
+            // No market source → always Lark-eligible when the row has a price.
+            if (rowHasPrice(r)) {
               breaches.push(
                 makeSpreadBreachLog({
                   at,
@@ -691,8 +705,32 @@ export function PriceAlarmPage() {
           if (usedSourceId && usedSourceId !== srcId && res.mid != null) {
             map[key].promoteSourceId = usedSourceId
           }
-          if (spreadPct != null && spreadPct >= thr) {
-            const stale = isQuoteStaleVsScan(r.priceTime || r.priceTimeLabel, at)
+          if (!rowHasPrice(r)) {
+            markDone(r.symbol)
+            continue
+          }
+          const stale = isQuoteStaleVsScan(r.priceTime || r.priceTimeLabel, at)
+          if (res.mid == null || !Number.isFinite(res.mid) || !(res.mid > 0)) {
+            breaches.push(
+              makeSpreadBreachLog({
+                at,
+                key,
+                symbol: r.symbol,
+                serverUno: r.serverUno,
+                serverName: r.serverName,
+                bid: r.bid,
+                ask: r.ask,
+                priceTime: String(r.priceTime),
+                internalSpreadPct: internal,
+                vsSourceSpreadPct: null,
+                sourceId: srcId,
+                sourceMid: null,
+                thresholdPct: thr,
+                trigger: 'internal',
+                note: res.error || 'no_market',
+              }),
+            )
+          } else if (stale) {
             breaches.push(
               makeSpreadBreachLog({
                 at,
@@ -709,7 +747,27 @@ export function PriceAlarmPage() {
                 sourceMid: res.mid,
                 thresholdPct: thr,
                 trigger: 'vs_source',
-                note: stale ? 'stale_priceTime_vs_scan' : 'mid_vs_market',
+                note: 'stale_priceTime_vs_scan',
+              }),
+            )
+          } else if (spreadPct != null && spreadPct >= thr) {
+            breaches.push(
+              makeSpreadBreachLog({
+                at,
+                key,
+                symbol: r.symbol,
+                serverUno: r.serverUno,
+                serverName: r.serverName,
+                bid: r.bid,
+                ask: r.ask,
+                priceTime: String(r.priceTime),
+                internalSpreadPct: internal,
+                vsSourceSpreadPct: spreadPct,
+                sourceId: usedSourceId,
+                sourceMid: res.mid,
+                thresholdPct: thr,
+                trigger: 'vs_source',
+                note: 'mid_vs_market',
               }),
             )
           }
@@ -804,39 +862,48 @@ export function PriceAlarmPage() {
         if (cfg?.alarmDismissed) continue
         const L = live[key]
         const thr = thresholdFor(cfg, state.globalThresholdPct)
-        if (
-          L?.spreadPct == null ||
-          L.mid == null ||
-          !Number.isFinite(L.mid) ||
-          !(L.mid > 0) ||
-          !(L.spreadPct >= thr)
-        ) {
-          continue
-        }
-        const marketSourceId = L.usedSourceId ?? L.promoteSourceId ?? cfg?.sourceId ?? null
+        const marketMid =
+          L?.mid != null && Number.isFinite(L.mid) && L.mid > 0 ? L.mid : null
+        const spreadPct =
+          L?.spreadPct != null && Number.isFinite(L.spreadPct)
+            ? L.spreadPct
+            : L?.internalPct ?? internalSpreadPct(r.bid, r.ask)
         const priceTime = String(r.priceTime)
+        const marketSourceId = L?.usedSourceId ?? L?.promoteSourceId ?? cfg?.sourceId ?? null
+        const alertReason = resolveAlertReason({
+          priceTime,
+          priceTimeLabel: r.priceTimeLabel,
+          detectedAt: now,
+          marketMid,
+          spreadPct,
+          thresholdPct: thr,
+          alertReason:
+            marketMid == null
+              ? 'no_market'
+              : isQuoteStaleVsScan(r.priceTime || r.priceTimeLabel, now)
+                ? 'stale_price'
+                : undefined,
+        })
+        if (!alertReason) continue
         breaches.push({
           key,
           symbol: r.symbol,
           serverUno: r.serverUno,
           serverName: r.serverName,
-          spreadPct: L.spreadPct,
+          spreadPct,
           thresholdPct: thr,
           bid: r.bid,
           ask: r.ask,
-          apiMid: L.apiMid ?? midPrice(r.bid, r.ask),
-          marketMid: L.mid,
+          apiMid: L?.apiMid ?? midPrice(r.bid, r.ask),
+          marketMid,
           marketSourceId,
-          marketSourceName: marketSourceLabel(marketSourceId, L.via, zh),
+          marketSourceName: marketSourceLabel(marketSourceId, L?.via, zh),
           priceTime,
           priceTimeLabel: r.priceTimeLabel,
           detectedAt: now,
-          trigger: 'vs_source',
-          alertReason: resolveAlertReason({
-            priceTime,
-            priceTimeLabel: r.priceTimeLabel,
-            detectedAt: now,
-          }),
+          trigger: alertReason === 'no_market' ? 'internal' : 'vs_source',
+          alertReason,
+          note: marketMid == null ? L?.error || 'no_market' : undefined,
         })
       }
       if (!breaches.length) {
@@ -845,10 +912,10 @@ export function PriceAlarmPage() {
             {
               ok: true,
               skipped: true,
-              reason: 'no_live_peer_breaches',
+              reason: 'no_anomalies',
               hint: zh
-                ? '没有「API中间价 vs 有效友商中间价」超阈项；友商价为空的不会推 Lark。'
-                : 'No mid-vs-live-peer breaches; rows with empty peer mid are not pushed to Lark.',
+                ? '当前没有价差超阈 / 价格未更新 / 没有市场数据源的异常项。'
+                : 'No anomalies (spread / stale price / no market source).',
             },
             null,
             2,
