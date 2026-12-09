@@ -142,7 +142,7 @@ export const SEED_LPS_EXTRA: LpRecord[] = [
     id: "htx",
     slug: "htx",
     name: "HTX",
-    aliases: ["Huobi", "Huobi Global", "HTX Exchange"],
+    aliases: ["Huobi", "HUOBI", "Huobi Global", "HTX Exchange"],
     category: "crypto",
     usedByVantage: false,
     regions: ["Asia", "Global (entity-dependent)"],
@@ -665,6 +665,57 @@ export const SEED_LPS_EXTRA: LpRecord[] = [
     kbBodyZh:
       "Interactive Brokers 提供广泛的交易所与多资产市场接入，常被用于股票、期货、外汇及部分加密对冲。成本低、覆盖广；模式不同于 OTC 流式 LP。可与 Finalto/CMC/加密交易所并列作对冲场所候选。",
     scoreHints: { gold: 80, fxMajors: 78, indices: 90, oil: 82, crypto: 60, asia: 75 },
+    updatedAt: now,
+  },
+  /**
+   * Borrowed from v-exchange-admin XAUUSD index / quote-spread monitoring priceSources
+   * (LMAX, ISPRIME, STARPRIME, VELOCITY, …). Other spread-monitor venues
+   * (Binance/OKX/Bitget/Bybit/Coinbase/Kraken/Gate/KuCoin/Deribit/HTX) were already seeded.
+   * RC_INDEX is intentionally omitted — composite/index feed, not a commercial LP book.
+   */
+  {
+    id: "starprime",
+    slug: "starprime",
+    name: "STARPRIME",
+    aliases: ["StarPrime", "STAR PRIME", "STARTRADER PRIME", "Star Financial Markets"],
+    category: "traditional",
+    usedByVantage: true,
+    regions: ["UAE", "AU", "Asia", "Global"],
+    hours: "24/5",
+    assetClasses: ["fx", "metals", "indices", "commodities", "crypto"],
+    products: [
+      "XAUUSD",
+      "XAGUSD",
+      "EURUSD",
+      "GBPUSD",
+      "USDJPY",
+      "US30",
+      "NAS100",
+      "USOIL",
+      "BTCUSD",
+    ],
+    costTier: "negotiated",
+    pricingQuality: 4,
+    latencyProfile: "low",
+    regulation: ["FSC Mauritius (STARTRADER Financial Markets)", "group affiliates — entity dependent"],
+    strengths: [
+      "Institutional CFD market-maker with deep FX / metals books (XAU spot + depth variants)",
+      "Already on Vantage XAUUSD index / quote-spread monitoring source whitelist",
+      "Bridge/API connectivity (cBridge, Ultency, Centroid CS 360 paths)",
+    ],
+    weaknesses: [
+      "Challenger LP vs Finalto / iSPrime / LMAX share of book at many desks",
+      "Commercials and contracting entity need sales confirmation (group brands differ)",
+    ],
+    bestFor: ["XAUUSD", "majors FX", "multi-asset CFD PoP diversification"],
+    website: "https://www.starprime.com/",
+    notes:
+      "Imported from v-exchange-admin Market Source / XAUUSD Index priceSources (STARPRIME). Use as candidate LP for quote-spread monitoring and metals quoting — not an exchange index feed.",
+    kbBodyEn:
+      "STARPRIME is the institutional CFD liquidity / market-making division of the STARTRADER group. It streams multi-asset CFD liquidity (FX, metals, indices, commodities, crypto) with emphasis on gold (spot XAUUSD top-of-book and depth, futures, fixing variants). Vantage’s XAUUSD index and quote-spread monitoring roster already lists STARPRIME beside LMAX, iSPrime and Velocity — so it belongs in LP Scanner’s candidate set for metals quoting and spread-monitor peer comparison. Connectivity is via institutional FIX/API and common broker bridges. Cost is negotiated; treat as a diversification / metals-capable PoP rather than a crypto-native venue.",
+    kbBodyZh:
+      "STARPRIME 是 STARTRADER 集团的机构 CFD 流动性 / 做市部门，提供外汇、贵金属、指数、商品与加密等多资产 CFD 流动性，黄金（XAUUSD 最优价/深度、期货、定盘相关）是其强项。Vantage 的 XAUUSD 指数与报价价差监控源白名单已将其与 LMAX、iSPrime、Velocity 并列，故应纳入 LP Scanner 的贵金属报价与价差监控候选。连接方式为机构 FIX/API 及常见经纪商桥。成本协商制；定位为贵金属能力强的分散 PoP，而非加密原生场所。",
+    scoreHints: { gold: 88, fxMajors: 82, indices: 78, oil: 72, crypto: 58, asia: 76 },
     updatedAt: now,
   },
 ];

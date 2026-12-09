@@ -178,6 +178,7 @@ export const LP_OPTIMAL_REGIONS: Record<string, OptimalRegionCode[]> = {
   primexm: ["GLOBAL"],
   "soft-fx": ["GLOBAL"],
   ibkr: ["US", "UK", "EU", "ASIA", "GLOBAL"],
+  starprime: ["AE", "AU", "ASIA", "GLOBAL"],
 };
 
 const REGION_CODES = new Set<string>(Object.keys(REGION_META));

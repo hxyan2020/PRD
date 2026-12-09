@@ -401,6 +401,28 @@ const CATALOG: Record<string, CatalogEntry> = {
       note: "Institutional sales via IBKR public channels.",
     },
   },
+  starprime: {
+    api: {
+      commercialReady: true,
+      protocols: ["FIX", "bridge (cBridge / Ultency / Centroid)"],
+      summary:
+        "Institutional CFD LP already on Vantage XAUUSD index / spread-monitor whitelist; FIX + broker-bridge paths via sales.",
+      docsUrl: "https://www.starprime.com/",
+    },
+    fees: {
+      known: false,
+      model: "Negotiated spread / markup + volume tiers",
+      howCalculated:
+        "Relationship pricing across FX/metals/indices; no public retail maker/taker card for LP feeds.",
+      howToGet: "Request STARPRIME / STARTRADER institutional term sheet for target symbols and ticket sizes.",
+    },
+    contact: {
+      known: true,
+      channel: "STARPRIME institutional website",
+      formUrl: "https://www.starprime.com/",
+      note: "Confirm contracting entity (STARTRADER group affiliates) with sales before go-live.",
+    },
+  },
   cme: {
     api: {
       commercialReady: true,

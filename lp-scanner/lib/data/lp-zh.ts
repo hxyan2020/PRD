@@ -359,4 +359,17 @@ export const LP_ZH: Record<string, LpZhCopy> = {
     strengths: ["海量多资产交易所接入（股票/期货/外汇）", "机构规模成本有竞争力"],
     weaknesses: ["非经典 OTC CFD PoP 营销型 LP", "模式偏经纪/交易所接入而非流式 LP 簿"],
   },
+  starprime: {
+    regions: ["阿联酋", "澳大利亚", "亚洲", "全球"],
+    bestFor: ["XAUUSD", "主要货币对", "多资产 CFD PoP 分散"],
+    strengths: [
+      "机构 CFD 做市，外汇/贵金属簿较深（含 XAU 现货与深度）",
+      "已在 Vantage XAUUSD 指数 / 报价价差监控源白名单",
+      "支持常见经纪商桥与机构 FIX/API 接入",
+    ],
+    weaknesses: [
+      "多数台子上份额仍弱于 Finalto / iSPrime / LMAX",
+      "签约主体与商务条款需销售确认（集团品牌不一）",
+    ],
+  },
 };
