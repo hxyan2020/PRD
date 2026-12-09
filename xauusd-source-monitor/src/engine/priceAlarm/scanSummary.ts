@@ -21,12 +21,17 @@ export function isServerUnhealthy(s: ServerCrawlResult): boolean {
 /** Minimal live mid map used for peer/友商 scan chips. */
 export type PeerLiveMidMap = Record<
   string,
-  { mid: number | null; marketPriceTimeMs?: number | null } | undefined
+  {
+    mid: number | null
+    marketPriceTimeMs?: number | null
+    /** Peer session closed — excluded from 市场无报价 / 市场价格未更新 chips */
+    marketClosed?: boolean
+  } | undefined
 >
 
 /**
  * Peer/友商 side of the scan strip (after live refresh entries exist):
- * - peerNoPrice: API has bid/ask but no usable market mid
+ * - peerNoPrice: API has bid/ask but no usable market mid (休市 excluded)
  * - peerNotUpdated: |our priceTime − market priceTime| over threshold (fallback: our lag vs scan)
  */
 export function computePeerScanStats(opts: {
@@ -44,6 +49,8 @@ export function computePeerScanStats(opts: {
     const L = opts.live[configKeyForRow(r)]
     // Skip symbols still waiting on live workers.
     if (L === undefined) continue
+    // Closed venue: missing mid / stale print is expected — not 市场无报价.
+    if (L.marketClosed) continue
     const midOk = L.mid != null && Number.isFinite(L.mid) && L.mid > 0
     if (!midOk) {
       peerNoPriceCount++
