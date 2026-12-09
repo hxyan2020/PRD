@@ -31,7 +31,11 @@ import {
 import {
   DEFAULT_QUOTE_BASE,
   QUOTE_SERVERS,
+  buildServerUrl,
+  formatServerLabel,
   parseRowKey,
+  parseServerUnoFromUrl,
+  serverNameOf,
 } from '../engine/priceAlarm/quoteServers'
 import {
   findSource,
@@ -339,7 +343,9 @@ export function PriceAlarmPage() {
         q &&
         !r.symbol.toUpperCase().includes(q) &&
         !displayBaseSymbol(r).toUpperCase().includes(q) &&
-        !(r.serverName || '').toUpperCase().includes(q)
+        !(r.serverUno != null ? serverNameOf(r.serverUno) : r.serverName || '')
+          .toUpperCase()
+          .includes(q)
       ) {
         return false
       }
@@ -647,21 +653,25 @@ export function PriceAlarmPage() {
 
   const onLoadSample = () => {
     setErr(null)
+    // Sample fixture is catalog ServerUno 45 (IV) — never reuse as a default for other unos.
+    const sampleUno = 45
+    const sampleName = serverNameOf(sampleUno)
     const tagged = parseQuoteApiPayload(SAMPLE_QUOTE_SUMMARY).map((r) => ({
       ...r,
-      serverUno: 45,
-      serverName: 'IV',
+      serverUno: sampleUno,
+      serverName: sampleName,
     }))
     const pulledAt = Date.now()
-    setState((s) => ({ ...s, apiUrl: SAMPLE_API_URL, crawlAllServers: false }))
+    const sampleUrl = buildServerUrl(SAMPLE_API_URL, sampleUno)
+    setState((s) => ({ ...s, apiUrl: sampleUrl, crawlAllServers: false }))
     commitRows(
       tagged,
-      SAMPLE_API_URL,
+      sampleUrl,
       false,
       [
         {
-          serverUno: 45,
-          serverName: 'IV',
+          serverUno: sampleUno,
+          serverName: sampleName,
           ok: true,
           rowCount: tagged.length,
           maxPriceTime: maxPriceTimeKey(tagged),
@@ -676,11 +686,21 @@ export function PriceAlarmPage() {
     setErr(null)
     try {
       const raw = JSON.parse(pasteText)
-      const parsed = parseQuoteApiPayload(raw).map((r) => ({
-        ...r,
-        serverUno: r.serverUno ?? 45,
-        serverName: r.serverName ?? 'IV',
-      }))
+      const urlUno = parseServerUnoFromUrl(state.apiUrl)
+      const parsed = parseQuoteApiPayload(raw).map((r) => {
+        // Prefer payload ServerUno, else URL ServerUno — never hardcode 45/IV.
+        const uno = r.serverUno ?? urlUno
+        if (uno == null || !Number.isFinite(uno)) {
+          throw new Error(
+            'Paste JSON missing ServerUno — set Quote API URL ServerUno=… or include serverUno in rows',
+          )
+        }
+        return {
+          ...r,
+          serverUno: uno,
+          serverName: serverNameOf(uno),
+        }
+      })
       const pulledAt = Date.now()
       commitRows(
         parsed,
@@ -1451,14 +1471,7 @@ export function PriceAlarmPage() {
                   .join(' ')}
               >
                 <td className="mono pa-col-server">
-                  {v.r.serverUno != null ? (
-                    <>
-                      {v.r.serverUno}
-                      <span className="pa-kind"> · {v.r.serverName || '—'}</span>
-                    </>
-                  ) : (
-                    '—'
-                  )}
+                  {v.r.serverUno != null ? formatServerLabel(v.r.serverUno, v.r.serverName) : '—'}
                 </td>
                 <td className="pa-col-symbol">
                   <span className="pa-sym-main">
@@ -1753,9 +1766,7 @@ export function PriceAlarmPage() {
                         return (
                           <tr key={s.serverUno} className={bad ? 'is-bad' : 'is-ok'}>
                             <td>
-                              <code>
-                                {s.serverUno} · {s.serverName}
-                              </code>
+                              <code>{formatServerLabel(s.serverUno, s.serverName)}</code>
                             </td>
                             <td>
                               <span

@@ -1,14 +1,17 @@
 import { bareSymbol, classifyAsset, matchSymbol } from './assetClass'
 import { configKeyForRow } from './crawlServers'
-import { DEFAULT_QUOTE_BASE } from './quoteServers'
+import { DEFAULT_QUOTE_BASE, serverNameOf } from './quoteServers'
 import { suggestSourceId } from './quoteSources'
 import type { ArchiveSnap, PriceAlarmState, QuoteRow, SymbolConfig } from './types'
 
-/** Fill baseSymbol on rows restored from older localStorage / archive. */
+/** Fill baseSymbol + catalog serverName on rows restored from older localStorage / archive. */
 export function hydrateQuoteRow(r: QuoteRow): QuoteRow {
+  const serverUno = r.serverUno
   return {
     ...r,
     baseSymbol: bareSymbol(r.symbol) || r.baseSymbol || r.symbol,
+    serverName:
+      serverUno != null && Number.isFinite(serverUno) ? serverNameOf(serverUno) : r.serverName,
   }
 }
 
@@ -46,11 +49,16 @@ export function loadState(): PriceAlarmState {
       ...a,
       rows: (a.rows || []).map(hydrateQuoteRow),
     }))
+    const lastServerResults = (parsed.lastServerResults || []).map((s) => ({
+      ...s,
+      serverName: serverNameOf(s.serverUno) || s.serverName,
+    }))
     return {
       ...defaultState(),
       ...parsed,
       lastLive,
       archive,
+      lastServerResults,
       configs: parsed.configs || {},
       scanLogs: parsed.scanLogs || [],
       spreadLogs: parsed.spreadLogs || [],

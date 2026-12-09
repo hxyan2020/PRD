@@ -108,8 +108,13 @@ export async function crawlQuoteServers(opts: {
     opts.crawlAll
       ? opts.servers || QUOTE_SERVERS
       : (() => {
-          const m = opts.baseUrl.match(/ServerUno=(\d+)/i)
-          const uno = m ? Number(m[1]) : 45
+          const m = opts.baseUrl.match(/[?&]ServerUno=(\d+)/i)
+          if (!m) {
+            throw new Error(
+              'Quote API URL missing ServerUno=… (or enable crawl-all / use {serverUno} template)',
+            )
+          }
+          const uno = Number(m[1])
           return [{ serverUno: uno, serverName: serverNameOf(uno) }]
         })()
 
