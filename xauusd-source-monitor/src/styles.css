@@ -4730,42 +4730,44 @@ td.mono,
   background: rgba(15, 118, 110, 0.1);
   border-color: rgba(15, 118, 110, 0.28);
 }
-button.pa-chip-api {
+/* Flat rectangular text bubbles (not pill/circle chips). */
+.price-alarm-page button.pa-chip-api,
+.price-alarm-page button.pa-chip-unavail {
+  display: inline-block;
+  vertical-align: middle;
   cursor: pointer;
   font: inherit;
+  font-size: 0.78rem;
   font-weight: 600;
-  text-decoration: underline;
-  text-underline-offset: 2px;
+  line-height: 1.25;
+  text-decoration: none;
   border-style: solid;
   border-width: 1px;
-  border-radius: 999px;
-  padding: 0.1rem 0.45rem;
-  background: rgba(5, 150, 105, 0.12);
-  border-color: rgba(5, 150, 105, 0.3);
+  border-radius: 3px;
+  padding: 0.12rem 0.4rem;
+  box-shadow: none;
+}
+button.pa-chip-api {
+  cursor: pointer;
+  color: #047857;
+  background: rgba(5, 150, 105, 0.1);
+  border-color: rgba(5, 150, 105, 0.28);
 }
 button.pa-chip-api.is-api {
-  background: rgba(15, 118, 110, 0.1);
-  border-color: rgba(15, 118, 110, 0.28);
+  background: rgba(15, 118, 110, 0.08);
+  border-color: rgba(15, 118, 110, 0.26);
   color: #0f766e;
 }
 button.pa-chip-api:hover,
 button.pa-chip-api:focus-visible {
-  filter: brightness(0.96);
+  filter: brightness(0.97);
   outline: none;
 }
 button.pa-chip-unavail {
   cursor: help;
-  font: inherit;
-  font-weight: 600;
-  text-decoration: underline;
-  text-underline-offset: 2px;
-  border-style: solid;
-  border-width: 1px;
-  border-radius: 999px;
-  padding: 0.1rem 0.45rem;
   color: #b91c1c;
-  background: rgba(185, 28, 28, 0.08);
-  border-color: rgba(185, 28, 28, 0.28);
+  background: rgba(185, 28, 28, 0.07);
+  border-color: rgba(185, 28, 28, 0.26);
 }
 button.pa-chip-unavail:hover,
 button.pa-chip-unavail:focus-visible {
