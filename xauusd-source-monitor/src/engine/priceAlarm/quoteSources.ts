@@ -443,8 +443,10 @@ export const SOURCES_BY_CLASS: Record<Exclude<AssetClass, 'unmatched'>, QuoteSou
       nameZh: 'Yahoo Finance 商品',
       kind: 'aggregator',
       popularity: 6,
-      introEn: 'Public delayed futures (GC=F / SI=F / CL=F / BZ=F / NG=F…).',
-      introZh: '公開延遲期貨價（金銀原油天然氣等）。',
+      introEn:
+        'Public delayed futures (GC=F / SI=F…). Non-USD metals (XAUEUR…) = futures / FX, not raw GC=F.',
+      introZh:
+        '公開延遲期貨價（GC=F / SI=F…）。非美元貴金屬（XAUEUR…）= 期貨價÷匯率，不用裸 GC=F。',
       publicApi: 'https://query1.finance.yahoo.com/v8/finance/chart/GC=F',
       sessionHours: 'Follows futures session',
       closedWhen: 'Market closed → last close',
