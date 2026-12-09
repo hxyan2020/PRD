@@ -21,7 +21,7 @@ import {
   resolveSourceApiForSymbol,
 } from '../engine/priceAlarm/liveQuotes'
 import {
-  formatClosedWithSource,
+  formatClosedWindowTip,
   isPeerMarketClosed,
   peerMarketClosedStatus,
   SESSION_SPECS,
@@ -2151,8 +2151,38 @@ export function PriceAlarmPage() {
                       : available[0]
                     const showName = zh ? showHead.nameZh : showHead.name
                     const showKind = kindLabel(showHead.kind, zh)
+                    const closedSt = v.marketClosed
+                      ? peerMarketClosedStatus(
+                          v.ac,
+                          activeId,
+                          state.lastLiveAt ?? state.lastScanSummary?.scannedAt ?? Date.now(),
+                        )
+                      : null
+                    const closedTip = formatClosedWindowTip(
+                      closedSt,
+                      state.lastLiveAt ?? state.lastScanSummary?.scannedAt ?? Date.now(),
+                      zh,
+                    )
                     return (
-                      <div className={`pa-src-cell${open ? ' is-open' : ''}`}>
+                      <div
+                        className={`pa-src-cell${open ? ' is-open' : ''}${
+                          v.marketClosed ? ' has-closed' : ''
+                        }`}
+                      >
+                        {v.marketClosed && (
+                          <button
+                            type="button"
+                            {...tip.bind(`closed-${v.key}`, closedTip || t('paSourceClosedHint'), {
+                              className: 'pa-src-closed-badge',
+                              onClick: (e) => {
+                                e.stopPropagation()
+                              },
+                            })}
+                            aria-label={t('paSourceClosed')}
+                          >
+                            {t('paSourceClosed')}
+                          </button>
+                        )}
                         <button
                           type="button"
                           className="pa-src-toggle"
@@ -2201,29 +2231,11 @@ export function PriceAlarmPage() {
                                   {isActive && (
                                     <span className="pa-src-inuse">{t('paSourceInUse')}</span>
                                   )}
-                                  {v.marketClosed && isActive && (
-                                    <span className="pa-src-closed">{t('paSourceClosed')}</span>
-                                  )}
                                 </li>
                               )
                             })}
                           </ol>
                         )}
-                        {v.marketClosed && (() => {
-                          const st = peerMarketClosedStatus(v.ac, activeId)
-                          const line = formatClosedWithSource(st, zh)
-                          return (
-                            <a
-                              className="pa-chip-inline pa-chip-closed pa-chip-closed-src"
-                              href={st?.source.url}
-                              target="_blank"
-                              rel="noreferrer"
-                              title={`${st?.source.scheduleZh || t('paSourceClosedHint')} · ${t('paSourceClosedVerified')} ${st?.source.verifiedOn || ''}`}
-                            >
-                              {line || t('paSourceClosed')}
-                            </a>
-                          )
-                        })()}
                       </div>
                     )
                   })()}
@@ -2234,20 +2246,7 @@ export function PriceAlarmPage() {
                 </td>
                 <td className="mono pa-col-mktmid" title={v.L?.via || undefined}>
                   {v.marketClosed ? (
-                    (() => {
-                      const st = peerMarketClosedStatus(v.ac, v.L?.usedSourceId || v.srcId)
-                      return (
-                        <a
-                          className="pa-chip-inline pa-chip-closed pa-chip-closed-src"
-                          href={st?.source.url}
-                          target="_blank"
-                          rel="noreferrer"
-                          title={st?.source.scheduleZh}
-                        >
-                          {formatClosedWithSource(st, zh) || t('paSourceClosed')}
-                        </a>
-                      )
-                    })()
+                    <span className="muted">—</span>
                   ) : v.L?.mid != null ? (
                     <>
                       {formatMid(v.L.mid)}

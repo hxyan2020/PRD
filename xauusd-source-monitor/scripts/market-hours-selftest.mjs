@@ -6,8 +6,10 @@ import assert from 'node:assert/strict'
 import {
   SESSION_SPECS,
   evaluatePeerSession,
+  formatClosedWindowTip,
   formatClosedWithSource,
   isPeerMarketClosed,
+  resolveClosedWindow,
   sessionKindForAssetClass,
   sessionKindForSource,
 } from '../src/engine/priceAlarm/marketHours.ts'
@@ -50,19 +52,41 @@ assert.equal(evaluatePeerSession('cme_globex', new Date('2026-12-12T12:00:00Z'))
 assert.equal(evaluatePeerSession('cme_globex', new Date('2026-12-07T21:30:00Z')).closed, false)
 assert.equal(evaluatePeerSession('cme_globex', new Date('2026-12-07T22:30:00Z')).closed, true)
 
-const closedEq = evaluatePeerSession('us_equity_rth', new Date('2026-12-12T15:00:00Z'))
+const sat = new Date('2026-12-12T15:00:00Z')
+const closedEq = evaluatePeerSession('us_equity_rth', sat)
 assert.equal(closedEq.closed, true)
 assert.match(formatClosedWithSource(closedEq, true), /休市 · NYSE/)
 assert.match(formatClosedWithSource(closedEq, false), /Closed · NYSE/)
 assert.equal(closedEq.source.url.includes('nyse.com'), true)
 
-const closedFx = evaluatePeerSession('fx_week', new Date('2026-12-12T15:00:00Z'))
-assert.match(formatClosedWithSource(closedFx, true), /FOREX\.com|FXPA/)
+const eqWin = resolveClosedWindow('us_equity_rth', sat)
+assert.ok(eqWin)
+assert.ok(eqWin.start < sat && eqWin.end > sat)
+const eqTip = formatClosedWindowTip(closedEq, sat, true)
+assert.match(eqTip, /休市时段/)
+assert.match(eqTip, /UTC /)
+assert.match(eqTip, /–/)
+assert.match(eqTip, /NYSE/)
 
-const closedCm = evaluatePeerSession('cme_globex', new Date('2026-12-12T15:00:00Z'))
+const closedFx = evaluatePeerSession('fx_week', sat)
+assert.match(formatClosedWithSource(closedFx, true), /FOREX\.com|FXPA/)
+const fxWin = resolveClosedWindow('fx_week', sat)
+assert.ok(fxWin)
+assert.ok(fxWin.start < sat && fxWin.end > sat)
+const fxTip = formatClosedWindowTip(closedFx, sat, false)
+assert.match(fxTip, /UTC /)
+assert.match(fxTip, /Closed window/)
+
+const closedCm = evaluatePeerSession('cme_globex', sat)
 assert.match(formatClosedWithSource(closedCm, true), /CME/)
+// Daily break window Mon 17:30 ET
+const breakAt = new Date('2026-12-07T22:30:00Z')
+const breakWin = resolveClosedWindow('cme_globex', breakAt)
+assert.ok(breakWin)
+assert.equal(breakWin.end.getTime() - breakWin.start.getTime(), 60 * 60 * 1000)
 
 console.log('market-hours-selftest: ok')
+console.log('sample tip:\n' + eqTip)
 console.log('cites', {
   fx: SESSION_SPECS.fx_week.citeEn,
   cme: SESSION_SPECS.cme_globex.citeEn,
