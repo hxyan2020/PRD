@@ -527,6 +527,8 @@ export function PriceAlarmPage() {
     symbol: string
   } | null>(null)
   const [alarmsOnly, setAlarmsOnly] = useState(false)
+  /** Default on: hide 休市 rows; user may uncheck to show them. */
+  const [hideClosed, setHideClosed] = useState(true)
   const [larkBusy, setLarkBusy] = useState(false)
   const [larkOut, setLarkOut] = useState<string | null>(null)
   const [crawlProgress, setCrawlProgress] = useState<{
@@ -666,7 +668,7 @@ export function PriceAlarmPage() {
       ) {
         return false
       }
-      if (alarmsOnly) {
+      if (alarmsOnly || hideClosed) {
         const ac = cfg?.assetClass || classifyAsset(matchSymbol(r))
         const flags = computeRowAlarmFlags({
           r,
@@ -678,7 +680,8 @@ export function PriceAlarmPage() {
           ourStaleLagMs: ourStaleLagMsFor(cfg, globalOurStaleMin),
           marketStaleLagMs: marketStaleLagMsFor(cfg, globalMarketStaleMin),
         })
-        if (!flags.alarmHit) return false
+        if (hideClosed && flags.marketClosed) return false
+        if (alarmsOnly && !flags.alarmHit) return false
       }
       return true
     })
@@ -688,6 +691,7 @@ export function PriceAlarmPage() {
     classFilter,
     serverFilter,
     alarmsOnly,
+    hideClosed,
     state.configs,
     state.globalThresholdPct,
     state.lastLiveAt,
@@ -2477,6 +2481,14 @@ export function PriceAlarmPage() {
             ))}
           </select>
         </div>
+        <label className="pa-check" title={t('paTipHideClosed')}>
+          <input
+            type="checkbox"
+            checked={hideClosed}
+            onChange={(e) => setHideClosed(e.target.checked)}
+          />
+          {t('paHideClosed')}
+        </label>
         <label className="pa-check" title={t('paTipAlarmsOnly')}>
           <input type="checkbox" checked={alarmsOnly} onChange={(e) => setAlarmsOnly(e.target.checked)} />
           {t('paAlarmsOnly')}
