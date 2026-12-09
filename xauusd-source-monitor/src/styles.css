@@ -4928,6 +4928,21 @@ button.pa-chip-api:focus-visible {
   white-space: nowrap;
   box-shadow: inset 0 -1px 0 var(--line);
 }
+.pa-table th.pa-th-sortable {
+  cursor: pointer;
+  user-select: none;
+}
+.pa-table th.pa-th-sortable:hover {
+  color: color-mix(in srgb, var(--ink, #1c1917) 85%, #0f766e);
+}
+.pa-table th.is-sorted {
+  color: #0f766e;
+}
+.pa-sort-mark {
+  font-weight: 700;
+  letter-spacing: 0;
+  text-transform: none;
+}
 .pa-table .mono,
 .pa-card .mono {
   font-family: var(--mono);
