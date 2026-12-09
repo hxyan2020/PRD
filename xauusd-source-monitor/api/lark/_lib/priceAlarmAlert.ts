@@ -93,7 +93,31 @@ export const PA_SAMPLE_PAYLOAD = {
   ],
 }
 
-function formatPriceTime(raw: number | string): string {
+const SGT_OFFSET_MS = 8 * 60 * 60 * 1000
+const FUTURE_SLACK_MS = 2 * 60 * 60 * 1000
+
+function formatSgtStamp(ms: number): string {
+  try {
+    const parts = new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Asia/Singapore',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hour12: false,
+    }).formatToParts(new Date(ms))
+    const get = (t: string) => parts.find((p) => p.type === t)?.value || ''
+    return `${get('year')}-${get('month')}-${get('day')} ${get('hour')}:${get('minute')}:${get('second')} SGT`
+  } catch {
+    return new Date(ms).toISOString()
+  }
+}
+
+function formatPriceTime(raw: number | string, scanAt = Date.now()): string {
+  const ms = priceTimeToMs(raw, scanAt)
+  if (ms != null) return formatSgtStamp(ms)
   const s = String(raw).replace(/\D/g, '')
   if (s.length < 14) return String(raw)
   return `${s.slice(0, 4)}-${s.slice(4, 6)}-${s.slice(6, 8)} ${s.slice(8, 10)}:${s.slice(10, 12)}:${s.slice(12, 14)}`
@@ -118,8 +142,9 @@ function priceTimeToMs(raw: number | string | null | undefined, scanAt = Date.no
   const sec = Number(s.slice(12, 14))
   if (![y, mo, d, h, mi, sec].every((n) => Number.isFinite(n))) return null
   const asUtc = Date.UTC(y, mo - 1, d, h, mi, sec)
-  if (asUtc - scanAt > 2 * 60 * 60 * 1000) return asUtc - 8 * 60 * 60 * 1000
-  return asUtc
+  const asSgt = asUtc - SGT_OFFSET_MS
+  if (asSgt - scanAt > FUTURE_SLACK_MS) return asUtc
+  return asSgt
 }
 
 export function isQuoteStaleVsScan(
