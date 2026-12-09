@@ -2,6 +2,7 @@ import { bareSymbol, classifyAsset, matchSymbol } from './assetClass'
 import { syncBareGroupConfigs } from './bareGroup'
 import { configKeyForRow } from './crawlServers'
 import { DEFAULT_QUOTE_BASE, serverNameOf } from './quoteServers'
+import { staleLagMinutesToMs } from './parseQuoteApi'
 import { suggestSourceId } from './quoteSources'
 import type { ArchiveSnap, PriceAlarmState, QuoteRow, SymbolConfig } from './types'
 
@@ -27,6 +28,26 @@ function clampStaleMinutes(n: unknown, fallback = DEFAULT_STALE_LAG_MINUTES): nu
   const v = Number(n)
   if (!Number.isFinite(v) || v <= 0) return fallback
   return Math.min(24 * 60, Math.max(1, Math.round(v)))
+}
+
+/** Per-symbol override or global minutes → ms for our priceTime stale checks. */
+export function ourStaleLagMsFor(
+  cfg: SymbolConfig | undefined,
+  globalMinutes: number,
+): number {
+  const m = cfg?.ourStaleLagMinutes
+  if (m != null && Number.isFinite(m) && m > 0) return staleLagMinutesToMs(m)
+  return staleLagMinutesToMs(globalMinutes)
+}
+
+/** Per-symbol override or global minutes → ms for market priceTime stale checks. */
+export function marketStaleLagMsFor(
+  cfg: SymbolConfig | undefined,
+  globalMinutes: number,
+): number {
+  const m = cfg?.marketStaleLagMinutes
+  if (m != null && Number.isFinite(m) && m > 0) return staleLagMinutesToMs(m)
+  return staleLagMinutesToMs(globalMinutes)
 }
 
 export function defaultState(): PriceAlarmState {
