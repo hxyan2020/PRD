@@ -1,4 +1,5 @@
 import type { AssetClass } from './types'
+import { lookupSymbolAssetType } from './symbolAssetTypes'
 
 /** Alias map applied after normalize (left → right). */
 const ALIASES: Record<string, string> = {
@@ -243,9 +244,12 @@ export function equityPeerSymbol(symbol: string): string | null {
 
 /**
  * Classify a quote symbol into an asset class.
- * Prefer explicit patterns; fall back to equity ticker heuristic for CFD books.
+ * Prefer the official 无后缀商品 type catalog, then pattern heuristics.
  */
 export function classifyAsset(symbol: string): AssetClass {
+  const catalog = lookupSymbolAssetType(symbol)
+  if (catalog) return catalog.assetClass
+
   const base = normalizeSymbol(symbol)
   if (!base) return 'unmatched'
 

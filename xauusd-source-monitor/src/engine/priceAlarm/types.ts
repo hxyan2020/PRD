@@ -52,6 +52,11 @@ export interface SymbolConfig {
   /** `${serverUno}::${symbol}` when multi-server; else symbol */
   symbol: string
   assetClass: AssetClass
+  /**
+   * Official book type name from 无后缀商品 map (e.g. US Stock, 247 Product).
+   * Shown in the monitor table; drives assetClass when present.
+   */
+  assetTypeName?: string | null
   /** Manual override of auto match; empty = unmatched / none */
   sourceId: string | null
   /**

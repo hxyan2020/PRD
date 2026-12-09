@@ -1,11 +1,12 @@
 import { bareGroupKey, classifyAsset, matchSymbol, pickCanonicalRow } from './assetClass'
 import { configKeyForRow } from './crawlServers'
 import { suggestSourceId } from './quoteSources'
+import { lookupSymbolAssetType } from './symbolAssetTypes'
 import type { QuoteRow, SymbolConfig } from './types'
 
 /**
  * Keep suffix variants (AUDCAD / AUDCAD.c / AUDCAD+) on the same ServerUno
- * sharing one asset class + peer source id.
+ * sharing one peer source id. Per-row book type (AAPL vs AAPL.24H) is preserved.
  */
 export function syncBareGroupConfigs(
   rows: QuoteRow[],
@@ -24,7 +25,7 @@ export function syncBareGroupConfigs(
     const canon = pickCanonicalRow(members)
     const canonKey = configKeyForRow(canon)
     const matchSym = matchSymbol(canon)
-    const assetClass = classifyAsset(matchSym)
+    const assetClass = classifyAsset(canon.symbol)
     const suggested = suggestSourceId(matchSym, assetClass)
     const canonCfg = next[canonKey]
 
@@ -69,10 +70,14 @@ export function syncBareGroupConfigs(
     for (const r of members) {
       const key = configKeyForRow(r)
       const cur = next[key]
+      const rowCatalog = lookupSymbolAssetType(r.symbol)
+      const rowClass = rowCatalog?.assetClass ?? sharedClass
+      const rowType = rowCatalog?.typeName ?? cur?.assetTypeName ?? null
       if (!cur) {
         next[key] = {
           symbol: key,
-          assetClass: sharedClass,
+          assetClass: rowClass,
+          assetTypeName: rowType,
           sourceId,
           thresholdPct: null,
           notes: '',
@@ -85,7 +90,13 @@ export function syncBareGroupConfigs(
       }
       next[key] = {
         ...cur,
-        assetClass: sharedClass !== 'unmatched' ? sharedClass : cur.assetClass,
+        // Keep catalog type/class per symbol; only fill gaps from bare-group share
+        assetClass: rowCatalog
+          ? rowClass
+          : sharedClass !== 'unmatched'
+            ? sharedClass
+            : cur.assetClass,
+        assetTypeName: rowType ?? cur.assetTypeName ?? null,
         sourceId: sourceId ?? cur.sourceId,
         sourceOrder: canonCfg?.sourceOrder ?? cur.sourceOrder ?? null,
         serverUno: r.serverUno ?? cur.serverUno,

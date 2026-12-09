@@ -8,6 +8,7 @@ import {
   matchSymbol,
 } from '../engine/priceAlarm/assetClass'
 import { canonicalRowsByBareGroup, syncBareGroupConfigs } from '../engine/priceAlarm/bareGroup'
+import { assetTypeLabel, lookupSymbolAssetType } from '../engine/priceAlarm/symbolAssetTypes'
 import {
   configKeyForRow,
   crawlQuoteServers,
@@ -182,6 +183,8 @@ type RowView = {
   r: QuoteRow
   key: string
   ac: AssetClass
+  /** Official book type (US Stock / 247 Product / …) when catalog hits */
+  typeName: string | null
   srcId: string | null
   srcName: string | null
   srcKind: string | null
@@ -2184,7 +2187,16 @@ export function PriceAlarmPage() {
     const views = filtered.map((r) => {
       const key = configKeyForRow(r)
       const cfg = state.configs[key]
-      const ac = cfg?.assetClass || classifyAsset(matchSymbol(r))
+      const catalog =
+        lookupSymbolAssetType(r.symbol) ||
+        (cfg?.assetTypeName
+          ? null
+          : lookupSymbolAssetType(matchSymbol(r)))
+      const ac =
+        cfg?.assetClass ||
+        catalog?.assetClass ||
+        classifyAsset(r.symbol)
+      const typeName = cfg?.assetTypeName || catalog?.typeName || null
       const src = findSource(cfg?.sourceId)
       const L = live[key]
       const thr = thresholdFor(cfg, state.globalThresholdPct)
@@ -2203,6 +2215,7 @@ export function PriceAlarmPage() {
         r,
         key,
         ac,
+        typeName,
         srcId: cfg?.sourceId ?? null,
         srcName: src ? (zh ? src.nameZh : src.name) : cfg?.sourceId || null,
         srcKind: src ? kindLabel(src.kind, zh) : null,
@@ -2223,7 +2236,10 @@ export function PriceAlarmPage() {
       return [...views].sort(compareAlarmsOnlyRows)
     }
     if (!monitorSort) return views
-    const classLabelOf = (v: RowView) => assetClassLabel(v.ac, zh ? 'zh' : 'en')
+    const classLabelOf = (v: RowView) =>
+      v.typeName
+        ? assetTypeLabel(v.typeName, zh ? 'zh' : 'en')
+        : assetClassLabel(v.ac, zh ? 'zh' : 'en')
     return [...views].sort((a, b) => compareMonitorRows(a, b, monitorSort, classLabelOf))
   }, [
     filtered,
@@ -2736,7 +2752,11 @@ export function PriceAlarmPage() {
                 </td>
                 <td className="mono pa-col-base">{displayBaseSymbol(v.r)}</td>
                 <td className="pa-col-class">
-                  {v.ac === 'unmatched' ? (
+                  {v.typeName ? (
+                    <span title={assetClassLabel(v.ac, zh ? 'zh' : 'en')}>
+                      {assetTypeLabel(v.typeName, zh ? 'zh' : 'en')}
+                    </span>
+                  ) : v.ac === 'unmatched' ? (
                     <span className="pa-unmatched">{assetClassLabel(v.ac, zh ? 'zh' : 'en')}</span>
                   ) : (
                     assetClassLabel(v.ac, zh ? 'zh' : 'en')
