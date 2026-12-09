@@ -4396,6 +4396,11 @@ td.mono,
   line-height: 1.45;
   color: #7f1d1d;
 }
+.pa-api-url {
+  display: inline;
+  font-size: 0.78rem;
+  word-break: break-all;
+}
 .pa-banner-actions {
   display: flex;
   flex-wrap: wrap;
