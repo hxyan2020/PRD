@@ -167,15 +167,17 @@ function computeRowAlarmFlags(opts: {
   const noMarketInternalOver =
     L?.spreadPct == null && !cfg?.sourceId && L?.internalPct != null && L.internalPct >= thr
   const rowRed = Boolean(!dismissed && midOver && !staleQuote)
+  // Yellow = current data issues only. Do NOT paint yellow for sticky needsReview —
+  // that left healthy Yahoo rows (0.02% << threshold) looking alarmed after old scans.
   const rowYellow = Boolean(
     !rowRed &&
       !dismissed &&
-      (sourceMissing || peerMidMissing || staleQuote || noMarketInternalOver || cfg?.needsReview),
+      (sourceMissing || peerMidMissing || staleQuote || noMarketInternalOver),
   )
   const over = Boolean(
     !dismissed && ((midOver && !staleQuote) || noMarketInternalOver || staleQuote),
   )
-  // 「仅告警 / 待复核」= colored alarm rows or needsReview (even if dismissed cleared color).
+  // 「仅告警 / 待复核」= colored alarm rows or explicit needsReview.
   const alarmHit = rowRed || rowYellow || Boolean(cfg?.needsReview && !dismissed)
   return {
     priced,
@@ -931,6 +933,7 @@ export function PriceAlarmPage() {
             [key]: { ...c, sourceId: L.promoteSourceId },
           }
         }
+        const breachKeys = new Set(breaches.map((b) => b.key).filter(Boolean) as string[])
         for (const b of breaches) {
           if (!b.key) continue
           const c = configsNext[b.key]
@@ -938,6 +941,23 @@ export function PriceAlarmPage() {
           configsNext = {
             ...configsNext,
             [b.key]: { ...c, needsReview: true },
+          }
+        }
+        // Clear sticky 待复核 when the row is healthy again (spread ok, price fresh, source ok).
+        for (const r of targetRows) {
+          const key = configKeyForRow(r)
+          if (breachKeys.has(key)) continue
+          const c = configsNext[key]
+          if (!c?.needsReview) continue
+          const L = map[key]
+          const thr = thresholdFor(c, state.globalThresholdPct)
+          const ac = c.assetClass || classifyAsset(matchSymbol(r))
+          const flags = computeRowAlarmFlags({ r, cfg: c, ac, L, thr, scanAt: at })
+          if (!flags.rowRed && !flags.rowYellow) {
+            configsNext = {
+              ...configsNext,
+              [key]: { ...c, needsReview: false },
+            }
           }
         }
         const lastScanSummary = prev.lastScanSummary
