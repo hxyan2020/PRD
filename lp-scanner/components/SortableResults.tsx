@@ -1,9 +1,11 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { ColumnHelp } from "@/components/ColumnHelp";
 import { LpLogo } from "@/components/LpLogo";
 import { RegionFlags } from "@/components/RegionFlags";
 import { useI18n } from "@/lib/i18n/context";
+import type { MessageKey } from "@/lib/i18n/messages";
 import {
   formatLpCompactMeta,
   labelCategory,
@@ -25,6 +27,19 @@ type Col =
   | "regions"
   | "latency"
   | "score";
+
+const COL_HELP: Record<Col, MessageKey> = {
+  rank: "col.help.rank",
+  name: "col.help.name",
+  vantage: "col.help.vantage",
+  category: "col.help.category",
+  hours: "col.help.hours",
+  cost: "col.help.cost",
+  pricing: "col.help.pricing",
+  regions: "col.help.optimalRegions",
+  latency: "col.help.latency",
+  score: "col.help.score",
+};
 
 export function SortableResults({
   rankings,
@@ -104,23 +119,27 @@ export function SortableResults({
         )}
       </div>
 
-      {/* Mobile sort chips */}
+      {/* Mobile sort chips + column help (tap ?) */}
       <div className="flex gap-2 overflow-x-auto border-b border-line px-4 py-2 md:hidden">
         {mobileSortCols.map((col) => {
           const label = headers.find((h) => h.col === col)?.label ?? col;
           const active = sort.col === col;
           return (
-            <button
+            <div
               key={col}
-              type="button"
-              onClick={() => toggle(col)}
-              className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-medium ${
+              className={`shrink-0 rounded-full px-2 py-1 ${
                 active ? "bg-navy text-foam" : "bg-slate/50 text-navy-2"
               }`}
             >
-              {label}
-              {active ? (sort.dir === "asc" ? " ↑" : " ↓") : ""}
-            </button>
+              <ColumnHelp
+                label={label}
+                help={t(COL_HELP[col])}
+                wide={col === "score"}
+                sortMarker={active ? (sort.dir === "asc" ? " ↑" : " ↓") : ""}
+                onSort={() => toggle(col)}
+                className={active ? "[&_button]:border-foam/40 [&_button]:text-foam" : ""}
+              />
+            </div>
           );
         })}
       </div>
@@ -159,7 +178,9 @@ export function SortableResults({
                   />
                 </div>
                 <div className="shrink-0 text-right">
-                  <p className="font-semibold text-teal">{r.score}</p>
+                  <p className="font-semibold text-teal" title={t("col.help.score")}>
+                    {r.score}
+                  </p>
                   <p className="text-xs text-mist">{r.lp.pricingQuality}/5</p>
                 </div>
               </button>
@@ -202,11 +223,20 @@ export function SortableResults({
           <thead className="bg-slate/50 text-xs uppercase tracking-wide text-mist">
             <tr>
               {headers.map((h) => (
-                <th key={h.col} className="px-3 py-2 font-medium">
-                  <button type="button" className="hover:text-teal" onClick={() => toggle(h.col)}>
-                    {h.label}
-                    {sort.col === h.col ? (sort.dir === "asc" ? " ↑" : " ↓") : ""}
-                  </button>
+                <th
+                  key={h.col}
+                  className={`px-3 py-2 font-medium ${h.col === "score" ? "relative z-10" : ""}`}
+                >
+                  <ColumnHelp
+                    label={h.label}
+                    help={t(COL_HELP[h.col])}
+                    wide={h.col === "score"}
+                    align={h.col === "score" || h.col === "latency" ? "end" : "start"}
+                    sortMarker={
+                      sort.col === h.col ? (sort.dir === "asc" ? " ↑" : " ↓") : ""
+                    }
+                    onSort={() => toggle(h.col)}
+                  />
                 </th>
               ))}
             </tr>
@@ -244,7 +274,12 @@ export function SortableResults({
                   />
                 </td>
                 <td className="px-3 py-2">{labelLatency(locale, r.lp.latencyProfile)}</td>
-                <td className="px-3 py-2 font-semibold text-teal">{r.score}</td>
+                <td
+                  className="px-3 py-2 font-semibold text-teal"
+                  title={t("col.help.score")}
+                >
+                  {r.score}
+                </td>
               </tr>
             ))}
           </tbody>

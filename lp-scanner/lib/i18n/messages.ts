@@ -32,6 +32,25 @@ const en = {
   "col.regions": "Regions",
   "col.latency": "Latency",
   "col.score": "Score",
+  "col.help.rank":
+    "Position after sorting this product scan (1 = highest score). Changes when you re-sort columns.",
+  "col.help.name": "Liquidity provider name and logo from the LP repository.",
+  "col.help.vantage":
+    "Yes = already marked as used by Vantage (known credit/integration path). No = expansion candidate.",
+  "col.help.category":
+    "LP business type in the repository: traditional, crypto, hybrid, or technology layer.",
+  "col.help.hours":
+    "Quoted trading hours for this LP (24/5, 24/7, mixed, market hours). Compared to the product’s session need in the score.",
+  "col.help.cost":
+    "Indicative all-in cost tier from the knowledge base: low, medium, high, or negotiated.",
+  "col.help.pricing":
+    "Desk rating of quote/pricing quality on a 1–5 scale (5 = strongest). Feeds the ranking score as ×4.",
+  "col.help.optimalRegions":
+    "Desk-preferred coverage regions for this LP (not a full legal footprint). Flags are local SVG icons.",
+  "col.help.latency":
+    "Expected latency profile: ultra-low, low, or medium. Ultra-low and low add a small score boost.",
+  "col.help.score":
+    "Product-fit ranking score for this scan (higher is better). Built from repository fields + product context — not live TCA.\n\nHow it is calculated:\n• KB family capability (gold / FX / …) × 0.7\n• Coverage: +18 if product or asset class is listed, else −40\n• Pricing quality (1–5) × 4\n• Cost tier: low +8 · medium +4 · negotiated +5 · high +0\n• Hours fit vs product session (about −25 to +12)\n• Used by Vantage: +10\n• Latency: ultra-low +6 · low +3\n\nRounded to 1 decimal. Expand a row to see that LP’s exact score reasons.",
   "yes": "Yes",
   "no": "No",
   "kb.title": "Knowledge Base",
@@ -210,6 +229,21 @@ const zh = {
   "col.regions": "区域",
   "col.latency": "延迟",
   "col.score": "得分",
+  "col.help.rank": "本次品种扫描排序后的名次（1 = 得分最高）。切换列排序时会变化。",
+  "col.help.name": "流动性提供商名称与标志，来自 LP 仓库。",
+  "col.help.vantage":
+    "是 = 已标记为 Vantage 在用（信用/接入路径已知）。否 = 扩展候选。",
+  "col.help.category": "仓库中的 LP 类型：传统、加密、混合或技术层。",
+  "col.help.hours":
+    "该 LP 的报价时段（24/5、24/7、混合、交易时段）。会与品种所需时段一起计入得分。",
+  "col.help.cost": "知识库中的综合成本档位：低、中、高或协商。",
+  "col.help.pricing": "报价/定价质量的台面评级（1–5，5 最好）。计入得分时 ×4。",
+  "col.help.optimalRegions":
+    "该 LP 的台面偏好覆盖区域（非完整法律足迹）。旗帜为本地 SVG 图标。",
+  "col.help.latency":
+    "预期延迟档位：超低、低或中。超低与低会给得分少量加分。",
+  "col.help.score":
+    "本次扫描的品种适配排序分（越高越好）。由仓库字段 + 品种上下文合成，不是实盘 TCA。\n\n如何计算：\n• 知识库品种家族能力分（黄金 / 外汇 / …）× 0.7\n• 覆盖：仓库含该品种或资产类 +18，否则 −40\n• 定价质量（1–5）× 4\n• 成本档：低 +8 · 中 +4 · 协商 +5 · 高 +0\n• 时段与品种需求匹配（约 −25 到 +12）\n• Vantage 在用：+10\n• 延迟：超低 +6 · 低 +3\n\n四舍五入到 1 位小数。展开行可看该 LP 的具体得分理由。",
   "yes": "是",
   "no": "否",
   "kb.title": "知识库",
@@ -385,6 +419,21 @@ const zhTW: { [K in keyof typeof en]: string } = {
   "col.regions": "區域",
   "col.latency": "延遲",
   "col.score": "得分",
+  "col.help.rank": "本次品種掃描排序後的名次（1 = 得分最高）。切換列排序時會變化。",
+  "col.help.name": "流動性提供商名稱與標誌，來自 LP 倉庫。",
+  "col.help.vantage":
+    "是 = 已標記為 Vantage 在用（信用/接入路徑已知）。否 = 擴展候選。",
+  "col.help.category": "倉庫中的 LP 類型：傳統、加密、混合或技術層。",
+  "col.help.hours":
+    "該 LP 的報價時段（24/5、24/7、混合、交易時段）。會與品種所需時段一起計入得分。",
+  "col.help.cost": "知識庫中的綜合成本檔位：低、中、高或協商。",
+  "col.help.pricing": "報價/定價品質的檯面評級（1–5，5 最好）。計入得分時 ×4。",
+  "col.help.optimalRegions":
+    "該 LP 的檯面偏好覆蓋區域（非完整法律足跡）。旗幟為本地 SVG 圖示。",
+  "col.help.latency":
+    "預期延遲檔位：超低、低或中。超低與低會給得分少量加分。",
+  "col.help.score":
+    "本次掃描的品種適配排序分（越高越好）。由倉庫欄位 + 品種上下文合成，不是實盤 TCA。\n\n如何計算：\n• 知識庫品種家族能力分（黃金 / 外匯 / …）× 0.7\n• 覆蓋：倉庫含該品種或資產類 +18，否則 −40\n• 定價品質（1–5）× 4\n• 成本檔：低 +8 · 中 +4 · 協商 +5 · 高 +0\n• 時段與品種需求匹配（約 −25 到 +12）\n• Vantage 在用：+10\n• 延遲：超低 +6 · 低 +3\n\n四捨五入到 1 位小數。展開列可看該 LP 的具體得分理由。",
   "yes": "是",
   "no": "否",
   "kb.title": "知識庫",
