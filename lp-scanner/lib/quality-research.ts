@@ -5,6 +5,8 @@ import {
   buildQualityMetricsScorecard,
   type QualityMetricsScorecard,
 } from "@/lib/quality-metrics-scorecard";
+import type { QualityLiveApiBundle } from "@/lib/quality-live-apis";
+import { marketSummaryLine } from "@/lib/quality-live-apis";
 import { buildQuotingStrategy, type QuotingStrategy } from "@/lib/quoting-strategy";
 import { formatOptimalRegions, resolveOptimalRegions } from "@/lib/regions";
 import { resolveProduct, type ProductProfile } from "@/lib/products";
@@ -98,6 +100,8 @@ export type QualityReport = {
   dataBottleneck: DataBottleneck;
   /** Extra findings from KB ranking + optional live public lookup. */
   liveFindings: string[];
+  /** Real public-API attempts for this run (success summaries or explicit gaps). */
+  liveApi?: QualityLiveApiBundle;
   disclaimer: string;
 };
 
@@ -339,6 +343,8 @@ export function buildQualityReport(args: {
   liveFindings?: string[];
   /** Optional per-LP live blurbs keyed by slug (from public LP research). */
   liveBySlug?: Record<string, string[]>;
+  /** Real public-API bundle (market tick, book, website probes, explicit gaps). */
+  liveApi?: QualityLiveApiBundle;
 }): QualityReport {
   const {
     mode,
@@ -348,6 +354,7 @@ export function buildQualityReport(args: {
     rankings,
     liveFindings: incomingLive = [],
     liveBySlug = {},
+    liveApi,
   } = args;
   const zh = isZh(locale);
 
@@ -410,7 +417,26 @@ export function buildQualityReport(args: {
   const kbLiveNotes = (rankings ?? [])
     .slice(0, 3)
     .flatMap((r) => r.liveNotes.slice(0, 2).map((n) => `${r.lp.name}: ${n}`));
-  const liveFindings = [...incomingLive, ...kbLiveNotes].slice(0, 8);
+  const apiLiveNotes: string[] = [];
+  const mktNote = marketSummaryLine(liveApi?.market, locale);
+  if (mktNote) apiLiveNotes.push(mktNote);
+  if (liveApi?.bookDepth) {
+    apiLiveNotes.push(
+      zh
+        ? `公开L1深度 ${liveApi.bookDepth.source}: bidSz=${liveApi.bookDepth.bidSize ?? "—"} askSz=${liveApi.bookDepth.askSize ?? "—"}`
+        : `Public L1 depth ${liveApi.bookDepth.source}: bidSz=${liveApi.bookDepth.bidSize ?? "—"} askSz=${liveApi.bookDepth.askSize ?? "—"}`,
+    );
+  }
+  const failedApi = (liveApi?.attempts ?? [])
+    .filter((a) => !a.ok && (a.id.startsWith("lp-") || a.id === "fx-bbo" || a.id === "market-tick"))
+    .slice(0, 4)
+    .map((a) =>
+      zh
+        ? `无法获取 · ${a.name}：${a.howToGet ?? a.error ?? ""}`
+        : `Unavailable · ${a.name}: ${a.howToGet ?? a.error ?? ""}`,
+    );
+  apiLiveNotes.push(...failedApi);
+  const liveFindings = [...apiLiveNotes, ...incomingLive, ...kbLiveNotes].slice(0, 12);
 
   const steps: QualityStep[] = [];
 
@@ -835,6 +861,7 @@ export function buildQualityReport(args: {
     lps: subjects.slice(0, 8),
     symbol,
     session,
+    liveApi,
   });
 
   const lpCards = buildQualityLpCards({
@@ -906,9 +933,10 @@ export function buildQualityReport(args: {
     metricsScorecard,
     dataBottleneck,
     liveFindings,
+    liveApi,
     disclaimer: zh
-      ? "本报告基于各 LP 仓库实档字段（产品表、定价、成本、延迟、时段、监管）与公开检索，不能替代实盘 TCA、牌照法律意见或授信审批。红/黄/绿分为相对该品种的代理适配度。报价策略（聚合/FV）为建议，须用真实 FIX/成交样本校准。若标明数据可得性是瓶颈，须先补齐实盘样本再下质量定论。"
-      : "This report uses each LP’s repository profile fields (products, pricing, cost, latency, hours, regulation) plus public research. It does not replace live TCA, legal licence opinions, or credit approval. RYG scores are product-relative proxies. Aggregation/FV quoting advice must be calibrated with real FIX/fill samples. When data availability is the bottleneck, obtain live samples before a quality call.",
+      ? "本报告基于各 LP 仓库实档字段（产品表、定价、成本、延迟、时段、监管）、公开真实 API 行情/探测与检索，不能替代实盘 TCA、牌照法律意见或授信审批。红/黄/绿分为相对该品种的代理适配度。报价策略（聚合/FV）为建议，须用真实 FIX/成交样本校准。若标明数据可得性是瓶颈或某步标注无法获取，须先补齐实盘样本再下质量定论。"
+      : "This report uses each LP’s repository profile fields (products, pricing, cost, latency, hours, regulation), real public market/API probes, and public research. It does not replace live TCA, legal licence opinions, or credit approval. RYG scores are product-relative proxies. Aggregation/FV quoting advice must be calibrated with real FIX/fill samples. When data availability is the bottleneck or a step marks data unavailable, obtain live samples before a quality call.",
   };
 }
 

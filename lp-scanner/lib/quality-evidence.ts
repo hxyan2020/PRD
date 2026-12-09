@@ -5,6 +5,11 @@ import type {
   QualityStep,
   QualitySubjectScore,
 } from "@/lib/quality-research";
+import {
+  liveAttemptToDataSource,
+  marketSummaryLine,
+  type QualityLiveApiBundle,
+} from "@/lib/quality-live-apis";
 import type { Locale, LpRecord } from "@/lib/types";
 
 const LATENCY_SCORE: Record<string, number> = {
@@ -55,78 +60,31 @@ function commonAvailable(locale: Locale): QualityDataSource[] {
   ];
 }
 
-function liveUnavailable(locale: Locale): QualityDataSource[] {
-  const zh = isZh(locale);
-  const tw = locale === "zh-TW";
-  return [
-    src(
-      "fix-demo",
-      tw ? "LP FIX / 可成交盤口 Demo" : zh ? "LP FIX / 可成交盘口 Demo" : "LP FIX / executable book demo",
-      false,
-      {
-        url: "https://www.equidity.com/blog/how-to-select-a-liquidity-provider-for-your-brokerage/",
-        howToGet: tw
-          ? "向 LP 銷售申請 Demo/UAT：索取 FIX 會話、品種映射與可成交檔位；在你機房連線後錄 quote→ack。"
-          : zh
-            ? "向 LP 销售申请 Demo/UAT：索取 FIX 会话、品种映射与可成交档位；在你机房连线后录 quote→ack。"
-            : "Request LP Demo/UAT from sales: FIX session, symbol map, executable levels; record quote→ack from your colo.",
-      },
-    ),
-    src(
-      "tca",
-      tw ? "TCA 成交 / 滑點樣本" : zh ? "TCA 成交 / 滑点样本" : "TCA fill / slippage sample",
-      false,
-      {
-        url: "https://www.amts.com/blog/how-to-choose-a-liquidity-provider/",
-        howToGet: tw
-          ? "從 OMS/EMS 或中台匯出成交：時間戳、請求價、成交價、數量、拒單碼；至少覆蓋平靜市與新聞窗。"
-          : zh
-            ? "从 OMS/EMS 或中台汇出成交：时间戳、请求价、成交价、数量、拒单码；至少覆盖平静市与新闻窗。"
-            : "Export fills from OMS/EMS or middle-office: timestamps, request/fill price, size, reject codes; cover quiet + news windows.",
-      },
-    ),
-    src(
-      "lastlook",
-      tw ? "Last look / 拒單遙測" : zh ? "Last look / 拒单遥测" : "Last-look / reject telemetry",
-      false,
-      {
-        howToGet: tw
-          ? "開啟 drop copy 或成交回報，統計 last-look 時長與拒單碼分佈；要求 LP 書面政策。"
-          : zh
-            ? "开启 drop copy 或成交回报，统计 last-look 时长与拒单码分布；要求 LP 书面政策。"
-            : "Enable drop-copy/execution reports; measure last-look duration + reject-code mix; demand written LP policy.",
-      },
-    ),
-    src(
-      "stress",
-      tw ? "壓力窗實盤樣本" : zh ? "压力窗实盘样本" : "Stress-window live sample",
-      false,
-      {
-        howToGet: tw
-          ? "與 LP 約定 NFP/央行/開盤窗小額掃單；對比平靜市 vs 壓力市有效成本。"
-          : zh
-            ? "与 LP 约定 NFP/央行/开盘窗小额扫单；对比平静市 vs 压力市有效成本。"
-            : "Schedule small sweeps with the LP around NFP/CB/opens; compare quiet vs stress all-in cost.",
-      },
-    ),
-  ];
-}
-
 function publicRegs(locale: Locale): QualityDataSource[] {
   const zh = isZh(locale);
   const tw = locale === "zh-TW";
   return [
-    src("fca", "FCA Register", true, {
+    src("fca", "FCA Register", false, {
       url: "https://register.fca.org.uk/",
       note: tw
-        ? "免費查英國牌照主體（簽約實體≠品牌）"
+        ? "無免費機器可讀 API；僅有公開網頁搜尋"
         : zh
-          ? "免费查英国牌照主体（签约实体≠品牌）"
-          : "Free UK licence entity lookup (brand ≠ contracting entity)",
+          ? "无免费机器可读 API；仅有公开网页搜索"
+          : "No free machine-readable API — public web search only",
+      howToGet: tw
+        ? "在 FCA Register 網頁以簽約實體名搜尋；無法在本步自動核對。"
+        : zh
+          ? "在 FCA Register 网页以签约实体名搜索；无法在本步自动核对。"
+          : "Search the contracting entity on the FCA Register website; this step cannot auto-verify.",
     }),
-    src("asic", "ASIC Connect", true, {
+    src("asic", "ASIC Connect", false, {
       url: "https://asic.gov.au/",
-      note: tw ? "澳洲牌照公開查詢入口" : zh ? "澳洲牌照公开查询入口" : "Australia licence public search entry",
+      note: tw ? "無免費機器可讀 API" : zh ? "无免费机器可读 API" : "No free machine-readable API",
+      howToGet: tw
+        ? "在 ASIC Connect 網頁核對澳洲牌照實體。"
+        : zh
+          ? "在 ASIC Connect 网页核对澳洲牌照实体。"
+          : "Verify the AU licence entity on ASIC Connect in a browser.",
     }),
   ];
 }
@@ -141,6 +99,89 @@ function bar(
   return { id, kind: "bar", title, series, analysis, unit };
 }
 
+function pickAttempts(live: QualityLiveApiBundle | undefined, ids: string[]) {
+  if (!live) return [];
+  return live.attempts.filter((a) => ids.includes(a.id) || ids.some((id) => a.id.startsWith(id)));
+}
+
+function sourcesFromAttempts(
+  live: QualityLiveApiBundle | undefined,
+  ids: string[],
+): QualityDataSource[] {
+  return pickAttempts(live, ids).map(liveAttemptToDataSource);
+}
+
+function allLiveSources(live: QualityLiveApiBundle | undefined): QualityDataSource[] {
+  if (!live) return [];
+  // Dedupe by id, prefer first
+  const seen = new Set<string>();
+  const out: QualityDataSource[] = [];
+  for (const a of live.attempts) {
+    if (seen.has(a.id)) continue;
+    seen.add(a.id);
+    out.push(liveAttemptToDataSource(a));
+  }
+  return out;
+}
+
+function liveMarketDetail(live: QualityLiveApiBundle | undefined, locale: Locale): string[] {
+  const line = marketSummaryLine(live?.market, locale);
+  const out: string[] = [];
+  if (line) out.push(line);
+  if (live?.bookDepth) {
+    const zh = isZh(locale);
+    out.push(
+      zh
+        ? `公开 L1 深度 (${live.bookDepth.source}): bidSz=${live.bookDepth.bidSize ?? "—"} askSz=${live.bookDepth.askSize ?? "—"}`
+        : `Public L1 depth (${live.bookDepth.source}): bidSz=${live.bookDepth.bidSize ?? "—"} askSz=${live.bookDepth.askSize ?? "—"}`,
+    );
+  }
+  if (live?.productWiki) {
+    out.push(`Wikipedia: ${live.productWiki.title} — ${live.productWiki.extract.slice(0, 140)}…`);
+  }
+  return out;
+}
+
+function availabilitySeries(live: QualityLiveApiBundle | undefined, locale: Locale) {
+  const zh = isZh(locale);
+  const tw = locale === "zh-TW";
+  const groups: { label: string; ok: boolean }[] = [
+    {
+      label: tw ? "倉庫" : zh ? "仓库" : "Repo",
+      ok: true,
+    },
+    {
+      label: tw ? "知識庫" : zh ? "知识库" : "KB",
+      ok: true,
+    },
+    {
+      label: tw ? "公開行情" : zh ? "公开行情" : "Public tick",
+      ok: Boolean(live?.market),
+    },
+    {
+      label: tw ? "公開盤口" : zh ? "公开盘口" : "Public book",
+      ok: Boolean(live?.bookDepth),
+    },
+    {
+      label: "LP FIX",
+      ok: false,
+    },
+    {
+      label: "TCA",
+      ok: false,
+    },
+    {
+      label: tw ? "拒單" : zh ? "拒单" : "Rejects",
+      ok: false,
+    },
+    {
+      label: tw ? "壓力窗" : zh ? "压力窗" : "Stress",
+      ok: false,
+    },
+  ];
+  return groups.map((g) => ({ label: g.label, value: g.ok ? 100 : 0 }));
+}
+
 export function enrichQualitySteps(args: {
   locale: Locale;
   steps: QualityStep[];
@@ -148,13 +189,15 @@ export function enrichQualitySteps(args: {
   lps: LpRecord[];
   symbol?: string;
   session: string;
+  liveApi?: QualityLiveApiBundle;
 }): QualityStep[] {
-  const { locale, steps, subjects, lps, symbol, session } = args;
+  const { locale, steps, subjects, lps, symbol, session, liveApi } = args;
   const zh = isZh(locale);
   const tw = locale === "zh-TW";
   const avail = commonAvailable(locale);
-  const live = liveUnavailable(locale);
   const regs = publicRegs(locale);
+  const liveFacts = liveMarketDetail(liveApi, locale);
+  const mktLine = marketSummaryLine(liveApi?.market, locale);
 
   const scoreSeries = subjects.map((s) => ({
     label: s.name,
@@ -182,104 +225,166 @@ export function enrichQualitySteps(args: {
     return { label: lp.name, value: fit ? 100 : 28 };
   });
 
+  const webSeries =
+    liveApi?.websiteProbes.map((p) => ({
+      label: p.name.slice(0, 14),
+      value: p.ok && p.ttfbMs != null ? Math.max(5, Math.min(100, Math.round(1000 / Math.max(p.ttfbMs, 10)))) : 0,
+    })) ?? [];
+
+  const marketIds = [
+    "coinbase-ticker",
+    "coinbase-book",
+    "coinbase-spot",
+    "frankfurter",
+    "er-api",
+    "coingecko",
+    "market-tick",
+    "fx-bbo",
+    "wikipedia",
+  ];
+  const privateIds = ["lp-fix", "lp-tca", "lp-lastlook", "lp-stress"];
+  const webIds = ["web-"];
+
   const byId: Record<string, Partial<QualityStep>> = {
     scope: {
       analysis: tw
-        ? `本步用倉庫標籤界定 ${symbol ?? "標的"} 候選集。圖表顯示各 LP 相對該品種的代理適配分，作為後續步驟的基準線。`
+        ? `本步用倉庫標籤界定 ${symbol ?? "標的"} 候選集，並拉取公開行情/百科作基準。${mktLine ? ` ${mktLine}` : " 公開行情本次未能取得（見資料來源）。"}`
         : zh
-          ? `本步用仓库标签界定 ${symbol ?? "标的"} 候选集。图表显示各 LP 相对该品种的代理适配分，作为后续步骤的基准线。`
-          : `This step scopes ${symbol ?? "the product"} candidates from repository tags. The chart baselines each LP’s product-fit proxy score for later steps.`,
-      dataSources: [...avail],
+          ? `本步用仓库标签界定 ${symbol ?? "标的"} 候选集，并拉取公开行情/百科作基准。${mktLine ? ` ${mktLine}` : " 公开行情本次未能取得（见数据来源）。"}`
+          : `This step scopes ${symbol ?? "the product"} from repository tags and pulls a public market/wiki baseline.${mktLine ? ` ${mktLine}` : " Public market tick was unavailable this run (see data sources)."}`,
+      dataSources: [
+        ...avail,
+        ...sourcesFromAttempts(liveApi, [...marketIds, "wikipedia"]),
+      ],
+      details: [...(steps.find((s) => s.id === "scope")?.details ?? []), ...liveFacts],
       charts: [
         bar(
           "scope-scores",
           tw ? "候選代理適配分" : zh ? "候选代理适配分" : "Candidate proxy fit scores",
           scoreSeries,
           tw
-            ? "分數來自倉庫能力提示 + 定價/時段/覆蓋啟發式，非實盤 TCA。"
+            ? "分數來自倉庫能力提示 + 定價/時段/覆蓋啟發式；公開行情僅作市況基準，非 LP TCA。"
             : zh
-              ? "分数来自仓库能力提示 + 定价/时段/覆盖启发式，非实盘 TCA。"
-              : "Scores from repository capability hints + pricing/hours/coverage heuristics — not live TCA.",
+              ? "分数来自仓库能力提示 + 定价/时段/覆盖启发式；公开行情仅作市况基准，非 LP TCA。"
+              : "Scores from repository heuristics; public tick is market context only — not LP TCA.",
         ),
       ],
     },
     data: {
       analysis: tw
-        ? "可免費取得的是倉庫/知識庫與公開牌照查詢；FIX 盤口、TCA、拒單與壓力窗樣本無法在此免費取得，因此數據可得性成為瓶頸。"
+        ? `逐步核對真實 API：公開行情/盤口${liveApi?.market ? "已取得" : "未取得"}；LP FIX/TCA/拒單/壓力窗無公開 API。${mktLine ? ` ${mktLine}` : ""}`
         : zh
-          ? "可免费取得的是仓库/知识库与公开牌照查询；FIX 盘口、TCA、拒单与压力窗样本无法在此免费取得，因此数据可得性成为瓶颈。"
-          : "Free inputs are the repository/KB and public licence lookups. FIX books, TCA, rejects and stress samples are not free here — so data availability is the bottleneck.",
-      dataSources: [...avail, ...regs, ...live],
+          ? `逐步核对真实 API：公开行情/盘口${liveApi?.market ? "已取得" : "未取得"}；LP FIX/TCA/拒单/压力窗无公开 API。${mktLine ? ` ${mktLine}` : ""}`
+          : `Checked real APIs: public tick/book ${liveApi?.market ? "fetched" : "unavailable"}; LP FIX/TCA/rejects/stress have no public API.${mktLine ? ` ${mktLine}` : ""}`,
+      dataSources: [...avail, ...regs, ...allLiveSources(liveApi)],
+      details: [
+        ...(steps.find((s) => s.id === "data")?.details ?? []),
+        ...liveFacts,
+        ...(liveApi?.attempts
+          .filter((a) => !a.ok && privateIds.includes(a.id))
+          .map((a) =>
+            tw || zh
+              ? `无法获取 · ${a.name}：${a.howToGet ?? a.error ?? ""}`
+              : `Unavailable · ${a.name}: ${a.howToGet ?? a.error ?? ""}`,
+          ) ?? []),
+      ],
       charts: [
         bar(
           "data-availability",
           tw ? "資料來源可得性（有=100 / 無=0）" : zh ? "数据来源可得性（有=100 / 无=0）" : "Source availability (yes=100 / no=0)",
-          [
-            { label: tw ? "倉庫" : zh ? "仓库" : "Repo", value: 100 },
-            { label: tw ? "知識庫" : zh ? "知识库" : "KB", value: 100 },
-            { label: "FIX", value: 0 },
-            { label: "TCA", value: 0 },
-            { label: tw ? "拒單" : zh ? "拒单" : "Rejects", value: 0 },
-            { label: tw ? "壓力窗" : zh ? "压力窗" : "Stress", value: 0 },
-          ],
+          availabilitySeries(liveApi, locale),
           tw
-            ? "右側三項需向 LP/中台索取；下方列出連結與獲取方式。"
+            ? "公開行情欄反映本輪真實 fetch；FIX/TCA/拒單/壓力窗必須向 LP/中台索取。"
             : zh
-              ? "右侧三项需向 LP/中台索取；下方列出链接与获取方式。"
-              : "The right-hand gaps require LP/middle-office access; acquisition links are listed below.",
+              ? "公开行情栏反映本轮真实 fetch；FIX/TCA/拒单/压力窗必须向 LP/中台索取。"
+              : "Public tick/book bars reflect this run’s real fetches; FIX/TCA/rejects/stress require LP/middle-office access.",
         ),
       ],
     },
     coverage: {
       analysis: tw
-        ? `對 ${symbol ?? "標的"} 用產品表覆蓋 + 家族能力分作可成交代理。綠色越高越可能有顯式覆蓋；仍須 Demo 掃單驗證。`
+        ? `對 ${symbol ?? "標的"}：倉庫覆蓋 + 公開 L1 深度（若有）作參考。${liveApi?.bookDepth ? `公開盤口 bidSz=${liveApi.bookDepth.bidSize ?? "—"} askSz=${liveApi.bookDepth.askSize ?? "—"}（${liveApi.bookDepth.source}）。` : "公開可成交盤口本次無法取得。"} LP 自有 FIX 盤口仍不可用。`
         : zh
-          ? `对 ${symbol ?? "标的"} 用产品表覆盖 + 家族能力分作可成交代理。绿色越高越可能有显式覆盖；仍须 Demo 扫单验证。`
-          : `For ${symbol ?? "the product"}, product-list coverage + family capability is the executable proxy. Greener bars imply clearer coverage — still verify with demo sweeps.`,
+          ? `对 ${symbol ?? "标的"}：仓库覆盖 + 公开 L1 深度（若有）作参考。${liveApi?.bookDepth ? `公开盘口 bidSz=${liveApi.bookDepth.bidSize ?? "—"} askSz=${liveApi.bookDepth.askSize ?? "—"}（${liveApi.bookDepth.source}）。` : "公开可成交盘口本次无法取得。"} LP 自有 FIX 盘口仍不可用。`
+          : `For ${symbol ?? "the product"}: repository coverage + public L1 depth (if any).${liveApi?.bookDepth ? ` Public book bidSz=${liveApi.bookDepth.bidSize ?? "—"} askSz=${liveApi.bookDepth.askSize ?? "—"} (${liveApi.bookDepth.source}).` : " Public executable book unavailable this run."} LP FIX book remains unavailable.`,
       dataSources: [
         ...avail,
-        live.find((s) => s.id === "fix-demo")!,
+        ...sourcesFromAttempts(liveApi, ["coinbase-book", "coinbase-ticker", "coinbase-spot", "fx-bbo", "lp-fix", "market-tick"]),
       ],
+      details: [...(steps.find((s) => s.id === "coverage")?.details ?? []), ...liveFacts],
       charts: [
         bar(
           "coverage-scores",
           tw ? "可成交代理分（相對品種）" : zh ? "可成交代理分（相对品种）" : "Executable proxy vs product",
           scoreSeries,
-          tw
-            ? "分析：分數差反映覆蓋與定價啟發式，不是盤口檔位深度。"
-            : zh
-              ? "分析：分数差反映覆盖与定价启发式，不是盘口档位深度。"
-              : "Analysis: score gaps reflect coverage/pricing heuristics, not live book depth.",
+          liveApi?.bookDepth
+            ? tw
+              ? "柱狀為倉庫代理；公開 L1 深度已寫入明細，不能替代 LP FIX 檔位。"
+              : zh
+                ? "柱状为仓库代理；公开 L1 深度已写入明细，不能替代 LP FIX 档位。"
+                : "Bars are repository proxies; public L1 depth is in details — not a substitute for LP FIX levels."
+            : tw
+              ? "無公開盤口 API 結果；分數僅反映覆蓋啟發式。"
+              : zh
+                ? "无公开盘口 API 结果；分数仅反映覆盖启发式。"
+                : "No public book API result; scores reflect coverage heuristics only.",
         ),
       ],
     },
     cost: {
       analysis: tw
-        ? "定價品質×20 作為可見代理；有效成本仍需 TCA（價差+滑點+費用+融資）。"
+        ? `定價品質×20 為倉庫代理。${liveApi?.market?.spreadBps != null ? `公開參考價差 ${liveApi.market.spreadBps.toFixed(2)} bps（${liveApi.market.source}）— 非 LP 有效成本。` : "公開可成交價差本次無法取得。"} TCA 仍需實盤成交。`
         : zh
-          ? "定价质量×20 作为可见代理；有效成本仍需 TCA（价差+滑点+费用+融资）。"
-          : "Pricing quality×20 is the visible proxy; all-in cost still needs TCA (spread+slippage+fees+financing).",
-      dataSources: [...avail, live.find((s) => s.id === "tca")!],
+          ? `定价质量×20 为仓库代理。${liveApi?.market?.spreadBps != null ? `公开参考价差 ${liveApi.market.spreadBps.toFixed(2)} bps（${liveApi.market.source}）— 非 LP 有效成本。` : "公开可成交价差本次无法取得。"} TCA 仍需实盘成交。`
+          : `Pricing quality×20 is the repository proxy.${liveApi?.market?.spreadBps != null ? ` Public reference spread ${liveApi.market.spreadBps.toFixed(2)} bps (${liveApi.market.source}) — not LP all-in cost.` : " Public executable spread unavailable this run."} TCA still needs live fills.`,
+      dataSources: [
+        ...avail,
+        ...sourcesFromAttempts(liveApi, [
+          "coinbase-ticker",
+          "coinbase-spot",
+          "frankfurter",
+          "er-api",
+          "fx-bbo",
+          "lp-tca",
+        ]),
+      ],
+      details: [
+        ...(steps.find((s) => s.id === "cost")?.details ?? []),
+        ...(mktLine ? [mktLine] : []),
+      ],
       charts: [
         bar(
           "pricing",
           tw ? "定價品質代理（×20）" : zh ? "定价质量代理（×20）" : "Pricing-quality proxy (×20)",
           pricingSeries,
-          tw
-            ? "較高柱表示倉庫定價評級更好；不能替代成交後成本。"
-            : zh
-              ? "较高柱表示仓库定价评级更好；不能替代成交后成本。"
-              : "Taller bars mean better repository pricing grades — not post-trade cost.",
+          liveApi?.market?.spreadBps != null
+            ? tw
+              ? `公開價差 ${liveApi.market.spreadBps.toFixed(2)} bps 僅作市況；柱狀是倉庫評級。`
+              : zh
+                ? `公开价差 ${liveApi.market.spreadBps.toFixed(2)} bps 仅作市况；柱状是仓库评级。`
+                : `Public spread ${liveApi.market.spreadBps.toFixed(2)} bps is market context; bars are repository grades.`
+            : tw
+              ? "較高柱表示倉庫定價評級更好；不能替代成交後成本。"
+              : zh
+                ? "较高柱表示仓库定价评级更好；不能替代成交后成本。"
+                : "Taller bars mean better repository pricing grades — not post-trade cost.",
         ),
       ],
     },
     session: {
       analysis: tw
-        ? `品種時段需求 ${session}：匹配=100，不匹配=28。不匹配易導致假價或拒單。`
+        ? `品種時段需求 ${session}：匹配=100，不匹配=28。${liveApi?.market ? `公開行情時間戳 ${liveApi.market.asOf}（${liveApi.market.source}）。` : "無公開行情時間戳可交叉驗證。"}`
         : zh
-          ? `品种时段需求 ${session}：匹配=100，不匹配=28。不匹配易导致假价或拒单。`
-          : `Product session need ${session}: fit=100, mismatch=28. Mismatch raises stale-quote / reject risk.`,
-      dataSources: [...avail],
+          ? `品种时段需求 ${session}：匹配=100，不匹配=28。${liveApi?.market ? `公开行情时间戳 ${liveApi.market.asOf}（${liveApi.market.source}）。` : "无公开行情时间戳可交叉验证。"}`
+          : `Product session need ${session}: fit=100, mismatch=28.${liveApi?.market ? ` Public tick as-of ${liveApi.market.asOf} (${liveApi.market.source}).` : " No public tick timestamp to cross-check."}`,
+      dataSources: [
+        ...avail,
+        ...sourcesFromAttempts(liveApi, ["coinbase-ticker", "coinbase-spot", "frankfurter", "er-api", "coingecko"]),
+      ],
+      details: [
+        ...(steps.find((s) => s.id === "session")?.details ?? []),
+        ...(liveApi?.market ? [`asOf=${liveApi.market.asOf} · source=${liveApi.market.source}`] : []),
+      ],
       charts: [
         bar(
           "session-fit",
@@ -295,13 +400,21 @@ export function enrichQualitySteps(args: {
     },
     latency: {
       analysis: tw
-        ? "延遲檔映射為代理分（超低 92 / 低 74 / 中 48）。正式 p95 需在目標機房實測。"
+        ? `延遲檔映射為代理分（超低 92 / 低 74 / 中 48）。${webSeries.length ? "已對 LP 官網做真實 HTTP 探測（TTFB，非 FIX 延遲）。" : "無官網可探測。"} 正式 p95 需在目標機房實測 FIX。`
         : zh
-          ? "延迟档映射为代理分（超低 92 / 低 74 / 中 48）。正式 p95 需在目标机房实测。"
-          : "Latency tiers mapped to proxy scores (ultra-low 92 / low 74 / medium 48). True p95 needs colo measurement.",
+          ? `延迟档映射为代理分（超低 92 / 低 74 / 中 48）。${webSeries.length ? "已对 LP 官网做真实 HTTP 探测（TTFB，非 FIX 延迟）。" : "无官网可探测。"} 正式 p95 需在目标机房实测 FIX。`
+          : `Latency tiers mapped to proxy scores (ultra-low 92 / low 74 / medium 48).${webSeries.length ? " Real HTTP website probes (TTFB — not FIX latency) ran for LP sites." : " No websites to probe."} True p95 needs colo FIX measurement.`,
       dataSources: [
         ...avail,
-        live.find((s) => s.id === "fix-demo")!,
+        ...sourcesFromAttempts(liveApi, [...webIds, "lp-fix"]),
+      ],
+      details: [
+        ...(steps.find((s) => s.id === "latency")?.details ?? []),
+        ...(liveApi?.websiteProbes.map((p) =>
+          p.ok
+            ? `${p.name}: HTTP ${p.status} · TTFB ${p.ttfbMs}ms · ${p.url}`
+            : `${p.name}: unavailable — ${p.error ?? "probe failed"}${p.url ? ` · ${p.url}` : ""}`,
+        ) ?? []),
       ],
       charts: [
         bar(
@@ -309,40 +422,84 @@ export function enrichQualitySteps(args: {
           tw ? "延遲檔代理分" : zh ? "延迟档代理分" : "Latency-tier proxy",
           latencySeries,
           tw
-            ? "分析：活躍流應優先 ultra-low/low；技術層需疊真實場所。"
+            ? "倉庫延遲檔代理；官網 TTFB 見明細（≠ quote→ack）。"
             : zh
-              ? "分析：活跃流应优先 ultra-low/low；技术层需叠真实场所。"
-              : "Analysis: active flow prefers ultra-low/low; tech layers need real venues underneath.",
+              ? "仓库延迟档代理；官网 TTFB 见明细（≠ quote→ack）。"
+              : "Repository latency-tier proxy; website TTFB is in details (≠ quote→ack).",
         ),
+        ...(webSeries.length
+          ? [
+              bar(
+                "web-ttfb",
+                tw ? "官網 TTFB 代理（越高=越快）" : zh ? "官网 TTFB 代理（越高=越快）" : "Website TTFB proxy (higher=faster)",
+                webSeries,
+                tw
+                  ? "由真實 fetch 的 TTFB 換算；僅反映官網可達性，不是交易延遲。"
+                  : zh
+                    ? "由真实 fetch 的 TTFB 换算；仅反映官网可达性，不是交易延迟。"
+                    : "Derived from real fetch TTFB — site reachability only, not trading latency.",
+              ),
+            ]
+          : []),
       ],
     },
     lastlook: {
       analysis: tw
-        ? "本應用沒有拒單遙測。圖表僅重申代理適配；結論必須等 last-look/拒單樣本。"
+        ? "無公開 API 可提供 last-look / 拒單遙測。本步明確標記無法獲取；圖表僅重申代理適配。"
         : zh
-          ? "本应用没有拒单遥测。图表仅重申代理适配；结论必须等 last-look/拒单样本。"
-          : "No reject telemetry in-app. Chart restates proxy fit; conclusions wait on last-look/reject samples.",
-      dataSources: [live.find((s) => s.id === "lastlook")!, live.find((s) => s.id === "tca")!, ...avail],
+          ? "无公开 API 可提供 last-look / 拒单遥测。本步明确标记无法获取；图表仅重申代理适配。"
+          : "No public API exposes last-look / reject telemetry. This step marks that gap explicitly; the chart only restates proxy fit.",
+      dataSources: [
+        ...sourcesFromAttempts(liveApi, ["lp-lastlook", "lp-tca"]),
+        ...avail,
+      ],
+      details: [
+        ...(steps.find((s) => s.id === "lastlook")?.details ?? []),
+        ...(liveApi?.attempts
+          .filter((a) => a.id === "lp-lastlook" || a.id === "lp-tca")
+          .map((a) =>
+            tw || zh
+              ? `无法获取 · ${a.name}：${a.howToGet ?? a.error}`
+              : `Unavailable · ${a.name}: ${a.howToGet ?? a.error}`,
+          ) ?? [
+          tw || zh
+            ? "无法获取 · Last-look / 拒单：需 drop copy 与 LP 书面政策"
+            : "Unavailable · Last-look / rejects: need drop-copy + written LP policy",
+        ]),
+      ],
       charts: [
         bar(
           "lastlook-proxy",
           tw ? "代理適配（非拒單率）" : zh ? "代理适配（非拒单率）" : "Proxy fit (not reject rate)",
           scoreSeries,
           tw
-            ? "無法繪製拒單率圖 — 請按下方連結向 LP 索取 drop copy。"
+            ? "無法繪製拒單率圖 — 無公開 API；請向 LP 索取 drop copy。"
             : zh
-              ? "无法绘制拒单率图 — 请按下方链接向 LP 索取 drop copy。"
-              : "Cannot chart reject rates — request drop-copy via the acquisition links below.",
+              ? "无法绘制拒单率图 — 无公开 API；请向 LP 索取 drop copy。"
+              : "Cannot chart reject rates — no public API; request drop-copy from the LP.",
         ),
       ],
     },
     stress: {
       analysis: tw
-        ? "壓力窗為計劃性評估。免費數據不足以支撐壓力有效成本圖；需約定掃單窗。"
+        ? `壓力窗需約定掃單。${liveApi?.market?.change24hPct != null ? `公開 24h 變動 ${liveApi.market.change24hPct.toFixed(2)}%（${liveApi.market.source}）僅作波動背景，不是 LP 壓力成交。` : "無公開 24h 波動可用。"} LP 壓力窗成交樣本無法公開取得。`
         : zh
-          ? "压力窗为计划性评估。免费数据不足以支撑压力有效成本图；需约定扫单窗。"
-          : "Stress readiness is planned assessment. Free data cannot support a stress all-in cost chart — schedule sweeps.",
-      dataSources: [live.find((s) => s.id === "stress")!, live.find((s) => s.id === "tca")!, ...avail],
+          ? `压力窗需约定扫单。${liveApi?.market?.change24hPct != null ? `公开 24h 变动 ${liveApi.market.change24hPct.toFixed(2)}%（${liveApi.market.source}）仅作波动背景，不是 LP 压力成交。` : "无公开 24h 波动可用。"} LP 压力窗成交样本无法公开取得。`
+          : `Stress readiness needs scheduled sweeps.${liveApi?.market?.change24hPct != null ? ` Public 24h change ${liveApi.market.change24hPct.toFixed(2)}% (${liveApi.market.source}) is volatility context only — not LP stress fills.` : " No public 24h change available."} LP stress fills are not publicly available.`,
+      dataSources: [
+        ...sourcesFromAttempts(liveApi, ["coingecko", "coinbase-ticker", "lp-stress", "lp-tca"]),
+        ...avail,
+      ],
+      details: [
+        ...(steps.find((s) => s.id === "stress")?.details ?? []),
+        ...(liveApi?.market?.change24hPct != null
+          ? [`24h change=${liveApi.market.change24hPct.toFixed(2)}% · ${liveApi.market.source}`]
+          : [
+              tw || zh
+                ? "无法获取 · 公开 24h 波动或 LP 压力窗成交"
+                : "Unavailable · public 24h change and/or LP stress fills",
+            ]),
+      ],
       charts: [
         bar(
           "stress-plan",
@@ -352,20 +509,32 @@ export function enrichQualitySteps(args: {
             value: s.usedByVantage ? 70 : 45,
           })),
           tw
-            ? "Vantage 在用路徑給更高計劃分（可知歷史）；仍非實盤壓力結果。"
+            ? "計劃分 ≠ 實盤壓力結果；公開波動見明細。"
             : zh
-              ? "Vantage 在用路径给更高计划分（可知历史）；仍非实盘压力结果。"
-              : "Vantage-used paths get a higher plan score (known history) — still not live stress fills.",
+              ? "计划分 ≠ 实盘压力结果；公开波动见明细。"
+              : "Plan score ≠ live stress fills; public volatility (if any) is in details.",
         ),
       ],
     },
     counterparty: {
       analysis: tw
-        ? "監管標籤來自倉庫；可用 FCA/ASIC 免費核對實體。授信與隔離仍需法務/財務。"
+        ? `監管標籤來自倉庫。FCA/ASIC 無免費機器可讀 API（見資料來源）。${liveApi?.websiteProbes.some((p) => p.ok) ? "已對部分 LP 官網做真實可達性探測。" : "官網探測未成功。"}`
         : zh
-          ? "监管标签来自仓库；可用 FCA/ASIC 免费核对实体。授信与隔离仍需法务/财务。"
-          : "Regulation tags come from the repository; cross-check entities for free on FCA/ASIC. Credit/segregation still need legal/finance.",
-      dataSources: [...avail, ...regs],
+          ? `监管标签来自仓库。FCA/ASIC 无免费机器可读 API（见数据来源）。${liveApi?.websiteProbes.some((p) => p.ok) ? "已对部分 LP 官网做真实可达性探测。" : "官网探测未成功。"}`
+          : `Regulation tags come from the repository. FCA/ASIC have no free machine-readable API (see sources).${liveApi?.websiteProbes.some((p) => p.ok) ? " Real website reachability probes ran for some LPs." : " Website probes did not succeed."}`,
+      dataSources: [
+        ...avail,
+        ...regs,
+        ...sourcesFromAttempts(liveApi, webIds),
+      ],
+      details: [
+        ...(steps.find((s) => s.id === "counterparty")?.details ?? []),
+        ...(liveApi?.websiteProbes.map((p) =>
+          p.ok
+            ? `${p.name} site OK · HTTP ${p.status} · ${p.ttfbMs}ms`
+            : `${p.name} site unavailable — ${p.error ?? "n/a"}`,
+        ) ?? []),
+      ],
       charts: [
         bar(
           "reg-clarity",
@@ -379,20 +548,29 @@ export function enrichQualitySteps(args: {
                 : 40,
           })),
           tw
-            ? "低分=未核實標籤；請用下方牌照連結核對簽約實體。"
+            ? "低分=未核實標籤；牌照需人工在 FCA/ASIC 網頁核對（無 API）。"
             : zh
-              ? "低分=未核实标签；请用下方牌照链接核对签约实体。"
-              : "Low score = unverified tags; use licence links below to confirm contracting entities.",
+              ? "低分=未核实标签；牌照需人工在 FCA/ASIC 网页核对（无 API）。"
+              : "Low score = unverified tags; licence checks need manual FCA/ASIC web search (no API).",
         ),
       ],
     },
     proscons: {
       analysis: tw
-        ? "綜合知識庫優劣與本輪代理分。圖表重申產品適配，方便對照文字結論。"
+        ? `綜合知識庫優劣與本輪代理分。${liveApi?.productWiki ? `百科摘要：${liveApi.productWiki.title}。` : "品種百科本次未取得。"}`
         : zh
-          ? "综合知识库优劣与本轮代理分。图表重申产品适配，方便对照文字结论。"
-          : "Merges KB pros/cons with this run’s proxy scores. Chart restates product fit beside the narrative.",
-      dataSources: [...avail],
+          ? `综合知识库优劣与本轮代理分。${liveApi?.productWiki ? `百科摘要：${liveApi.productWiki.title}。` : "品种百科本次未取得。"}`
+          : `Merges KB pros/cons with this run’s proxy scores.${liveApi?.productWiki ? ` Wiki: ${liveApi.productWiki.title}.` : " Product wiki unavailable this run."}`,
+      dataSources: [
+        ...avail,
+        ...sourcesFromAttempts(liveApi, ["wikipedia", "coinbase-ticker", "frankfurter", "coingecko"]),
+      ],
+      details: [
+        ...(steps.find((s) => s.id === "proscons")?.details ?? []),
+        ...(liveApi?.productWiki
+          ? [`${liveApi.productWiki.title}: ${liveApi.productWiki.extract}`]
+          : []),
+      ],
       charts: [
         bar(
           "proscons-scores",
@@ -408,21 +586,32 @@ export function enrichQualitySteps(args: {
     },
     verdict: {
       analysis: tw
-        ? "最終紅黃綠分是相對該品種的代理適配。若資料瓶頸仍在，勿據此加大生產流量。"
+        ? `最終紅黃綠是相對該品種的代理適配。本輪真實 API：成功 ${liveApi?.attempts.filter((a) => a.ok).length ?? 0} / ${liveApi?.attempts.length ?? 0}；FIX/TCA/拒單/壓力窗仍無法獲取。${mktLine ? ` ${mktLine}` : ""}`
         : zh
-          ? "最终红黄绿分是相对该品种的代理适配。若数据瓶颈仍在，勿据此加大生产流量。"
-          : "Final RYG is product-relative proxy fit. If the data bottleneck remains, do not ramp production on it.",
-      dataSources: [...avail, ...live, ...regs],
+          ? `最终红黄绿是相对该品种的代理适配。本轮真实 API：成功 ${liveApi?.attempts.filter((a) => a.ok).length ?? 0} / ${liveApi?.attempts.length ?? 0}；FIX/TCA/拒单/压力窗仍无法获取。${mktLine ? ` ${mktLine}` : ""}`
+          : `Final RYG is product-relative proxy fit. Real APIs this run: ${liveApi?.attempts.filter((a) => a.ok).length ?? 0}/${liveApi?.attempts.length ?? 0} ok; FIX/TCA/rejects/stress remain unavailable.${mktLine ? ` ${mktLine}` : ""}`,
+      dataSources: [...avail, ...allLiveSources(liveApi), ...regs],
+      details: [
+        ...(steps.find((s) => s.id === "verdict")?.details ?? []),
+        ...liveFacts,
+        ...(liveApi
+          ? [
+              tw || zh
+                ? `API 汇总：成功 ${liveApi.attempts.filter((a) => a.ok).length}，失败 ${liveApi.attempts.filter((a) => !a.ok).length}（含无公开 API 项）`
+                : `API summary: ${liveApi.attempts.filter((a) => a.ok).length} ok, ${liveApi.attempts.filter((a) => !a.ok).length} failed/unavailable (incl. no-public-API items)`,
+            ]
+          : []),
+      ],
       charts: [
         bar(
           "verdict-scores",
           tw ? "結論用代理適配分" : zh ? "结论用代理适配分" : "Verdict proxy fit scores",
           scoreSeries,
           tw
-            ? "綠≥85 / 黃65–84 / 紅<65。柱狀支撐文字結論；缺失的 FIX/TCA 見獲取方式。"
+            ? "綠≥85 / 黃65–84 / 紅<65。缺失的 FIX/TCA 見獲取方式。"
             : zh
-              ? "绿≥85 / 黄65–84 / 红<65。柱状支撑文字结论；缺失的 FIX/TCA 见获取方式。"
-              : "Green≥85 / Yellow 65–84 / Red<65. Bars support the written verdict; missing FIX/TCA paths are listed below.",
+              ? "绿≥85 / 黄65–84 / 红<65。缺失的 FIX/TCA 见获取方式。"
+              : "Green≥85 / Yellow 65–84 / Red<65. Missing FIX/TCA paths are listed under How to get.",
         ),
       ],
     },
@@ -433,6 +622,8 @@ export function enrichQualitySteps(args: {
     return {
       ...step,
       analysis: extra.analysis ?? step.result,
+      result: extra.result ?? step.result,
+      details: extra.details ?? step.details,
       dataSources: extra.dataSources ?? avail,
       charts: extra.charts ?? [],
     };

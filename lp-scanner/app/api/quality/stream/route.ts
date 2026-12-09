@@ -1,7 +1,9 @@
 import { listLps } from "@/lib/db";
+import { fetchQualityLiveApis } from "@/lib/quality-live-apis";
 import { buildQualityReport, stepDelayMs } from "@/lib/quality-research";
 import { rankLpsForProduct } from "@/lib/rank";
 import { findLp, researchLp } from "@/lib/research";
+import { resolveProduct } from "@/lib/products";
 import type { Locale, LpRecord } from "@/lib/types";
 import { isZh } from "@/lib/i18n/locale";
 
@@ -75,6 +77,25 @@ export async function GET(request: Request) {
               liveFindings.push(`${row.lp.name}: ${f}`);
             }
           }
+          send("status", {
+            phase: "live_apis",
+            message: isZh(locale)
+              ? `正在用真实公开 API 拉取 ${ranked.product} 行情/盘口/官网探测…`
+              : `Fetching real public APIs for ${ranked.product} (tick/book/website probes)…`,
+          });
+          const profile = resolveProduct(ranked.product);
+          const liveApi = await fetchQualityLiveApis({
+            locale,
+            symbol: profile?.symbol ?? ranked.product,
+            assetClass: profile?.assetClass,
+            lps: pool.map((r) => r.lp),
+          });
+          send("status", {
+            phase: "live_apis",
+            message: isZh(locale)
+              ? `公开 API：成功 ${liveApi.attempts.filter((a) => a.ok).length}/${liveApi.attempts.length}${liveApi.market ? ` · mid=${liveApi.market.mid}` : " · 行情未取得"}`
+              : `Public APIs: ${liveApi.attempts.filter((a) => a.ok).length}/${liveApi.attempts.length} ok${liveApi.market ? ` · mid=${liveApi.market.mid}` : " · no tick"}`,
+          });
           report = buildQualityReport({
             mode: "product",
             locale,
@@ -83,6 +104,7 @@ export async function GET(request: Request) {
             rankings: pool,
             liveFindings: liveFindings.slice(0, 10),
             liveBySlug,
+            liveApi,
           });
         } else {
           send("status", {
@@ -145,6 +167,20 @@ export async function GET(request: Request) {
           const ranked = productHint
             ? rankLpsForProduct(all, productHint, locale)
             : undefined;
+          const productForApis = productHint ?? ranked?.product;
+          const profile = productForApis ? resolveProduct(productForApis) : undefined;
+          send("status", {
+            phase: "live_apis",
+            message: isZh(locale)
+              ? `正在用真实公开 API 拉取${profile?.symbol ? ` ${profile.symbol}` : ""} 行情与官网探测…`
+              : `Fetching real public APIs${profile?.symbol ? ` for ${profile.symbol}` : ""} (tick + website probes)…`,
+          });
+          const liveApi = await fetchQualityLiveApis({
+            locale,
+            symbol: profile?.symbol ?? productForApis,
+            assetClass: profile?.assetClass ?? primary.assetClasses[0],
+            lps: [primary, ...peers],
+          });
           report = buildQualityReport({
             mode: "lp",
             locale,
@@ -152,6 +188,7 @@ export async function GET(request: Request) {
             lps: [primary, ...peers],
             rankings: ranked?.rankings,
             liveFindings: live?.liveFindings?.slice(0, 4) ?? [],
+            liveApi,
           });
         }
 
