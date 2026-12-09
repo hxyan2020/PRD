@@ -1,4 +1,5 @@
 import { bareSymbol, classifyAsset, matchSymbol } from './assetClass'
+import { syncBareGroupConfigs } from './bareGroup'
 import { configKeyForRow } from './crawlServers'
 import { DEFAULT_QUOTE_BASE, serverNameOf } from './quoteServers'
 import { suggestSourceId } from './quoteSources'
@@ -151,7 +152,8 @@ export function ensureConfigs(rows: QuoteRow[], existing: Record<string, SymbolC
       }
     }
   }
-  return next
+  // AUDCAD / AUDCAD.c / AUDCAD+ → same peer source + class
+  return syncBareGroupConfigs(rows, next)
 }
 
 export function pushArchive(
