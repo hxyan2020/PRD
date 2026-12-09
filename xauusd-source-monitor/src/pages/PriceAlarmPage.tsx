@@ -1907,14 +1907,6 @@ export function PriceAlarmPage() {
                   )
                 })}
               </div>
-              {sourceCoverage.unmatchedCount > 0 && (
-                <p className="pa-coverage-unmatched">
-                  {t('paCoverageUnmatched').replace(
-                    '{n}',
-                    String(sourceCoverage.unmatchedCount),
-                  )}
-                </p>
-              )}
             </div>
           ) : (
             <p className="muted">{t('paEmpty')}</p>
