@@ -67,7 +67,7 @@ function guideSources(...titles: string[]): ChatSource[] {
 function internalSources(locale: Locale): ChatSource[] {
   return [
     {
-      title: isZh(locale) ? "LP 测试 · 最终方法论" : "LP Testing · Final methodology",
+      title: isZh(locale) ? "如何使用 · 最终方法论" : "How to Use · Final methodology",
       url: "/testing#methodology",
     },
     {
@@ -564,7 +564,7 @@ function answerGeneral(
         {
           heading: zh ? "可立即使用的入口" : "Useful entry points",
           bullets: [
-            zh ? "LP 测试 → 最终方法论" : "LP Testing → Final methodology",
+              zh ? "如何使用 → 最终方法论" : "How to Use → Final methodology",
             zh ? "首页扫描产品或 LP 名" : "Home: scan a product or LP name",
             zh ? "知识库查看完整画像" : "Knowledge Base for full profiles",
           ],
@@ -590,12 +590,12 @@ function answerGeneral(
           ? [
               "查品种：输入 XAUUSD / BTCUSD 等",
               "查 LP：输入 Finalto、iSPrime…",
-              "查测试方法：问“报价质量怎么测”或打开 /testing",
+              "查如何使用：问“报价质量怎么测”或打开 /testing",
             ]
           : [
               "Product: ask about XAUUSD / BTCUSD etc.",
               "LP: ask about Finalto, iSPrime…",
-              "Testing: ask “how do we test quote quality” or open /testing",
+              "How to use: ask “how do we test quote quality” or open /testing",
             ],
       },
     ],

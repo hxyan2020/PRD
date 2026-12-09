@@ -137,7 +137,7 @@ function baseRepoLinks(locale: Locale): MetricDataLink[] {
     link(tw ? "本應用 LP 倉庫" : zh ? "本应用 LP 仓库" : "In-app LP repository", "/repository", true),
     link(tw ? "本應用知識庫" : zh ? "本应用知识库" : "In-app knowledge base", "/knowledge", true),
     link(
-      tw ? "LP 質量測試方法論" : zh ? "LP 质量测试方法论" : "LP quality testing guide",
+      tw ? "如何使用 · 質量方法論" : zh ? "如何使用 · 质量方法论" : "How to Use · quality methodology",
       "/testing",
       true,
     ),

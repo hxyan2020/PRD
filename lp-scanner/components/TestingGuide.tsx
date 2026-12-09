@@ -160,18 +160,33 @@ export function TestingGuide() {
       </section>
 
       <div className="space-y-5">
-        {GUIDE_SECTIONS.map((s) => (
-          <section key={s.id} id={s.id} className="panel scroll-mt-24 p-4 sm:p-6">
-            <h2 className="font-display text-xl text-navy sm:text-2xl">
-              {zh ? s.titleZh : s.titleEn}
-            </h2>
-            <div className="mt-3 space-y-3 text-sm leading-relaxed text-navy-2">
-              {(zh ? s.bodyZh : s.bodyEn).map((p, i) => (
-                <p key={i}>{p}</p>
-              ))}
-            </div>
-          </section>
-        ))}
+        {GUIDE_SECTIONS.map((s) => {
+          const bullets = zh ? s.bulletsZh : s.bulletsEn;
+          return (
+            <section key={s.id} id={s.id} className="panel scroll-mt-24 p-4 sm:p-6">
+              <h2 className="font-display text-xl text-navy sm:text-2xl">
+                {zh ? s.titleZh : s.titleEn}
+              </h2>
+              <div className="mt-3 space-y-3 text-sm leading-relaxed text-navy-2">
+                {(zh ? s.bodyZh : s.bodyEn).map((p, i) => (
+                  <p key={i}>{p}</p>
+                ))}
+              </div>
+              {bullets && bullets.length > 0 ? (
+                <div className="mt-4 rounded-xl border border-teal/25 bg-teal/5 px-4 py-3">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-teal">
+                    {t("testing.section.checklist")}
+                  </p>
+                  <ul className="mt-2 list-disc space-y-1.5 pl-5 text-sm text-navy-2">
+                    {bullets.map((b, i) => (
+                      <li key={i}>{b}</li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
+            </section>
+          );
+        })}
       </div>
 
       <section id="metrics" className="panel scroll-mt-24 overflow-hidden">
