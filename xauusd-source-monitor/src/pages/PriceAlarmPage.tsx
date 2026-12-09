@@ -48,6 +48,7 @@ import {
   resolveAlertReason,
   type ImmediateDeskBreach,
 } from '../engine/priceAlarm/larkImmediate'
+import { SourceLogo } from '../components/SourceLogo'
 import {
   exportLogsJson,
   makeScanLog,
@@ -115,6 +116,7 @@ type RowView = {
   r: QuoteRow
   key: string
   ac: AssetClass
+  srcId: string | null
   srcName: string | null
   srcKind: string | null
   L: LiveMap[string] | undefined
@@ -962,6 +964,7 @@ export function PriceAlarmPage() {
       r,
       key,
       ac,
+      srcId: cfg?.sourceId ?? null,
       srcName: src ? (zh ? src.nameZh : src.name) : cfg?.sourceId || null,
       srcKind: src ? kindLabel(src.kind, zh) : null,
       L,
@@ -1295,9 +1298,12 @@ export function PriceAlarmPage() {
                   {v.sourceMissing ? (
                     <span className="pa-unmatched">{t('paNoSource')}</span>
                   ) : (
-                    <span>
-                      {v.srcName}
-                      {v.srcKind && <span className="pa-kind"> · {v.srcKind}</span>}
+                    <span className="pa-coverage-src-name">
+                      <SourceLogo sourceId={v.srcId} name={v.srcName || v.srcId || ''} size={16} />
+                      <span>
+                        {v.srcName}
+                        {v.srcKind && <span className="pa-kind"> · {v.srcKind}</span>}
+                      </span>
                     </span>
                   )}
                 </td>
@@ -1617,6 +1623,11 @@ export function PriceAlarmPage() {
                         <em>{t('paCoverageDefault')}</em>{' '}
                         {def ? (
                           <>
+                            <SourceLogo
+                              sourceId={def.id}
+                              name={zh ? def.nameZh : def.name}
+                              size={18}
+                            />{' '}
                             <strong>{zh ? def.nameZh : def.name}</strong>{' '}
                             {renderApiChip(zh ? def.nameZh : def.name, defApi, t('paCoverageLiveOk'))}
                           </>
@@ -1629,11 +1640,13 @@ export function PriceAlarmPage() {
                           {c.usedSources.slice(0, 4).map((u) => {
                             const meta = findSource(u.id)
                             const st = sourceApiStatus(meta)
+                            const label = zh ? u.nameZh : u.name
                             return (
                               <li key={u.id}>
-                                <code>{zh ? u.nameZh : u.name}</code>
+                                <SourceLogo sourceId={u.id} name={label} size={16} />
+                                <code>{label}</code>
                                 <span>×{u.count}</span>
-                                {renderApiChip(zh ? u.nameZh : u.name, st)}
+                                {renderApiChip(label, st)}
                               </li>
                             )
                           })}
@@ -1648,13 +1661,17 @@ export function PriceAlarmPage() {
                         <ol>
                           {c.catalog.map((s) => {
                             const st = sourceApiStatus(s)
+                            const label = zh ? s.nameZh : s.name
                             return (
                               <li key={s.id}>
-                                <span>
-                                  {zh ? s.nameZh : s.name}{' '}
-                                  <em className="muted">({kindLabel(s.kind, zh)})</em>
+                                <span className="pa-coverage-src-name">
+                                  <SourceLogo sourceId={s.id} name={label} size={16} />
+                                  <span>
+                                    {label}{' '}
+                                    <em className="muted">({kindLabel(s.kind, zh)})</em>
+                                  </span>
                                 </span>
-                                {renderApiChip(zh ? s.nameZh : s.name, st)}
+                                {renderApiChip(label, st)}
                               </li>
                             )
                           })}
@@ -2040,7 +2057,12 @@ export function PriceAlarmPage() {
                         }
                       />
                       <span>
-                        <strong>
+                        <strong className="pa-review-src-title">
+                          <SourceLogo
+                            sourceId={s.id}
+                            name={zh ? s.nameZh : s.name}
+                            size={18}
+                          />{' '}
                           #{s.popularity} {zh ? s.nameZh : s.name}
                         </strong>
                         <span className="pa-kind"> · {kindLabel(s.kind, zh)}</span>

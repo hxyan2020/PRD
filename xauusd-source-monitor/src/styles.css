@@ -4668,6 +4668,10 @@ button.pa-chip-api:focus-visible {
   color: var(--muted, #6b7280);
 }
 .pa-coverage-default {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem;
   margin: 0 0 0.35rem;
   font-size: 0.8rem;
 }
@@ -4711,6 +4715,37 @@ button.pa-chip-api:focus-visible {
   justify-content: space-between;
   gap: 0.35rem;
   margin: 0.15rem 0;
+}
+.pa-coverage-src-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-width: 0;
+}
+.pa-src-logo {
+  display: inline-block;
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
+  object-fit: contain;
+  background: #fff;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  vertical-align: middle;
+}
+.pa-src-logo-fallback {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: #334155;
+  background: linear-gradient(180deg, #f8fafc, #e2e8f0);
+}
+.pa-review-src-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
 }
 .pa-coverage-unmatched {
   margin: 0.65rem 0 0;

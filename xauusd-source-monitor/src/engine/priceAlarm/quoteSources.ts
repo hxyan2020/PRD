@@ -822,6 +822,74 @@ export const SOURCES_BY_CLASS: Record<Exclude<AssetClass, 'unmatched'>, QuoteSou
   ],
 }
 
+/** Official brand domains used for favicon / logo lookup on 友商源. */
+export const SOURCE_LOGO_DOMAIN: Record<string, string> = {
+  'fx-yahoo': 'yahoo.com',
+  'fx-lmax': 'lmax.com',
+  'fx-refinitiv': 'lseg.com',
+  'fx-bloomberg': 'bloomberg.com',
+  'fx-ebs': 'cmegroup.com',
+  'fx-reuters-matching': 'lseg.com',
+  'fx-currenex': 'currenex.com',
+  'fx-hotspot': 'cboe.com',
+  'fx-360t': '360t.com',
+  'fx-saxo': 'home.saxo',
+  'fx-oanda': 'oanda.com',
+  'fx-ecb': 'ecb.europa.eu',
+  'cr-binance': 'binance.com',
+  'cr-okx': 'okx.com',
+  'cr-bybit': 'bybit.com',
+  'cr-coinbase': 'coinbase.com',
+  'cr-kraken': 'kraken.com',
+  'cr-bitstamp': 'bitstamp.net',
+  'cr-gate': 'gate.io',
+  'cr-kucoin': 'kucoin.com',
+  'cr-bitfinex': 'bitfinex.com',
+  'cr-mexc': 'mexc.com',
+  'cr-coingecko': 'coingecko.com',
+  'cm-comex': 'cmegroup.com',
+  'cm-nymex': 'cmegroup.com',
+  'cm-ice-brent': 'ice.com',
+  'cm-lbma': 'lbma.org.uk',
+  'cm-kitco': 'kitco.com',
+  'cm-kitco-yahoo': 'yahoo.com',
+  'cm-reuters-cmdty': 'lseg.com',
+  'cm-bloomberg-cmdty': 'bloomberg.com',
+  'cm-saxo-cmdty': 'home.saxo',
+  'cm-ig': 'ig.com',
+  'eq-nasdaq': 'nasdaq.com',
+  'eq-nyse': 'nyse.com',
+  'eq-cta-utp': 'utpplan.com',
+  'eq-bloomberg': 'bloomberg.com',
+  'eq-refinitiv': 'lseg.com',
+  'eq-yahoo': 'yahoo.com',
+  'eq-polygon': 'polygon.io',
+  'eq-iex': 'iexcloud.io',
+  'eq-ibkr': 'interactivebrokers.com',
+  'eq-schwab': 'schwab.com',
+  'ix-cme-es': 'cmegroup.com',
+  'ix-cme-nq': 'cmegroup.com',
+  'ix-cboe-vix': 'cboe.com',
+  'ix-eurex-dax': 'eurex.com',
+  'ix-ice-ftse': 'ice.com',
+  'ix-ose-nk': 'jpx.co.jp',
+  'ix-hkex-hsi': 'hkex.com.hk',
+  'ix-yahoo': 'yahoo.com',
+  'ix-investing': 'investing.com',
+  'ix-ig': 'ig.com',
+}
+
+/** Google favicon service — browser-side official mark at small sizes. */
+export function sourceLogoUrl(
+  sourceId: string | null | undefined,
+  size = 64,
+): string | null {
+  if (!sourceId) return null
+  const domain = SOURCE_LOGO_DOMAIN[sourceId]
+  if (!domain) return null
+  return `https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=${size}`
+}
+
 export function sourcesForClass(assetClass: AssetClass): QuoteSourceMeta[] {
   if (assetClass === 'unmatched') return []
   return [...SOURCES_BY_CLASS[assetClass]].sort((a, b) => a.popularity - b.popularity)
