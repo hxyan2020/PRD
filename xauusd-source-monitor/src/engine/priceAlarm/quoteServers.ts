@@ -51,6 +51,47 @@ export function formatServerLabel(
   return `${serverUno} · ${name}`
 }
 
+/**
+ * Resolve candidate server names / unos to catalog rows.
+ * Exact name match (case-insensitive) first, then unique substring; digits → ServerUno.
+ */
+export function resolveServersByCandidates(candidates: string[]): QuoteServer[] {
+  const out: QuoteServer[] = []
+  const seen = new Set<number>()
+  for (const raw of candidates) {
+    const q = raw.trim()
+    if (!q) continue
+    if (/^\d+$/.test(q)) {
+      const hit = serverByUno(Number(q))
+      if (hit && !seen.has(hit.serverUno)) {
+        seen.add(hit.serverUno)
+        out.push(hit)
+      }
+      continue
+    }
+    const lower = q.toLowerCase()
+    const exact = QUOTE_SERVERS.filter((s) => s.serverName.toLowerCase() === lower)
+    const pool =
+      exact.length > 0
+        ? exact
+        : QUOTE_SERVERS.filter((s) => s.serverName.toLowerCase().includes(lower))
+    for (const hit of pool) {
+      if (!seen.has(hit.serverUno)) {
+        seen.add(hit.serverUno)
+        out.push(hit)
+      }
+    }
+  }
+  return out.sort((a, b) => a.serverUno - b.serverUno)
+}
+
+/** Sorted unique catalog names for the candidate picker. */
+export function catalogServerNames(): string[] {
+  return QUOTE_SERVERS.map((s) => s.serverName).sort((a, b) =>
+    a.localeCompare(b, undefined, { sensitivity: 'base' }),
+  )
+}
+
 /** Build getSummary URL for one ServerUno. Accepts template or concrete URL with ServerUno=. */
 export function buildServerUrl(baseOrTemplate: string, serverUno: number): string {
   const raw = (baseOrTemplate || DEFAULT_QUOTE_BASE).trim()

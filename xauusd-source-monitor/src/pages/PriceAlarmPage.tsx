@@ -32,9 +32,11 @@ import {
   DEFAULT_QUOTE_BASE,
   QUOTE_SERVERS,
   buildServerUrl,
+  catalogServerNames,
   formatServerLabel,
   parseRowKey,
   parseServerUnoFromUrl,
+  resolveServersByCandidates,
   serverNameOf,
 } from '../engine/priceAlarm/quoteServers'
 import {
@@ -309,13 +311,48 @@ export function PriceAlarmPage() {
   const [larkOut, setLarkOut] = useState<string | null>(null)
   const [crawlProgress, setCrawlProgress] = useState<string | null>(null)
   const [serverFilter, setServerFilter] = useState<string>('all')
+  const [candidateQuery, setCandidateQuery] = useState('')
+  const [candidateErr, setCandidateErr] = useState<string | null>(null)
   const [logTab, setLogTab] = useState<'scan' | 'spread' | 'archive'>('scan')
+  const catalogNames = useMemo(() => catalogServerNames(), [])
   const [apiPopup, setApiPopup] = useState<{
     title: string
     url: string
     live: boolean
   } | null>(null)
   const [apiCopied, setApiCopied] = useState(false)
+
+  const addCandidateName = (raw: string) => {
+    const q = raw.trim()
+    if (!q) return
+    const hits = resolveServersByCandidates([q])
+    if (!hits.length) {
+      setCandidateErr(tf('paCrawlCandidatesUnknown', { q }))
+      return
+    }
+    // Prefer exact name; digits → that ServerUno; else require a unique substring hit.
+    const lower = q.toLowerCase()
+    let pick = hits
+    if (!/^\d+$/.test(q)) {
+      const exact = hits.filter((h) => h.serverName.toLowerCase() === lower)
+      if (exact.length) pick = exact
+      else if (hits.length > 1) {
+        setCandidateErr(tf('paCrawlCandidatesAmbiguous', { q, n: String(hits.length) }))
+        return
+      }
+    }
+    const names = [...new Set(pick.map((h) => h.serverName))]
+    setState((s) => {
+      const prev = s.crawlServerNames || []
+      const next = [...prev]
+      for (const name of names) {
+        if (!next.some((n) => n.toLowerCase() === name.toLowerCase())) next.push(name)
+      }
+      return { ...s, crawlServerNames: next, crawlAllServers: next.length === 0 }
+    })
+    setCandidateQuery('')
+    setCandidateErr(null)
+  }
 
   useEffect(() => {
     saveState(state)
@@ -586,9 +623,13 @@ export function PriceAlarmPage() {
     setCrawlProgress(null)
     try {
       const base = state.apiUrl.trim() || DEFAULT_QUOTE_BASE
+      const selected = resolveServersByCandidates(state.crawlServerNames || [])
+      // Empty candidates → full catalog; filled → on-demand selected only.
+      // crawlAll must stay true so crawlQuoteServers honors the servers override.
       const crawled = await crawlQuoteServers({
         baseUrl: base,
-        crawlAll: state.crawlAllServers !== false,
+        crawlAll: true,
+        servers: selected.length ? selected : undefined,
         concurrency: 4,
         onProgress: (p) => {
           const name = p.current ? `${p.current.serverUno} ${p.current.serverName}` : ''
@@ -1606,14 +1647,98 @@ export function PriceAlarmPage() {
             autoCorrect="off"
           />
         </label>
-        <label className="pa-check pa-crawl-all">
-          <input
-            type="checkbox"
-            checked={state.crawlAllServers !== false}
-            onChange={(e) => setState((s) => ({ ...s, crawlAllServers: e.target.checked }))}
-          />
-          {t('paCrawlAll')} ({QUOTE_SERVERS.length})
-        </label>
+        <div className="pa-crawl-candidates">
+          <label className="ao-field">
+            <span>
+              {t('paCrawlCandidates')}
+              <em className="pa-kind">
+                {' '}
+                ·{' '}
+                {(state.crawlServerNames || []).length
+                  ? tf('paCrawlCandidatesSelected', {
+                      n: String((state.crawlServerNames || []).length),
+                    })
+                  : tf('paCrawlCandidatesEmpty', { n: String(QUOTE_SERVERS.length) })}
+              </em>
+            </span>
+            <p className="muted pa-hint" style={{ margin: '0.15rem 0 0.35rem' }}>
+              {t('paCrawlCandidatesHint')}
+            </p>
+            <div className="pa-candidate-add">
+              <input
+                list="pa-server-name-catalog"
+                value={candidateQuery}
+                onChange={(e) => {
+                  setCandidateQuery(e.target.value)
+                  setCandidateErr(null)
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault()
+                    addCandidateName(candidateQuery)
+                  }
+                }}
+                placeholder={t('paCrawlCandidatesPlaceholder')}
+                spellCheck={false}
+                autoCapitalize="off"
+                autoCorrect="off"
+              />
+              <datalist id="pa-server-name-catalog">
+                {catalogNames.map((name) => (
+                  <option key={name} value={name} />
+                ))}
+              </datalist>
+              <button
+                type="button"
+                className="archive-btn"
+                onClick={() => addCandidateName(candidateQuery)}
+              >
+                {t('paCrawlCandidatesAdd')}
+              </button>
+              {(state.crawlServerNames || []).length > 0 && (
+                <button
+                  type="button"
+                  className="archive-btn"
+                  onClick={() => {
+                    setState((s) => ({ ...s, crawlServerNames: [], crawlAllServers: true }))
+                    setCandidateErr(null)
+                  }}
+                >
+                  {t('paCrawlCandidatesClear')}
+                </button>
+              )}
+            </div>
+            {candidateErr && <p className="pa-live-err">{candidateErr}</p>}
+            {(state.crawlServerNames || []).length > 0 && (
+              <ul className="pa-candidate-chips">
+                {(state.crawlServerNames || []).map((name) => {
+                  const hit = resolveServersByCandidates([name])[0]
+                  return (
+                    <li key={name}>
+                      <button
+                        type="button"
+                        className="pa-chip-inline pa-chip-api is-ok"
+                        title={hit ? formatServerLabel(hit.serverUno, hit.serverName) : name}
+                        onClick={() =>
+                          setState((s) => {
+                            const next = (s.crawlServerNames || []).filter((n) => n !== name)
+                            return {
+                              ...s,
+                              crawlServerNames: next,
+                              crawlAllServers: next.length === 0,
+                            }
+                          })
+                        }
+                      >
+                        {hit ? `${hit.serverName} (#${hit.serverUno})` : name} ×
+                      </button>
+                    </li>
+                  )
+                })}
+              </ul>
+            )}
+          </label>
+        </div>
         <div className="pa-row-actions">
           <button type="button" className="archive-btn primary-archive" disabled={busy} onClick={onPull}>
             {busy ? t('paPulling') : t('paPull')}

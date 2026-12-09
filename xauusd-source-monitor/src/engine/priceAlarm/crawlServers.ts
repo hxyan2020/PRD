@@ -93,30 +93,35 @@ function tagRows(rows: QuoteRow[], serverUno: number, serverName: string): Quote
 }
 
 /**
- * Crawl one or all servers. When crawlAll=true, replaces ServerUno across the catalog.
+ * Crawl one or all servers.
+ * - Explicit `servers` list wins (on-demand candidate pull).
+ * - Else crawlAll=true → full catalog.
+ * - Else single ServerUno from the URL.
  * Concurrency capped to avoid melting the LAN quote host.
  */
 export async function crawlQuoteServers(opts: {
   baseUrl: string
   crawlAll: boolean
-  /** Override server list (defaults to full catalog) */
+  /** Override server list (candidate pull / subset of catalog) */
   servers?: QuoteServer[]
   concurrency?: number
   onProgress?: (p: CrawlProgress) => void
 }): Promise<{ rows: QuoteRow[]; results: ServerCrawlResult[]; maxPriceTime: string }> {
   const list =
-    opts.crawlAll
-      ? opts.servers || QUOTE_SERVERS
-      : (() => {
-          const m = opts.baseUrl.match(/[?&]ServerUno=(\d+)/i)
-          if (!m) {
-            throw new Error(
-              'Quote API URL missing ServerUno=… (or enable crawl-all / use {serverUno} template)',
-            )
-          }
-          const uno = Number(m[1])
-          return [{ serverUno: uno, serverName: serverNameOf(uno) }]
-        })()
+    opts.servers && opts.servers.length > 0
+      ? opts.servers
+      : opts.crawlAll
+        ? QUOTE_SERVERS
+        : (() => {
+            const m = opts.baseUrl.match(/[?&]ServerUno=(\d+)/i)
+            if (!m) {
+              throw new Error(
+                'Quote API URL missing ServerUno=… (or enable crawl-all / use {serverUno} template)',
+              )
+            }
+            const uno = Number(m[1])
+            return [{ serverUno: uno, serverName: serverNameOf(uno) }]
+          })()
 
   const concurrency = Math.max(1, Math.min(opts.concurrency ?? 4, 8))
   const results: ServerCrawlResult[] = []
