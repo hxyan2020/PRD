@@ -77,6 +77,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     submitterEmail?: string
     lang?: string
     notifyAdmin?: boolean
+    /** Web desk direct save — write durable overlays immediately (Lark bot sync). */
+    applyNow?: boolean
   }
 
   const kind = (body.kind === 'knowledge' ? 'knowledge' : 'skill') as MemoryKind
@@ -104,6 +106,36 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   const lang: Lang =
     body.lang === 'en' || body.lang === 'zh-Hant' ? body.lang : 'zh-Hans'
+
+  // Desk save: apply overlays immediately so Lark investigate/RAG sees the change.
+  if (body.applyNow) {
+    try {
+      const { loadKnowledge, loadSkills, clearSkillsKbCaches } = await import(
+        './_lib/skills.js'
+      )
+      const { finalizeApprovedSubmission } = await import('./_lib/memorySubmit.js')
+      clearSkillsKbCaches()
+      const approved = await finalizeApprovedSubmission(
+        item.id,
+        submitterOpenId || 'web_desk',
+        loadSkills(),
+        loadKnowledge(),
+      )
+      return res.status(200).json({
+        ok: true,
+        applied: true,
+        item: approved || item,
+        appliedNodeId: approved?.appliedNodeId || String((payload as { id?: string }).id || ''),
+        adminNotified: false,
+      })
+    } catch (e) {
+      return res.status(500).json({
+        ok: false,
+        error: e instanceof Error ? e.message : 'applyNow failed',
+        item,
+      })
+    }
+  }
 
   let adminNotified = false
   if (body.notifyAdmin !== false) {

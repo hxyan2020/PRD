@@ -97,8 +97,22 @@ async function appendLog(item: MemorySubmission): Promise<void> {
   await writeDurableJson(LOG_NAME, log)
 }
 
-export async function hydrateMemoryOverlays(): Promise<void> {
-  if (overlayHydrated) return
+let overlayHydratedAt = 0
+const OVERLAY_RELOAD_MS = 3_000
+
+/**
+ * Load durable Skills/KB overlays. Re-reads at least every few seconds so a web
+ * desk save on another isolate is visible to the Lark bot without waiting for a cold start.
+ */
+export async function hydrateMemoryOverlays(force = false): Promise<void> {
+  const now = Date.now()
+  if (
+    !force &&
+    overlayHydrated &&
+    now - overlayHydratedAt < OVERLAY_RELOAD_MS
+  ) {
+    return
+  }
   try {
     skillOverlayCache =
       (await readDurableJson<SkillOverlayStore>(SKILL_OVERLAY_NAME)) || {
@@ -115,6 +129,7 @@ export async function hydrateMemoryOverlays(): Promise<void> {
     kbOverlayCache = { upserts: {}, deleted: [] }
   }
   overlayHydrated = true
+  overlayHydratedAt = now
 }
 
 /** Sync peek after hydrateMemoryOverlays (or empty defaults). */
@@ -360,11 +375,12 @@ export async function applyMemorySubmission(
   currentSkills: SkillRec[],
   currentKb: KbItem[],
 ): Promise<{ nodeId: string; kind: MemoryKind }> {
-  await hydrateMemoryOverlays()
+  await hydrateMemoryOverlays(true)
   const payload = (item.finalPayload || item.payload) as
     | MemorySkillPayload
     | MemoryKbPayload
 
+  let applied: { nodeId: string; kind: MemoryKind }
   if (item.kind === 'skill') {
     const p = payload as MemorySkillPayload
     const id = String(p.id || '').trim()
@@ -375,53 +391,62 @@ export async function applyMemorySubmission(
       const upserts = { ...(skills.upserts || {}) }
       delete upserts[id]
       await persistSkillOverlay({ upserts, deleted: [...deleted] })
-      return { nodeId: id, kind: 'skill' }
+      applied = { nodeId: id, kind: 'skill' }
+    } else {
+      const existing =
+        currentSkills.find((s) => s.id.toLowerCase() === id.toLowerCase()) ||
+        skills.upserts[id]
+      const merged = mergeSkill(existing, p)
+      const deleted = (skills.deleted || []).filter(
+        (x) => x.toLowerCase() !== id.toLowerCase(),
+      )
+      await persistSkillOverlay({
+        upserts: { ...(skills.upserts || {}), [merged.id]: merged },
+        deleted,
+      })
+      applied = { nodeId: merged.id, kind: 'skill' }
     }
-    const existing =
-      currentSkills.find((s) => s.id.toLowerCase() === id.toLowerCase()) ||
-      skills.upserts[id]
-    const merged = mergeSkill(existing, p)
-    const deleted = (skills.deleted || []).filter(
-      (x) => x.toLowerCase() !== id.toLowerCase(),
-    )
-    await persistSkillOverlay({
-      upserts: { ...(skills.upserts || {}), [merged.id]: merged },
-      deleted,
-    })
-    return { nodeId: merged.id, kind: 'skill' }
+  } else {
+    const p = payload as MemoryKbPayload
+    const id = String(p.id || '').trim()
+    const kb = peekKbOverlay()
+    if (item.op === 'delete') {
+      const deleted = new Set(kb.deleted || [])
+      deleted.add(id)
+      const upserts = { ...(kb.upserts || {}) }
+      delete upserts[id]
+      await persistKbOverlay({ upserts, deleted: [...deleted] })
+      applied = { nodeId: id, kind: 'knowledge' }
+    } else {
+      const existing =
+        currentKb.find((k) => k.id.toLowerCase() === id.toLowerCase()) ||
+        kb.upserts[id]
+      let body = p.body ?? existing?.body ?? ''
+      if (item.op === 'append' && p.appendText) {
+        body = `${existing?.body || ''}\n\n${p.appendText}`.trim()
+      }
+      const next: KbItem = {
+        id,
+        title: p.title || existing?.title || id,
+        body,
+      }
+      const deleted = (kb.deleted || []).filter(
+        (x) => x.toLowerCase() !== id.toLowerCase(),
+      )
+      await persistKbOverlay({
+        upserts: { ...(kb.upserts || {}), [id]: next },
+        deleted,
+      })
+      applied = { nodeId: id, kind: 'knowledge' }
+    }
   }
-
-  const p = payload as MemoryKbPayload
-  const id = String(p.id || '').trim()
-  const kb = peekKbOverlay()
-  if (item.op === 'delete') {
-    const deleted = new Set(kb.deleted || [])
-    deleted.add(id)
-    const upserts = { ...(kb.upserts || {}) }
-    delete upserts[id]
-    await persistKbOverlay({ upserts, deleted: [...deleted] })
-    return { nodeId: id, kind: 'knowledge' }
+  try {
+    const { clearSkillsKbCaches } = await import('./skills.js')
+    clearSkillsKbCaches()
+  } catch {
+    /* ignore */
   }
-  const existing =
-    currentKb.find((k) => k.id.toLowerCase() === id.toLowerCase()) ||
-    kb.upserts[id]
-  let body = p.body ?? existing?.body ?? ''
-  if (item.op === 'append' && p.appendText) {
-    body = `${existing?.body || ''}\n\n${p.appendText}`.trim()
-  }
-  const next: KbItem = {
-    id,
-    title: p.title || existing?.title || id,
-    body,
-  }
-  const deleted = (kb.deleted || []).filter(
-    (x) => x.toLowerCase() !== id.toLowerCase(),
-  )
-  await persistKbOverlay({
-    upserts: { ...(kb.upserts || {}), [id]: next },
-    deleted,
-  })
-  return { nodeId: id, kind: 'knowledge' }
+  return applied
 }
 
 export async function finalizeApprovedSubmission(
