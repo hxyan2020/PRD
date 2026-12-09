@@ -81,14 +81,15 @@ const EQUITY_KNOWN = new Set([
 ])
 
 /**
- * Drop everything after the first `.` (无后缀商品).
- * Examples: AUDCAD.c → AUDCAD, AAPL.US → AAPL, FOO.BAR.BAZ → FOO
+ * 无后缀商品: drop `.suffix` then strip every non letter/digit.
+ * Examples: AUDCAD.c → AUDCAD, ADA-USDT → ADAUSDT, XAU_USD → XAUUSD, #AAPL → AAPL
  */
 export function bareSymbol(symbol: string): string {
   const s = symbol.trim()
   if (!s) return ''
   const i = s.indexOf('.')
-  return (i >= 0 ? s.slice(0, i) : s).trim()
+  const head = (i >= 0 ? s.slice(0, i) : s).trim()
+  return head.replace(/[^A-Za-z0-9]/g, '')
 }
 
 /**

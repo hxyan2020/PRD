@@ -201,7 +201,8 @@ function displaySymbol(r: QuoteRow): string {
 }
 
 function displayBaseSymbol(r: QuoteRow): string {
-  return r.baseSymbol || bareSymbol(r.symbol) || r.symbol
+  // Always re-derive so older archives / stored baseSymbol get the alphanumeric strip
+  return bareSymbol(r.symbol) || r.baseSymbol || r.symbol
 }
 
 function toImmediateBreach(
