@@ -15,7 +15,16 @@ export type CrawlProgress = {
   current?: QuoteServer
 }
 
+function shortErr(e: unknown): string {
+  if (e instanceof Error) {
+    if (e.name === 'AbortError') return 'timeout (12s)'
+    return e.message || e.name
+  }
+  return String(e)
+}
+
 async function fetchOne(url: string): Promise<unknown> {
+  let directErr = ''
   try {
     const ctrl = new AbortController()
     const t = setTimeout(() => ctrl.abort(), 12_000)
@@ -25,19 +34,54 @@ async function fetchOne(url: string): Promise<unknown> {
     })
     clearTimeout(t)
     if (r.ok) return await r.json()
-  } catch {
-    /* fall through to proxy */
+    const bodyHint = (await r.text().catch(() => '')).slice(0, 160).replace(/\s+/g, ' ')
+    directErr = `HTTP ${r.status}${bodyHint ? `: ${bodyHint}` : ''}`
+  } catch (e) {
+    directErr = shortErr(e)
   }
+
   const proxy = `/api/price-alarm?action=proxy&url=${encodeURIComponent(url)}`
-  const r2 = await fetch(proxy)
-  const j = await r2.json().catch(() => ({}))
-  if (!r2.ok) {
+  try {
+    const r2 = await fetch(proxy)
+    const j = (await r2.json().catch(() => ({}))) as {
+      error?: string
+      body?: unknown
+    }
+    if (!r2.ok) {
+      const proxyErr =
+        j.error ||
+        `proxy HTTP ${r2.status}. LAN APIs need same-network HTTP desk or Paste JSON.`
+      const bodyHint =
+        j.body != null
+          ? ` upstream=${typeof j.body === 'string' ? j.body.slice(0, 120) : JSON.stringify(j.body).slice(0, 120)}`
+          : ''
+      throw new Error(
+        [`url=${url}`, directErr ? `browser: ${directErr}` : null, `proxy: ${proxyErr}${bodyHint}`]
+          .filter(Boolean)
+          .join(' | '),
+      )
+    }
+    return j
+  } catch (e) {
+    if (e instanceof Error && e.message.startsWith('url=')) throw e
     throw new Error(
-      (j as { error?: string }).error ||
-        `Fetch failed (${r2.status}). LAN APIs need same-network HTTP desk or Paste JSON.`,
+      [`url=${url}`, directErr ? `browser: ${directErr}` : null, `proxy: ${shortErr(e)}`]
+        .filter(Boolean)
+        .join(' | '),
     )
   }
-  return j
+}
+
+/** Multi-line detail for failed ServerUno pulls (shown in UI error log). */
+export function formatCrawlFailureLog(results: ServerCrawlResult[]): string {
+  const fails = results.filter((r) => !r.ok || r.rowCount <= 0)
+  if (!fails.length) return ''
+  return fails
+    .map((r) => {
+      const why = r.error?.trim() || 'empty response / 0 rows'
+      return `#${r.serverUno} ${r.serverName}: ${why}`
+    })
+    .join('\n')
 }
 
 function tagRows(rows: QuoteRow[], serverUno: number, serverName: string): QuoteRow[] {

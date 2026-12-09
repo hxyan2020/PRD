@@ -6,7 +6,11 @@ import {
   classifyAsset,
   matchSymbol,
 } from '../engine/priceAlarm/assetClass'
-import { configKeyForRow, crawlQuoteServers } from '../engine/priceAlarm/crawlServers'
+import {
+  configKeyForRow,
+  crawlQuoteServers,
+  formatCrawlFailureLog,
+} from '../engine/priceAlarm/crawlServers'
 import { SAMPLE_API_URL, SAMPLE_QUOTE_SUMMARY } from '../engine/priceAlarm/fixture'
 import { fetchSourceMid } from '../engine/priceAlarm/liveQuotes'
 import {
@@ -438,10 +442,41 @@ export function PriceAlarmPage() {
           setCrawlProgress(`${p.done}/${p.total} ${name}`)
         },
       })
-      const okServers = crawled.results.filter((r) => r.ok).length
+      const okServers = crawled.results.filter((r) => r.ok && r.rowCount > 0).length
+      const failLog = formatCrawlFailureLog(crawled.results)
+      const failCount = crawled.results.filter((r) => !r.ok || r.rowCount <= 0).length
+
       if (!crawled.rows.length) {
-        throw new Error(tf('paCrawlAllFailed', { n: crawled.results.length }))
+        const now = Date.now()
+        const summary = computeScanSummary({
+          rows: [],
+          serverResults: crawled.results,
+          previousRows: state.lastLive,
+          scannedAt: now,
+        })
+        setState((prev) => ({
+          ...prev,
+          apiUrl: base || prev.apiUrl,
+          lastServerResults: crawled.results,
+          lastScanSummary: summary,
+          scanLogs: prependScanLog(
+            prev.scanLogs,
+            makeScanLog({
+              at: now,
+              source: forceAccept ? 'force' : 'crawl',
+              apiUrl: base || prev.apiUrl,
+              accepted: false,
+              reason: 'crawl_all_failed',
+              summary,
+            }),
+          ),
+        }))
+        const head = tf('paCrawlAllFailed', { n: crawled.results.length || failCount })
+        setErr(failLog ? `${head}\n\n${failLog}` : head)
+        setCrawlProgress(null)
+        return
       }
+
       commitRows(crawled.rows, base, forceAccept, crawled.results, forceAccept ? 'force' : 'crawl')
       setCrawlProgress(
         tf('paCrawlDone', {
@@ -450,6 +485,9 @@ export function PriceAlarmPage() {
           rows: crawled.rows.length,
         }),
       )
+      if (failCount > 0 && failLog) {
+        setErr(`${tf('paCrawlPartialWarn', { fail: failCount, total: crawled.results.length })}\n\n${failLog}`)
+      }
     } catch (e) {
       setErr(e instanceof Error ? e.message : String(e))
     } finally {
@@ -874,6 +912,18 @@ export function PriceAlarmPage() {
         </div>
       </div>
 
+      {err && (
+        <div className="pa-error-panel" role="alert">
+          <div className="pa-error-panel-head">
+            <strong>{t('paCrawlErrorLog')}</strong>
+            <button type="button" className="text-link" onClick={() => setErr(null)}>
+              {t('paDismiss')}
+            </button>
+          </div>
+          <pre className="pa-error-log">{err}</pre>
+        </div>
+      )}
+
       {tab === 'monitor' && (
       <>
       <div className="pa-monitor-strip cardish">
@@ -1224,7 +1274,6 @@ export function PriceAlarmPage() {
               </button>
             </div>
           )}
-          {err && <p className="ao-error">{err}</p>}
           {state.lastScanSummary && (
             <div className="pa-scan-summary" role="status" aria-live="polite">
               <div className="pa-scan-chips">
