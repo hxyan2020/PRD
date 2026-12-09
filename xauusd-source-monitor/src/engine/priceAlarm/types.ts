@@ -56,6 +56,10 @@ export interface SymbolConfig {
   sourceId: string | null
   /** null = use global */
   thresholdPct: number | null
+  /** null = use global ourStaleLagMinutes */
+  ourStaleLagMinutes?: number | null
+  /** null = use global marketStaleLagMinutes */
+  marketStaleLagMinutes?: number | null
   notes: string
   /** User dismissed active spread alarm */
   alarmDismissed: boolean

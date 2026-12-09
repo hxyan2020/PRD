@@ -83,6 +83,8 @@ import {
   DEFAULT_THRESHOLD_PCT,
   ensureConfigs,
   loadState,
+  marketStaleLagMsFor,
+  ourStaleLagMsFor,
   pushArchive,
   saveState,
 } from '../engine/priceAlarm/store'
@@ -452,13 +454,12 @@ export function PriceAlarmPage() {
   const [batchThrClass, setBatchThrClass] = useState<AssetClass | 'all'>('forex')
   const [batchThrClassPct, setBatchThrClassPct] = useState(String(DEFAULT_THRESHOLD_PCT))
   const catalogNames = useMemo(() => catalogServerNames(), [])
-  const ourStaleLagMs = useMemo(
-    () => staleLagMinutesToMs(state.ourStaleLagMinutes ?? DEFAULT_STALE_LAG_MINUTES),
-    [state.ourStaleLagMinutes],
-  )
+  const globalOurStaleMin = state.ourStaleLagMinutes ?? DEFAULT_STALE_LAG_MINUTES
+  const globalMarketStaleMin = state.marketStaleLagMinutes ?? DEFAULT_STALE_LAG_MINUTES
+  /** Global market lag for peer-scan chips; row paths use marketStaleLagMsFor(cfg). */
   const marketStaleLagMs = useMemo(
-    () => staleLagMinutesToMs(state.marketStaleLagMinutes ?? DEFAULT_STALE_LAG_MINUTES),
-    [state.marketStaleLagMinutes],
+    () => staleLagMinutesToMs(globalMarketStaleMin),
+    [globalMarketStaleMin],
   )
   const [apiPopup, setApiPopup] = useState<{
     title: string
@@ -540,8 +541,8 @@ export function PriceAlarmPage() {
           L: live[key],
           thr: thresholdFor(cfg, state.globalThresholdPct),
           scanAt: state.lastLiveAt ?? state.lastScanSummary?.scannedAt ?? Date.now(),
-          ourStaleLagMs,
-          marketStaleLagMs,
+          ourStaleLagMs: ourStaleLagMsFor(cfg, globalOurStaleMin),
+          marketStaleLagMs: marketStaleLagMsFor(cfg, globalMarketStaleMin),
         })
         if (!flags.alarmHit) return false
       }
@@ -558,8 +559,8 @@ export function PriceAlarmPage() {
     state.lastLiveAt,
     state.lastScanSummary?.scannedAt,
     live,
-    ourStaleLagMs,
-    marketStaleLagMs,
+    globalOurStaleMin,
+    globalMarketStaleMin,
   ])
 
   /** Badge / 监控 (n): mid-vs-market spread over threshold only (红行价差超阈). */
@@ -573,22 +574,24 @@ export function PriceAlarmPage() {
       const thr = thresholdFor(cfg, state.globalThresholdPct)
       const L = live[key]
       const our = effectiveOurQuote(r, L)
+      const rowOurLag = ourStaleLagMsFor(cfg, globalOurStaleMin)
+      const rowMktLag = marketStaleLagMsFor(cfg, globalMarketStaleMin)
       const staleQuote =
         rowHasPrice(our) &&
-        isOurPriceNotUpdated(our.priceTime || our.priceTimeLabel, scanAt, ourStaleLagMs)
+        isOurPriceNotUpdated(our.priceTime || our.priceTimeLabel, scanAt, rowOurLag)
       const marketStale =
         rowHasPrice(our) &&
         !staleQuote &&
         isMarketPriceNotUpdated(
           our.priceTime || our.priceTimeLabel,
           L?.marketPriceTimeMs,
-          marketStaleLagMs,
+          rowMktLag,
         )
       // 价差大过阈值 — exclude stale / no-source / internal-width-only
       if (L?.spreadPct != null && L.spreadPct >= thr && !staleQuote && !marketStale) n++
     }
     return n
-  }, [rows, live, state, ourStaleLagMs, marketStaleLagMs])
+  }, [rows, live, state, globalOurStaleMin, globalMarketStaleMin])
 
   const peerScanStats = useMemo(
     () =>
@@ -956,6 +959,8 @@ export function PriceAlarmPage() {
           const canonKey = configKeyForRow(canon)
           const cfg = configs[canonKey] || configs[key]
           const thr = thresholdFor(cfg, state.globalThresholdPct)
+          const rowOurLag = ourStaleLagMsFor(cfg, globalOurStaleMin)
+          const rowMktLag = marketStaleLagMsFor(cfg, globalMarketStaleMin)
           // Shared 我方 mid across AUDCAD / AUDCAD.c / …
           const apiMid = midPrice(canon.bid, canon.ask)
           const internal = internalSpreadPct(canon.bid, canon.ask)
@@ -997,7 +1002,7 @@ export function PriceAlarmPage() {
                 }),
               )
             } else if (
-              isOurPriceNotUpdated(canon.priceTime || canon.priceTimeLabel, at, ourStaleLagMs)
+              isOurPriceNotUpdated(canon.priceTime || canon.priceTimeLabel, at, rowOurLag)
             ) {
               breaches.push(
                 makeSpreadBreachLog({
@@ -1108,14 +1113,14 @@ export function PriceAlarmPage() {
           const stale = isOurPriceNotUpdated(
             canon.priceTime || canon.priceTimeLabel,
             at,
-            ourStaleLagMs,
+            rowOurLag,
           )
           const marketStale =
             !stale &&
             isMarketPriceNotUpdated(
               canon.priceTime || canon.priceTimeLabel,
               marketPriceTimeMs,
-              marketStaleLagMs,
+              rowMktLag,
             )
           if (res.mid == null || !Number.isFinite(res.mid) || !(res.mid > 0)) {
             breaches.push(
@@ -1249,8 +1254,8 @@ export function PriceAlarmPage() {
             L,
             thr,
             scanAt: at,
-            ourStaleLagMs,
-            marketStaleLagMs,
+            ourStaleLagMs: ourStaleLagMsFor(c, globalOurStaleMin),
+            marketStaleLagMs: marketStaleLagMsFor(c, globalMarketStaleMin),
           })
           if (!flags.rowRed && !flags.rowYellow) {
             configsNext = {
@@ -1312,7 +1317,15 @@ export function PriceAlarmPage() {
         }, 1800)
       }
     },
-    [t, tf, state.globalThresholdPct, ourStaleLagMs, marketStaleLagMs, notifyYanImmediate],
+    [
+      t,
+      tf,
+      state.globalThresholdPct,
+      globalOurStaleMin,
+      globalMarketStaleMin,
+      marketStaleLagMs,
+      notifyYanImmediate,
+    ],
   )
 
   useEffect(() => {
@@ -1327,8 +1340,14 @@ export function PriceAlarmPage() {
         ...prev.configs,
         [key]: { ...prev.configs[key], symbol: key, ...patch } as SymbolConfig,
       }
-      // Source / class edits apply to every suffix variant of the same bare symbol.
-      if ('sourceId' in patch || 'assetClass' in patch) {
+      // Source / class / per-symbol limits apply to every suffix variant of the same bare symbol.
+      const syncKeys =
+        'sourceId' in patch ||
+        'assetClass' in patch ||
+        'thresholdPct' in patch ||
+        'ourStaleLagMinutes' in patch ||
+        'marketStaleLagMinutes' in patch
+      if (syncKeys) {
         const edited = rows.find((r) => configKeyForRow(r) === key)
         if (edited) {
           const gk = bareGroupKey(edited.serverUno, edited)
@@ -1340,6 +1359,8 @@ export function PriceAlarmPage() {
               assetClass: classifyAsset(matchSymbol(r)),
               sourceId: null as string | null,
               thresholdPct: null as number | null,
+              ourStaleLagMinutes: null as number | null,
+              marketStaleLagMinutes: null as number | null,
               notes: '',
               alarmDismissed: false,
               needsReview: false,
@@ -1354,6 +1375,15 @@ export function PriceAlarmPage() {
                 ...('sourceId' in patch ? { sourceId: patch.sourceId ?? null } : {}),
                 ...('assetClass' in patch && patch.assetClass
                   ? { assetClass: patch.assetClass }
+                  : {}),
+                ...('thresholdPct' in patch
+                  ? { thresholdPct: patch.thresholdPct ?? null }
+                  : {}),
+                ...('ourStaleLagMinutes' in patch
+                  ? { ourStaleLagMinutes: patch.ourStaleLagMinutes ?? null }
+                  : {}),
+                ...('marketStaleLagMinutes' in patch
+                  ? { marketStaleLagMinutes: patch.marketStaleLagMinutes ?? null }
                   : {}),
                 serverUno: r.serverUno ?? cur.serverUno,
                 serverName: r.serverName ?? cur.serverName,
@@ -1403,12 +1433,16 @@ export function PriceAlarmPage() {
           apiMid,
           alertReason: !priced
             ? 'no_price'
-            : isOurPriceNotUpdated(our.priceTime || our.priceTimeLabel, now, ourStaleLagMs)
+            : isOurPriceNotUpdated(
+                  our.priceTime || our.priceTimeLabel,
+                  now,
+                  ourStaleLagMsFor(cfg, globalOurStaleMin),
+                )
               ? 'stale_price'
               : isMarketPriceNotUpdated(
                     our.priceTime || our.priceTimeLabel,
                     L?.marketPriceTimeMs,
-                    marketStaleLagMs,
+                    marketStaleLagMsFor(cfg, globalMarketStaleMin),
                   )
                 ? 'stale_price'
                 : marketMid == null
@@ -1498,8 +1532,8 @@ export function PriceAlarmPage() {
         L,
         thr,
         scanAt,
-        ourStaleLagMs,
-        marketStaleLagMs,
+        ourStaleLagMs: ourStaleLagMsFor(cfg, globalOurStaleMin),
+        marketStaleLagMs: marketStaleLagMsFor(cfg, globalMarketStaleMin),
       })
       return {
         r,
@@ -1534,8 +1568,8 @@ export function PriceAlarmPage() {
     zh,
     monitorSort,
     alarmsOnly,
-    ourStaleLagMs,
-    marketStaleLagMs,
+    globalOurStaleMin,
+    globalMarketStaleMin,
   ])
 
   const onMonitorHeaderDblClick = (key: MonitorSortKey) => {
@@ -3031,6 +3065,7 @@ export function PriceAlarmPage() {
               )}
             </p>
 
+            <p className="muted pa-hint">{t('paPerSymbolLimitsHint')}</p>
             <label className="ao-field">
               <span>{t('paPerSymbolThreshold')}</span>
               <input
@@ -3044,6 +3079,42 @@ export function PriceAlarmPage() {
                   const v = e.target.value
                   updateConfig(reviewSym, {
                     thresholdPct: v === '' ? null : Math.max(0.01, Number(v) || 0.01),
+                  })
+                }}
+              />
+            </label>
+            <label className="ao-field">
+              <span>{t('paPerSymbolOurStale')}</span>
+              <input
+                type="number"
+                step={1}
+                min={1}
+                inputMode="numeric"
+                placeholder={`${globalOurStaleMin}`}
+                value={reviewCfg.ourStaleLagMinutes ?? ''}
+                onChange={(e) => {
+                  const v = e.target.value
+                  updateConfig(reviewSym, {
+                    ourStaleLagMinutes:
+                      v === '' ? null : Math.max(1, Math.round(Number(v) || 1)),
+                  })
+                }}
+              />
+            </label>
+            <label className="ao-field">
+              <span>{t('paPerSymbolMarketStale')}</span>
+              <input
+                type="number"
+                step={1}
+                min={1}
+                inputMode="numeric"
+                placeholder={`${globalMarketStaleMin}`}
+                value={reviewCfg.marketStaleLagMinutes ?? ''}
+                onChange={(e) => {
+                  const v = e.target.value
+                  updateConfig(reviewSym, {
+                    marketStaleLagMinutes:
+                      v === '' ? null : Math.max(1, Math.round(Number(v) || 1)),
                   })
                 }}
               />
