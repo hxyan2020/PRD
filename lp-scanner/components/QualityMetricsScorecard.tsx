@@ -139,6 +139,37 @@ export function QualityMetricsScorecardPanel({ scorecard }: { scorecard: Scoreca
                       {m.howToGet}
                     </p>
                   )}
+                  {(m.links?.length ?? 0) > 0 && (
+                    <div className="mt-3">
+                      <p className="text-xs font-semibold uppercase tracking-wide text-teal">
+                        {t("quality.dataLinks")}
+                      </p>
+                      <ul className="mt-1 space-y-1.5">
+                        {m.links.map((l) => (
+                          <li key={`${m.id}-${l.url}`} className="text-xs">
+                            <span
+                              className={`mr-1.5 inline-flex rounded-full border px-1.5 py-0.5 text-[10px] font-semibold ${
+                                l.live
+                                  ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+                                  : "border-amber/40 bg-amber-soft text-amber"
+                              }`}
+                            >
+                              {l.live ? t("quality.dataAvailable") : t("quality.dataUnavailable")}
+                            </span>
+                            <a
+                              href={l.url}
+                              target={l.url.startsWith("http") ? "_blank" : undefined}
+                              rel={l.url.startsWith("http") ? "noreferrer" : undefined}
+                              className="break-all font-medium text-teal underline-offset-2 hover:underline"
+                            >
+                              {l.label}
+                            </a>
+                            <span className="mt-0.5 block break-all text-[10px] text-mist">{l.url}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
                   {m.perLp.length > 0 && (
                     <div className="mt-3 overflow-x-auto">
                       <table className="min-w-full text-left text-xs">

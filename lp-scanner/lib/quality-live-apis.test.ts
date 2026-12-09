@@ -146,6 +146,12 @@ describe("quality live APIs (real network)", () => {
     expect(dataStep.dataSources!.some((d) => d.id === "lp-fix" && !d.available && d.howToGet)).toBe(
       true,
     );
+    expect(report.steps.every((s) => (s.dataSources ?? []).every((d) => Boolean(d.url)))).toBe(true);
+    expect(
+      report.metricsScorecard.metrics.every(
+        (m) => m.links.length > 0 && m.links.every((l) => l.url.length > 0),
+      ),
+    ).toBe(true);
     expect(dataStep.analysis).toMatch(/real API|fetched|Public/i);
 
     const lastLook = report.steps.find((s) => s.id === "lastlook")!;

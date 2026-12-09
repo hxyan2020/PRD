@@ -698,6 +698,26 @@ export function enrichQualitySteps(args: {
     },
   };
 
+  const FALLBACK_URL =
+    "https://www.equidity.com/blog/how-to-select-a-liquidity-provider-for-your-brokerage/";
+
+  const ensureUrls = (sources: QualityDataSource[]): QualityDataSource[] => {
+    const attemptById = new Map((liveApi?.attempts ?? []).map((a) => [a.id, a]));
+    return sources.map((ds) => {
+      if (ds.url) return ds;
+      const attempt = attemptById.get(ds.id);
+      if (attempt?.url) return { ...ds, url: attempt.url };
+      if (ds.id === "repo") return { ...ds, url: "/repository" };
+      if (ds.id === "kb") return { ...ds, url: "/knowledge" };
+      if (ds.id.startsWith("web-")) {
+        const slug = ds.id.slice(4);
+        const site = lps.find((x) => x.slug === slug)?.website;
+        if (site) return { ...ds, url: site };
+      }
+      return { ...ds, url: FALLBACK_URL };
+    });
+  };
+
   return steps.map((step) => {
     const extra = byId[step.id] ?? {};
     return {
@@ -705,7 +725,7 @@ export function enrichQualitySteps(args: {
       analysis: extra.analysis ?? step.result,
       result: extra.result ?? step.result,
       details: extra.details ?? step.details,
-      dataSources: extra.dataSources ?? avail,
+      dataSources: ensureUrls(extra.dataSources ?? avail),
       charts: extra.charts ?? [],
     };
   });

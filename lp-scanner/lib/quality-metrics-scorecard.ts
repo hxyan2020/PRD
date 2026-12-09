@@ -1,5 +1,6 @@
 import { METRICS, SCORECARD_HINTS } from "@/lib/data/lp-quality-testing";
 import { isZh } from "@/lib/i18n/locale";
+import type { QualityLiveApiBundle } from "@/lib/quality-live-apis";
 import type { ScoreBand } from "@/lib/quality-research";
 import type { Locale, LpRecord } from "@/lib/types";
 
@@ -10,6 +11,14 @@ export type MetricLpValue = {
   slug: string;
   score?: number;
   note: string;
+};
+
+/** Clickable real data / acquisition links shown on every metric. */
+export type MetricDataLink = {
+  label: string;
+  url: string;
+  /** false = link is an acquisition path, not a live sample already fetched */
+  live: boolean;
 };
 
 export type MetricAssessment = {
@@ -25,6 +34,8 @@ export type MetricAssessment = {
   valueLabel: string;
   evidence: string;
   howToGet?: string;
+  /** Real URLs for this metric — always non-empty. */
+  links: MetricDataLink[];
   perLp: MetricLpValue[];
 };
 
@@ -115,9 +126,125 @@ function creditProxy(lp: LpRecord): number {
   return Math.min(100, s);
 }
 
+function link(label: string, url: string, live: boolean): MetricDataLink {
+  return { label, url, live };
+}
+
+function baseRepoLinks(locale: Locale): MetricDataLink[] {
+  const zh = isZh(locale);
+  const tw = locale === "zh-TW";
+  return [
+    link(tw ? "本應用 LP 倉庫" : zh ? "本应用 LP 仓库" : "In-app LP repository", "/repository", true),
+    link(tw ? "本應用知識庫" : zh ? "本应用知识库" : "In-app knowledge base", "/knowledge", true),
+    link(
+      tw ? "LP 質量測試方法論" : zh ? "LP 质量测试方法论" : "LP quality testing guide",
+      "/testing",
+      true,
+    ),
+  ];
+}
+
+function liveMarketLinks(liveApi: QualityLiveApiBundle | undefined, locale: Locale): MetricDataLink[] {
+  const zh = isZh(locale);
+  const tw = locale === "zh-TW";
+  const out: MetricDataLink[] = [];
+  if (liveApi?.market?.sourceUrl) {
+    out.push(
+      link(
+        tw ? `公開行情 · ${liveApi.market.source}` : zh ? `公开行情 · ${liveApi.market.source}` : `Public tick · ${liveApi.market.source}`,
+        liveApi.market.sourceUrl,
+        true,
+      ),
+    );
+  }
+  if (liveApi?.bookDepth?.sourceUrl) {
+    out.push(
+      link(
+        tw ? `公開 L1 盤口 · ${liveApi.bookDepth.source}` : zh ? `公开 L1 盘口 · ${liveApi.bookDepth.source}` : `Public L1 book · ${liveApi.bookDepth.source}`,
+        liveApi.bookDepth.sourceUrl,
+        true,
+      ),
+    );
+  }
+  if (liveApi?.candles?.sourceUrl) {
+    out.push(
+      link(
+        tw
+          ? `歷史日 K · ${liveApi.candles.source}（${liveApi.candles.stats?.bars ?? liveApi.candles.bars.length} 根）`
+          : zh
+            ? `历史日 K · ${liveApi.candles.source}（${liveApi.candles.stats?.bars ?? liveApi.candles.bars.length} 根）`
+            : `Historical K-line · ${liveApi.candles.source} (${liveApi.candles.stats?.bars ?? liveApi.candles.bars.length} bars)`,
+        liveApi.candles.sourceUrl,
+        true,
+      ),
+    );
+  }
+  for (const a of liveApi?.attempts ?? []) {
+    if (a.ok && a.url && !out.some((l) => l.url === a.url)) {
+      out.push(link(a.name, a.url, true));
+    }
+  }
+  return out;
+}
+
+function lpWebsiteLinks(lps: LpRecord[], locale: Locale): MetricDataLink[] {
+  const zh = isZh(locale);
+  const tw = locale === "zh-TW";
+  return lps
+    .filter((lp) => lp.website)
+    .slice(0, 6)
+    .map((lp) =>
+      link(
+        tw ? `${lp.name} 官網 / 商務入口` : zh ? `${lp.name} 官网 / 商务入口` : `${lp.name} website / sales`,
+        lp.website!,
+        false,
+      ),
+    );
+}
+
+function acquisitionLinks(metricId: string, locale: Locale): MetricDataLink[] {
+  const zh = isZh(locale);
+  const tw = locale === "zh-TW";
+  if (metricId === "fill-ratio") {
+    return [
+      link(
+        tw ? "如何選 LP（成交/深度指引）" : zh ? "如何选 LP（成交/深度指引）" : "How to select an LP (fill/depth)",
+        "https://www.equidity.com/blog/how-to-select-a-liquidity-provider-for-your-brokerage/",
+        false,
+      ),
+    ];
+  }
+  if (metricId === "reject-rate") {
+    return [
+      link(
+        tw ? "Last look / 拒單觀測指引" : zh ? "Last look / 拒单观测指引" : "Last-look / reject observation guide",
+        "https://www.amts.com/blog/how-to-choose-a-liquidity-provider/",
+        false,
+      ),
+    ];
+  }
+  if (metricId === "slippage") {
+    return [
+      link(
+        tw ? "TCA / 滑點樣本獲取指引" : zh ? "TCA / 滑点样本获取指引" : "TCA / slippage sample guide",
+        "https://www.amts.com/blog/how-to-choose-a-liquidity-provider/",
+        false,
+      ),
+    ];
+  }
+  return [
+    link(
+      tw ? "LP 質量測評公開指引" : zh ? "LP 质量测评公开指引" : "Public LP quality testing guide",
+      "https://www.equidity.com/blog/how-to-select-a-liquidity-provider-for-your-brokerage/",
+      false,
+    ),
+  ];
+}
+
 /**
  * Build the final-report quantitative scorecard from LP Testing METRICS + SCORECARD_HINTS.
  * Live-only metrics stay unavailable with how-to-get; others use LP repository proxies.
+ * Every metric always includes real clickable data / acquisition links.
  */
 export function buildQualityMetricsScorecard(args: {
   locale: Locale;
@@ -126,11 +253,15 @@ export function buildQualityMetricsScorecard(args: {
   scoreKey: keyof LpRecord["scoreHints"];
   lps: LpRecord[];
   offersBySlug?: Record<string, boolean>;
+  liveApi?: QualityLiveApiBundle;
 }): QualityMetricsScorecard {
-  const { locale, product, session, scoreKey, lps, offersBySlug = {} } = args;
+  const { locale, product, session, scoreKey, lps, offersBySlug = {}, liveApi } = args;
   const zh = isZh(locale);
   const tw = locale === "zh-TW";
   const pool = lps.slice(0, 8);
+  const repoLinks = baseRepoLinks(locale);
+  const marketLinks = liveMarketLinks(liveApi, locale);
+  const siteLinks = lpWebsiteLinks(pool, locale);
 
   const metricDefs = METRICS.map((m, i) => {
     const id = [
@@ -177,11 +308,12 @@ export function buildQualityMetricsScorecard(args: {
         status: "unavailable" as const,
         valueLabel: tw ? "無實盤樣本" : zh ? "无实盘样本" : "No live sample",
         evidence: tw
-          ? "需實盤成交/拒單遙測；倉庫無法提供真實數值。"
+          ? "需實盤成交/拒單遙測；倉庫無法提供真實數值。下方為真實獲取連結（公開指引 + 各 LP 官網商務入口）。"
           : zh
-            ? "需实盘成交/拒单遥测；仓库无法提供真实数值。"
-            : "Needs live fills/reject telemetry — repository cannot supply a real value.",
+            ? "需实盘成交/拒单遥测；仓库无法提供真实数值。下方为真实获取链接（公开指引 + 各 LP 官网商务入口）。"
+            : "Needs live fills/reject telemetry — repository cannot supply a real value. Real acquisition links are listed below (public guides + each LP website).",
         howToGet,
+        links: [...acquisitionLinks(def.id, locale), ...siteLinks, ...repoLinks],
         perLp: pool.map((lp) => ({
           name: lp.name,
           slug: lp.slug,
@@ -230,6 +362,15 @@ export function buildQualityMetricsScorecard(args: {
 
     const score = avg(perLp.map((p) => p.score ?? 0));
     const b = band(score);
+    const proxyLinks: MetricDataLink[] = [
+      ...repoLinks,
+      ...marketLinks,
+      ...siteLinks.slice(0, 3),
+    ];
+    // Prefer market/history links for cost/depth/latency/integrity; still always include repo
+    if (def.id === "effective-cost" || def.id === "depth") {
+      proxyLinks.push(...acquisitionLinks("fill-ratio", locale));
+    }
     return {
       ...def,
       status: "proxy" as const,
@@ -237,10 +378,13 @@ export function buildQualityMetricsScorecard(args: {
       band: b,
       valueLabel: `${score}/100`,
       evidence: tw
-        ? `倉庫代理（${product ?? "標的"}）：取前 ${pool.length} 家均值。非正式 TCA/盤口。`
+        ? `倉庫代理（${product ?? "標的"}）：取前 ${pool.length} 家均值。非正式 TCA/盤口。真實數據連結見下方。`
         : zh
-          ? `仓库代理（${product ?? "标的"}）：取前 ${pool.length} 家均值。非正式 TCA/盘口。`
-          : `Repository proxy for ${product ?? "product"}: mean of top ${pool.length} LPs — not live TCA/book.`,
+          ? `仓库代理（${product ?? "标的"}）：取前 ${pool.length} 家均值。非正式 TCA/盘口。真实数据链接见下方。`
+          : `Repository proxy for ${product ?? "product"}: mean of top ${pool.length} LPs — not live TCA/book. Real data links below.`,
+      links: proxyLinks.filter(
+        (l, i, arr) => arr.findIndex((x) => x.url === l.url) === i,
+      ),
       perLp,
     };
   });

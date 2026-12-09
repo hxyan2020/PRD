@@ -78,6 +78,8 @@ describe("product-relative quality scores", () => {
     const dataStep = report.steps.find((s) => s.id === "data")!;
     expect(dataStep.dataSources!.some((d) => d.available)).toBe(true);
     expect(dataStep.dataSources!.some((d) => !d.available && d.howToGet)).toBe(true);
+    expect(report.steps.every((s) => (s.dataSources ?? []).every((d) => !!d.url))).toBe(true);
+    expect(report.metricsScorecard.metrics.every((m) => m.links.length > 0)).toBe(true);
     const html = buildPrintableHtml(report);
     expect(html).toContain("Liquidity Quality Research Report");
     expect(html).toContain(`score ${report.overallBand}`);

@@ -15,11 +15,34 @@ type Props = {
 function DataSourceList({ sources }: { sources: QualityDataSource[] }) {
   const { t } = useI18n();
   if (!sources.length) return null;
+  const withUrl = sources.filter((ds) => ds.url);
   return (
     <div className="mt-3 space-y-2">
       <p className="text-xs font-semibold uppercase tracking-wide text-teal">
         {t("quality.dataSources")}
       </p>
+      {withUrl.length > 0 && (
+        <div className="rounded-md border border-teal/25 bg-teal-soft/30 px-3 py-2">
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-teal">
+            {t("quality.dataLinks")}
+          </p>
+          <ul className="mt-1 space-y-1">
+            {withUrl.map((ds) => (
+              <li key={`link-${ds.id}`} className="text-xs">
+                <span className="mr-1 text-navy-2">{ds.name}:</span>
+                <a
+                  href={ds.url}
+                  target={ds.url!.startsWith("http") ? "_blank" : undefined}
+                  rel={ds.url!.startsWith("http") ? "noreferrer" : undefined}
+                  className="break-all font-medium text-teal underline-offset-2 hover:underline"
+                >
+                  {ds.url}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       <ul className="space-y-2">
         {sources.map((ds) => (
           <li
@@ -41,8 +64,9 @@ function DataSourceList({ sources }: { sources: QualityDataSource[] }) {
               </span>
             </div>
             {ds.note && <p className="mt-1 text-xs text-mist">{ds.note}</p>}
-            {ds.url && (
+            {ds.url ? (
               <p className="mt-1 text-xs">
+                <span className="font-semibold text-teal">{t("quality.dataLinks")}: </span>
                 <a
                   href={ds.url}
                   target={ds.url.startsWith("http") ? "_blank" : undefined}
@@ -51,6 +75,10 @@ function DataSourceList({ sources }: { sources: QualityDataSource[] }) {
                 >
                   {ds.url}
                 </a>
+              </p>
+            ) : (
+              <p className="mt-1 text-xs text-amber">
+                {t("quality.dataUnavailable")} — {t("quality.howToGet")} required
               </p>
             )}
             {!ds.available && ds.howToGet && (

@@ -961,6 +961,7 @@ export function buildQualityReport(args: {
     scoreKey,
     lps: subjects,
     offersBySlug,
+    liveApi,
   });
 
   const strategyVerdict =
@@ -1255,7 +1256,7 @@ export function buildPrintableHtml(
             <td style="padding:4px;border-bottom:1px solid #e8eef4"><strong>${esc(m.name)}</strong><br/><span class="meta">${esc(m.what)}</span></td>
             <td style="padding:4px;border-bottom:1px solid #e8eef4">${m.status === "proxy" ? (zh ? "代理分" : "Proxy") : zh ? "需实盘" : "Needs live"}</td>
             <td style="padding:4px;border-bottom:1px solid #e8eef4">${esc(m.valueLabel)}</td>
-            <td style="padding:4px;border-bottom:1px solid #e8eef4">${esc(m.evidence)}${m.howToGet ? `<br/><em>${zh ? "如何获取" : "How to get"}:</em> ${esc(m.howToGet)}` : ""}</td>
+            <td style="padding:4px;border-bottom:1px solid #e8eef4">${esc(m.evidence)}${m.howToGet ? `<br/><em>${zh ? "如何获取" : "How to get"}:</em> ${esc(m.howToGet)}` : ""}${(m.links?.length ?? 0) ? `<br/><em>${zh ? "真实数据链接" : "Real data links"}:</em><ul>${m.links.map((l) => `<li><a href="${esc(l.url)}">${esc(l.label)}</a> <span class="meta">${esc(l.url)}</span></li>`).join("")}</ul>` : ""}</td>
           </tr>`,
           )
           .join("")}</tbody>

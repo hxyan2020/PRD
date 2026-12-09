@@ -23,5 +23,13 @@ describe("buildQualityMetricsScorecard", () => {
     expect(card.dimensions.some((d) => d.weightPct > 0)).toBe(true);
     expect(card.weightedScore).toBeGreaterThan(0);
     expect(card.weightedScore).toBeLessThanOrEqual(100);
+    // Every metric must expose real clickable data / acquisition links
+    for (const m of card.metrics) {
+      expect(m.links.length).toBeGreaterThan(0);
+      expect(m.links.every((l) => l.url.length > 0 && l.label.length > 0)).toBe(true);
+    }
+    const fill = card.metrics.find((m) => m.id === "fill-ratio")!;
+    expect(fill.links.some((l) => l.url.startsWith("http"))).toBe(true);
+    expect(fill.links.some((l) => /isprime|finalto|cmc|lmax/i.test(l.url))).toBe(true);
   });
 });

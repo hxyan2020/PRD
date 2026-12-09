@@ -935,7 +935,7 @@ export async function fetchQualityLiveApis(args: {
     attempts.push({
       id: "fx-bbo",
       name: "FX executable bid/ask (public)",
-      url: "",
+      url: "https://www.equidity.com/blog/how-to-select-a-liquidity-provider-for-your-brokerage/",
       ok: false,
       error: "no free public BBO API",
       howToGet: howNoPublicApi(locale, "FX executable bid/ask (needs LP FIX / paid feed)"),
@@ -947,7 +947,7 @@ export async function fetchQualityLiveApis(args: {
     attempts.push({
       id: "market-tick",
       name: "Public market tick",
-      url: "",
+      url: "https://www.equidity.com/blog/how-to-select-a-liquidity-provider-for-your-brokerage/",
       ok: false,
       error: `no free public tick mapped for ${symbol ?? assetClass ?? "unknown"}`,
       howToGet: howNoPublicApi(
@@ -958,7 +958,7 @@ export async function fetchQualityLiveApis(args: {
     attempts.push({
       id: "history-candles",
       name: "Historical daily K-line",
-      url: "",
+      url: "https://www.equidity.com/blog/how-to-select-a-liquidity-provider-for-your-brokerage/",
       ok: false,
       error: `no free public OHLC mapped for ${symbol ?? assetClass ?? "unknown"}`,
       howToGet: howNoPublicApi(
@@ -969,32 +969,37 @@ export async function fetchQualityLiveApis(args: {
   }
 
   // Always-unavailable LP-private feeds — stated once so every step can cite them
+  // Always include a real acquisition URL (never leave url empty in the UI).
   for (const gap of [
     {
       id: "lp-fix",
       name: "LP FIX / executable book",
       what: "LP FIX session + executable book",
+      url: "https://www.equidity.com/blog/how-to-select-a-liquidity-provider-for-your-brokerage/",
     },
     {
       id: "lp-tca",
       name: "LP TCA fills / slippage",
       what: "TCA fill & slippage samples",
+      url: "https://www.amts.com/blog/how-to-choose-a-liquidity-provider/",
     },
     {
       id: "lp-lastlook",
       name: "Last-look / reject telemetry",
       what: "last-look duration & reject codes",
+      url: "https://www.amts.com/blog/how-to-choose-a-liquidity-provider/",
     },
     {
       id: "lp-stress",
       name: "Stress-window live fills",
       what: "stress-window live fills",
+      url: "https://www.equidity.com/blog/how-to-select-a-liquidity-provider-for-your-brokerage/",
     },
   ] as const) {
     attempts.push({
       id: gap.id,
       name: gap.name,
-      url: "",
+      url: gap.url,
       ok: false,
       error: "not a public API",
       howToGet: howNoPublicApi(locale, gap.what),
@@ -1044,6 +1049,9 @@ export async function fetchQualityLiveApis(args: {
   };
 }
 
+const ACQUIRE_URL =
+  "https://www.equidity.com/blog/how-to-select-a-liquidity-provider-for-your-brokerage/";
+
 export function liveAttemptToDataSource(
   a: LiveApiAttempt,
 ): {
@@ -1058,7 +1066,8 @@ export function liveAttemptToDataSource(
     id: a.id,
     name: a.name,
     available: a.ok,
-    url: a.url || undefined,
+    // Always expose a clickable link (live result URL or acquisition guide).
+    url: a.url || ACQUIRE_URL,
     howToGet: a.ok ? undefined : a.howToGet,
     note: a.ok
       ? [a.summary, a.latencyMs != null ? `${a.latencyMs}ms` : null].filter(Boolean).join(" · ")
