@@ -179,6 +179,31 @@ export interface SpreadLogEntry {
   note?: string
 }
 
+/**
+ * Independent desk event streams. Entries from the same cycle share one `at`
+ * so pull / compare / alert / source_switch / manual can be correlated.
+ */
+export type OpLogStream = 'pull' | 'compare' | 'alert' | 'source_switch' | 'manual'
+
+export interface OpLogEntry {
+  id: string
+  /** Shared batch timestamp (ms) across streams for one cycle */
+  at: number
+  stream: OpLogStream
+  /** Machine-readable action, e.g. desk_pull / mid_compare / lark_push */
+  action: string
+  /** Short human detail (zh on desk) */
+  detail: string
+  symbol?: string
+  key?: string
+  serverUno?: number
+  serverName?: string
+  sourceId?: string | null
+  fromSourceId?: string | null
+  toSourceId?: string | null
+  meta?: Record<string, string | number | boolean | null | undefined>
+}
+
 export interface PriceAlarmState {
   /** Base URL or template with {serverUno} / ServerUno= */
   apiUrl: string
@@ -212,4 +237,6 @@ export interface PriceAlarmState {
   lastScanSummary?: ScanSummary | null
   scanLogs?: ScanLogEntry[]
   spreadLogs?: SpreadLogEntry[]
+  /** Independent streams: pull / compare / alert / source_switch / manual */
+  opLogs?: OpLogEntry[]
 }
