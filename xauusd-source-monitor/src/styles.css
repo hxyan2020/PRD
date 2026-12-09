@@ -50,12 +50,29 @@ a {
 }
 
 .app-shell {
-  max-width: 1180px;
+  /* Desktop desk: use most of the monitor width (was capped at 1180px). */
+  width: 100%;
+  max-width: min(1680px, calc(100vw - 32px));
   margin: 0 auto;
-  padding: 20px 18px 48px;
-  padding-left: max(18px, env(safe-area-inset-left));
-  padding-right: max(18px, env(safe-area-inset-right));
+  padding: 20px 22px 48px;
+  padding-left: max(22px, env(safe-area-inset-left));
+  padding-right: max(22px, env(safe-area-inset-right));
   padding-bottom: max(48px, calc(24px + env(safe-area-inset-bottom)));
+  box-sizing: border-box;
+}
+
+@media (min-width: 1440px) {
+  .app-shell {
+    max-width: min(1760px, calc(100vw - 48px));
+    padding-left: max(28px, env(safe-area-inset-left));
+    padding-right: max(28px, env(safe-area-inset-right));
+  }
+}
+
+@media (min-width: 1800px) {
+  .app-shell {
+    max-width: min(1920px, calc(100vw - 64px));
+  }
 }
 
 .desktop-copy {
@@ -5223,7 +5240,7 @@ a.pa-chip-closed-src:hover {
 }
 .pa-table-wrap {
   overflow: auto;
-  max-height: min(70vh, 48rem);
+  max-height: min(78vh, 56rem);
   margin: 0 0 1.25rem;
   border: 1px solid var(--line);
   border-radius: 10px;
