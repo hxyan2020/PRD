@@ -56,9 +56,9 @@ async function writeState(s: PaState): Promise<boolean> {
   return writeDurableJson(STATE_NAME, s)
 }
 
+/** Price-alarm Lark cards are always Chinese (never English). */
 function resolveLang(hint?: string): Lang {
   const h = (hint || '').trim().toLowerCase()
-  if (h === 'en' || h.startsWith('en-')) return 'en'
   if (h === 'zh-hant' || h === 'zh-tw' || h === 'zh-hk') return 'zh-Hant'
   return 'zh-Hans'
 }

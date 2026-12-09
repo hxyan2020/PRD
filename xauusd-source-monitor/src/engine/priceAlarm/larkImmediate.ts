@@ -142,7 +142,8 @@ export function markBreachesPushed(breaches: ImmediateDeskBreach[], now = Date.n
 
 export async function pushImmediateBreachesToYan(opts: {
   breaches: ImmediateDeskBreach[]
-  lang: 'en' | 'zh-Hans' | 'zh-Hant'
+  /** Ignored — price-alarm Lark cards are always zh-Hans. */
+  lang?: 'en' | 'zh-Hans' | 'zh-Hant'
   dry?: boolean
 }): Promise<{
   ok: boolean
@@ -166,7 +167,7 @@ export async function pushImmediateBreachesToYan(opts: {
     immediate: true,
     dry: opts.dry === true,
     force: false,
-    lang: opts.lang,
+    lang: 'zh-Hans' as const,
     breaches: filtered.map((b) => ({
       symbol: b.symbol,
       serverUno: b.serverUno,

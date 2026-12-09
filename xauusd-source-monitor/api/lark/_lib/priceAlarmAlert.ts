@@ -339,61 +339,38 @@ function fmtPx(n: number): string {
  * Optimized interactive card — scannable for Yan DM.
  * template: red when breaches/stale, otherwise blue.
  */
-export function buildPriceAlarmCard(evalResult: PaEvalResult, lang: Lang = 'zh-Hans'): Record<string, unknown> {
-  const hans = lang === 'zh-Hans'
-  const hant = lang === 'zh-Hant'
-  const zh = hans || hant
-
+export function buildPriceAlarmCard(
+  evalResult: PaEvalResult,
+  _lang: Lang = 'zh-Hans',
+): Record<string, unknown> {
+  // Price-alarm Lark cards are always Chinese (lang hint ignored).
+  void _lang
   const n = evalResult.breaches.length
   const template = evalResult.stale || n > 0 ? 'orange' : 'blue'
 
   const title = evalResult.stale
-    ? zh
-      ? `价差告警 · priceTime 未更新`
-      : `Price alarm · stale priceTime`
+    ? `价差告警 · priceTime 未更新`
     : n > 0
-      ? zh
-        ? `价差告警 · ${n} 个超阈`
-        : `Price alarm · ${n} over threshold`
-      : zh
-        ? `价差巡检 · 无超阈`
-        : `Price check · clear`
+      ? `价差告警 · ${n} 个超阈`
+      : `价差巡检 · 无超阈`
 
   const headLine = evalResult.stale
-    ? zh
+    ? [
+        '⚠️ **本次数据未采纳** — `priceTime` 相对上次推送没有变化。',
+        `上次 / 本次 max：\`${evalResult.priorMaxPriceTime || '—'}\` / \`${evalResult.maxPriceTime || '—'}\``,
+        '',
+        '请确认 Quote API 是否仍在更新；桌面可点「拉取」强制重试。',
+      ].join('\n')
+    : n > 0
       ? [
-          '⚠️ **本次数据未采纳** — `priceTime` 相对上次推送没有变化。',
-          `上次 / 本次 max：\`${evalResult.priorMaxPriceTime || '—'}\` / \`${evalResult.maxPriceTime || '—'}\``,
-          '',
-          '请确认 Quote API 是否仍在更新；桌面可点「拉取」强制重试。',
+          `🔴 **API 买卖价差 ≥ ${fmtPct(evalResult.thresholdPct)}**（可编辑阈值）`,
+          `扫描 **${evalResult.rowCount}** 个商品 · max priceTime \`${evalResult.maxPriceTime || '—'}\``,
+          `来源：${evalResult.source}`,
         ].join('\n')
       : [
-          '⚠️ **Snapshot not adopted** — `priceTime` unchanged vs last push.',
-          `Prior / now max: \`${evalResult.priorMaxPriceTime || '—'}\` / \`${evalResult.maxPriceTime || '—'}\``,
-          '',
-          'Confirm the Quote API is still updating; use desk Pull (force) if needed.',
+          `✅ 本轮 **${evalResult.rowCount}** 个商品均未超过 ${fmtPct(evalResult.thresholdPct)}`,
+          `max priceTime \`${evalResult.maxPriceTime || '—'}\` · ${evalResult.source}`,
         ].join('\n')
-    : n > 0
-      ? zh
-        ? [
-            `🔴 **API 买卖价差 ≥ ${fmtPct(evalResult.thresholdPct)}**（可编辑阈值）`,
-            `扫描 **${evalResult.rowCount}** 个商品 · max priceTime \`${evalResult.maxPriceTime || '—'}\``,
-            `来源：${evalResult.source}`,
-          ].join('\n')
-        : [
-            `🔴 **API bid/ask spread ≥ ${fmtPct(evalResult.thresholdPct)}**`,
-            `Scanned **${evalResult.rowCount}** symbols · max priceTime \`${evalResult.maxPriceTime || '—'}\``,
-            `Source: ${evalResult.source}`,
-          ].join('\n')
-      : zh
-        ? [
-            `✅ 本轮 **${evalResult.rowCount}** 个商品均未超过 ${fmtPct(evalResult.thresholdPct)}`,
-            `max priceTime \`${evalResult.maxPriceTime || '—'}\` · ${evalResult.source}`,
-          ].join('\n')
-        : [
-            `✅ All **${evalResult.rowCount}** symbols under ${fmtPct(evalResult.thresholdPct)}`,
-            `max priceTime \`${evalResult.maxPriceTime || '—'}\` · ${evalResult.source}`,
-          ].join('\n')
 
   const top = evalResult.breaches.slice(0, PRICE_ALARM_TOP_N)
   const more = Math.max(0, n - top.length)
@@ -401,7 +378,7 @@ export function buildPriceAlarmCard(evalResult: PaEvalResult, lang: Lang = 'zh-H
     top.length === 0
       ? ''
       : [
-          zh ? '**超阈明细（按价差降序）**' : '**Breaches (by spread ↓)**',
+          '**超阈明细（按价差降序）**',
           '',
           ...top.map((b, i) => {
             const srv =
@@ -411,25 +388,16 @@ export function buildPriceAlarmCard(evalResult: PaEvalResult, lang: Lang = 'zh-H
             const spread = b.spreadPct ?? b.internalSpreadPct
             const thr = b.thresholdPct ?? evalResult.thresholdPct
             const ts = b.detectedAtLabel || b.priceTimeLabel
-            if (zh) {
-              return [
-                `${i + 1}. **${b.symbol}** · ${srv}${b.assetHint && b.assetHint !== '—' ? ` · ${b.assetHint}` : ''}`,
-                `   价差 **${fmtPct(spread)}** · 阈值 **${fmtPct(thr)}** · 时间 \`${ts}\``,
-                `   \`${fmtPx(b.bid)}\` / \`${fmtPx(b.ask)}\`${b.priceTimeLabel ? ` · priceTime ${b.priceTimeLabel}` : ''}`,
-              ].join('\n')
-            }
             return [
               `${i + 1}. **${b.symbol}** · ${srv}${b.assetHint && b.assetHint !== '—' ? ` · ${b.assetHint}` : ''}`,
-              `   Spread **${fmtPct(spread)}** · Threshold **${fmtPct(thr)}** · Time \`${ts}\``,
+              `   价差 **${fmtPct(spread)}** · 阈值 **${fmtPct(thr)}** · 时间 \`${ts}\``,
               `   \`${fmtPx(b.bid)}\` / \`${fmtPx(b.ask)}\`${b.priceTimeLabel ? ` · priceTime ${b.priceTimeLabel}` : ''}`,
             ].join('\n')
           }),
-          more > 0 ? (zh ? `\n_…另有 ${more} 个_` : `\n_…and ${more} more_`) : '',
+          more > 0 ? `\n_…另有 ${more} 个_` : '',
         ].join('\n')
 
-  const footer = zh
-    ? `_仅推送给 **@Yan Haixiang** 私聊 · 不进群 · [打开桌面价差告警](${DESK_URL})_`
-    : `_Private DM to **@Yan Haixiang** only · no group · [Open desk Price alarm](${DESK_URL})_`
+  const footer = `_仅推送给 **@Yan Haixiang** 私聊 · 不进群 · [打开桌面价差告警](${DESK_URL})_`
 
   const elements: Record<string, unknown>[] = [
     { tag: 'div', text: { tag: 'lark_md', content: headLine } },
@@ -446,7 +414,7 @@ export function buildPriceAlarmCard(evalResult: PaEvalResult, lang: Lang = 'zh-H
         tag: 'button',
         text: {
           tag: 'plain_text',
-          content: zh ? '打开价差告警' : 'Open Price alarm',
+          content: '打开价差告警',
         },
         type: 'primary',
         multi_url: {
@@ -598,47 +566,52 @@ export function immediateDedupeKey(breaches: ImmediateBreach[]): string {
   )
 }
 
+/** Map desk/engine note codes to Chinese for Lark cards. */
+export function localizePaNote(note: string | null | undefined, zh: boolean): string {
+  const raw = (note || '').trim()
+  if (!raw) return ''
+  if (!zh) return raw
+  const map: Record<string, string> = {
+    no_source: '没有匹配报价源',
+    no_market: '无市场中间价',
+    stale_priceTime_vs_scan: '价格时间相对扫描滞后',
+    mid_vs_market: '中间价相对市场超阈',
+    scan_internal_width: 'API 买卖宽度超阈',
+    'no-binance-mapping': '无 Binance 映射',
+    'no-okx-mapping': '无 OKX 映射',
+    'not-fx-pair': '非外汇货币对',
+    'catalog-only': '仅目录、无实时接口',
+  }
+  if (map[raw]) return map[raw]
+  // Fetch / HTTP style English errors stay as-is but prefix for clarity
+  if (/^[a-z0-9_.: -]+$/i.test(raw) && /[a-z]/i.test(raw) && !/[\u4e00-\u9fff]/.test(raw)) {
+    return `详情：${raw}`
+  }
+  return raw
+}
+
 /** Card for desk-triggered immediate anomaly push to Yan. */
 export function buildImmediateBreachCard(
   breaches: ImmediateBreach[],
-  lang: Lang = 'zh-Hans',
+  _lang: Lang = 'zh-Hans',
 ): Record<string, unknown> {
-  const hans = lang === 'zh-Hans'
-  const hant = lang === 'zh-Hant'
-  const zh = hans || hant
+  // Price-alarm Lark pushes are always Chinese (lang hint ignored).
+  void _lang
   const n = breaches.length
   const noMarketN = breaches.filter((b) => b.alertReason === 'no_market').length
   const staleN = breaches.filter((b) => b.alertReason === 'stale_price').length
   const spreadN = breaches.filter((b) => b.alertReason === 'spread').length
   const partsZh: string[] = []
-  const partsEn: string[] = []
-  if (noMarketN) {
-    partsZh.push(`无市场源 ${noMarketN}`)
-    partsEn.push(`no market ${noMarketN}`)
-  }
-  if (staleN) {
-    partsZh.push(`价格未更新 ${staleN}`)
-    partsEn.push(`stale ${staleN}`)
-  }
-  if (spreadN) {
-    partsZh.push(`价差超阈 ${spreadN}`)
-    partsEn.push(`spread ${spreadN}`)
-  }
-  const title = zh
-    ? partsZh.length
-      ? `${partsZh.join(' / ')} · ${n}`
-      : `异常告警 ${n}`
-    : partsEn.length
-      ? `${partsEn.join(' / ')} · ${n}`
-      : `Anomalies ${n}`
-  const head = zh
-    ? `🔔 **共 ${n} 个异常商品**（价差超阈 / 价格未更新 / 没有市场数据源）— 全部列出 · 仅 @Yan Haixiang`
-    : `🔔 **${n} anomal(ies)** (spread / stale price / no market source) — full list · @Yan Haixiang only`
+  if (noMarketN) partsZh.push(`无市场源 ${noMarketN}`)
+  if (staleN) partsZh.push(`价格未更新 ${staleN}`)
+  if (spreadN) partsZh.push(`价差超阈 ${spreadN}`)
+  const title = partsZh.length ? `${partsZh.join(' / ')} · ${n}` : `异常告警 ${n}`
+  const head = `🔔 **共 ${n} 个异常商品**（价差超阈 / 价格未更新 / 没有市场数据源）— 全部列出 · 仅 @Yan Haixiang`
 
   const top = breaches.slice(0, IMMEDIATE_ALARM_LIST_MAX)
   const more = Math.max(0, n - top.length)
   const listMd = [
-    zh ? '**告警明细（全部）**' : '**Alerts (all)**',
+    '**告警明细（全部）**',
     '',
     ...top.map((b, i) => {
       const srv =
@@ -656,51 +629,28 @@ export function buildImmediateBreachCard(
       const bidAsk =
         b.bid != null && b.ask != null ? ` · bid/ask \`${fmtPx(b.bid)}\` / \`${fmtPx(b.ask)}\`` : ''
       const reason = b.alertReason || 'spread'
-      if (zh) {
-        let lead: string
-        if (reason === 'no_market') {
-          lead = `没有市场数据源${b.note ? `（${b.note}）` : ''}`
-        } else if (reason === 'stale_price') {
-          lead = `价格未更新 · 表观价差 \`${fmtPct(b.spreadPct)}\``
-        } else {
-          lead = `价差 \`${fmtPct(b.spreadPct)}\``
-        }
-        const mktPart =
-          reason === 'no_market'
-            ? `市场中间价 \`—\``
-            : `市场中间价 \`${mkt != null ? fmtPx(mkt) : '—'}\`（${srcLabel}）`
-        return [
-          `${i + 1}. **${b.symbol}** · ${srv} · ${lead} · API中间价 \`${apiMid != null ? fmtPx(apiMid) : '—'}\` · ${mktPart}${bidAsk}`,
-          `   _报价源 ${reason === 'no_market' ? '—' : srcLabel} · 阈值 ${fmtPct(b.thresholdPct)} · 最后一次价格更新 ${pt} · 扫描时间 ${ts}_`,
-        ].join('\n')
-      }
+      const noteZh = localizePaNote(b.note, true)
       let lead: string
       if (reason === 'no_market') {
-        lead = `No market source${b.note ? ` (${b.note})` : ''}`
+        lead = `没有市场数据源${noteZh ? `（${noteZh}）` : ''}`
       } else if (reason === 'stale_price') {
-        lead = `Price not updated · apparent spread \`${fmtPct(b.spreadPct)}\``
+        lead = `价格未更新 · 表观价差 \`${fmtPct(b.spreadPct)}\``
       } else {
-        lead = `Spread \`${fmtPct(b.spreadPct)}\``
+        lead = `价差 \`${fmtPct(b.spreadPct)}\``
       }
       const mktPart =
         reason === 'no_market'
-          ? `Market mid \`—\``
-          : `Market mid \`${mkt != null ? fmtPx(mkt) : '—'}\` (${srcLabel})`
+          ? `市场中间价 \`—\``
+          : `市场中间价 \`${mkt != null ? fmtPx(mkt) : '—'}\`（${srcLabel}）`
       return [
-        `${i + 1}. **${b.symbol}** · ${srv} · ${lead} · API mid \`${apiMid != null ? fmtPx(apiMid) : '—'}\` · ${mktPart}${bidAsk}`,
-        `   _Source ${reason === 'no_market' ? '—' : srcLabel} · Threshold ${fmtPct(b.thresholdPct)} · Last price update ${pt} · Scan time ${ts}_`,
+        `${i + 1}. **${b.symbol}** · ${srv} · ${lead} · API中间价 \`${apiMid != null ? fmtPx(apiMid) : '—'}\` · ${mktPart}${bidAsk}`,
+        `   _报价源 ${reason === 'no_market' ? '—' : srcLabel} · 阈值 ${fmtPct(b.thresholdPct)} · 最后一次价格更新 ${pt} · 扫描时间 ${ts}_`,
       ].join('\n')
     }),
-    more > 0
-      ? zh
-        ? `\n_…另有 ${more} 个（单卡上限 ${IMMEDIATE_ALARM_LIST_MAX}）_`
-        : `\n_…and ${more} more (card cap ${IMMEDIATE_ALARM_LIST_MAX})_`
-      : '',
+    more > 0 ? `\n_…另有 ${more} 个（单卡上限 ${IMMEDIATE_ALARM_LIST_MAX}）_` : '',
   ].join('\n')
 
-  const footer = zh
-    ? `_仅推送给 **@Yan Haixiang** 私聊 · 不进群 · [打开桌面价差告警](${DESK_URL})_`
-    : `_Private DM to **@Yan Haixiang** only · no group · [Open desk Price alarm](${DESK_URL})_`
+  const footer = `_仅推送给 **@Yan Haixiang** 私聊 · 不进群 · [打开桌面价差告警](${DESK_URL})_`
 
   return {
     config: { wide_screen_mode: true },
@@ -720,7 +670,7 @@ export function buildImmediateBreachCard(
             tag: 'button',
             text: {
               tag: 'plain_text',
-              content: zh ? '打开价差告警' : 'Open Price alarm',
+              content: '打开价差告警',
             },
             type: 'primary',
             multi_url: {
