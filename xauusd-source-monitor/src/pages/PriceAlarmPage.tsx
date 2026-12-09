@@ -1198,8 +1198,6 @@ export function PriceAlarmPage() {
               </span>
             )}
           </h2>
-          <p className="muted pa-sub desktop-copy">{t('paSub')}</p>
-          <p className="muted pa-sub mobile-copy">{t('paSubShort')}</p>
         </div>
         <div className="lang-switch pa-lang-switch" role="group" aria-label={t('paLangSwitch')}>
           {(Object.keys(langLabel) as Array<keyof typeof langLabel>).map((code) => (
