@@ -93,23 +93,12 @@ export const PA_SAMPLE_PAYLOAD = {
   ],
 }
 
-const SGT_OFFSET_MS = 8 * 60 * 60 * 1000
-const FUTURE_SLACK_MS = 2 * 60 * 60 * 1000
+/** Quote API priceTime wall clock is UTC+2 → SGT is +6h from the digits. */
+const QUOTE_FEED_TZ_OFFSET_MS = 2 * 60 * 60 * 1000
 
-function formatPriceTime(raw: number | string, scanAt = Date.now()): string {
-  const ms = priceTimeToMs(raw, scanAt)
+function formatPriceTime(raw: number | string, _scanAt = Date.now()): string {
+  const ms = priceTimeToMs(raw)
   if (ms != null) return formatSgt(ms)
-  const s = String(raw).replace(/\D/g, '')
-  if (s.length < 14) return String(raw)
-  const fallback = Date.UTC(
-    Number(s.slice(0, 4)),
-    Number(s.slice(4, 6)) - 1,
-    Number(s.slice(6, 8)),
-    Number(s.slice(8, 10)),
-    Number(s.slice(10, 12)),
-    Number(s.slice(12, 14)),
-  )
-  if (Number.isFinite(fallback)) return formatSgt(fallback)
   return String(raw)
 }
 
@@ -120,7 +109,10 @@ function parsePriceTimeKey(raw: number | string): string {
 /** When quote priceTime lags scan by this much → label 价格未更新 (not spread breach). */
 export const QUOTE_STALE_VS_SCAN_MS = 15 * 60 * 1000
 
-function priceTimeToMs(raw: number | string | null | undefined, scanAt = Date.now()): number | null {
+function priceTimeToMs(
+  raw: number | string | null | undefined,
+  _scanAt = Date.now(),
+): number | null {
   if (raw == null) return null
   const s = String(raw).replace(/\D/g, '')
   if (s.length < 14) return null
@@ -131,11 +123,8 @@ function priceTimeToMs(raw: number | string | null | undefined, scanAt = Date.no
   const mi = Number(s.slice(10, 12))
   const sec = Number(s.slice(12, 14))
   if (![y, mo, d, h, mi, sec].every((n) => Number.isFinite(n))) return null
-  const asUtc = Date.UTC(y, mo - 1, d, h, mi, sec)
-  const asSgtWall = asUtc - SGT_OFFSET_MS
-  // Quote API digits are UTC; SGT wall-clock only if UTC is absurdly ahead of scan.
-  if (asUtc - scanAt > FUTURE_SLACK_MS) return asSgtWall
-  return asUtc
+  // Feed-local UTC+2 wall clock → UTC epoch
+  return Date.UTC(y, mo - 1, d, h, mi, sec) - QUOTE_FEED_TZ_OFFSET_MS
 }
 
 export function isQuoteStaleVsScan(
