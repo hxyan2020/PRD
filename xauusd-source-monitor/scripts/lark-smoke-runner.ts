@@ -2858,10 +2858,9 @@ async function main() {
   const kbFaq = deskFaqReply('zh-Hans', kbEditQ) || botMetaReply('zh-Hans', kbEditQ) || ''
   record(
     'faq.kb_edit_answer',
-    kbFaq.includes('Admin') &&
-      kbFaq.includes('Yan Haixiang') &&
-      kbFaq.includes('ops@hytechc.com') &&
-      /直接写入|最终写入/i.test(kbFaq),
+    /任何已登录|Hytech/.test(kbFaq) &&
+      /直接写入/i.test(kbFaq) &&
+      /同步/.test(kbFaq),
     kbFaq.slice(0, 160),
   )
   clearSession('smoke_chat', 'smoke_user')
@@ -2869,7 +2868,7 @@ async function main() {
   record(
     'turn.kb_edit_no_investigate_dump',
     Boolean(kbEditTurn.reply?.card) &&
-      kbEditTurn.blob.includes('Admin') &&
+      /任何已登录|Hytech|桌面权限/.test(kbEditTurn.blob) &&
       !kbEditTurn.blob.includes('建议严重度') &&
       !kbEditTurn.blob.includes('Skills 命中') &&
       !kbEditTurn.blob.includes('FIN-03') &&
@@ -2882,7 +2881,7 @@ async function main() {
   record(
     'turn.kb_edit_confirm_direct',
     Boolean(kbConfirmTurn.reply?.card) &&
-      kbConfirmTurn.blob.includes('Admin') &&
+      /任何已登录|Hytech|桌面权限|直接写入/.test(kbConfirmTurn.blob) &&
       !kbConfirmTurn.blob.includes('相关知识摘录') &&
       !kbConfirmTurn.blob.includes('数据库 / API / MCP') &&
       !kbConfirmTurn.blob.includes('可能出现的风险／监控告警指标清单'),
