@@ -44,6 +44,7 @@ const INDEX_YAHOO: Record<string, string> = {
   CHINA50: 'XIN9.FGI',
 }
 
+/** Exact CFD/broker symbols → Yahoo futures (USD). Do NOT prefix-match XAUEUR→GC=F. */
 const COMMODITY_YAHOO: Record<string, string> = {
   XAU: 'GC=F',
   XAUUSD: 'GC=F',
@@ -64,6 +65,70 @@ const COMMODITY_YAHOO: Record<string, string> = {
   NG: 'NG=F',
   COPPER: 'HG=F',
   HG: 'HG=F',
+}
+
+/** Bullion metal → USD futures ticker on Yahoo. */
+const METAL_USD_FUTURES: Record<string, string> = {
+  XAU: 'GC=F',
+  XAG: 'SI=F',
+  XPT: 'PL=F',
+  XPD: 'PA=F',
+}
+
+const METAL_ALIASES: Record<string, string> = {
+  GOLD: 'XAU',
+  SILVER: 'XAG',
+}
+
+const FIAT_QUOTES = new Set([
+  'USD',
+  'EUR',
+  'GBP',
+  'JPY',
+  'AUD',
+  'NZD',
+  'CAD',
+  'CHF',
+  'CNH',
+  'CNY',
+  'HKD',
+  'SGD',
+  'SEK',
+  'NOK',
+  'DKK',
+  'ZAR',
+  'MXN',
+  'TRY',
+  'PLN',
+])
+
+/**
+ * Parse XAUUSD / XAUEUR / XAU / GOLD → metal + quote currency.
+ * Quote defaults to USD for bare metal codes.
+ */
+export function parseMetalFiat(
+  symbol: string,
+): { metal: string; quote: string; futuresHint: string } | null {
+  const base = normalizeSymbol(symbol)
+  if (!base) return null
+  const metals = ['XAU', 'XAG', 'XPT', 'XPD', 'GOLD', 'SILVER']
+  for (const raw of metals) {
+    if (!base.startsWith(raw)) continue
+    const rest = base.slice(raw.length)
+    const metal = METAL_ALIASES[raw] || raw
+    const futuresHint = METAL_USD_FUTURES[metal]
+    if (!futuresHint) continue
+    if (!rest) return { metal, quote: 'USD', futuresHint }
+    if (FIAT_QUOTES.has(rest)) return { metal, quote: rest === 'CNH' ? 'CNY' : rest, futuresHint }
+  }
+  return null
+}
+
+/** Convert a USD metal mid into quote currency (XAUEUR = GC=F / EURUSD). */
+export function convertUsdMidToQuote(usdMid: number, quote: string, usdPerQuote: number): number {
+  if (!(usdMid > 0) || !(usdPerQuote > 0)) return NaN
+  if (quote === 'USD') return usdMid
+  return usdMid / usdPerQuote
 }
 
 export function cryptoBinanceSymbol(symbol: string): string | null {
@@ -131,6 +196,15 @@ export function resolveSourceApiForSymbol(
     }
   }
   if (live === 'yahoo') {
+    const metal = parseMetalFiat(symbol)
+    if (metal && metal.quote !== 'USD') {
+      // Non-USD bullion: USD futures + FX (same path as live fetch).
+      const q = metal.quote
+      return {
+        url: `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(metal.futuresHint)}?interval=1m&range=1d`,
+        note: `${metal.metal}${q} = ${metal.futuresHint} / ${q}USD FX`,
+      }
+    }
     const hint = yahooSymbolHint(symbol, meta)
     return {
       url: `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(hint)}?interval=1m&range=1d`,
@@ -222,10 +296,13 @@ export function yahooSymbolHint(symbol: string, meta?: QuoteSourceMeta | null): 
   const base = normalizeSymbol(symbol)
 
   if (INDEX_YAHOO[base]) return INDEX_YAHOO[base]
+
+  // Metal+fiat: always the USD futures root (FX conversion happens in fetch).
+  const metal = parseMetalFiat(base)
+  if (metal) return metal.futuresHint
+
   if (COMMODITY_YAHOO[base]) return COMMODITY_YAHOO[base]
-  for (const [k, v] of Object.entries(COMMODITY_YAHOO)) {
-    if (base.startsWith(k) && k.length >= 2) return v
-  }
+  // Exact-key only — never prefix-match XAUEUR → GC=F without FX conversion.
 
   const fx = fxPair(base)
   if (fx) {
@@ -238,6 +315,96 @@ export function yahooSymbolHint(symbol: string, meta?: QuoteSourceMeta | null): 
   if (/^\d{4}$/.test(base)) return `${base}.HK`
 
   return base
+}
+
+/**
+ * USD-per-quote rate (e.g. EURUSD≈1.09 means 1 EUR = 1.09 USD).
+ * Tries Yahoo {Q}USD=X, then USD{Q}=X inverted, then Frankfurter.
+ */
+async function fetchUsdPerQuote(quote: string): Promise<LiveQuoteResult & { usdPerQuote?: number }> {
+  if (quote === 'USD') return { mid: 1, usdPerQuote: 1, via: 'USD', priceTimeMs: Date.now() }
+  const q = quote === 'CNH' ? 'CNY' : quote
+
+  const direct = await fetchYahooMid(`${q}USD=X`)
+  if (direct.mid != null && direct.mid > 0) {
+    return { ...direct, usdPerQuote: direct.mid, via: direct.via || `Yahoo ${q}USD=X` }
+  }
+
+  const inv = await fetchYahooMid(`USD${q}=X`)
+  if (inv.mid != null && inv.mid > 0) {
+    return {
+      ...inv,
+      usdPerQuote: 1 / inv.mid,
+      via: inv.via ? `${inv.via}⁻¹` : `Yahoo USD${q}=X⁻¹`,
+    }
+  }
+
+  const { ok, status, json } = await deskProxyJson(
+    `https://api.frankfurter.app/latest?from=${encodeURIComponent(q)}&to=USD`,
+  )
+  const j = json as { rates?: Record<string, number>; date?: string; error?: string }
+  if (ok && !j.error && Number.isFinite(j.rates?.USD) && (j.rates!.USD as number) > 0) {
+    let priceTimeMs: number | null = Date.now()
+    if (j.date && /^\d{4}-\d{2}-\d{2}$/.test(j.date)) {
+      const [y, m, d] = j.date.split('-').map(Number)
+      priceTimeMs = Date.UTC(y, m - 1, d, 12, 0, 0)
+    }
+    return {
+      mid: j.rates!.USD as number,
+      usdPerQuote: j.rates!.USD as number,
+      via: `ECB ${q}/USD`,
+      priceTimeMs,
+    }
+  }
+
+  return {
+    mid: null,
+    error: direct.error || inv.error || j.error || `No USD/${q} FX (HTTP ${status})`,
+  }
+}
+
+/**
+ * Bullion CFD mid in the symbol's quote currency.
+ * XAUUSD → GC=F; XAUEUR → GC=F / EURUSD (not raw GC=F).
+ */
+export async function fetchMetalYahooMid(symbol: string): Promise<LiveQuoteResult> {
+  const parsed = parseMetalFiat(symbol)
+  if (!parsed) return { mid: null, error: 'Not a metal/fiat symbol' }
+
+  const usdLeg = await fetchYahooMid(parsed.futuresHint)
+  if (usdLeg.mid == null) return usdLeg
+
+  if (parsed.quote === 'USD') {
+    return {
+      ...usdLeg,
+      via: `${usdLeg.via} → ${parsed.metal}USD`,
+    }
+  }
+
+  const fx = await fetchUsdPerQuote(parsed.quote)
+  if (fx.usdPerQuote == null || !(fx.usdPerQuote > 0)) {
+    return {
+      mid: null,
+      error: fx.error || `Cannot FX-convert ${parsed.metal}USD → ${parsed.quote}`,
+      via: usdLeg.via,
+    }
+  }
+
+  const mid = convertUsdMidToQuote(usdLeg.mid, parsed.quote, fx.usdPerQuote)
+  if (!Number.isFinite(mid) || !(mid > 0)) {
+    return { mid: null, error: `Bad ${parsed.metal}${parsed.quote} conversion` }
+  }
+
+  const priceTimeMs =
+    usdLeg.priceTimeMs != null && fx.priceTimeMs != null
+      ? Math.min(usdLeg.priceTimeMs, fx.priceTimeMs)
+      : usdLeg.priceTimeMs ?? fx.priceTimeMs ?? Date.now()
+
+  return {
+    mid,
+    via: `${usdLeg.via} / ${fx.via} → ${parsed.metal}${parsed.quote}`,
+    priceTimeMs,
+  }
 }
 
 async function fetchYahooMid(hint: string): Promise<LiveQuoteResult> {
@@ -298,6 +465,8 @@ export async function fetchSourceMid(
     }
     if (meta.liveFetch === 'frankfurter') return await fetchFrankfurterMid(symbol)
     if (meta.liveFetch === 'yahoo') {
+      // Metal CFDs in EUR/GBP/JPY/… must FX-convert USD futures — never compare raw GC=F.
+      if (parseMetalFiat(symbol)) return await fetchMetalYahooMid(symbol)
       return await fetchYahooMid(yahooSymbolHint(symbol, meta))
     }
   } catch (e) {
