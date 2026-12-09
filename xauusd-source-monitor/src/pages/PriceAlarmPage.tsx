@@ -61,7 +61,9 @@ import {
   kindLabel,
   reorderSourceIds,
   sourceApiStatus,
+  sourceUnavailableCode,
   suggestSourceId,
+  type SourceUnavailableCode,
 } from '../engine/priceAlarm/quoteSources'
 import { compareAlarmsOnlyRows } from '../engine/priceAlarm/alarmSort'
 import {
@@ -3778,9 +3780,32 @@ export function PriceAlarmPage() {
                     setApiCopied(false)
                     setApiPopup({ title, url, live })
                   }
+                  const unavailReasonText = (
+                    code: SourceUnavailableCode | null | undefined,
+                    meta: Parameters<typeof sourceUnavailableCode>[0],
+                  ) => {
+                    const key =
+                      code === 'paid_subscription'
+                        ? 'paUnavailPaid'
+                        : code === 'membership'
+                          ? 'paUnavailMember'
+                          : code === 'private_venue'
+                            ? 'paUnavailPrivate'
+                            : 'paUnavailNoApi'
+                    const fee = meta?.feeTier?.trim()
+                    const intro = (zh ? meta?.introZh : meta?.introEn)?.trim()
+                    return [
+                      t(key),
+                      fee ? t('paUnavailFee').replace('{fee}', fee) : '',
+                      intro || '',
+                    ]
+                      .filter(Boolean)
+                      .join('\n')
+                  }
                   const renderApiChip = (
                     title: string,
                     status: ReturnType<typeof sourceApiStatus>,
+                    meta?: Parameters<typeof sourceUnavailableCode>[0],
                     liveLabel = t('paCoverageLive'),
                   ) => {
                     if (status.available && status.url) {
@@ -3802,11 +3827,18 @@ export function PriceAlarmPage() {
                         </button>
                       )
                     }
-                    // Was「仅目录」with no resolvable quote API → 无法获取
+                    // 无法获取 — tip explains paid / membership / no public API
+                    const code = status.unavailableCode || sourceUnavailableCode(meta)
+                    const why = unavailReasonText(code, meta)
                     return (
-                      <span className="pa-chip-inline pa-chip-health is-bad">
+                      <button
+                        type="button"
+                        {...tip.bind(`unavail-${meta?.id || title}`, why, {
+                          className: 'pa-chip-inline pa-chip-health is-bad pa-chip-unavail',
+                        })}
+                      >
                         {t('paCoverageUnavailable')}
-                      </span>
+                      </button>
                     )
                   }
                   return (
@@ -3828,7 +3860,12 @@ export function PriceAlarmPage() {
                               size={18}
                             />{' '}
                             <strong>{zh ? def.nameZh : def.name}</strong>{' '}
-                            {renderApiChip(zh ? def.nameZh : def.name, defApi, t('paCoverageLiveOk'))}
+                            {renderApiChip(
+                              zh ? def.nameZh : def.name,
+                              defApi,
+                              def,
+                              t('paCoverageLiveOk'),
+                            )}
                           </>
                         ) : (
                           '—'
@@ -3845,7 +3882,7 @@ export function PriceAlarmPage() {
                                 <SourceLogo sourceId={u.id} name={label} size={16} />
                                 <code>{label}</code>
                                 <span>×{u.count}</span>
-                                {renderApiChip(label, st)}
+                                {renderApiChip(label, st, meta)}
                               </li>
                             )
                           })}
@@ -3873,7 +3910,7 @@ export function PriceAlarmPage() {
                                     <em className="muted">({kindLabel(s.kind, zh)})</em>
                                   </span>
                                 </span>
-                                {renderApiChip(label, st)}
+                                {renderApiChip(label, st, s)}
                               </li>
                             )
                           })}
