@@ -4889,6 +4889,21 @@ button.pa-chip-api:focus-visible {
   align-self: flex-start;
   margin-top: 0.1rem;
 }
+a.pa-chip-closed-src {
+  display: inline-block;
+  max-width: 14rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-decoration: none;
+  color: #92400e;
+}
+a.pa-chip-closed-src:hover {
+  text-decoration: underline;
+}
+.pa-hours-src-link {
+  color: #1d4ed8;
+  word-break: break-word;
+}
 .pa-src-logo {
   display: inline-block;
   flex: 0 0 auto;

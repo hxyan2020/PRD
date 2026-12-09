@@ -21,8 +21,11 @@ import {
   resolveSourceApiForSymbol,
 } from '../engine/priceAlarm/liveQuotes'
 import {
+  formatClosedWithSource,
   isPeerMarketClosed,
   peerMarketClosedStatus,
+  SESSION_SPECS,
+  sessionKindForSource,
 } from '../engine/priceAlarm/marketHours'
 import {
   formatMarketPriceTime,
@@ -2206,14 +2209,21 @@ export function PriceAlarmPage() {
                             })}
                           </ol>
                         )}
-                        {v.marketClosed && (
-                          <span className="pa-chip-inline pa-chip-closed" title={
-                            peerMarketClosedStatus(v.ac, activeId)?.labelZh ||
-                            t('paSourceClosedHint')
-                          }>
-                            {t('paSourceClosed')}
-                          </span>
-                        )}
+                        {v.marketClosed && (() => {
+                          const st = peerMarketClosedStatus(v.ac, activeId)
+                          const line = formatClosedWithSource(st, zh)
+                          return (
+                            <a
+                              className="pa-chip-inline pa-chip-closed pa-chip-closed-src"
+                              href={st?.source.url}
+                              target="_blank"
+                              rel="noreferrer"
+                              title={`${st?.source.scheduleZh || t('paSourceClosedHint')} · ${t('paSourceClosedVerified')} ${st?.source.verifiedOn || ''}`}
+                            >
+                              {line || t('paSourceClosed')}
+                            </a>
+                          )
+                        })()}
                       </div>
                     )
                   })()}
@@ -2224,7 +2234,20 @@ export function PriceAlarmPage() {
                 </td>
                 <td className="mono pa-col-mktmid" title={v.L?.via || undefined}>
                   {v.marketClosed ? (
-                    <span className="pa-chip-inline pa-chip-closed">{t('paSourceClosed')}</span>
+                    (() => {
+                      const st = peerMarketClosedStatus(v.ac, v.L?.usedSourceId || v.srcId)
+                      return (
+                        <a
+                          className="pa-chip-inline pa-chip-closed pa-chip-closed-src"
+                          href={st?.source.url}
+                          target="_blank"
+                          rel="noreferrer"
+                          title={st?.source.scheduleZh}
+                        >
+                          {formatClosedWithSource(st, zh) || t('paSourceClosed')}
+                        </a>
+                      )
+                    })()
                   ) : v.L?.mid != null ? (
                     <>
                       {formatMid(v.L.mid)}
@@ -3379,6 +3402,32 @@ export function PriceAlarmPage() {
                           <br />
                           {t('paSrcClosed')}: {s.closedWhen}
                           <br />
+                          {(() => {
+                            const kind = sessionKindForSource(s.id, reviewCfg.assetClass)
+                            const spec = SESSION_SPECS[kind]
+                            return (
+                              <>
+                                {t('paSrcHoursSource')}:{' '}
+                                <a
+                                  href={spec.url}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="pa-hours-src-link"
+                                >
+                                  {zh ? spec.citeZh : spec.citeEn}
+                                </a>
+                                <span className="muted">
+                                  {' '}
+                                  · {t('paSourceClosedVerified')} {spec.verifiedOn}
+                                </span>
+                                <br />
+                                <span className="muted">
+                                  {zh ? spec.scheduleZh : spec.scheduleEn}
+                                </span>
+                                <br />
+                              </>
+                            )
+                          })()}
                           {t('paSrcWeekend')}: {s.weekendHoliday}
                           <br />
                           {t('paSrcFees')}: {s.feeTier}
