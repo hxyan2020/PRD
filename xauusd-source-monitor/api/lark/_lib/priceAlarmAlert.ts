@@ -727,7 +727,12 @@ export function buildImmediateBreachCard(
   if (staleMktN) partsZh.push(`市场价格未更新 ${staleMktN}`)
   if (noMarketN) partsZh.push(`市场无报价 ${noMarketN}`)
   if (spreadN) partsZh.push(`价差超阈 ${spreadN}`)
-  const title = partsZh.length ? `${partsZh.join(' / ')} · ${n}` : `异常告警 ${n}`
+  // Avoid "价格未更新 24 · 24" — parts already carry counts; append total only when mixed.
+  const title = partsZh.length
+    ? partsZh.length === 1
+      ? partsZh[0]!
+      : `${partsZh.join(' / ')} · ${n}`
+    : `异常告警 ${n}`
   const head =
     `🔔 **共 ${n} 个异常商品**（我方无报价 / 市场无报价 / 我方价格未更新 / 市场价格未更新 / 价差超阈）— 全部列出 · 仅 @Yan Haixiang`
 
