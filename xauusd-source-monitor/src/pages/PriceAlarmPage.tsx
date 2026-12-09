@@ -929,11 +929,11 @@ export function PriceAlarmPage() {
 
       <div className="subnav-scroll" data-scroll-hint="1">
         <div className="subnav" role="tablist" aria-label={t('paTabAria')}>
+          <NavLink to="/price-alarm/ingest">{t('paTabIngest')}</NavLink>
           <NavLink to="/price-alarm" end>
             {t('paTabMonitor')}
             {alarmCount > 0 ? ` (${alarmCount})` : ''}
           </NavLink>
-          <NavLink to="/price-alarm/ingest">{t('paTabIngest')}</NavLink>
           <NavLink to="/price-alarm/sources">
             {t('paTabSources')}
             {sourceCoverage.unmatchedCount > 0 ? ` (${sourceCoverage.unmatchedCount})` : ''}
