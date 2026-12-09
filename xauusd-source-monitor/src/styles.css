@@ -4406,6 +4406,43 @@ td.mono,
   flex-wrap: wrap;
   gap: 0.4rem;
 }
+.pa-ingest-settings {
+  margin-top: 1rem;
+}
+.pa-settings-toggle {
+  width: 100%;
+  justify-content: center;
+}
+.pa-ingest-settings-body {
+  margin-top: 0.75rem;
+  padding: 0.85rem 0.9rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--card, #fff) 92%, #f5f5f4);
+}
+.pa-settings-block h4 {
+  margin: 0 0 0.35rem;
+  font-size: 0.95rem;
+}
+.pa-settings-rule {
+  border: 0;
+  border-top: 1px solid var(--line);
+  margin: 0.85rem 0;
+}
+.pa-settings-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: flex-end;
+  margin-top: 0.45rem;
+}
+.pa-settings-batch .ao-field {
+  flex: 1 1 8rem;
+  min-width: 7rem;
+}
+.pa-col-mktptime {
+  white-space: nowrap;
+}
 .pa-crawl-candidates {
   margin-top: 0.55rem;
   margin-bottom: 0.15rem;

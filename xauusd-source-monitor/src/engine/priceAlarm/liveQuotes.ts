@@ -9,6 +9,8 @@ export type LiveQuoteResult = {
   ask?: number
   error?: string
   via?: string
+  /** Peer/market quote clock (epoch ms) when the venue exposes one. */
+  priceTimeMs?: number | null
 }
 
 const INDEX_YAHOO: Record<string, string> = {
@@ -153,7 +155,8 @@ async function fetchBinanceMid(symbol: string): Promise<LiveQuoteResult> {
   if (!Number.isFinite(bid) || !Number.isFinite(ask)) {
     return { mid: null, error: 'Invalid Binance payload' }
   }
-  return { mid: (bid + ask) / 2, bid, ask, via: `Binance ${pair}` }
+  // bookTicker has no trade time — stamp observation time
+  return { mid: (bid + ask) / 2, bid, ask, via: `Binance ${pair}`, priceTimeMs: Date.now() }
 }
 
 async function fetchOkxMid(symbol: string): Promise<LiveQuoteResult> {
@@ -162,7 +165,10 @@ async function fetchOkxMid(symbol: string): Promise<LiveQuoteResult> {
   const { ok, status, json } = await deskProxyJson(
     `https://www.okx.com/api/v5/market/ticker?instId=${inst}`,
   )
-  const j = json as { data?: Array<{ bidPx?: string; askPx?: string }>; error?: string }
+  const j = json as {
+    data?: Array<{ bidPx?: string; askPx?: string; ts?: string }>
+    error?: string
+  }
   if (!ok) return { mid: null, error: j.error || `OKX HTTP ${status}` }
   if (j.error) return { mid: null, error: j.error }
   const row = j.data?.[0]
@@ -171,7 +177,14 @@ async function fetchOkxMid(symbol: string): Promise<LiveQuoteResult> {
   if (!Number.isFinite(bid) || !Number.isFinite(ask)) {
     return { mid: null, error: 'Invalid OKX payload' }
   }
-  return { mid: (bid + ask) / 2, bid, ask, via: `OKX ${inst}` }
+  const ts = Number(row?.ts)
+  return {
+    mid: (bid + ask) / 2,
+    bid,
+    ask,
+    via: `OKX ${inst}`,
+    priceTimeMs: Number.isFinite(ts) && ts > 0 ? ts : Date.now(),
+  }
 }
 
 function fxPair(symbol: string): { base: string; quote: string } | null {
@@ -191,12 +204,17 @@ async function fetchFrankfurterMid(symbol: string): Promise<LiveQuoteResult> {
   const { ok, status, json } = await deskProxyJson(
     `https://api.frankfurter.app/latest?from=${from}&to=${to}`,
   )
-  const j = json as { rates?: Record<string, number>; error?: string }
+  const j = json as { rates?: Record<string, number>; date?: string; error?: string }
   if (!ok) return { mid: null, error: j.error || `Frankfurter HTTP ${status}` }
   if (j.error) return { mid: null, error: j.error }
   const rate = j.rates?.[to]
   if (!Number.isFinite(rate)) return { mid: null, error: `No rate ${from}/${to}` }
-  return { mid: rate as number, via: `ECB ${from}/${to}` }
+  let priceTimeMs: number | null = Date.now()
+  if (j.date && /^\d{4}-\d{2}-\d{2}$/.test(j.date)) {
+    const [y, m, d] = j.date.split('-').map(Number)
+    priceTimeMs = Date.UTC(y, m - 1, d, 12, 0, 0)
+  }
+  return { mid: rate as number, via: `ECB ${from}/${to}`, priceTimeMs }
 }
 
 export function yahooSymbolHint(symbol: string, meta?: QuoteSourceMeta | null): string {
@@ -227,14 +245,24 @@ async function fetchYahooMid(hint: string): Promise<LiveQuoteResult> {
     `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(hint)}?interval=1m&range=1d`,
   )
   const j = json as {
-    chart?: { result?: Array<{ meta?: { regularMarketPrice?: number } }> }
+    chart?: {
+      result?: Array<{
+        meta?: { regularMarketPrice?: number; regularMarketTime?: number }
+      }>
+    }
     error?: string
   }
   if (!ok) return { mid: null, error: j.error || `Yahoo HTTP ${status}` }
   if (j.error) return { mid: null, error: j.error }
-  const px = j.chart?.result?.[0]?.meta?.regularMarketPrice
+  const meta = j.chart?.result?.[0]?.meta
+  const px = meta?.regularMarketPrice
   if (!Number.isFinite(px)) return { mid: null, error: 'No Yahoo price' }
-  return { mid: px as number, via: `Yahoo ${hint}` }
+  const rmt = Number(meta?.regularMarketTime)
+  return {
+    mid: px as number,
+    via: `Yahoo ${hint}`,
+    priceTimeMs: Number.isFinite(rmt) && rmt > 0 ? rmt * 1000 : Date.now(),
+  }
 }
 
 export async function fetchSourceMid(
