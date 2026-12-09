@@ -475,6 +475,13 @@ export function QualityResearchRunner({
           <ApiPrefetchPanel inventory={apiPrefetch ?? report!.apiPrefetch!} />
         )}
 
+        {report?.metricsScorecard && (
+          <QualityMetricsScorecardPanel
+            scorecard={report.metricsScorecard}
+            apiPrefetch={apiPrefetch ?? report.apiPrefetch}
+          />
+        )}
+
         {(strategy || report?.quotingStrategy) && (
           <QuotingStrategyPanel strategy={strategy ?? report!.quotingStrategy!} />
         )}
@@ -485,10 +492,6 @@ export function QualityResearchRunner({
 
         {report?.integrationFeasibility && (
           <IntegrationFeasibilityPanel feasibility={report.integrationFeasibility} />
-        )}
-
-        {report?.metricsScorecard && (
-          <QualityMetricsScorecardPanel scorecard={report.metricsScorecard} />
         )}
 
         {(lpCards.length > 0 || (report?.lpCards?.length ?? 0) > 0) && (

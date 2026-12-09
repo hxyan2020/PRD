@@ -198,6 +198,35 @@ const en = {
   "quality.metrics.how": "How",
   "quality.metrics.target": "Target",
   "quality.metrics.note": "Note",
+  "quality.dashboard.kicker": "Final report · metrics dashboard",
+  "quality.dashboard.title": "Quantitative metrics dashboard",
+  "quality.dashboard.sub":
+    "Central view of every score the final report needs: weighted dimensions, execution metrics (proxy vs live-gap), API coverage, and per-LP heatmaps.",
+  "quality.dashboard.kpi.proxyHint": "Scored from public / free market data this run",
+  "quality.dashboard.kpi.gapHint": "Need venue fills / rejects / latency traces",
+  "quality.dashboard.kpi.api": "Open APIs",
+  "quality.dashboard.kpi.apiEmpty": "Run quality test to prefetch API inventory",
+  "quality.dashboard.dimensionsHint":
+    "Seven practical weights used for go / hold / drop decisions on LP shortlist.",
+  "quality.dashboard.metricsHint":
+    "Eight execution metrics. Proxy tiles are scored now; live-gap tiles stay empty until venue data lands.",
+  "quality.dashboard.view.tiles": "Tiles",
+  "quality.dashboard.view.heatmap": "Heatmap",
+  "quality.dashboard.heatmapGap": "Not in heatmap (live data required)",
+  "quality.dashboard.tile.open": "Open detail",
+  "quality.dashboard.why.title": "Why these metrics belong in the final report",
+  "quality.dashboard.why.proxy": "Proxy block",
+  "quality.dashboard.why.proxyBody":
+    "Cost, depth, integrity, uptime — measurable from public books/status and enough to rank LPs before keys.",
+  "quality.dashboard.why.live": "Live-gap block",
+  "quality.dashboard.why.liveBody":
+    "Fill, reject, slippage, latency — decide production readiness; cannot be invented from public feeds.",
+  "quality.dashboard.why.weight": "Weighted score",
+  "quality.dashboard.why.weightBody":
+    "Single 0–100 roll-up across seven dimensions so stakeholders compare LPs on one scale.",
+  "quality.dashboard.why.gate": "API gate",
+  "quality.dashboard.why.gateBody":
+    "Open vs paid/closed inventory explains which metrics are honest proxies and which steps were skipped.",
   "label.vantage": "Vantage",
   "label.candidate": "Candidate",
   "label.category.traditional": "traditional",
@@ -416,6 +445,33 @@ const zh = {
   "quality.metrics.how": "怎么测",
   "quality.metrics.target": "目标",
   "quality.metrics.note": "备注",
+  "quality.dashboard.kicker": "最终报告 · 指标看板",
+  "quality.dashboard.title": "量化指标 Dashboard",
+  "quality.dashboard.sub":
+    "集中展示最终报告所需的全部评分：加权维度、执行指标（代理 / 实盘缺口）、API 覆盖与 LP 热力图。",
+  "quality.dashboard.kpi.proxyHint": "本轮用公开/免费行情算出的代理分",
+  "quality.dashboard.kpi.gapHint": "需成交、拒单、延迟等实盘轨迹",
+  "quality.dashboard.kpi.api": "开放 API",
+  "quality.dashboard.kpi.apiEmpty": "先跑质量测试以预取 API 清单",
+  "quality.dashboard.dimensionsHint": "七项实务权重，用于 LP 短名单的通过 / 观望 / 放弃决策。",
+  "quality.dashboard.metricsHint":
+    "八项执行指标。代理项本轮可打分；实盘缺口在接入场内数据前保持空缺。",
+  "quality.dashboard.view.tiles": "磁贴",
+  "quality.dashboard.view.heatmap": "热力图",
+  "quality.dashboard.heatmapGap": "未进入热力图（需实盘数据）",
+  "quality.dashboard.tile.open": "展开明细",
+  "quality.dashboard.why.title": "最终报告为何需要这些指标",
+  "quality.dashboard.why.proxy": "代理块",
+  "quality.dashboard.why.proxyBody":
+    "成本、深度、完整性、可用性——可用公开盘口/状态衡量，足以在拿密钥前做 LP 排序。",
+  "quality.dashboard.why.live": "实盘缺口",
+  "quality.dashboard.why.liveBody":
+    "成交、拒单、滑点、延迟——决定能否投产；不能从公开行情编造。",
+  "quality.dashboard.why.weight": "加权总分",
+  "quality.dashboard.why.weightBody": "七维合成 0–100，方便干系人用同一标尺比较 LP。",
+  "quality.dashboard.why.gate": "API 门禁",
+  "quality.dashboard.why.gateBody":
+    "开放 / 付费 / 关闭清单说明哪些分是诚实代理、哪些步骤被跳过。",
   "label.vantage": "Vantage 在用",
   "label.candidate": "候选",
   "label.category.traditional": "传统",
@@ -634,6 +690,33 @@ const zhTW: { [K in keyof typeof en]: string } = {
   "quality.metrics.how": "怎麼測",
   "quality.metrics.target": "目標",
   "quality.metrics.note": "備註",
+  "quality.dashboard.kicker": "最終報告 · 指標看板",
+  "quality.dashboard.title": "量化指標 Dashboard",
+  "quality.dashboard.sub":
+    "集中展示最終報告所需的全部評分：加權維度、執行指標（代理 / 實盤缺口）、API 覆蓋與 LP 熱力圖。",
+  "quality.dashboard.kpi.proxyHint": "本輪用公開/免費行情算出的代理分",
+  "quality.dashboard.kpi.gapHint": "需成交、拒單、延遲等實盤軌跡",
+  "quality.dashboard.kpi.api": "開放 API",
+  "quality.dashboard.kpi.apiEmpty": "先跑質量測試以預取 API 清單",
+  "quality.dashboard.dimensionsHint": "七項實務權重，用於 LP 短名單的通過 / 觀望 / 放棄決策。",
+  "quality.dashboard.metricsHint":
+    "八項執行指標。代理項本輪可打分；實盤缺口在接入場內資料前保持空缺。",
+  "quality.dashboard.view.tiles": "磁貼",
+  "quality.dashboard.view.heatmap": "熱力圖",
+  "quality.dashboard.heatmapGap": "未進入熱力圖（需實盤資料）",
+  "quality.dashboard.tile.open": "展開明細",
+  "quality.dashboard.why.title": "最終報告為何需要這些指標",
+  "quality.dashboard.why.proxy": "代理塊",
+  "quality.dashboard.why.proxyBody":
+    "成本、深度、完整性、可用性——可用公開盤口/狀態衡量，足以在拿密鑰前做 LP 排序。",
+  "quality.dashboard.why.live": "實盤缺口",
+  "quality.dashboard.why.liveBody":
+    "成交、拒單、滑點、延遲——決定能否投產；不能從公開行情編造。",
+  "quality.dashboard.why.weight": "加權總分",
+  "quality.dashboard.why.weightBody": "七維合成 0–100，方便干係人用同一標尺比較 LP。",
+  "quality.dashboard.why.gate": "API 門禁",
+  "quality.dashboard.why.gateBody":
+    "開放 / 付費 / 關閉清單說明哪些分是誠實代理、哪些步驟被跳過。",
   "label.vantage": "Vantage 在用",
   "label.candidate": "候選",
   "label.category.traditional": "傳統",
