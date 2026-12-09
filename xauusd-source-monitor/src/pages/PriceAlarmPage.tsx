@@ -487,12 +487,13 @@ function toImmediateBreach(
   }
 }
 
-type PaTab = 'monitor' | 'ingest' | 'sources' | 'logs'
+type PaTab = 'monitor' | 'ingest' | 'sources' | 'logs' | 'guide'
 
 function paTabFromPath(pathname: string): PaTab {
   if (pathname.includes('/price-alarm/ingest')) return 'ingest'
   if (pathname.includes('/price-alarm/sources')) return 'sources'
   if (pathname.includes('/price-alarm/logs')) return 'logs'
+  if (pathname.includes('/price-alarm/guide')) return 'guide'
   return 'monitor'
 }
 
@@ -2075,6 +2076,7 @@ export function PriceAlarmPage() {
   const tipTabMonitor = tip.bind('tab-monitor', t('paTipTabMonitor'))
   const tipTabSources = tip.bind('tab-sources', t('paTipTabSources'))
   const tipTabLogs = tip.bind('tab-logs', t('paTipTabLogs'))
+  const tipTabGuide = tip.bind('tab-guide', t('paTipTabGuide'))
 
   return (
     <div className="panel price-alarm-page">
@@ -2179,6 +2181,15 @@ export function PriceAlarmPage() {
             }
           >
             {t('paTabLogs')}
+          </NavLink>
+          <NavLink
+            to="/price-alarm/guide"
+            {...tipTabGuide}
+            className={({ isActive }) =>
+              `${tipTabGuide.className}${isActive ? ' active' : ''}`
+            }
+          >
+            {t('paTabGuide')}
           </NavLink>
         </div>
       </div>
@@ -2362,7 +2373,18 @@ export function PriceAlarmPage() {
                 </td>
               </tr>
             )}
-            {rowViews.map((v) => (
+            {rowViews.map((v) => {
+              const closedAt =
+                state.lastLiveAt ?? state.lastScanSummary?.scannedAt ?? Date.now()
+              const closedSt = v.marketClosed
+                ? peerMarketClosedStatus(
+                    v.ac,
+                    v.L?.usedSourceId || v.srcId,
+                    closedAt,
+                  )
+                : null
+              const closedTip = formatClosedWindowTip(closedSt, closedAt, zh)
+              return (
               <tr
                 key={v.key}
                 className={[
@@ -2465,18 +2487,7 @@ export function PriceAlarmPage() {
                       : available[0]
                     const showName = zh ? showHead.nameZh : showHead.name
                     const showKind = kindLabel(showHead.kind, zh)
-                    const closedSt = v.marketClosed
-                      ? peerMarketClosedStatus(
-                          v.ac,
-                          activeId,
-                          state.lastLiveAt ?? state.lastScanSummary?.scannedAt ?? Date.now(),
-                        )
-                      : null
-                    const closedTip = formatClosedWindowTip(
-                      closedSt,
-                      state.lastLiveAt ?? state.lastScanSummary?.scannedAt ?? Date.now(),
-                      zh,
-                    )
+                    const closedTipText = closedTip || t('paSourceClosedHint')
                     return (
                       <div
                         className={`pa-src-cell${open ? ' is-open' : ''}${
@@ -2486,7 +2497,7 @@ export function PriceAlarmPage() {
                         {v.marketClosed && (
                           <button
                             type="button"
-                            {...tip.bind(`closed-${v.key}`, closedTip || t('paSourceClosedHint'), {
+                            {...tip.bind(`closed-${v.key}`, closedTipText, {
                               className: 'pa-src-closed-badge',
                               onClick: (e) => {
                                 e.stopPropagation()
@@ -2499,15 +2510,25 @@ export function PriceAlarmPage() {
                         )}
                         <button
                           type="button"
-                          className="pa-src-toggle"
+                          {...(v.marketClosed
+                            ? tip.bind(`src-closed-${v.key}`, closedTipText, {
+                                className: 'pa-src-toggle',
+                                onClick: () =>
+                                  setExpandedSourceKeys((prev) => ({
+                                    ...prev,
+                                    [v.key]: !prev[v.key],
+                                  })),
+                              })
+                            : {
+                                className: 'pa-src-toggle',
+                                title: open ? t('paSourceCollapse') : t('paSourceExpand'),
+                                onClick: () =>
+                                  setExpandedSourceKeys((prev) => ({
+                                    ...prev,
+                                    [v.key]: !prev[v.key],
+                                  })),
+                              })}
                           aria-expanded={open}
-                          title={open ? t('paSourceCollapse') : t('paSourceExpand')}
-                          onClick={() =>
-                            setExpandedSourceKeys((prev) => ({
-                              ...prev,
-                              [v.key]: !prev[v.key],
-                            }))
-                          }
                         >
                           <span className="pa-coverage-src-name">
                             <SourceLogo
@@ -2558,9 +2579,18 @@ export function PriceAlarmPage() {
                 <td className="mono pa-col-apimid">
                   {formatMid(v.L?.apiMid ?? midPrice(v.r.bid, v.r.ask))}
                 </td>
-                <td className="mono pa-col-mktmid" title={v.L?.via || undefined}>
+                <td
+                  className="mono pa-col-mktmid"
+                  title={v.marketClosed ? undefined : v.L?.via || undefined}
+                >
                   {v.marketClosed ? (
-                    <span className="muted">—</span>
+                    <span
+                      {...tip.bind(`mktmid-closed-${v.key}`, closedTip || t('paSourceClosedHint'), {
+                        className: 'muted pa-closed-tip',
+                      })}
+                    >
+                      —
+                    </span>
                   ) : v.L?.mid != null ? (
                     <>
                       {formatMid(v.L.mid)}
@@ -2578,9 +2608,18 @@ export function PriceAlarmPage() {
                     '—'
                   )}
                 </td>
-                <td className="mono pa-col-spread" title={v.L?.error || undefined}>
+                <td
+                  className="mono pa-col-spread"
+                  title={v.marketClosed ? undefined : v.L?.error || undefined}
+                >
                   {v.marketClosed ? (
-                    <span className="muted">—</span>
+                    <span
+                      {...tip.bind(`spread-closed-${v.key}`, closedTip || t('paSourceClosedHint'), {
+                        className: 'muted pa-closed-tip',
+                      })}
+                    >
+                      —
+                    </span>
                   ) : !v.priced ? (
                     <span className="pa-chip-inline pa-chip-noprice">{t('paScanOurNoQuote')}</span>
                   ) : v.L?.spreadPct != null ? (
@@ -2613,7 +2652,8 @@ export function PriceAlarmPage() {
                 <td className="mono pa-col-thr">{v.thr.toFixed(2)}%</td>
                 <td className="pa-col-actions">{renderActions(v)}</td>
               </tr>
-            ))}
+              )
+            })}
           </tbody>
         </table>
       </div>
@@ -3260,6 +3300,68 @@ export function PriceAlarmPage() {
             <p className="muted">{t('paEmpty')}</p>
           )}
       </section>
+      )}
+
+      {tab === 'guide' && (
+        <section className="pa-guide cardish open">
+          <h3>{t('paGuideTitle')}</h3>
+          <p className="pa-guide-intro">{t('paGuideIntro')}</p>
+
+          <h4>{t('paGuideFlowTitle')}</h4>
+          <ol className="pa-guide-list">
+            <li>{t('paGuideFlow1')}</li>
+            <li>{t('paGuideFlow2')}</li>
+            <li>{t('paGuideFlow3')}</li>
+            <li>{t('paGuideFlow4')}</li>
+          </ol>
+
+          <h4>{t('paGuideClosedTitle')}</h4>
+          <ol className="pa-guide-list">
+            <li>{t('paGuideClosed1')}</li>
+            <li>{t('paGuideClosed2')}</li>
+            <li>{t('paGuideClosed3')}</li>
+            <li>{t('paGuideClosed4')}</li>
+          </ol>
+          <div className="pa-guide-calendars">
+            {(
+              [
+                ['fx_week', 'FX'],
+                ['cme_globex', 'CME'],
+                ['us_equity_rth', 'NYSE'],
+                ['always_open', 'Crypto'],
+              ] as const
+            ).map(([kind, label]) => {
+              const spec = SESSION_SPECS[kind]
+              return (
+                <div key={kind} className="pa-guide-cal">
+                  <strong>{label}</strong>
+                  <p>{zh ? spec.scheduleZh : spec.scheduleEn}</p>
+                  <a href={spec.url} target="_blank" rel="noreferrer">
+                    {zh ? spec.citeZh : spec.citeEn}
+                  </a>
+                  <span className="muted">
+                    {' '}
+                    · {t('paSourceClosedVerified')} {spec.verifiedOn}
+                  </span>
+                </div>
+              )
+            })}
+          </div>
+
+          <h4>{t('paGuideHandleTitle')}</h4>
+          <ol className="pa-guide-list">
+            <li>{t('paGuideHandle1')}</li>
+            <li>{t('paGuideHandle2')}</li>
+            <li>{t('paGuideHandle3')}</li>
+            <li>{t('paGuideHandle4')}</li>
+          </ol>
+
+          <h4>{t('paGuideLabelsTitle')}</h4>
+          <p>{t('paGuideLabelsBody')}</p>
+
+          <h4>{t('paGuideSettingsTitle')}</h4>
+          <p>{t('paGuideSettingsBody')}</p>
+        </section>
       )}
 
       {tab === 'logs' && (
