@@ -1509,12 +1509,9 @@ export function PriceAlarmPage() {
           )}
         </div>
         <div className="pa-row-actions">
-          <NavLink to="/price-alarm/ingest" className="archive-btn primary-archive">
-            {t('paMonitorGoIngest')}
-          </NavLink>
           <button
             type="button"
-            className="archive-btn"
+            className="archive-btn primary-archive"
             disabled={busy}
             onClick={() => void onPull()}
           >
