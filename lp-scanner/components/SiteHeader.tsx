@@ -16,6 +16,7 @@ export function SiteHeader() {
     { href: "/repository", label: t("nav.repository") },
     { href: "/knowledge", label: t("nav.knowledge") },
     { href: "/testing", label: t("nav.testing") },
+    { href: "/roadmap", label: t("nav.roadmap") },
   ];
 
   useEffect(() => {
