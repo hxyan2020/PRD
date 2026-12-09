@@ -5114,6 +5114,27 @@ a.pa-chip-closed-src:hover {
   border-radius: 10px;
   background: rgba(15, 118, 110, 0.06);
 }
+.pa-pull-status {
+  background: rgba(5, 150, 105, 0.08);
+  border-color: rgba(5, 150, 105, 0.28);
+}
+.pa-pull-status.is-done {
+  background: rgba(16, 185, 129, 0.12);
+}
+.pa-pull-status.is-fail {
+  background: rgba(220, 38, 38, 0.08);
+  border-color: rgba(220, 38, 38, 0.28);
+}
+.pa-pull-strip-live {
+  font-weight: 600;
+  color: #047857;
+  font-variant-numeric: tabular-nums;
+}
+.pa-pull-ingest-status {
+  margin-top: 0.45rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
 .pa-live-status-text {
   font-size: 0.85rem;
   color: var(--ink);
@@ -5133,6 +5154,12 @@ a.pa-chip-closed-src:hover {
   width: var(--pa-live-pct, 0%);
   background: #0f766e;
   transition: width 0.15s ease-out;
+}
+.pa-pull-status .pa-live-status-bar::after {
+  background: #059669;
+}
+.pa-pull-status.is-fail .pa-live-status-bar::after {
+  background: #dc2626;
 }
 .pa-table-wrap {
   overflow: auto;
