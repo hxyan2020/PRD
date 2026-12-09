@@ -683,6 +683,7 @@ export function localizePaNote(note: string | null | undefined, zh: boolean): st
     stale_priceTime_vs_scan: '价格时间相对扫描滞后',
     mid_vs_market: '中间价相对市场超阈',
     scan_internal_width: '我方买卖宽度超阈',
+    market_closed: '报价源休市',
     'no-binance-mapping': '无 Binance 映射',
     'no-okx-mapping': '无 OKX 映射',
     'not-fx-pair': '非外汇货币对',

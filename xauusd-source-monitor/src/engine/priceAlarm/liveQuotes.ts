@@ -1,5 +1,6 @@
 import { classifyAsset, normalizeSymbol } from './assetClass'
 import { deskProxyJson } from './deskProxy'
+import { isPeerMarketClosed, peerMarketClosedStatus } from './marketHours'
 import { vsSourceSpreadPct } from './parseQuoteApi'
 import { findSource, sourcesForClass } from './quoteSources'
 import type { AssetClass, QuoteSourceMeta } from './types'
@@ -31,6 +32,8 @@ export type BestSourceMidResult = LiveQuoteResult & {
   comparedSources: ComparedSourceAttempt[]
   /** True when used mid is under threshold (or no thr/apiMid supplied). */
   underThreshold: boolean
+  /** True when every walked peer is in closed session (no live compare). */
+  marketClosed?: boolean
 }
 
 export type FetchBestSourceOpts = {
@@ -38,6 +41,8 @@ export type FetchBestSourceOpts = {
   apiMid?: number
   /** Alarm threshold %; when set, skip peers with mid but spread ≥ thr */
   thresholdPct?: number
+  /** Clock for session calendars (tests) */
+  now?: Date | number
 }
 
 const INDEX_YAHOO: Record<string, string> = {
@@ -863,6 +868,7 @@ export async function fetchBestSourceMid(
   const order = liveSourceFailoverOrder(primaryId, ac, symbol)
   const apiMid = opts?.apiMid
   const thr = opts?.thresholdPct
+  const now = opts?.now ?? Date.now()
   const spreadAware =
     apiMid != null && Number.isFinite(apiMid) && apiMid > 0 && thr != null && Number.isFinite(thr) && thr > 0
 
@@ -870,9 +876,31 @@ export async function fetchBestSourceMid(
   let underHit: ComparedSourceAttempt | null = null
   let last: LiveQuoteResult = { mid: null, error: 'No quote source matched' }
   let primaryFail: LiveQuoteResult | null = null
+  let openTried = 0
   const byId = new Map<string, LiveQuoteResult>()
 
   for (const id of order) {
+    // Skip peers whose session is closed — last print would false-alarm spreads.
+    if (ac !== 'unmatched' && isPeerMarketClosed(ac, id, now)) {
+      const st = peerMarketClosedStatus(ac, id, now)
+      const closedRes: LiveQuoteResult = {
+        mid: null,
+        error: 'market_closed',
+        via: st?.labelEn,
+      }
+      byId.set(id, closedRes)
+      if (primaryId && id === primaryId) primaryFail = closedRes
+      last = closedRes
+      compared.push({
+        sourceId: id,
+        mid: null,
+        spreadPct: null,
+        error: 'market_closed',
+        via: st?.labelZh || st?.labelEn,
+      })
+      continue
+    }
+    openTried += 1
     const res = await fetchSourceMid(symbol, id)
     byId.set(id, res)
     last = res
@@ -907,6 +935,7 @@ export async function fetchBestSourceMid(
         usedSourceId: id,
         comparedSources: compared,
         underThreshold: true,
+        marketClosed: false,
       }
     }
 
@@ -918,26 +947,47 @@ export async function fetchBestSourceMid(
     // mid available but spread ≥ thr → try next peer
   }
 
-  const pick = resolveFailoverPick(compared, primaryId, underHit)
-  if (pick.attempt && pick.mid != null) {
-    const res = byId.get(pick.attempt.sourceId) ?? {
-      mid: pick.mid,
-      error: pick.attempt.error,
-      via: pick.attempt.via,
-      priceTimeMs: pick.attempt.priceTimeMs,
+  const allClosed = order.length > 0 && openTried === 0
+  const pick = resolveFailoverPick(
+    // Prefer open-session attempts when picking a display mid after exhaustion.
+    compared.filter((a) => a.error !== 'market_closed'),
+    primaryId,
+    underHit,
+  )
+  // If only closed peers were recorded, keep compared trail but no mid.
+  const effectivePick =
+    pick.mid != null
+      ? pick
+      : {
+          usedSourceId: primaryId,
+          underThreshold: false,
+          mid: null as number | null,
+          attempt: compared.find((a) => a.sourceId === primaryId) || compared[0] || null,
+        }
+
+  if (effectivePick.attempt && effectivePick.mid != null) {
+    const res = byId.get(effectivePick.attempt.sourceId) ?? {
+      mid: effectivePick.mid,
+      error: effectivePick.attempt.error,
+      via: effectivePick.attempt.via,
+      priceTimeMs: effectivePick.attempt.priceTimeMs,
     }
     return {
       ...res,
-      mid: pick.mid,
-      usedSourceId: pick.usedSourceId,
+      mid: effectivePick.mid,
+      usedSourceId: effectivePick.usedSourceId,
       comparedSources: compared,
-      underThreshold: pick.underThreshold,
+      underThreshold: effectivePick.underThreshold,
+      marketClosed: false,
     }
   }
   return {
     ...(primaryFail ?? last),
-    usedSourceId: pick.usedSourceId,
+    mid: null,
+    usedSourceId: effectivePick.usedSourceId,
     comparedSources: compared,
     underThreshold: false,
+    marketClosed: allClosed,
+    error: allClosed ? 'market_closed' : primaryFail?.error || last.error,
   }
 }
