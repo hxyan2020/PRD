@@ -1,12 +1,16 @@
 /**
  * Shared helpers for LP candidate table columns:
  * API connectability + quantitative proxy metrics.
+ *
+ * API connect "yes" for a product scan requires a product-specific quote URL
+ * (symbol in path/query) — never a bare homepage / generic docs root.
  */
 
 import { lookupLpApiConnect, type ApiConnectStatus } from "@/lib/lp-integration";
+import { buildLpProductQuoteApi } from "@/lib/product-quote-apis";
 import { summarizeScorecardMetricsForLp } from "@/lib/quoting-strategy";
 import type { QualityMetricsScorecard } from "@/lib/quality-metrics-scorecard";
-import type { LpRecord } from "@/lib/types";
+import type { AssetClass, LpRecord } from "@/lib/types";
 
 const COST: Record<string, number> = {
   low: 88,
@@ -37,6 +41,9 @@ export type LpTableExtras = {
   apiConnect: ApiConnectStatus;
   apiProtocols: string;
   apiDocsUrl?: string;
+  /** Product-specific quote URL when symbol context is known. */
+  productQuoteUrl?: string;
+  productQuoteLabel?: string;
   metricsScore?: number;
   metricsDetail?: string;
   /** true when metrics came from quality scorecard proxies */
@@ -46,14 +53,43 @@ export type LpTableExtras = {
 export function buildLpTableExtras(
   lp: LpRecord,
   scorecard?: QualityMetricsScorecard | null,
+  opts?: { symbol?: string; assetClass?: AssetClass | string },
 ): LpTableExtras {
-  const api = lookupLpApiConnect(lp);
+  const commercial = lookupLpApiConnect(lp);
+  const productApi =
+    opts?.symbol
+      ? buildLpProductQuoteApi(lp, opts.symbol, opts.assetClass as AssetClass | undefined)
+      : null;
+
+  // Product scan: "yes" only when a symbol-specific public quote URL exists.
+  // Without symbol context, fall back to commercial catalog readiness.
+  let apiConnect: ApiConnectStatus;
+  let apiDocsUrl: string | undefined;
+  let apiProtocols: string;
+  if (opts?.symbol) {
+    if (productApi) {
+      apiConnect = "yes";
+      apiDocsUrl = productApi.url;
+      apiProtocols = productApi.protocol;
+    } else {
+      apiConnect = commercial.status === "yes" ? "unknown" : commercial.status;
+      apiDocsUrl = undefined;
+      apiProtocols = commercial.protocols.join(" / ");
+    }
+  } else {
+    apiConnect = commercial.status;
+    apiDocsUrl = commercial.docsUrl;
+    apiProtocols = commercial.protocols.join(" / ");
+  }
+
   const fromCard = summarizeScorecardMetricsForLp(lp.slug, scorecard);
   if (fromCard.score != null) {
     return {
-      apiConnect: api.status,
-      apiProtocols: api.protocols.join(" / "),
-      apiDocsUrl: api.docsUrl,
+      apiConnect,
+      apiProtocols,
+      apiDocsUrl,
+      productQuoteUrl: productApi?.url,
+      productQuoteLabel: productApi?.label,
       metricsScore: fromCard.score,
       metricsDetail: fromCard.detail,
       metricsFromScorecard: true,
@@ -61,9 +97,11 @@ export function buildLpTableExtras(
   }
   const repo = repoQuantitativeProxy(lp);
   return {
-    apiConnect: api.status,
-    apiProtocols: api.protocols.join(" / "),
-    apiDocsUrl: api.docsUrl,
+    apiConnect,
+    apiProtocols,
+    apiDocsUrl,
+    productQuoteUrl: productApi?.url,
+    productQuoteLabel: productApi?.label,
     metricsScore: repo.score,
     metricsDetail: repo.detail,
     metricsFromScorecard: false,

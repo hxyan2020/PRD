@@ -1,3 +1,4 @@
+import { buildLpProductQuoteApi } from "@/lib/product-quote-apis";
 import { resolveProduct } from "@/lib/products";
 import type { Locale, LpRecord, RankedLp } from "@/lib/types";
 import { isZh } from "@/lib/i18n/locale";
@@ -11,6 +12,7 @@ function offersProduct(lp: LpRecord, symbol: string, assetClass: string): boolea
   if (lp.assetClasses.includes(assetClass as LpRecord["assetClasses"][number])) return true;
   if (assetClass === "metals" && lp.scoreHints.gold >= 70) return true;
   if (assetClass === "crypto" && lp.category === "crypto") return true;
+  if (assetClass === "energies" && lp.scoreHints.oil >= 70) return true;
   return false;
 }
 
@@ -25,15 +27,25 @@ function assetClassLabel(locale: Locale, assetClass: string): string {
     fx: "外汇",
     metals: "贵金属",
     indices: "指数",
+    energies: "能源",
     energy: "能源",
     crypto: "加密",
+    commodities: "商品",
+    equities: "股票",
+    etf: "ETF",
+    bonds: "债券",
   };
   const tw: Record<string, string> = {
     fx: "外匯",
     metals: "貴金屬",
     indices: "指數",
+    energies: "能源",
     energy: "能源",
     crypto: "加密",
+    commodities: "商品",
+    equities: "股票",
+    etf: "ETF",
+    bonds: "債券",
   };
   if (locale === "zh-TW") return tw[assetClass] ?? assetClass;
   if (locale === "zh-CN") return cn[assetClass] ?? assetClass;
@@ -51,7 +63,7 @@ function productCtx(productQuery: string): ProductCtx {
   const profile = resolveProduct(productQuery);
   return {
     symbol: profile?.symbol ?? productQuery.toUpperCase(),
-    assetClass: profile?.assetClass ?? "fx",
+    assetClass: profile?.assetClass ?? "commodities",
     session: profile?.session ?? "mixed",
     scoreKey: profile?.scoreKey ?? "fxMajors",
   };
@@ -78,9 +90,18 @@ export function rankExplanations(
       : "mixed") as LpRecord["hours"],
   );
   const assetLabel = assetClassLabel(locale, assetClass);
+  const productApi = buildLpProductQuoteApi(lp, symbol, assetClass as LpRecord["assetClasses"][number]);
 
   const reasons: string[] = [];
   const liveNotes: string[] = [];
+
+  reasons.push(
+    tw
+      ? `識別資產類型：${assetLabel}（${symbol}）`
+      : zh
+        ? `识别资产类型：${assetLabel}（${symbol}）`
+        : `Asset type: ${assetClass} (${symbol})`,
+  );
 
   reasons.push(
     tw
@@ -105,6 +126,31 @@ export function rankExplanations(
         : zh
           ? `仓库未显示可靠的 ${symbol} 报价覆盖`
           : `No reliable ${symbol} coverage flagged in repository`,
+    );
+  }
+
+  if (productApi) {
+    reasons.push(
+      tw
+        ? `本商品公開報價 API 可用：${productApi.venueSymbol}`
+        : zh
+          ? `本商品公开报价 API 可用：${productApi.venueSymbol}`
+          : `Product-specific public quote API available (${productApi.venueSymbol})`,
+    );
+    liveNotes.push(
+      tw
+        ? `報價 URL：${productApi.url}`
+        : zh
+          ? `报价 URL：${productApi.url}`
+          : `Quote URL: ${productApi.url}`,
+    );
+  } else {
+    liveNotes.push(
+      tw
+        ? `無本商品公開報價 API（僅有官網/商務文檔不夠）— 需 FIX/Demo 或付費源`
+        : zh
+          ? `无本商品公开报价 API（仅有官网/商务文档不够）— 需 FIX/Demo 或付费源`
+          : `No product-specific public quote API (homepage/docs alone do not count) — needs FIX/Demo or paid feed`,
     );
   }
 
@@ -192,11 +238,32 @@ export function rankLpsForProduct(
   lps: LpRecord[],
   productQuery: string,
   locale: Locale = "en",
-): { product: string; assetClass: string; rankings: RankedLp[]; researchedAt: string } {
+): {
+  product: string;
+  assetClass: string;
+  rankings: RankedLp[];
+  researchedAt: string;
+  /** True when results were restricted to LPs with a product-specific public quote API. */
+  productQuoteFilterApplied: boolean;
+} {
   const ctx = productCtx(productQuery);
   const { symbol, assetClass, session, scoreKey } = ctx;
+  const zh = isZh(locale);
+  const tw = locale === "zh-TW";
 
-  const scored = lps
+  const quoteBySlug = new Map(
+    lps
+      .map((lp) => {
+        const q = buildLpProductQuoteApi(lp, symbol, assetClass as LpRecord["assetClasses"][number]);
+        return q ? ([lp.slug, q] as const) : null;
+      })
+      .filter((x): x is readonly [string, NonNullable<typeof x>[1]] => !!x),
+  );
+
+  // When enough venues expose a product-specific public quote URL, keep only those LPs.
+  const productQuoteFilterApplied = quoteBySlug.size >= 2;
+
+  let scored = lps
     .map((lp) => {
       const { reasons, liveNotes, offers } = rankExplanations(lp, productQuery, locale);
       let score = 0;
@@ -219,10 +286,45 @@ export function rankLpsForProduct(
       if (lp.latencyProfile === "ultra-low") score += 6;
       else if (lp.latencyProfile === "low") score += 3;
 
-      return { lp, score, offers, reasons, liveNotes };
+      const productApi = quoteBySlug.get(lp.slug);
+      if (productApi) score += 20;
+      else if (productQuoteFilterApplied) score -= 50;
+
+      return { lp, score, offers, reasons, liveNotes, productApi };
     })
     .filter((row) => row.offers || row.score > 35)
     .sort((a, b) => b.score - a.score);
+
+  if (productQuoteFilterApplied) {
+    scored = scored.filter((row) => !!row.productApi);
+  }
+
+  if (!scored.length) {
+    // Fallback: never return an empty table — show coverage peers without claiming product API.
+    scored = lps
+      .map((lp) => {
+        const { reasons, liveNotes, offers } = rankExplanations(lp, productQuery, locale);
+        const hint = lp.scoreHints[scoreKey] ?? 50;
+        return {
+          lp,
+          score: hint * 0.5 + (offers ? 10 : 0),
+          offers,
+          reasons,
+          liveNotes: [
+            ...(tw
+              ? ["尚無足夠場所提供本商品公開報價 API；以下為覆蓋候選（需 FIX/商務）。"]
+              : zh
+                ? ["尚无足够场所提供本商品公开报价 API；以下为覆盖候选（需 FIX/商务）。"]
+                : ["Not enough venues expose a product-specific public quote API; showing coverage candidates (FIX/commercial)."]),
+            ...liveNotes,
+          ],
+          productApi: quoteBySlug.get(lp.slug),
+        };
+      })
+      .filter((row) => row.offers)
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 12);
+  }
 
   const rankings: RankedLp[] = scored.map((row, i) => ({
     lp: row.lp,
@@ -231,6 +333,8 @@ export function rankLpsForProduct(
     offersProduct: row.offers,
     reasons: row.reasons,
     liveNotes: row.liveNotes,
+    productQuoteUrl: row.productApi?.url,
+    productQuoteLabel: row.productApi?.label,
     columns: {
       name: row.lp.name,
       usedByVantage: row.lp.usedByVantage,
@@ -249,5 +353,6 @@ export function rankLpsForProduct(
     assetClass,
     rankings,
     researchedAt: new Date().toISOString(),
+    productQuoteFilterApplied,
   };
 }

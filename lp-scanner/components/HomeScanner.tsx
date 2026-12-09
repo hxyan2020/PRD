@@ -20,8 +20,10 @@ export function HomeScanner() {
   const [busy, setBusy] = useState(false);
   const [productResult, setProductResult] = useState<{
     product: string;
+    assetClass: string;
     rankings: RankedLp[];
     researchedAt: string;
+    productQuoteFilterApplied?: boolean;
   } | null>(null);
   const [lpResult, setLpResult] = useState<LpResearchResult | null>(null);
   const [added, setAdded] = useState(false);
@@ -162,6 +164,8 @@ export function HomeScanner() {
           rankings={productResult.rankings}
           researchedAt={productResult.researchedAt}
           product={productResult.product}
+          assetClass={productResult.assetClass}
+          productQuoteFilterApplied={productResult.productQuoteFilterApplied}
           onRunProductQuality={() =>
             setQuality({ mode: "product", query: productResult.product })
           }

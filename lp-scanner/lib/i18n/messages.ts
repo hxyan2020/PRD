@@ -36,8 +36,11 @@ const en = {
   "col.apiConnect.yes": "Yes",
   "col.apiConnect.no": "No",
   "col.apiConnect.unknown": "Unconfirmed",
+  "col.productQuoteApi": "Product quote API",
   "col.metrics": "Metrics",
   "col.score": "Score",
+  "home.assetType": "Asset type",
+  "home.productApiFilter": "Filtered to LPs with a product-specific public quote API",
   "col.help.rank":
     "Position after sorting this product scan (1 = highest score). Changes when you re-sort columns.",
   "col.help.name": "Liquidity provider name and logo from the LP repository.",
@@ -56,7 +59,7 @@ const en = {
   "col.help.latency":
     "Expected latency profile: ultra-low, low, or medium. Ultra-low and low add a small score boost.",
   "col.help.apiConnect":
-    "Whether a commercial quote/trade API (FIX/REST/WS) is known to be connectable for brokers. Yes = catalog confirms commercial API; Unconfirmed = typical but needs sales Demo/UAT; No = not offered. Link opens docs/site when known.",
+    "For a product scan: Yes only when a public quote URL exists for THIS symbol (path/query includes the instrument)—not a bare homepage. Unconfirmed = commercial API likely but no product-specific public URL (needs FIX/Demo). No = not offered. Link opens the product quote URL when available.",
   "col.help.metrics":
     "Quantitative proxy metrics when available (0–100). On Home: repository cost/pricing/latency proxy. After a quality run: average of scored execution proxies (cost, depth, integrity, uptime, …). Live-gap metrics (fill/reject/slippage) stay out until venue samples exist.",
   "col.help.score":
@@ -174,7 +177,7 @@ const en = {
   "quality.strategy.apply": "How to apply",
   "quality.strategy.quoteApis": "Reference price · copy-paste quote APIs",
   "quality.strategy.quoteApisHint":
-    "After the config recommendation: public mid/BBO from this run, plus HTTP URLs you can paste into a browser or curl to re-fetch the quote (not LP executable books).",
+    "After the config recommendation: public mid/BBO from this run, plus HTTP URLs that include THIS symbol in the path/query (never a bare LP homepage). Paste into a browser or curl. LP FIX books stay commercial.",
   "quality.strategy.copyUrl": "Copy URL",
   "quality.strategy.copied": "Copied",
   "quality.strategy.copyPrompt": "Copy this quote API URL",
@@ -307,6 +310,9 @@ const zh = {
   "col.apiConnect.yes": "是",
   "col.apiConnect.no": "否",
   "col.apiConnect.unknown": "待确认",
+  "col.productQuoteApi": "本商品报价 API",
+  "home.assetType": "资产类型",
+  "home.productApiFilter": "已筛选为具备本商品公开报价 API 的 LP",
   "col.metrics": "量化指标",
   "col.score": "得分",
   "col.help.rank": "本次品种扫描排序后的名次（1 = 得分最高）。切换列排序时会变化。",
@@ -323,7 +329,7 @@ const zh = {
   "col.help.latency":
     "预期延迟档位：超低、低或中。超低与低会给得分少量加分。",
   "col.help.apiConnect":
-    "是否已知可商用报价/交易 API（FIX/REST/WS）可连接。是=目录确认有商用接口；待确认=行业常见但需销售 Demo/UAT；否=不提供。有文档/官网时给出链接。",
+    "品种扫描时：仅当存在「本商品」公开报价 URL（路径/参数含该品种）才为「是」— 不是笼统官网。待确认 = 可能有商用 API 但无本商品公开 URL（需 FIX/Demo）。否 = 不提供。有链接时打开的是本商品报价 API。",
   "col.help.metrics":
     "可用时的量化代理分（0–100）。首页：仓库成本/定价/延迟合成代理。质量测试后：可打分执行指标（成本、深度、完整性、可用性等）均值。成交/拒单/滑点等实盘缺口在无场内样本前不计入。",
   "col.help.score":
@@ -438,7 +444,7 @@ const zh = {
   "quality.strategy.apply": "如何落地",
   "quality.strategy.quoteApis": "参考价格 · 可复制报价 API",
   "quality.strategy.quoteApisHint":
-    "配置建议之后：本轮公开 mid/BBO，以及可直接粘贴到浏览器或 curl 拉取报价的 HTTP URL（非 LP 可成交盘口）。",
+    "配置建议之后：本轮公开 mid/BBO，以及路径/参数含「本商品」的 HTTP URL（绝非笼统官网）。可粘贴到浏览器或 curl。LP FIX 仍属商务接口。",
   "quality.strategy.copyUrl": "复制 URL",
   "quality.strategy.copied": "已复制",
   "quality.strategy.copyPrompt": "复制此报价 API URL",
@@ -568,6 +574,9 @@ const zhTW: { [K in keyof typeof en]: string } = {
   "col.apiConnect.yes": "是",
   "col.apiConnect.no": "否",
   "col.apiConnect.unknown": "待確認",
+  "col.productQuoteApi": "本商品報價 API",
+  "home.assetType": "資產類型",
+  "home.productApiFilter": "已篩選為具備本商品公開報價 API 的 LP",
   "col.metrics": "量化指標",
   "col.score": "得分",
   "col.help.rank": "本次品種掃描排序後的名次（1 = 得分最高）。切換列排序時會變化。",
@@ -584,7 +593,7 @@ const zhTW: { [K in keyof typeof en]: string } = {
   "col.help.latency":
     "預期延遲檔位：超低、低或中。超低與低會給得分少量加分。",
   "col.help.apiConnect":
-    "是否已知可商用報價/交易 API（FIX/REST/WS）可連接。是=目錄確認有商用接口；待確認=行業常見但需銷售 Demo/UAT；否=不提供。有文件/官網時給出連結。",
+    "品種掃描時：僅當存在「本商品」公開報價 URL（路徑/參數含該品種）才為「是」— 不是籠統官網。待確認 = 可能有商用 API 但無本商品公開 URL（需 FIX/Demo）。否 = 不提供。有連結時打開的是本商品報價 API。",
   "col.help.metrics":
     "可用時的量化代理分（0–100）。首頁：倉庫成本/定價/延遲合成代理。質量測試後：可打分執行指標（成本、深度、完整性、可用性等）均值。成交/拒單/滑點等實盤缺口在無場內樣本前不計入。",
   "col.help.score":
@@ -699,7 +708,7 @@ const zhTW: { [K in keyof typeof en]: string } = {
   "quality.strategy.apply": "如何落地",
   "quality.strategy.quoteApis": "參考價格 · 可複製報價 API",
   "quality.strategy.quoteApisHint":
-    "配置建議之後：本輪公開 mid/BBO，以及可直接貼到瀏覽器或 curl 拉取報價的 HTTP URL（非 LP 可成交盤口）。",
+    "配置建議之後：本輪公開 mid/BBO，以及路徑/參數含「本商品」的 HTTP URL（絕非籠統官網）。可貼到瀏覽器或 curl。LP FIX 仍屬商務接口。",
   "quality.strategy.copyUrl": "複製 URL",
   "quality.strategy.copied": "已複製",
   "quality.strategy.copyPrompt": "複製此報價 API URL",

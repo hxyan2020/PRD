@@ -173,10 +173,15 @@ describe("buildQuotingStrategy", () => {
       },
       websiteProbes: [],
     };
-    const enriched = attachQuoteApis(base, liveApi);
+    const enriched = attachQuoteApis(base, liveApi, {
+      lps: SEED_LPS.filter((l) => l.slug === "binance" || l.slug === "coinbase"),
+      assetClass: "crypto",
+    });
     expect(enriched.referenceQuote?.mid).toBe(97500);
     expect(enriched.quoteApis?.length).toBeGreaterThan(0);
-    expect(enriched.quoteApis?.[0]?.url).toContain("api.coinbase.com");
+    expect(enriched.quoteApis?.some((q) => q.url.includes("BTC"))).toBe(true);
     expect(enriched.quoteApis?.every((q) => q.url.startsWith("http"))).toBe(true);
+    // Reject bare homepages — every pasted URL must mention the product
+    expect(enriched.quoteApis?.every((q) => /BTC/i.test(q.url))).toBe(true);
   });
 });

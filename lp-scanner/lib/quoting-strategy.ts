@@ -1,9 +1,14 @@
 import { isZh } from "@/lib/i18n/locale";
 import { lookupLpApiConnect, type ApiConnectStatus } from "@/lib/lp-integration";
+import {
+  buildLpProductQuoteApi,
+  buildReferenceProductQuoteApis,
+  isProductSpecificQuoteUrl,
+} from "@/lib/product-quote-apis";
 import type { QualityLiveApiBundle } from "@/lib/quality-live-apis";
 import type { QualityMetricsScorecard } from "@/lib/quality-metrics-scorecard";
 import type { ScoreBand } from "@/lib/quality-research";
-import type { Locale, LpRecord } from "@/lib/types";
+import type { AssetClass, Locale, LpRecord } from "@/lib/types";
 
 /** Weighted aggregation | cascade (fail-over) | single LP. */
 export type QuotingMode = "aggregation" | "cascade" | "single";
@@ -18,10 +23,13 @@ export type QuotingLeg = {
   score: number;
   band: ScoreBand;
   usedByVantage: boolean;
-  /** Commercial API connectable? */
+  /** Commercial / product API connectable? (product-specific URL ⇒ yes) */
   apiConnect?: ApiConnectStatus;
   apiProtocols?: string;
   apiDocsUrl?: string;
+  /** Product-specific public quote URL for this strategy product. */
+  productQuoteUrl?: string;
+  productQuoteLabel?: string;
   /** Avg of available proxy quantitative metrics (0–100), if any. */
   metricsScore?: number;
   /** Short breakdown e.g. "cost 84 · depth 99". */
@@ -334,17 +342,31 @@ export function enrichQuotingLegsColumns(
   strategy: QuotingStrategy,
   lps: LpRecord[],
   scorecard?: QualityMetricsScorecard | null,
+  assetClass?: AssetClass | string,
 ): QuotingStrategy {
   const bySlug = new Map(lps.map((l) => [l.slug, l]));
+  const product = strategy.product;
   const legs = strategy.legs.map((leg) => {
     const lp = bySlug.get(leg.slug);
-    const api = lp ? lookupLpApiConnect(lp) : undefined;
+    const commercial = lp ? lookupLpApiConnect(lp) : undefined;
+    const productApi = lp
+      ? buildLpProductQuoteApi(lp, product, assetClass as AssetClass | undefined)
+      : null;
     const metrics = summarizeScorecardMetricsForLp(leg.slug, scorecard);
+    const apiConnect: ApiConnectStatus | undefined = productApi
+      ? "yes"
+      : commercial
+        ? commercial.status === "yes"
+          ? "unknown"
+          : commercial.status
+        : undefined;
     return {
       ...leg,
-      apiConnect: api?.status,
-      apiProtocols: api?.protocols.join(" / "),
-      apiDocsUrl: api?.docsUrl,
+      apiConnect,
+      apiProtocols: productApi?.protocol ?? commercial?.protocols.join(" / "),
+      apiDocsUrl: productApi?.url,
+      productQuoteUrl: productApi?.url,
+      productQuoteLabel: productApi?.label,
       metricsScore: metrics.score,
       metricsDetail: metrics.detail,
     };
@@ -373,25 +395,52 @@ export function summarizeScorecardMetricsForLp(
 
 /**
  * Attach public reference price + copy-paste quote API URLs after config advice.
- * Desk staff can paste these URLs into a browser/curl to re-fetch the same quote.
+ * Every URL must be product-specific for `strategy.product` (never a bare homepage).
  */
 export function attachQuoteApis(
   strategy: QuotingStrategy,
   liveApi?: QualityLiveApiBundle | null,
+  opts?: { lps?: LpRecord[]; assetClass?: AssetClass | string },
 ): QuotingStrategy {
-  if (!liveApi) return strategy;
-
+  const product = strategy.product;
   const quoteApis: QuoteApiPaste[] = [];
   const seen = new Set<string>();
-  const push = (label: string, url: string, priceNote?: string) => {
+  const push = (label: string, url: string, priceNote?: string, venueSymbol?: string) => {
     const u = url?.trim();
     if (!u || !/^https?:\/\//i.test(u) || seen.has(u)) return;
+    if (!isProductSpecificQuoteUrl(u, venueSymbol)) return;
+    // Must mention the product family somehow (compact symbol / venue encoding)
+    const compact = product.toUpperCase().replace(/[\/\s-_]/g, "");
+    const hay = u.toUpperCase();
+    const hints = [
+      compact,
+      compact.replace(/USDT$|USDC$/, "USD"),
+      compact.slice(0, 3),
+      compact.slice(0, 6),
+    ].filter((h) => h.length >= 3);
+    if (!hints.some((h) => hay.includes(h)) && !venueSymbol) return;
     seen.add(u);
     quoteApis.push({ label, url: u, priceNote });
   };
 
+  // Prefer per-LP product quote URLs from strategy legs / LP catalog
+  for (const leg of strategy.legs) {
+    if (leg.productQuoteUrl) {
+      push(leg.productQuoteLabel ?? `${leg.name} ${product}`, leg.productQuoteUrl);
+      continue;
+    }
+    const lp = opts?.lps?.find((l) => l.slug === leg.slug);
+    if (!lp) continue;
+    const q = buildLpProductQuoteApi(lp, product, opts?.assetClass as AssetClass | undefined);
+    if (q) push(q.label, q.url, undefined, q.venueSymbol);
+  }
+
+  for (const ref of buildReferenceProductQuoteApis(product, opts?.assetClass as AssetClass | undefined)) {
+    push(ref.label, ref.url, undefined, ref.venueSymbol);
+  }
+
   let referenceQuote: ReferenceQuote | undefined;
-  if (liveApi.market?.sourceUrl) {
+  if (liveApi?.market?.sourceUrl) {
     const m = liveApi.market;
     referenceQuote = {
       symbol: m.symbol,
@@ -406,7 +455,7 @@ export function attachQuoteApis(
     push(m.source, m.sourceUrl, formatMarketPriceNote(referenceQuote));
   }
 
-  if (liveApi.bookDepth?.sourceUrl) {
+  if (liveApi?.bookDepth?.sourceUrl) {
     const d = liveApi.bookDepth;
     const note = [
       d.bidSize != null ? `bidSz=${d.bidSize}` : null,
@@ -418,10 +467,12 @@ export function attachQuoteApis(
     push(d.source, d.sourceUrl, note || undefined);
   }
 
-  for (const a of liveApi.attempts) {
-    if (!a.ok || a.access === "paid") continue;
-    if (!QUOTE_API_RE.test(`${a.id} ${a.name} ${a.url}`)) continue;
-    push(a.name, a.url, a.summary);
+  if (liveApi) {
+    for (const a of liveApi.attempts) {
+      if (!a.ok || a.access === "paid") continue;
+      if (!QUOTE_API_RE.test(`${a.id} ${a.name} ${a.url}`)) continue;
+      push(a.name, a.url, a.summary);
+    }
   }
 
   if (!referenceQuote && !quoteApis.length) return strategy;

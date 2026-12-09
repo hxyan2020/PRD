@@ -52,12 +52,16 @@ export function SortableResults({
   rankings,
   researchedAt,
   product,
+  assetClass,
+  productQuoteFilterApplied,
   onRunProductQuality,
   onRunLpQuality,
 }: {
   rankings: RankedLp[];
   researchedAt: string;
   product?: string;
+  assetClass?: string;
+  productQuoteFilterApplied?: boolean;
   onRunProductQuality?: () => void;
   onRunLpQuality?: (lpId: string, name: string) => void;
 }) {
@@ -71,10 +75,16 @@ export function SortableResults({
   const extrasById = useMemo(() => {
     const map = new Map<string, ReturnType<typeof buildLpTableExtras>>();
     for (const r of rankings) {
-      map.set(r.lp.id, buildLpTableExtras(r.lp));
+      map.set(
+        r.lp.id,
+        buildLpTableExtras(r.lp, null, {
+          symbol: product,
+          assetClass,
+        }),
+      );
     }
     return map;
-  }, [rankings]);
+  }, [rankings, product, assetClass]);
 
   const rows = useMemo(() => {
     const copy = [...rankings];
@@ -116,6 +126,19 @@ export function SortableResults({
       <div className="flex flex-col gap-3 border-b border-line px-4 py-3 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between sm:px-5">
         <div className="min-w-0">
           <h2 className="font-display text-xl text-navy sm:text-2xl">{t("home.results")}</h2>
+          {(product || assetClass) && (
+            <p className="mt-0.5 text-sm text-navy-2">
+              {product && <span className="font-mono font-semibold text-navy">{product}</span>}
+              {assetClass && (
+                <span className="ml-2 rounded-full border border-line bg-white px-2 py-0.5 text-xs text-teal">
+                  {t("home.assetType")}: {assetClass}
+                </span>
+              )}
+              {productQuoteFilterApplied && (
+                <span className="ml-2 text-xs text-mist">{t("home.productApiFilter")}</span>
+              )}
+            </p>
+          )}
           <p className="text-xs text-mist">
             {t("home.liveAt")}{" "}
             {new Date(researchedAt).toLocaleString(dateLocale(locale), {
@@ -234,6 +257,19 @@ export function SortableResults({
                               : t("col.apiConnect.unknown")}
                           {ex.apiProtocols ? ` · ${ex.apiProtocols}` : ""}
                         </p>
+                        {(ex.productQuoteUrl || r.productQuoteUrl) && (
+                          <p className="sm:col-span-2">
+                            <span className="font-semibold text-navy">{t("col.productQuoteApi")}: </span>
+                            <a
+                              href={ex.productQuoteUrl ?? r.productQuoteUrl}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="break-all font-mono text-[11px] text-teal underline-offset-2 hover:underline"
+                            >
+                              {ex.productQuoteUrl ?? r.productQuoteUrl}
+                            </a>
+                          </p>
+                        )}
                         <p>
                           <span className="font-semibold text-navy">{t("col.metrics")}: </span>
                           {ex.metricsScore != null
@@ -347,8 +383,9 @@ export function SortableResults({
                         : ex.apiConnect === "no"
                           ? "bg-rose-100 text-rose-800 border-rose-300"
                           : "bg-amber-soft text-amber border-amber/40";
+                    const quoteUrl = ex.productQuoteUrl ?? r.productQuoteUrl ?? ex.apiDocsUrl;
                     return (
-                      <div className="max-w-[9.5rem]">
+                      <div className="max-w-[14rem]">
                         <span
                           className={`inline-flex rounded-full border px-2 py-0.5 text-[11px] font-semibold ${chip}`}
                         >
@@ -356,6 +393,18 @@ export function SortableResults({
                         </span>
                         {ex.apiProtocols && (
                           <p className="mt-0.5 text-[11px] text-mist">{ex.apiProtocols}</p>
+                        )}
+                        {quoteUrl && (
+                          <a
+                            href={quoteUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="mt-0.5 block truncate font-mono text-[10px] text-teal underline-offset-2 hover:underline"
+                            onClick={(e) => e.stopPropagation()}
+                            title={quoteUrl}
+                          >
+                            {quoteUrl.replace(/^https?:\/\//, "")}
+                          </a>
                         )}
                       </div>
                     );

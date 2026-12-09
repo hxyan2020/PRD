@@ -1000,8 +1000,10 @@ export function buildQualityReport(args: {
             }),
             subjects,
             metricsScorecard,
+            ctx.assetClass,
           ),
           liveApi,
+          { lps: subjects, assetClass: ctx.assetClass },
         )
       : undefined;
 

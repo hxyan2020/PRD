@@ -141,8 +141,16 @@ function coinbaseProduct(symbol?: string): string | null {
   if (s === "BTCUSD" || s === "BTCUSDT") return "BTC-USD";
   if (s === "ETHUSD" || s === "ETHUSDT") return "ETH-USD";
   if (s === "SOLUSD" || s === "SOLUSDT") return "SOL-USD";
+  if (s === "XRPUSD" || s === "XRPUSDT") return "XRP-USD";
+  if (s === "ADAUSD" || s === "ADAUSDT") return "ADA-USD";
+  if (s === "DOGEUSD" || s === "DOGEUSDT") return "DOGE-USD";
   if (s === "XAUUSD" || s === "GOLD") return "XAU-USD";
   if (s === "XAGUSD" || s === "SILVER") return "XAG-USD";
+  // Generic crypto BASEUSD / BASEUSDT → BASE-USD when base looks like a ticker
+  const m = s.match(/^([A-Z0-9]{2,10})(USDT|USDC|USD)$/);
+  if (m && !["XAU", "XAG", "XPT", "XPD"].includes(m[1]!)) {
+    return `${m[1]}-USD`;
+  }
   return null;
 }
 
@@ -876,7 +884,13 @@ export async function fetchQualityLiveApis(args: {
   const sym = symbol?.toUpperCase().replace(/[\/\s-_]/g, "") ?? "";
 
   // Market path by asset class / symbol
-  if (product && (assetClass === "crypto" || sym.startsWith("BTC") || sym.startsWith("ETH") || sym.startsWith("SOL"))) {
+  if (
+    product &&
+    (assetClass === "crypto" ||
+      /^(BTC|ETH|SOL|XRP|BNB|ADA|DOGE|AVAX|DOT|LINK)/.test(sym) ||
+      sym.endsWith("USDT") ||
+      sym.endsWith("USDC"))
+  ) {
     const tick = await fetchCoinbaseTicker(product, symbol ?? product, locale);
     attempts.push(tick.attempt);
     if (tick.market) market = tick.market;
