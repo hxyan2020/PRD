@@ -41,6 +41,19 @@ export function parseServerUnoFromUrl(url: string | null | undefined): number | 
   return Number.isFinite(n) ? n : null
 }
 
+/** Set or replace ServerUno= on a Quote API URL (keeps {serverUno} templates as-is). */
+export function withServerUnoInUrl(url: string | null | undefined, serverUno: number): string {
+  const raw = (url || '').trim()
+  if (!raw) return `?ServerUno=${serverUno}`
+  if (/\{serverUno\}/i.test(raw)) {
+    return raw.replace(/\{serverUno\}/gi, String(serverUno))
+  }
+  if (/[?&]ServerUno=\d+/i.test(raw)) {
+    return raw.replace(/([?&]ServerUno=)\d+/i, `$1${serverUno}`)
+  }
+  return raw.includes('?') ? `${raw}&ServerUno=${serverUno}` : `${raw}?ServerUno=${serverUno}`
+}
+
 /** Display label always from catalog when uno is known. */
 export function formatServerLabel(
   serverUno: number | null | undefined,

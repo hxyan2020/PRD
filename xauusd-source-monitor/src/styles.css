@@ -4550,6 +4550,12 @@ td.mono,
   display: grid;
   gap: 0.5rem;
 }
+.pa-paste-uno {
+  max-width: 16rem;
+}
+.pa-paste-uno input {
+  width: 100%;
+}
 .pa-paste textarea {
   width: 100%;
   font-family: var(--mono);

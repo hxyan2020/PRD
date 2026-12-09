@@ -170,6 +170,15 @@ const en: Dict = {
   paPasteJson: 'Paste JSON',
   paLoadSample: 'Load sample',
   paApplyPaste: 'Apply pasted JSON',
+  paPasteServerUno: 'ServerUno for this paste',
+  paPasteServerUnoHint:
+    'Quote JSON usually has no ServerUno in rows. Set it here (e.g. 127) — do not leave the URL stuck on another server.',
+  paPasteServerUnoInvalid: 'Paste ServerUno must be a positive number',
+  paPasteServerUnoMissing:
+    'Missing ServerUno — enter it above or put "ServerUno":127 in the JSON root',
+  paPasteServerUnoNeedConfirm:
+    'Paste JSON has no ServerUno. Enter it above (URL currently has {uno} — do not assume that is correct)',
+  paPasteEmpty: 'Paste JSON has no quote rows',
   paGlobalThreshold: 'Global spread threshold',
   paLastAccepted: 'Last accepted',
   paSymbols: 'symbols',
@@ -1044,6 +1053,14 @@ const zhHant: Dict = {
   paPasteJson: '貼上 JSON',
   paLoadSample: '載入樣例',
   paApplyPaste: '套用貼上內容',
+  paPasteServerUno: '本次貼上的 ServerUno',
+  paPasteServerUnoHint:
+    'Quote JSON 行內通常沒有 ServerUno。請在此填入（如 127），勿沿用 URL 裡的其他台號。',
+  paPasteServerUnoInvalid: 'ServerUno 必須為正整數',
+  paPasteServerUnoMissing: '缺少 ServerUno — 請在上方填寫，或在 JSON 頂層加 "ServerUno":127',
+  paPasteServerUnoNeedConfirm:
+    '貼上的 JSON 沒有 ServerUno。請在上方填寫（URL 目前是 {uno}，不要默認沿用）',
+  paPasteEmpty: '貼上的 JSON 沒有報價行',
   paGlobalThreshold: '全局價差閾值',
   paLastAccepted: '上次採納',
   paSymbols: '個商品',
@@ -1790,6 +1807,14 @@ const zhHans: Dict = {
   paPasteJson: '粘贴 JSON',
   paLoadSample: '加载样例',
   paApplyPaste: '应用粘贴的 JSON',
+  paPasteServerUno: '本次粘贴的 ServerUno',
+  paPasteServerUnoHint:
+    'Quote JSON 行内通常没有 ServerUno。请在此填入（如 127），勿沿用 URL 里的其他台号。',
+  paPasteServerUnoInvalid: 'ServerUno 必须为正整数',
+  paPasteServerUnoMissing: '缺少 ServerUno — 请在上方填写，或在 JSON 顶层加 "ServerUno":127',
+  paPasteServerUnoNeedConfirm:
+    '粘贴的 JSON 没有 ServerUno。请在上方填写（URL 目前是 {uno}，不要默认沿用）',
+  paPasteEmpty: '粘贴的 JSON 没有报价行',
   paGlobalThreshold: '全局价差阈值',
   paLastAccepted: '上次采纳',
   paSymbols: '个商品',
