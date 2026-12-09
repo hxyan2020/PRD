@@ -122,10 +122,14 @@ type RowView = {
   srcKind: string | null
   L: LiveMap[string] | undefined
   thr: number
+  /** True mid-vs-market (or no-market internal) breach still active */
   over: boolean
-  /** Apparent mid-over-threshold but quote priceTime far behind scan */
+  /** Quote priceTime lags scan → treat as 价格未更新, not spread */
   staleQuote: boolean
-  yellow: boolean
+  /** Spread over threshold → row red (excludes stale / no-source) */
+  rowRed: boolean
+  /** No data source or price lag → row yellow */
+  rowYellow: boolean
   sourceMissing: boolean
 }
 
@@ -991,12 +995,29 @@ export function PriceAlarmPage() {
     const midOver = L?.spreadPct != null && L.spreadPct >= thr
     const noMarketInternalOver =
       L?.spreadPct == null && !cfg?.sourceId && L?.internalPct != null && L.internalPct >= thr
-    const scanAt = state.lastLiveAt ?? Date.now()
+    const scanAt = state.lastLiveAt ?? state.lastScanSummary?.scannedAt ?? Date.now()
+    const priced = rowHasPrice(r)
     const staleQuote =
-      midOver && isQuoteStaleVsScan(r.priceTime || r.priceTimeLabel, scanAt)
-    const over = !cfg?.alarmDismissed && (midOver || noMarketInternalOver)
-    const yellow = Boolean(cfg?.needsReview || over)
+      priced && isQuoteStaleVsScan(r.priceTime || r.priceTimeLabel, scanAt)
     const sourceMissing = !cfg?.sourceId || ac === 'unmatched'
+    const peerMidMissing =
+      priced &&
+      L !== undefined &&
+      !(L.mid != null && Number.isFinite(L.mid) && L.mid > 0)
+    const noSourceWarn = sourceMissing || peerMidMissing
+    // Red only for real mid-vs-market spread over threshold (not stale lag).
+    const rowRed = Boolean(
+      !cfg?.alarmDismissed && midOver && !staleQuote,
+    )
+    // Yellow: no data source / no peer mid, or priceTime lag vs scan.
+    const rowYellow = Boolean(
+      !rowRed &&
+        !cfg?.alarmDismissed &&
+        (noSourceWarn || staleQuote || noMarketInternalOver),
+    )
+    const over =
+      !cfg?.alarmDismissed &&
+      ((midOver && !staleQuote) || noMarketInternalOver || staleQuote)
     return {
       r,
       key,
@@ -1008,7 +1029,8 @@ export function PriceAlarmPage() {
       thr,
       over,
       staleQuote,
-      yellow,
+      rowRed,
+      rowYellow,
       sourceMissing,
     }
   })
@@ -1293,9 +1315,8 @@ export function PriceAlarmPage() {
               <tr
                 key={v.key}
                 className={[
-                  v.yellow ? 'pa-row-yellow' : '',
-                  v.over && !v.staleQuote ? 'pa-row-alarm' : '',
-                  v.over && v.staleQuote ? 'pa-row-stale-quote' : '',
+                  v.rowRed ? 'pa-row-alarm' : '',
+                  v.rowYellow ? 'pa-row-yellow' : '',
                 ]
                   .filter(Boolean)
                   .join(' ')}
@@ -1321,14 +1342,20 @@ export function PriceAlarmPage() {
                       />
                     )}
                     <code>{displaySymbol(v.r)}</code>
-                    {v.over && (
+                    {(v.rowRed || v.rowYellow) && (
                       <span
-                        className={`pa-dot${v.staleQuote ? ' is-stale' : ''}`}
-                        title={v.staleQuote ? t('paScanNotUpdated') : t('paAlarmActive')}
+                        className={`pa-dot${v.rowYellow ? ' is-stale' : ''}`}
+                        title={
+                          v.rowRed
+                            ? t('paAlarmActive')
+                            : v.staleQuote
+                              ? t('paScanNotUpdated')
+                              : t('paNoSourceMatched')
+                        }
                       />
                     )}
                   </span>
-                  {v.over && v.staleQuote && (
+                  {v.rowYellow && v.staleQuote && (
                     <span className="pa-chip-inline pa-chip-stale">{t('paScanNotUpdated')}</span>
                   )}
                   <div className="pa-kind pa-mobile-only pa-sym-meta">
