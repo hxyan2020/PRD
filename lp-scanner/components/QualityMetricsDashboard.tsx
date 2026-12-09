@@ -169,14 +169,14 @@ export function QualityMetricsDashboard({ scorecard, apiPrefetch }: Props) {
           <div className="flex gap-1 rounded-md border border-line bg-foam/80 p-0.5 text-xs">
             <button
               type="button"
-              className={`rounded px-2.5 py-1 ${view === "tiles" ? "bg-navy text-foam" : "text-navy-2"}`}
+              className={`touch-target rounded px-3 ${view === "tiles" ? "bg-navy text-foam" : "text-navy-2"}`}
               onClick={() => setView("tiles")}
             >
               {t("quality.dashboard.view.tiles")}
             </button>
             <button
               type="button"
-              className={`rounded px-2.5 py-1 ${view === "heatmap" ? "bg-navy text-foam" : "text-navy-2"}`}
+              className={`touch-target rounded px-3 ${view === "heatmap" ? "bg-navy text-foam" : "text-navy-2"}`}
               onClick={() => setView("heatmap")}
             >
               {t("quality.dashboard.view.heatmap")}
@@ -200,7 +200,9 @@ export function QualityMetricsDashboard({ scorecard, apiPrefetch }: Props) {
             <table className="min-w-full text-left text-xs">
               <thead className="bg-slate/40 text-mist">
                 <tr>
-                  <th className="px-3 py-2 font-semibold">{t("col.name")}</th>
+                  <th className="sticky left-0 z-[1] bg-slate/95 px-3 py-2 font-semibold backdrop-blur-sm">
+                    {t("col.name")}
+                  </th>
                   {heatmap.cols.map((c) => (
                     <th key={c.id} className="px-2 py-2 font-semibold">
                       {c.name}
@@ -211,7 +213,9 @@ export function QualityMetricsDashboard({ scorecard, apiPrefetch }: Props) {
               <tbody>
                 {heatmap.rows.map((row) => (
                   <tr key={row.slug} className="border-t border-line/60">
-                    <td className="px-3 py-2 font-medium text-navy">{row.name}</td>
+                    <td className="sticky left-0 z-[1] bg-foam px-3 py-2 font-medium text-navy shadow-[2px_0_4px_rgba(12,18,34,0.06)]">
+                      {row.name}
+                    </td>
                     {heatmap.cols.map((c) => {
                       const s = row.scores[c.id];
                       return (

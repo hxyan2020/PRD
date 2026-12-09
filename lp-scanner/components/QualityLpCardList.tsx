@@ -39,7 +39,12 @@ function Card({ card }: { card: QualityLpCard }) {
         >
           {card.score}
         </span>
-        <span className="shrink-0 text-xs text-teal">{open ? t("quality.collapse") : t("quality.expand")}</span>
+        <span className="touch-target inline-flex shrink-0 items-center justify-center text-teal" aria-hidden>
+          <span className="hidden text-xs sm:inline">
+            {open ? t("quality.collapse") : t("quality.expand")}
+          </span>
+          <span className="text-base sm:hidden">{open ? "▾" : "▸"}</span>
+        </span>
       </button>
 
       {open && (

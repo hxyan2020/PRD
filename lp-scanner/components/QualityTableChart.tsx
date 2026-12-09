@@ -17,7 +17,7 @@ export function QualityTableChart({ chart }: Props) {
         <ChartOriginBadge origin={chart.origin} />
       </div>
       <div className="mt-2 overflow-x-auto">
-        <table className="w-full min-w-[320px] border-collapse text-left text-sm">
+        <table className="w-full min-w-0 border-collapse text-left text-sm sm:min-w-[280px]">
           {headers.length > 0 && (
             <thead>
               <tr className="border-b border-line text-[11px] uppercase tracking-wide text-mist">

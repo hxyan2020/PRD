@@ -36,10 +36,10 @@ export function SiteHeader() {
     <header className="sticky top-0 z-40 border-b border-line/80 bg-foam/85 backdrop-blur-md safe-top">
       <div className="shell flex items-center justify-between gap-3 py-3.5 sm:py-4">
         <Link href="/" className="group min-w-0 flex-1 animate-rise">
-          <p className="font-display text-[1.65rem] leading-none tracking-tight text-navy sm:text-4xl">
+          <p className="font-display text-[1.45rem] leading-none tracking-tight text-navy min-[380px]:text-[1.65rem] sm:text-4xl">
             {t("brand.name")}
           </p>
-          <p className="mt-1 truncate text-[11px] uppercase tracking-[0.16em] text-mist transition group-hover:text-teal sm:text-xs">
+          <p className="mt-1 hidden truncate text-[10px] uppercase tracking-[0.14em] text-mist transition group-hover:text-teal min-[400px]:block min-[400px]:text-[11px] sm:text-xs sm:tracking-[0.16em]">
             {t("brand.tagline")}
           </p>
         </Link>

@@ -55,7 +55,7 @@ const HOURS_OPTIONS = ["24/5", "24/7", "mixed", "market-hours"] as const;
 const CATEGORY_OPTIONS = ["traditional", "crypto", "hybrid", "technology"] as const;
 
 const selectClass =
-  "w-full rounded-md border border-line bg-white px-3 py-2 text-sm text-navy outline-none transition focus:border-teal focus:shadow-[0_0_0_3px_rgba(29,78,216,0.12)]";
+  "touch-target w-full rounded-md border border-line bg-white px-3 py-2 text-base text-navy outline-none transition focus:border-teal focus:shadow-[0_0_0_3px_rgba(29,78,216,0.12)] sm:text-sm";
 
 export function HomeScanner() {
   const { t, locale } = useI18n();
@@ -76,10 +76,15 @@ export function HomeScanner() {
   const [lpList, setLpList] = useState<LpListResult | null>(null);
   const [added, setAdded] = useState(false);
   const [quality, setQuality] = useState<QualityTarget | null>(null);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const localeBoot = useRef(locale);
 
   const filtersOn =
     mode === "product" ? productFiltersActive(productFilters) : lpFiltersActive(lpFilters);
+
+  useEffect(() => {
+    if (filtersOn) setFiltersOpen(true);
+  }, [filtersOn]);
 
   async function scan(opts?: { quiet?: boolean }) {
     const q = query.trim();
@@ -162,17 +167,19 @@ export function HomeScanner() {
 
   return (
     <div className="space-y-6">
-      <section className="panel relative overflow-hidden px-4 py-7 sm:px-8 sm:py-9">
+      <section className="panel relative overflow-hidden px-3.5 py-6 sm:px-8 sm:py-9">
         <div className="pointer-events-none absolute inset-x-0 top-0 h-[2px] overflow-hidden">
           <div className="h-full w-1/3 bg-teal animate-scan" />
         </div>
         <p className="mb-3 text-[11px] font-medium uppercase tracking-[0.2em] text-teal animate-accent-pulse">
           {t("brand.name")}
         </p>
-        <h1 className="max-w-3xl font-display text-[1.7rem] leading-[1.12] text-navy sm:text-5xl">
+        <h1 className="max-w-3xl font-display text-[1.45rem] leading-[1.15] text-navy min-[380px]:text-[1.7rem] sm:text-5xl sm:leading-[1.12]">
           {t("home.hero")}
         </h1>
-        <p className="mt-3 max-w-2xl text-sm leading-relaxed text-mist sm:text-base">{t("home.sub")}</p>
+        <p className="mt-2 max-w-2xl text-sm leading-relaxed text-mist sm:mt-3 sm:text-base">
+          {t("home.sub")}
+        </p>
 
         <div className="mt-5 grid grid-cols-2 gap-2 sm:mt-6 sm:flex sm:flex-wrap">
           <button
@@ -233,32 +240,52 @@ export function HomeScanner() {
 
           <div className="rounded-md border border-line/80 bg-slate/30 px-3 py-3 sm:px-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <p className="text-xs font-semibold uppercase tracking-wide text-teal">
-                  {t("home.filters")}
-                  {filtersOn ? (
-                    <span className="ml-2 font-medium normal-case tracking-normal text-navy-2">
-                      · {t("home.filter.applied")}
-                    </span>
-                  ) : null}
-                </p>
-                <p className="mt-0.5 text-xs text-mist">
-                  {mode === "lp" ? t("home.lp.filtersOnlyHint") : t("home.filters.hint")}
-                </p>
-              </div>
+              <button
+                type="button"
+                className="flex min-w-0 flex-1 items-start gap-2 text-left sm:pointer-events-none sm:cursor-default"
+                aria-expanded={filtersOpen}
+                onClick={() => setFiltersOpen((o) => !o)}
+              >
+                <span className="min-w-0 flex-1">
+                  <span className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-teal">
+                    {t("home.filters")}
+                    {filtersOn ? (
+                      <span className="font-medium normal-case tracking-normal text-navy-2">
+                        · {t("home.filter.applied")}
+                      </span>
+                    ) : null}
+                    <svg
+                      className={`mt-0.5 h-4 w-4 shrink-0 text-mist transition sm:hidden ${filtersOpen ? "rotate-180" : ""}`}
+                      viewBox="0 0 20 20"
+                      fill="currentColor"
+                      aria-hidden
+                    >
+                      <path
+                        fillRule="evenodd"
+                        d="M5.23 7.21a.75.75 0 011.06.02L10 11.17l3.71-3.94a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z"
+                        clipRule="evenodd"
+                      />
+                    </svg>
+                  </span>
+                  <span className="mt-0.5 block text-xs text-mist">
+                    {mode === "lp" ? t("home.lp.filtersOnlyHint") : t("home.filters.hint")}
+                  </span>
+                </span>
+              </button>
               {filtersOn && (
                 <button
                   type="button"
                   onClick={clearFilters}
-                  className="text-xs font-medium text-teal underline-offset-2 hover:underline"
+                  className="touch-target shrink-0 rounded-md border border-teal/30 bg-white px-3 text-xs font-medium text-teal hover:border-teal"
                 >
                   {t("home.filter.clear")}
                 </button>
               )}
             </div>
 
+            <div className={`${filtersOpen ? "block" : "hidden"} sm:block`}>
             {mode === "product" ? (
-              <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 <FilterField label={t("home.filter.assetClass")}>
                   <select
                     className={selectClass}
@@ -426,6 +453,7 @@ export function HomeScanner() {
                 </FilterField>
               </div>
             )}
+            </div>
           </div>
         </form>
       </section>
@@ -479,7 +507,9 @@ export function HomeScanner() {
                   <p className="text-xs uppercase tracking-wide text-teal">
                     {lpDetail.isNew ? t("research.new") : lpDetail.matched?.name}
                   </p>
-                  <h2 className="font-display text-3xl text-navy">{lpDetail.query}</h2>
+                  <h2 className="break-words font-display text-2xl text-navy sm:text-3xl">
+                    {lpDetail.query}
+                  </h2>
                 </div>
               </div>
               {lpDetail.matched && (

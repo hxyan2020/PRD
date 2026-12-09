@@ -127,15 +127,15 @@ export function SortableResults({
         <div className="min-w-0">
           <h2 className="font-display text-xl text-navy sm:text-2xl">{t("home.results")}</h2>
           {(product || assetClass) && (
-            <p className="mt-0.5 text-sm text-navy-2">
+            <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-navy-2">
               {product && <span className="font-mono font-semibold text-navy">{product}</span>}
               {assetClass && (
-                <span className="ml-2 rounded-full border border-line bg-white px-2 py-0.5 text-xs text-teal">
+                <span className="rounded-full border border-line bg-white px-2 py-0.5 text-xs text-teal">
                   {t("home.assetType")}: {assetClass}
                 </span>
               )}
               {productQuoteFilterApplied && (
-                <span className="ml-2 text-xs text-mist">{t("home.productApiFilter")}</span>
+                <span className="text-xs leading-snug text-mist">{t("home.productApiFilter")}</span>
               )}
             </p>
           )}
@@ -160,28 +160,30 @@ export function SortableResults({
       </div>
 
       {/* Mobile sort chips + column help (tap ?) */}
-      <div className="flex gap-2 overflow-x-auto border-b border-line px-4 py-2 md:hidden">
-        {mobileSortCols.map((col) => {
-          const label = headers.find((h) => h.col === col)?.label ?? col;
-          const active = sort.col === col;
-          return (
-            <div
-              key={col}
-              className={`shrink-0 rounded-full px-2 py-1 ${
-                active ? "bg-navy text-foam" : "bg-slate/50 text-navy-2"
-              }`}
-            >
-              <ColumnHelp
-                label={label}
-                help={t(COL_HELP[col])}
-                wide={col === "score"}
-                sortMarker={active ? (sort.dir === "asc" ? " ↑" : " ↓") : ""}
-                onSort={() => toggle(col)}
-                className={active ? "[&_button]:border-foam/40 [&_button]:text-foam" : ""}
-              />
-            </div>
-          );
-        })}
+      <div className="relative border-b border-line md:hidden">
+        <div className="flex gap-2 overflow-x-auto px-4 py-2 scroll-fade-x">
+          {mobileSortCols.map((col) => {
+            const label = headers.find((h) => h.col === col)?.label ?? col;
+            const active = sort.col === col;
+            return (
+              <div
+                key={col}
+                className={`shrink-0 rounded-full px-2 py-1 ${
+                  active ? "bg-navy text-foam" : "bg-slate/50 text-navy-2"
+                }`}
+              >
+                <ColumnHelp
+                  label={label}
+                  help={t(COL_HELP[col])}
+                  wide={col === "score"}
+                  sortMarker={active ? (sort.dir === "asc" ? " ↑" : " ↓") : ""}
+                  onSort={() => toggle(col)}
+                  className={active ? "[&_button]:border-foam/40 [&_button]:text-foam" : ""}
+                />
+              </div>
+            );
+          })}
+        </div>
       </div>
 
       {/* Mobile cards */}
@@ -201,13 +203,13 @@ export function SortableResults({
                 className="flex w-full items-start justify-between gap-3 text-left"
                 onClick={() => setOpenId(open ? null : r.lp.id)}
               >
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-mono text-xs text-mist">#{r.rank}</span>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2">
+                    <span className="shrink-0 font-mono text-xs text-mist">#{r.rank}</span>
                     <LpLogo lp={r.lp} size="sm" />
-                    <span className="font-semibold text-navy">{r.lp.name}</span>
+                    <span className="min-w-0 truncate font-semibold text-navy">{r.lp.name}</span>
                     <span
-                      className={`chip ${r.lp.usedByVantage ? "bg-teal-soft text-teal" : "bg-amber-soft text-amber"}`}
+                      className={`chip shrink-0 ${r.lp.usedByVantage ? "bg-teal-soft text-teal" : "bg-amber-soft text-amber"}`}
                     >
                       {r.lp.usedByVantage ? t("yes") : t("no")}
                     </span>

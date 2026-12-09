@@ -65,7 +65,84 @@ export function QuotingStrategyPanel({
       </div>
       <p className="mt-2 text-sm leading-relaxed text-navy-2">{strategy.rationale}</p>
 
-      <div className="mt-4 overflow-x-auto">
+      {/* Mobile: stacked cards — avoid 9-col horizontal spreadsheet */}
+      <div className="mt-4 space-y-2 md:hidden">
+        {strategy.legs.map((leg) => {
+          const open = openSlug === leg.slug;
+          const profile = bySlug.get(leg.slug);
+          return (
+            <article
+              key={leg.slug}
+              className="rounded-lg border border-line/80 bg-white/80 px-3 py-2.5"
+            >
+              <div className="flex items-start gap-2">
+                <span className="mt-0.5 font-mono text-xs text-mist">#{leg.rank}</span>
+                <LpLogo
+                  lp={{ slug: leg.slug, name: leg.name, logoUrl: leg.logoUrl }}
+                  size="sm"
+                />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-semibold text-navy">{leg.name}</p>
+                  <p className="mt-0.5 text-xs text-navy-2">
+                    {t(ROLE_KEY[leg.role])} · {weightLabel}{" "}
+                    <span className="font-mono font-semibold text-teal">{leg.weightPct}%</span>
+                  </p>
+                  <div className="mt-1.5 h-1.5 overflow-hidden rounded bg-slate/50">
+                    <span
+                      className="block h-full rounded bg-teal"
+                      style={{ width: `${Math.min(100, leg.weightPct)}%` }}
+                    />
+                  </div>
+                  <div className="mt-2 flex flex-wrap items-center gap-2">
+                    <span
+                      className={`inline-flex rounded-full border px-2 py-0.5 text-xs font-semibold ${bandClass(leg.band)}`}
+                    >
+                      {leg.score}
+                    </span>
+                    <ApiConnectCell
+                      status={leg.apiConnect}
+                      protocols={leg.apiProtocols}
+                      docsUrl={leg.apiDocsUrl}
+                    />
+                    {leg.metricsScore != null && (
+                      <span className="font-mono text-xs text-navy">
+                        {leg.metricsScore}
+                        <span className="text-mist">/100</span>
+                      </span>
+                    )}
+                  </div>
+                  {(leg.hoursOpen || leg.hoursClosed) && (
+                    <p className="mt-1.5 text-[11px] leading-snug text-mist" title={leg.hoursClosedDetail}>
+                      <span className="text-navy">{leg.hoursOpen}</span>
+                      {leg.hoursClosed ? ` · ${leg.hoursClosed}` : ""}
+                    </p>
+                  )}
+                </div>
+                <div className="shrink-0">
+                  {profile ? (
+                    <button
+                      type="button"
+                      className="touch-target rounded-md border border-line px-2 text-xs text-teal hover:border-teal"
+                      aria-expanded={open}
+                      onClick={() => setOpenSlug(open ? null : leg.slug)}
+                    >
+                      {open ? "▾" : "▸"}
+                    </button>
+                  ) : null}
+                </div>
+              </div>
+              {open && profile ? (
+                <div className="mt-2 border-t border-line/60 pt-2">
+                  <IntegrationInline profile={profile} />
+                </div>
+              ) : null}
+            </article>
+          );
+        })}
+      </div>
+
+      {/* Desktop table */}
+      <div className="mt-4 hidden overflow-x-auto md:block">
         <table className="min-w-full text-left text-sm">
           <thead className="text-xs uppercase tracking-wide text-mist">
             <tr>
@@ -254,7 +331,7 @@ function IntegrationInline({ profile }: { profile: LpIntegrationProfile }) {
               href={profile.fees.publicScheduleUrl}
               target="_blank"
               rel="noreferrer"
-              className="text-teal underline-offset-2 hover:underline"
+              className="break-all text-teal underline-offset-2 hover:underline"
             >
               {profile.fees.publicScheduleUrl}
             </a>
@@ -272,7 +349,7 @@ function IntegrationInline({ profile }: { profile: LpIntegrationProfile }) {
               href={profile.contact.formUrl}
               target="_blank"
               rel="noreferrer"
-              className="text-teal underline-offset-2 hover:underline"
+              className="break-all text-teal underline-offset-2 hover:underline"
             >
               {profile.contact.formUrl}
             </a>
@@ -366,7 +443,7 @@ function QuoteApiRow({ api }: { api: QuoteApiPaste }) {
         <button
           type="button"
           onClick={() => void copy()}
-          className="shrink-0 rounded border border-teal/40 bg-teal-soft/50 px-2.5 py-1 text-xs font-semibold text-teal hover:border-teal"
+          className="touch-target shrink-0 rounded border border-teal/40 bg-teal-soft/50 px-2.5 text-xs font-semibold text-teal hover:border-teal"
         >
           {copied ? t("quality.strategy.copied") : t("quality.strategy.copyUrl")}
         </button>

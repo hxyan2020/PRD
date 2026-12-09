@@ -303,12 +303,12 @@ export function QualityResearchRunner({
   if (running) {
     return (
       <div
-        className="fixed inset-0 z-[70] flex items-stretch justify-center bg-[#0c1222]/72 px-3 py-4 backdrop-blur-[2px] sm:px-6 sm:py-8"
+        className="fixed inset-0 z-[70] flex items-stretch justify-center bg-[#0c1222]/72 px-3 py-3 backdrop-blur-[2px] sm:px-6 sm:py-8"
         role="dialog"
         aria-modal="true"
         aria-label={t("quality.focus.title")}
       >
-        <section className="panel flex w-full max-w-2xl flex-col overflow-hidden animate-rise shadow-[0_24px_80px_rgba(12,18,34,0.45)]">
+        <section className="panel flex max-h-[100dvh] w-full max-w-2xl flex-col overflow-hidden animate-rise shadow-[0_24px_80px_rgba(12,18,34,0.45)] sm:max-h-[min(100dvh,920px)]">
           <div className="border-b border-line bg-navy px-4 py-4 text-foam sm:px-6">
             <p className="text-[10px] uppercase tracking-[0.18em] text-teal-soft">
               {t("quality.kicker")}
@@ -433,32 +433,34 @@ export function QualityResearchRunner({
           </h2>
           {liveMsg && <p className="mt-1 text-xs text-slate">{liveMsg}</p>}
         </div>
-        <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+        <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap">
           <button
             type="button"
             disabled={running}
             onClick={() => void run()}
-            className="touch-target col-span-2 rounded-lg bg-teal px-3 text-sm font-medium text-white disabled:opacity-50 sm:col-span-1"
+            className="touch-target w-full rounded-lg bg-teal px-3 text-sm font-medium text-white disabled:opacity-50 sm:w-auto"
           >
             {running ? t("quality.running") : report ? t("quality.rerun") : t("quality.start")}
           </button>
-          <button
-            type="button"
-            disabled={!report && steps.length === 0}
-            onClick={() => void downloadReport()}
-            className="touch-target rounded-lg border border-slate/40 bg-white/10 px-3 text-sm hover:bg-white/20 disabled:opacity-40"
-          >
-            {t("quality.download")}
-          </button>
-          {onClose && (
+          <div className="grid grid-cols-2 gap-2 sm:flex sm:gap-2">
             <button
               type="button"
-              onClick={onClose}
-              className="touch-target rounded-lg border border-slate/40 px-3 text-sm hover:bg-white/10"
+              disabled={!report && steps.length === 0}
+              onClick={() => void downloadReport()}
+              className="touch-target rounded-lg border border-slate/40 bg-white/10 px-3 text-sm hover:bg-white/20 disabled:opacity-40"
             >
-              {t("quality.close")}
+              {t("quality.download")}
             </button>
-          )}
+            {onClose && (
+              <button
+                type="button"
+                onClick={onClose}
+                className="touch-target rounded-lg border border-slate/40 px-3 text-sm hover:bg-white/10"
+              >
+                {t("quality.close")}
+              </button>
+            )}
+          </div>
         </div>
       </div>
 

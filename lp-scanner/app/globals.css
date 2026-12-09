@@ -60,6 +60,12 @@ body {
   @apply mx-auto w-full max-w-[1680px] px-3 sm:px-6 xl:px-10 2xl:px-12;
 }
 
+@media (max-width: 379px) {
+  .shell {
+    @apply px-2.5;
+  }
+}
+
 .panel {
   @apply rounded-md border border-line/90 bg-foam/90 shadow-panel backdrop-blur-[2px];
   position: relative;
@@ -99,8 +105,20 @@ body {
 }
 
 .table-scroll {
-  @apply -mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0;
+  @apply overflow-x-auto;
   -webkit-overflow-scrolling: touch;
+}
+
+/* Hint that horizontal chip rows can scroll */
+.scroll-fade-x {
+  -webkit-overflow-scrolling: touch;
+  mask-image: linear-gradient(90deg, #000 0%, #000 calc(100% - 28px), transparent);
+}
+
+@media (min-width: 768px) {
+  .scroll-fade-x {
+    mask-image: none;
+  }
 }
 
 .sr-only {
