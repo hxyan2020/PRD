@@ -2408,35 +2408,7 @@ export function PriceAlarmPage() {
                       />
                     )}
                     <code>{displaySymbol(v.r)}</code>
-                    {(v.rowRed || v.rowYellow) && (
-                      <span
-                        className={`pa-dot${v.rowYellow ? ' is-stale' : ''}`}
-                        title={
-                          v.rowRed
-                            ? t('paAlarmActive')
-                            : v.staleQuote
-                              ? t('paScanOurNotUpdated')
-                              : v.marketStale
-                                ? t('paScanMarketNotUpdated')
-                                : t('paNoSourceMatched')
-                        }
-                      />
-                    )}
                   </span>
-                  {v.rowYellow && !v.priced && (
-                    <span className="pa-chip-inline pa-chip-noprice">{t('paScanOurNoQuote')}</span>
-                  )}
-                  {v.rowYellow && v.priced && v.peerMidMissing && !v.staleQuote && !v.marketStale && (
-                    <span className="pa-chip-inline pa-chip-noprice">{t('paScanMarketNoQuote')}</span>
-                  )}
-                  {v.rowYellow && v.staleQuote && (
-                    <span className="pa-chip-inline pa-chip-stale">{t('paScanOurNotUpdated')}</span>
-                  )}
-                  {v.rowYellow && v.marketStale && !v.staleQuote && (
-                    <span className="pa-chip-inline pa-chip-stale">
-                      {t('paScanMarketNotUpdated')}
-                    </span>
-                  )}
                   <div className="pa-kind pa-mobile-only pa-sym-meta">
                     {(() => {
                       const our = effectiveOurQuote(v.r, v.L)
