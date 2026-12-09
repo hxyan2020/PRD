@@ -58,6 +58,7 @@ import {
   prependSpreadLogs,
 } from '../engine/priceAlarm/logs'
 import {
+  computePeerScanStats,
   computeScanSummary,
   isServerUnhealthy,
   rowHasPrice,
@@ -318,6 +319,16 @@ export function PriceAlarmPage() {
     }
     return n
   }, [rows, live, state])
+
+  const peerScanStats = useMemo(
+    () =>
+      computePeerScanStats({
+        rows,
+        live,
+        scannedAt: state.lastScanSummary?.scannedAt,
+      }),
+    [rows, live, state.lastScanSummary?.scannedAt],
+  )
 
   const notifyYanImmediate = useCallback(
     (entries: SpreadLogEntry[], labelByKey?: Record<string, string>) => {
@@ -779,6 +790,11 @@ export function PriceAlarmPage() {
       await Promise.all(workers)
       setLive({ ...map })
       setLiveProgress({ done: total, total, symbol: '' })
+      const peerStats = computePeerScanStats({
+        rows: targetRows,
+        live: map,
+        scannedAt: at,
+      })
       setState((prev) => {
         let configsNext = prev.configs
         for (const [key, L] of Object.entries(map)) {
@@ -799,9 +815,30 @@ export function PriceAlarmPage() {
             [b.key]: { ...c, needsReview: true },
           }
         }
+        const lastScanSummary = prev.lastScanSummary
+          ? {
+              ...prev.lastScanSummary,
+              peerNoPriceCount: peerStats.peerNoPriceCount,
+              peerNotUpdatedCount: peerStats.peerNotUpdatedCount,
+            }
+          : prev.lastScanSummary
+        const scanLogs = (prev.scanLogs || []).map((entry, i) =>
+          i === 0
+            ? {
+                ...entry,
+                summary: {
+                  ...entry.summary,
+                  peerNoPriceCount: peerStats.peerNoPriceCount,
+                  peerNotUpdatedCount: peerStats.peerNotUpdatedCount,
+                },
+              }
+            : entry,
+        )
         return {
           ...prev,
           configs: configsNext,
+          lastScanSummary,
+          scanLogs,
           spreadLogs: prependSpreadLogs(prev.spreadLogs, [
             makeSpreadRunLog({
               at,
@@ -1110,11 +1147,15 @@ export function PriceAlarmPage() {
               SGT · {state.lastScanSummary.symbolCount} {t('paSymbols')}
               <span className="pa-chip-inline pa-chip-noprice">
                 {' '}
-                · {t('paScanNoPrice')} {state.lastScanSummary.noPriceCount}
+                · {t('paScanNoPrice')} {t('paScanSideApi')}{' '}
+                {state.lastScanSummary.noPriceCount} · {t('paScanSidePeer')}{' '}
+                {peerScanStats.peerNoPriceCount}
               </span>
               <span className="pa-chip-inline pa-chip-stale">
                 {' '}
-                · {t('paScanNotUpdated')} {state.lastScanSummary.notUpdatedCount}
+                · {t('paScanNotUpdated')} {t('paScanSideApi')}{' '}
+                {state.lastScanSummary.notUpdatedCount} · {t('paScanSidePeer')}{' '}
+                {peerScanStats.peerNotUpdatedCount}
               </span>
               <span
                 className={`pa-chip-inline ${
@@ -1124,7 +1165,8 @@ export function PriceAlarmPage() {
                 }`}
               >
                 {' '}
-                · {state.lastScanSummary.healthyServerCount}/{state.lastScanSummary.serverCount} srv
+                · {state.lastScanSummary.healthyServerCount}/
+                {state.lastScanSummary.serverCount} {t('paServerShort')}
               </span>
             </span>
           ) : (
@@ -1460,19 +1502,40 @@ export function PriceAlarmPage() {
                 </span>
                 <span
                   className={`pa-chip pa-chip-noprice${
-                    state.lastScanSummary.noPriceCount > 0 ? ' is-hot' : ''
+                    state.lastScanSummary.noPriceCount > 0 ||
+                    (state.lastScanSummary.peerNoPriceCount ??
+                      peerScanStats.peerNoPriceCount) > 0
+                      ? ' is-hot'
+                      : ''
                   }`}
                 >
-                  <em>{t('paScanNoPrice')}</em>
-                  <strong>{state.lastScanSummary.noPriceCount}</strong>
+                  <em>
+                    {t('paScanNoPrice')} {t('paScanSideApi')}/{t('paScanSidePeer')}
+                  </em>
+                  <strong>
+                    {state.lastScanSummary.noPriceCount}/
+                    {state.lastScanSummary.peerNoPriceCount ??
+                      peerScanStats.peerNoPriceCount}
+                  </strong>
                 </span>
                 <span
                   className={`pa-chip pa-chip-stale${
-                    state.lastScanSummary.notUpdatedCount > 0 ? ' is-hot' : ''
+                    state.lastScanSummary.notUpdatedCount > 0 ||
+                    (state.lastScanSummary.peerNotUpdatedCount ??
+                      peerScanStats.peerNotUpdatedCount) > 0
+                      ? ' is-hot'
+                      : ''
                   }`}
                 >
-                  <em>{t('paScanNotUpdated')}</em>
-                  <strong>{state.lastScanSummary.notUpdatedCount}</strong>
+                  <em>
+                    {t('paScanNotUpdated')} {t('paScanSideApi')}/
+                    {t('paScanSidePeer')}
+                  </em>
+                  <strong>
+                    {state.lastScanSummary.notUpdatedCount}/
+                    {state.lastScanSummary.peerNotUpdatedCount ??
+                      peerScanStats.peerNotUpdatedCount}
+                  </strong>
                 </span>
                 <span className="pa-chip pa-chip-servers">
                   <em>{t('paScanServers')}</em>
@@ -1827,13 +1890,17 @@ export function PriceAlarmPage() {
                     {t('paScanSymbols')} {e.summary.symbolCount}
                   </span>
                   <span className="pa-chip-inline pa-chip-noprice">
-                    {t('paScanNoPrice')} {e.summary.noPriceCount}
+                    {t('paScanNoPrice')} {t('paScanSideApi')} {e.summary.noPriceCount} ·{' '}
+                    {t('paScanSidePeer')} {e.summary.peerNoPriceCount ?? 0}
                   </span>
                   <span className="pa-chip-inline pa-chip-stale">
-                    {t('paScanNotUpdated')} {e.summary.notUpdatedCount}
+                    {t('paScanNotUpdated')} {t('paScanSideApi')}{' '}
+                    {e.summary.notUpdatedCount} · {t('paScanSidePeer')}{' '}
+                    {e.summary.peerNotUpdatedCount ?? 0}
                   </span>
                   <span className="pa-chip-inline pa-chip-servers">
-                    {e.summary.healthyServerCount}/{e.summary.serverCount} srv
+                    {e.summary.healthyServerCount}/{e.summary.serverCount}{' '}
+                    {t('paServerShort')}
                   </span>
                   {e.summary.unhealthyServerCount > 0 && (
                     <span className="pa-chip-inline pa-chip-health is-bad">

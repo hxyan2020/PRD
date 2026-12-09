@@ -4612,6 +4612,10 @@ button.pa-chip-api:focus-visible {
   gap: 0.45rem 0.75rem;
   min-width: 0;
 }
+.pa-monitor-strip-main .pa-meta {
+  line-height: 1.45;
+  word-break: break-word;
+}
 .pa-monitor-strip .archive-btn {
   text-decoration: none;
 }
