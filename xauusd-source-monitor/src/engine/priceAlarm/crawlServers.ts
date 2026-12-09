@@ -1,4 +1,5 @@
 import { bareSymbol } from './assetClass'
+import { deskProxyJson } from './deskProxy'
 import { maxPriceTimeKey, parseQuoteApiPayload } from './parseQuoteApi'
 import {
   QUOTE_SERVERS,
@@ -40,17 +41,13 @@ async function fetchOne(url: string): Promise<unknown> {
     directErr = shortErr(e)
   }
 
-  const proxy = `/api/price-alarm?action=proxy&url=${encodeURIComponent(url)}`
   try {
-    const r2 = await fetch(proxy)
-    const j = (await r2.json().catch(() => ({}))) as {
-      error?: string
-      body?: unknown
-    }
-    if (!r2.ok) {
+    const { ok, status, json } = await deskProxyJson(url)
+    const j = json as { error?: string; body?: unknown }
+    if (!ok) {
       const proxyErr =
         j.error ||
-        `proxy HTTP ${r2.status}. LAN APIs need same-network HTTP desk or Paste JSON.`
+        `proxy HTTP ${status}. LAN APIs need same-network HTTP desk or Paste JSON.`
       const bodyHint =
         j.body != null
           ? ` upstream=${typeof j.body === 'string' ? j.body.slice(0, 120) : JSON.stringify(j.body).slice(0, 120)}`
@@ -61,7 +58,7 @@ async function fetchOne(url: string): Promise<unknown> {
           .join(' | '),
       )
     }
-    return j
+    return json
   } catch (e) {
     if (e instanceof Error && e.message.startsWith('url=')) throw e
     throw new Error(

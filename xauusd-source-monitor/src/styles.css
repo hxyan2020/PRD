@@ -4721,6 +4721,27 @@ td.mono,
   align-items: center;
   margin: 0 0 0.75rem;
 }
+.pa-filter-fields {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+  flex: 1 1 36rem;
+  min-width: min(100%, 36rem);
+  align-items: stretch;
+}
+.pa-filters .pa-search,
+.pa-filters .pa-class-select {
+  width: 100%;
+  min-width: 0;
+  max-width: none;
+  box-sizing: border-box;
+  height: 2.5rem;
+  padding: 0.45rem 0.6rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font: inherit;
+  background: color-mix(in srgb, var(--panel, #fff) 92%, #fafaf9);
+}
 .pa-search {
   flex: 1 1 160px;
   min-width: 140px;
@@ -5105,6 +5126,12 @@ td.mono,
     backdrop-filter: blur(8px);
     -webkit-backdrop-filter: blur(8px);
     border-bottom: 1px solid var(--line);
+  }
+  .pa-filter-fields {
+    flex: 1 1 100%;
+    min-width: 0;
+    width: 100%;
+    grid-template-columns: 1fr;
   }
   .pa-search,
   .pa-class-select {

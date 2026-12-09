@@ -12,7 +12,8 @@ import {
   formatCrawlFailureLog,
 } from '../engine/priceAlarm/crawlServers'
 import { SAMPLE_API_URL, SAMPLE_QUOTE_SUMMARY } from '../engine/priceAlarm/fixture'
-import { fetchSourceMid } from '../engine/priceAlarm/liveQuotes'
+import { ensureDeskToken } from '../engine/priceAlarm/deskProxy'
+import { fetchBestSourceMid } from '../engine/priceAlarm/liveQuotes'
 import {
   formatMid,
   formatSpreadPct,
@@ -86,6 +87,8 @@ type LiveMap = Record<
     internalPct: number
     error?: string
     via?: string
+    /** Live peer that actually returned a mid (may differ from configured source) */
+    promoteSourceId?: string
   }
 >
 
@@ -182,6 +185,10 @@ export function PriceAlarmPage() {
   useEffect(() => {
     saveState(state)
   }, [state])
+
+  useEffect(() => {
+    void ensureDeskToken()
+  }, [])
 
   const rows = state.lastLive || []
 
@@ -573,7 +580,10 @@ export function PriceAlarmPage() {
           const apiMid = midPrice(r.bid, r.ask)
           const internal = internalSpreadPct(r.bid, r.ask)
           const srcId = cfg?.sourceId ?? null
-          if (!srcId) {
+          const ac = cfg?.assetClass || classifyAsset(matchSymbol(r))
+          // Even with no configured sourceId, try live peers for the asset class
+          // (one product can map to many peer sources).
+          if (!srcId && ac === 'unmatched') {
             map[key] = {
               mid: null,
               apiMid,
@@ -581,7 +591,6 @@ export function PriceAlarmPage() {
               internalPct: internal,
               error: t('paNoSourceMatched'),
             }
-            // No market mid available — fall back to API bid/ask width for review only
             if (rowHasPrice(r) && internal >= thr) {
               breaches.push(
                 makeSpreadBreachLog({
@@ -605,8 +614,9 @@ export function PriceAlarmPage() {
             }
             continue
           }
-          const res = await fetchSourceMid(matchSymbol(r), srcId)
+          const res = await fetchBestSourceMid(matchSymbol(r), srcId, ac)
           // Primary compare: API mid (bid+ask)/2 vs similar market mid
+          // One product may try several peer sources until a live mid returns.
           const spreadPct =
             res.mid != null && Number.isFinite(res.mid) && apiMid > 0
               ? vsSourceSpreadPct(apiMid, res.mid)
@@ -618,6 +628,9 @@ export function PriceAlarmPage() {
             internalPct: internal,
             error: res.error,
             via: res.via,
+          }
+          if (res.usedSourceId && res.usedSourceId !== srcId && res.mid != null) {
+            map[key].promoteSourceId = res.usedSourceId
           }
           if (spreadPct != null && spreadPct >= thr) {
             breaches.push(
@@ -646,6 +659,15 @@ export function PriceAlarmPage() {
       setLive(map)
       setState((prev) => {
         let configsNext = prev.configs
+        for (const [key, L] of Object.entries(map)) {
+          if (!L.promoteSourceId) continue
+          const c = configsNext[key]
+          if (!c) continue
+          configsNext = {
+            ...configsNext,
+            [key]: { ...c, sourceId: L.promoteSourceId },
+          }
+        }
         for (const b of breaches) {
           if (!b.key) continue
           const c = configsNext[b.key]
@@ -970,37 +992,39 @@ export function PriceAlarmPage() {
         </div>
       </div>
       <section className="pa-filters">
-        <input
-          className="pa-search"
-          value={filter}
-          onChange={(e) => setFilter(e.target.value)}
-          placeholder={t('paSearchPh')}
-        />
-        <select
-          className="ao-select pa-class-select"
-          value={classFilter}
-          onChange={(e) => setClassFilter(e.target.value as AssetClass | 'all')}
-        >
-          <option value="all">{t('paFilterAll')}</option>
-          <option value="forex">{assetClassLabel('forex', zh ? 'zh' : 'en')}</option>
-          <option value="crypto">{assetClassLabel('crypto', zh ? 'zh' : 'en')}</option>
-          <option value="commodity">{assetClassLabel('commodity', zh ? 'zh' : 'en')}</option>
-          <option value="equity">{assetClassLabel('equity', zh ? 'zh' : 'en')}</option>
-          <option value="index">{assetClassLabel('index', zh ? 'zh' : 'en')}</option>
-          <option value="unmatched">{assetClassLabel('unmatched', zh ? 'zh' : 'en')}</option>
-        </select>
-        <select
-          className="ao-select pa-class-select"
-          value={serverFilter}
-          onChange={(e) => setServerFilter(e.target.value)}
-        >
-          <option value="all">{t('paFilterAllServers')}</option>
-          {serverOptions.map(([uno, name]) => (
-            <option key={uno} value={String(uno)}>
-              {uno} · {name}
-            </option>
-          ))}
-        </select>
+        <div className="pa-filter-fields">
+          <input
+            className="pa-search"
+            value={filter}
+            onChange={(e) => setFilter(e.target.value)}
+            placeholder={t('paSearchPh')}
+          />
+          <select
+            className="ao-select pa-class-select"
+            value={classFilter}
+            onChange={(e) => setClassFilter(e.target.value as AssetClass | 'all')}
+          >
+            <option value="all">{t('paFilterAll')}</option>
+            <option value="forex">{assetClassLabel('forex', zh ? 'zh' : 'en')}</option>
+            <option value="crypto">{assetClassLabel('crypto', zh ? 'zh' : 'en')}</option>
+            <option value="commodity">{assetClassLabel('commodity', zh ? 'zh' : 'en')}</option>
+            <option value="equity">{assetClassLabel('equity', zh ? 'zh' : 'en')}</option>
+            <option value="index">{assetClassLabel('index', zh ? 'zh' : 'en')}</option>
+            <option value="unmatched">{assetClassLabel('unmatched', zh ? 'zh' : 'en')}</option>
+          </select>
+          <select
+            className="ao-select pa-class-select"
+            value={serverFilter}
+            onChange={(e) => setServerFilter(e.target.value)}
+          >
+            <option value="all">{t('paFilterAllServers')}</option>
+            {serverOptions.map(([uno, name]) => (
+              <option key={uno} value={String(uno)}>
+                {uno} · {name}
+              </option>
+            ))}
+          </select>
+        </div>
         <label className="pa-check">
           <input type="checkbox" checked={alarmsOnly} onChange={(e) => setAlarmsOnly(e.target.checked)} />
           {t('paAlarmsOnly')}
@@ -1095,14 +1119,16 @@ export function PriceAlarmPage() {
                       {formatSpreadPct(v.L.spreadPct)}
                       <div className="pa-kind">
                         {formatMid(v.L.apiMid)} → {formatMid(v.L.mid)}
+                        {v.L.via ? ` · ${v.L.via}` : ''}
                       </div>
                     </>
                   ) : v.L?.error ? (
-                    '—'
-                  ) : (
+                    <span className="pa-live-err">{v.L.error}</span>
+                  ) : liveBusy ? (
                     '…'
+                  ) : (
+                    '—'
                   )}
-                  {v.L?.error && <span className="pa-live-err"> *</span>}
                 </td>
                 <td className="mono">{v.thr.toFixed(2)}%</td>
                 <td>{renderActions(v)}</td>

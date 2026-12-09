@@ -1,6 +1,7 @@
-import { normalizeSymbol } from './assetClass'
-import { findSource } from './quoteSources'
-import type { QuoteSourceMeta } from './types'
+import { classifyAsset, normalizeSymbol } from './assetClass'
+import { deskProxyJson } from './deskProxy'
+import { findSource, sourcesForClass } from './quoteSources'
+import type { AssetClass, QuoteSourceMeta } from './types'
 
 export type LiveQuoteResult = {
   mid: number | null
@@ -81,12 +82,11 @@ async function fetchBinanceMid(symbol: string): Promise<LiveQuoteResult> {
   if (!pair) {
     return { mid: null, error: 'No Binance spot mapping for this symbol' }
   }
-  const url = `/api/price-alarm?action=proxy&url=${encodeURIComponent(
+  const { ok, status, json } = await deskProxyJson(
     `https://api.binance.com/api/v3/ticker/bookTicker?symbol=${pair}`,
-  )}`
-  const res = await fetch(url)
-  if (!res.ok) return { mid: null, error: `Binance HTTP ${res.status}` }
-  const j = (await res.json()) as { bidPrice?: string; askPrice?: string; error?: string }
+  )
+  const j = json as { bidPrice?: string; askPrice?: string; error?: string }
+  if (!ok) return { mid: null, error: j.error || `Binance HTTP ${status}` }
   if (j.error) return { mid: null, error: j.error }
   const bid = Number(j.bidPrice)
   const ask = Number(j.askPrice)
@@ -108,12 +108,11 @@ async function fetchOkxMid(symbol: string): Promise<LiveQuoteResult> {
     }
   }
   if (!inst) return { mid: null, error: 'No OKX mapping' }
-  const url = `/api/price-alarm?action=proxy&url=${encodeURIComponent(
+  const { ok, status, json } = await deskProxyJson(
     `https://www.okx.com/api/v5/market/ticker?instId=${inst}`,
-  )}`
-  const res = await fetch(url)
-  if (!res.ok) return { mid: null, error: `OKX HTTP ${res.status}` }
-  const j = (await res.json()) as { data?: Array<{ bidPx?: string; askPx?: string }>; error?: string }
+  )
+  const j = json as { data?: Array<{ bidPx?: string; askPx?: string }>; error?: string }
+  if (!ok) return { mid: null, error: j.error || `OKX HTTP ${status}` }
   if (j.error) return { mid: null, error: j.error }
   const row = j.data?.[0]
   const bid = Number(row?.bidPx)
@@ -138,12 +137,11 @@ async function fetchFrankfurterMid(symbol: string): Promise<LiveQuoteResult> {
   if (!pair) return { mid: null, error: 'Not a 6-letter FX pair' }
   const from = pair.base === 'CNH' ? 'CNY' : pair.base
   const to = pair.quote === 'CNH' ? 'CNY' : pair.quote
-  const url = `/api/price-alarm?action=proxy&url=${encodeURIComponent(
+  const { ok, status, json } = await deskProxyJson(
     `https://api.frankfurter.app/latest?from=${from}&to=${to}`,
-  )}`
-  const res = await fetch(url)
-  if (!res.ok) return { mid: null, error: `Frankfurter HTTP ${res.status}` }
-  const j = (await res.json()) as { rates?: Record<string, number>; error?: string }
+  )
+  const j = json as { rates?: Record<string, number>; error?: string }
+  if (!ok) return { mid: null, error: j.error || `Frankfurter HTTP ${status}` }
   if (j.error) return { mid: null, error: j.error }
   const rate = j.rates?.[to]
   if (!Number.isFinite(rate)) return { mid: null, error: `No rate ${from}/${to}` }
@@ -174,15 +172,14 @@ export function yahooSymbolHint(symbol: string, meta?: QuoteSourceMeta | null): 
 }
 
 async function fetchYahooMid(hint: string): Promise<LiveQuoteResult> {
-  const url = `/api/price-alarm?action=proxy&url=${encodeURIComponent(
+  const { ok, status, json } = await deskProxyJson(
     `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(hint)}?interval=1m&range=1d`,
-  )}`
-  const res = await fetch(url)
-  if (!res.ok) return { mid: null, error: `Yahoo HTTP ${res.status}` }
-  const j = (await res.json()) as {
+  )
+  const j = json as {
     chart?: { result?: Array<{ meta?: { regularMarketPrice?: number } }> }
     error?: string
   }
+  if (!ok) return { mid: null, error: j.error || `Yahoo HTTP ${status}` }
   if (j.error) return { mid: null, error: j.error }
   const px = j.chart?.result?.[0]?.meta?.regularMarketPrice
   if (!Number.isFinite(px)) return { mid: null, error: 'No Yahoo price' }
@@ -206,12 +203,20 @@ export async function fetchSourceMid(
     if (meta.liveFetch === 'binance') {
       const binance = await fetchBinanceMid(symbol)
       if (binance.mid != null) return binance
-      // Fallback OKX then Yahoo for awkward quote currencies
+      // Fallback OKX then Yahoo for awkward quote currencies / geo blocks
       const okx = await fetchOkxMid(symbol)
       if (okx.mid != null) return okx
+      const y = await fetchYahooMid(yahooSymbolHint(symbol, meta))
+      if (y.mid != null) return y
       return binance
     }
-    if (meta.liveFetch === 'okx') return await fetchOkxMid(symbol)
+    if (meta.liveFetch === 'okx') {
+      const okx = await fetchOkxMid(symbol)
+      if (okx.mid != null) return okx
+      const binance = await fetchBinanceMid(symbol)
+      if (binance.mid != null) return binance
+      return okx
+    }
     if (meta.liveFetch === 'frankfurter') return await fetchFrankfurterMid(symbol)
     if (meta.liveFetch === 'yahoo') {
       return await fetchYahooMid(yahooSymbolHint(symbol, meta))
@@ -220,4 +225,28 @@ export async function fetchSourceMid(
     return { mid: null, error: e instanceof Error ? e.message : String(e) }
   }
   return { mid: null, error: 'Unsupported liveFetch' }
+}
+
+/**
+ * Try primary peer source, then other live-capable sources for the asset class.
+ * One product may map to many peer sources — we walk them until a mid returns.
+ */
+export async function fetchBestSourceMid(
+  symbol: string,
+  primaryId: string | null,
+  assetClass?: AssetClass,
+): Promise<LiveQuoteResult & { usedSourceId: string | null }> {
+  const ac = assetClass && assetClass !== 'unmatched' ? assetClass : classifyAsset(symbol)
+  const order: string[] = []
+  if (primaryId) order.push(primaryId)
+  for (const s of sourcesForClass(ac)) {
+    if (s.liveFetch && s.liveFetch !== 'none' && !order.includes(s.id)) order.push(s.id)
+  }
+  let last: LiveQuoteResult = { mid: null, error: 'No quote source matched' }
+  for (const id of order) {
+    const res = await fetchSourceMid(symbol, id)
+    if (res.mid != null) return { ...res, usedSourceId: id }
+    last = res
+  }
+  return { ...last, usedSourceId: primaryId }
 }
