@@ -523,14 +523,15 @@ export const SOURCES_BY_CLASS: Record<Exclude<AssetClass, 'unmatched'>, QuoteSou
       nameZh: 'Nasdaq TotalView',
       kind: 'exchange',
       popularity: 1,
-      introEn: 'US equity depth of book.',
-      introZh: '美股深度行情。',
-      publicApi: '',
+      introEn: 'US equity depth of book (live compare via Yahoo proxy).',
+      introZh: '美股深度行情（即時對比走 Yahoo 代理）。',
+      publicApi: 'https://query1.finance.yahoo.com/v8/finance/chart/{symbol}',
       sessionHours: '09:30–16:00 ET NYSE core (+ extended)',
       closedWhen: 'Nights / weekends / US holidays',
       weekendHoliday: 'Last close; overnight halt',
       feeTier: 'Exchange SIP / depth license',
       quoteFrequency: 'Tick',
+      liveFetch: 'yahoo',
     }),
     src({
       id: 'eq-nyse',
@@ -538,14 +539,15 @@ export const SOURCES_BY_CLASS: Record<Exclude<AssetClass, 'unmatched'>, QuoteSou
       nameZh: '紐交所 NYSE',
       kind: 'exchange',
       popularity: 2,
-      introEn: 'Primary listing venue for many large caps.',
-      introZh: '許多大型股主上市地。',
-      publicApi: '',
+      introEn: 'Primary listing venue for many large caps (live compare via Yahoo proxy).',
+      introZh: '許多大型股主上市地（即時對比走 Yahoo 代理）。',
+      publicApi: 'https://query1.finance.yahoo.com/v8/finance/chart/{symbol}',
       sessionHours: '09:30–16:00 ET NYSE core',
       closedWhen: 'US holidays',
       weekendHoliday: 'Closed',
       feeTier: 'Data license',
       quoteFrequency: 'Tick',
+      liveFetch: 'yahoo',
     }),
     src({
       id: 'eq-cta-utp',
@@ -1089,7 +1091,13 @@ export function suggestSourceId(symbol: string, assetClass: AssetClass): string 
     return list.find((s) => s.id === 'cm-kitco-yahoo')?.id ?? firstLive(list)?.id ?? list[0].id
   }
   if (assetClass === 'equity') {
-    return list.find((s) => s.id === 'eq-yahoo')?.id ?? firstLive(list)?.id ?? list[0].id
+    // Prefer exchange-labeled live peers (Yahoo-backed) over aggregator-only labels
+    return (
+      list.find((s) => s.id === 'eq-nasdaq')?.id ??
+      list.find((s) => s.id === 'eq-yahoo')?.id ??
+      firstLive(list)?.id ??
+      list[0].id
+    )
   }
   if (assetClass === 'index') {
     return list.find((s) => s.id === 'ix-yahoo')?.id ?? firstLive(list)?.id ?? list[0].id

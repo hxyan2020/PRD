@@ -26,6 +26,11 @@ const ALIASES: Record<string, string> = {
   HSI: 'HK50',
   GOLD: 'XAUUSD',
   SILVER: 'XAGUSD',
+  /** Broker CFD / long-name aliases → Yahoo/listing ticker */
+  ABBVIE: 'ABBV',
+  GOOGLE: 'GOOGL',
+  ALPHABET: 'GOOGL',
+  FACEBOOK: 'META',
 }
 
 const FIAT = new Set([
@@ -47,6 +52,7 @@ const CRYPTO_BASE = new Set([
   'W', 'JUP', 'PYTH', 'STRK', 'ZK', 'TAO', 'BOME', 'NOT', 'TONCOIN',
   'XRP', 'BCH', 'BSV', 'EGLD', 'FLOW', 'CHZ', 'ENJ', 'BAT', 'ZIL', 'ONE',
   'GMT', 'APE', 'LUNC', 'USTC', 'CFX', 'MASK', 'DYDX', 'GALA', 'ROSE',
+  'TRUMP', 'WIF', 'PNUT', 'GOAT', 'MOODENG', 'NEIRO',
 ])
 
 const COMMODITY = new Set([
@@ -78,6 +84,12 @@ const EQUITY_KNOWN = new Set([
   '0700', '9988', '3690', '1810', '9618', '1024', '2015', '9888',
   'ASML', 'SAP', 'SIE', 'AIR', 'MC', 'OR', 'TTE', 'BP', 'SHEL', 'RIO',
   'BHP', 'VALE', 'SONY', 'TM', 'HMC', 'SMFG', 'MUFG',
+  /** CFD books often quote bare / USD-suffixed forms of these */
+  'AAOI', 'ALAB', 'A2M', 'ARM', 'SMCI', 'MSTR', 'MARA', 'RIOT', 'CLSK',
+  'SOFI', 'RIVN', 'LCID', 'DKNG', 'ROKU', 'PATH', 'AI', 'SOUN', 'OKTA',
+  'CRWD', 'PANW', 'FTNT', 'ZS', 'DDOG', 'SNOW', 'MDB', 'ESTC', 'TEAM',
+  'WDAY', 'NOW', 'INTU', 'ADSK', 'ANET', 'DELL', 'HPQ', 'MU', 'AMAT', 'LRCX',
+  'KLAC', 'SNPS', 'CDNS', 'MRVL', 'NXPI', 'ON', 'SWKS', 'QRVO', 'MPWR',
 ])
 
 /**
@@ -181,11 +193,52 @@ function isLikelyEquity(base: string): boolean {
   if (EQUITY_KNOWN.has(base)) return true
   // Numeric HK / CN share codes (4 digits)
   if (/^\d{4}$/.test(base)) return true
-  // Plain ticker: 1–5 letters, not a fiat code / crypto base alone ambiguity handled upstream
-  if (/^[A-Z]{1,5}$/.test(base) && !FIAT.has(base) && !CRYPTO_BASE.has(base) && !COMMODITY.has(base)) {
+  // Plain ticker: 1–6 letters (ABBVIE-style long names alias separately)
+  if (
+    /^[A-Z]{1,6}$/.test(base) &&
+    !FIAT.has(base) &&
+    !CRYPTO_BASE.has(base) &&
+    !COMMODITY.has(base) &&
+    !INDEX.has(base)
+  ) {
+    return true
+  }
+  // Alphanumeric exchange codes e.g. A2M (ASX), BRK.B → BRKB after normalize
+  if (/^[A-Z]{1,4}[0-9]{1,2}$/.test(base) && !CRYPTO_BASE.has(base)) {
     return true
   }
   return false
+}
+
+/** Fiat quote legs brokers append on equity CFDs (AAPLUSD, TSLAEUR, …). */
+const EQUITY_CFD_QUOTES = [
+  'USD',
+  'EUR',
+  'GBP',
+  'HKD',
+  'AUD',
+  'CAD',
+  'CHF',
+  'JPY',
+  'SGD',
+  'NZD',
+] as const
+
+/**
+ * Listing / Yahoo ticker for an equity or equity-CFD symbol.
+ * AAPLUSD → AAPL, ABBVIE → ABBV, A2M → A2M. Null when not equity-like.
+ * Call after FX / commodity / crypto classifiers have ruled those out.
+ */
+export function equityPeerSymbol(symbol: string): string | null {
+  const base = normalizeSymbol(symbol)
+  if (!base) return null
+  if (isLikelyEquity(base)) return base
+  for (const q of EQUITY_CFD_QUOTES) {
+    if (!base.endsWith(q) || base.length <= q.length) continue
+    const left = base.slice(0, base.length - q.length)
+    if (isLikelyEquity(left)) return left
+  }
+  return null
 }
 
 /**
@@ -200,7 +253,7 @@ export function classifyAsset(symbol: string): AssetClass {
   if (isCommodity(base)) return 'commodity'
   if (INDEX.has(base)) return 'index'
   if (isCryptoPair(base)) return 'crypto'
-  if (isLikelyEquity(base)) return 'equity'
+  if (equityPeerSymbol(base)) return 'equity'
 
   return 'unmatched'
 }
