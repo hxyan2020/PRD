@@ -836,6 +836,37 @@ export function findSource(id: string | null | undefined): QuoteSourceMeta | nul
   return null
 }
 
+export type SourceApiStatus = {
+  /** Has a usable quote API URL (live or documented template) */
+  available: boolean
+  /** Generic catalog URL for 友商源 tab popups */
+  url: string | null
+  /** Live mid fetch is wired in the desk */
+  live: boolean
+}
+
+/** Best-effort generic API for a peer source; empty → 无法获取 on 友商源. */
+export function sourceApiStatus(meta: QuoteSourceMeta | null | undefined): SourceApiStatus {
+  if (!meta) return { available: false, url: null, live: false }
+  const live = Boolean(meta.liveFetch && meta.liveFetch !== 'none')
+  const listed = (meta.publicApi || '').trim()
+  if (listed) return { available: true, url: listed, live }
+  if (live) {
+    const synthesized =
+      meta.liveFetch === 'binance'
+        ? 'https://api.binance.com/api/v3/ticker/bookTicker'
+        : meta.liveFetch === 'okx'
+          ? 'https://www.okx.com/api/v5/market/ticker'
+          : meta.liveFetch === 'frankfurter'
+            ? 'https://api.frankfurter.app/latest'
+            : meta.liveFetch === 'yahoo'
+              ? 'https://query1.finance.yahoo.com/v8/finance/chart/'
+              : ''
+    if (synthesized) return { available: true, url: synthesized, live: true }
+  }
+  return { available: false, url: null, live: false }
+}
+
 function firstLive(list: QuoteSourceMeta[]): QuoteSourceMeta | undefined {
   return list.find((s) => s.liveFetch && s.liveFetch !== 'none')
 }
