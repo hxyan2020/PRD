@@ -800,19 +800,15 @@ export function PriceAlarmPage() {
     }
   })
 
-  const renderActions = (v: RowView, compact?: boolean) => (
-    <div className={compact ? 'pa-card-actions' : 'pa-actions-cell'}>
-      <button
-        type="button"
-        className={compact ? 'archive-btn' : 'text-link'}
-        onClick={() => setReviewSym(v.key)}
-      >
+  const renderActions = (v: RowView) => (
+    <div className="pa-actions-cell">
+      <button type="button" className="text-link" onClick={() => setReviewSym(v.key)}>
         {t('paReview')}
       </button>
       {v.over && (
         <button
           type="button"
-          className={compact ? 'archive-btn' : 'text-link'}
+          className="text-link"
           onClick={() => updateConfig(v.key, { alarmDismissed: true })}
         >
           {t('paDismiss')}
@@ -1019,7 +1015,7 @@ export function PriceAlarmPage() {
         </button>
       </section>
 
-      <div className="pa-table-wrap pa-desktop-only">
+      <div className="pa-table-wrap" aria-live="polite">
         <table className="pa-table">
           <thead>
             <tr>
@@ -1114,90 +1110,6 @@ export function PriceAlarmPage() {
             ))}
           </tbody>
         </table>
-      </div>
-
-      <div className="pa-card-list pa-mobile-only" aria-live="polite">
-        {!rowViews.length && <p className="muted pa-empty-card">{t('paEmpty')}</p>}
-        {rowViews.map((v) => (
-          <article
-            key={v.key}
-            className={['pa-card', v.yellow ? 'pa-row-yellow' : '', v.over ? 'pa-row-alarm' : '']
-              .filter(Boolean)
-              .join(' ')}
-          >
-            <header className="pa-card-head">
-              <div className="pa-card-title">
-                <code>{displaySymbol(v.r)}</code>
-                {v.over && <span className="pa-dot" title={t('paAlarmActive')} />}
-              </div>
-              <span className={v.ac === 'unmatched' ? 'pa-unmatched pa-card-class' : 'pa-card-class'}>
-                {v.r.serverUno != null ? `${v.r.serverUno} · ${v.r.serverName || ''}` : ''}{' '}
-                {assetClassLabel(v.ac, zh ? 'zh' : 'en')}
-              </span>
-            </header>
-            <dl className="pa-card-grid">
-              <div>
-                <dt>{t('paColBaseSymbol')}</dt>
-                <dd>
-                  <code>{displayBaseSymbol(v.r)}</code>
-                </dd>
-              </div>
-              <div>
-                <dt>{t('paColBidAsk')}</dt>
-                <dd className="mono">
-                  {v.r.bid} / {v.r.ask}
-                  <div className="pa-kind">
-                    mid {formatMid(v.L?.apiMid ?? midPrice(v.r.bid, v.r.ask))}
-                  </div>
-                </dd>
-              </div>
-              <div>
-                <dt>{t('paColPriceTime')}</dt>
-                <dd className="mono">{v.r.priceTimeLabel}</dd>
-              </div>
-              <div className="pa-card-span">
-                <dt>{t('paColSource')}</dt>
-                <dd>
-                  {v.sourceMissing ? (
-                    <span className="pa-unmatched">{t('paNoSource')}</span>
-                  ) : (
-                    <>
-                      {v.srcName}
-                      {v.srcKind && <span className="pa-kind"> · {v.srcKind}</span>}
-                    </>
-                  )}
-                </dd>
-              </div>
-              <div>
-                <dt>{t('paColInternal')}</dt>
-                <dd className="mono">{formatSpreadPct(v.L?.internalPct)}</dd>
-              </div>
-              <div>
-                <dt>{t('paColVsSource')}</dt>
-                <dd className="mono" title={v.L?.error || v.L?.via || ''}>
-                  {v.L?.spreadPct != null ? (
-                    <>
-                      {formatSpreadPct(v.L.spreadPct)}
-                      <div className="pa-kind">
-                        {formatMid(v.L.apiMid)} → {formatMid(v.L.mid)}
-                      </div>
-                    </>
-                  ) : v.L?.error ? (
-                    '—'
-                  ) : (
-                    '…'
-                  )}
-                  {v.L?.error && <span className="pa-live-err"> *</span>}
-                </dd>
-              </div>
-              <div>
-                <dt>{t('paColThr')}</dt>
-                <dd className="mono">{v.thr.toFixed(2)}%</dd>
-              </div>
-            </dl>
-            {renderActions(v, true)}
-          </article>
-        ))}
       </div>
 
       </>
