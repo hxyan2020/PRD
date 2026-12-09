@@ -427,16 +427,15 @@ function computeRowAlarmFlags(opts: {
     L?.internalPct != null &&
     L.internalPct >= thr
   const rowRed = Boolean(!dismissed && midOver && !staleQuote && !marketStale)
-  // Market lag alone is not yellow when mid spread is already healthy (< threshold).
-  const marketStaleWarn = marketStale && (midOver || L?.spreadPct == null)
   // Yellow = current data issues only. Do NOT paint yellow for sticky needsReview —
   // that left healthy Yahoo rows (0.02% << threshold) looking alarmed after old scans.
   // Also skip peer noise while the quote source session is closed.
+  // 市场价格未更新 always yellows (even when mid spread is under threshold).
   const rowYellow = Boolean(
     !rowRed &&
       !dismissed &&
       !marketClosed &&
-      (sourceMissing || peerMidMissing || staleQuote || marketStaleWarn || noMarketInternalOver),
+      (sourceMissing || peerMidMissing || staleQuote || marketStale || noMarketInternalOver),
   )
   const over = Boolean(
     !dismissed &&
