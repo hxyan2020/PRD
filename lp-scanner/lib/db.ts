@@ -89,10 +89,12 @@ function rowToLp(row: Record<string, unknown>): LpRecord {
 
 async function ensureSeeded(): Promise<void> {
   if (seeded) return;
-  const rows = await sql<{ count: string }>("select count(*)::text as count from lps");
-  const count = Number(rows[0]?.count ?? 0);
-  if (count === 0) {
-    for (const lp of SEED_LPS) {
+  const existing = await sql<{ slug: string }>("select slug from lps");
+  const have = new Set(existing.map((r) => r.slug));
+  // Fresh DB: insert all seeds. Existing DB: only add newly introduced seed candidates
+  // so operator edits to known LPs are preserved.
+  for (const lp of SEED_LPS) {
+    if (have.size === 0 || !have.has(lp.slug)) {
       await insertLp(lp);
     }
   }

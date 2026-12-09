@@ -1,3 +1,4 @@
+import { SEED_LPS_EXTRA } from "@/lib/data/seed-lps-extra";
 import { LP_OPTIMAL_REGIONS } from "@/lib/regions";
 import type { LpRecord } from "@/lib/types";
 
@@ -677,6 +678,7 @@ const SEED_LPS_RAW: LpRecord[] = [
     scoreHints: { gold: 60, fxMajors: 70, indices: 65, oil: 55, crypto: 60, asia: 70 },
     updatedAt: now,
   },
+  ...SEED_LPS_EXTRA,
 ];
 
 export const SEED_LPS: LpRecord[] = SEED_LPS_RAW.map((lp) => ({
