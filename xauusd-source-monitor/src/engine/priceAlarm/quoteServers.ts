@@ -26,8 +26,29 @@ export function serverByUno(uno: number): QuoteServer | undefined {
   return QUOTE_SERVERS.find((s) => s.serverUno === uno)
 }
 
+/** Catalog is source of truth — never invent names like defaulting 137→IV. */
 export function serverNameOf(uno: number): string {
   return serverByUno(uno)?.serverName || `ServerUno=${uno}`
+}
+
+/** Parse concrete ServerUno from a Quote API URL (templates with {serverUno} → null). */
+export function parseServerUnoFromUrl(url: string | null | undefined): number | null {
+  const raw = (url || '').trim()
+  if (!raw || /\{serverUno\}/i.test(raw)) return null
+  const m = raw.match(/[?&]ServerUno=(\d+)/i)
+  if (!m) return null
+  const n = Number(m[1])
+  return Number.isFinite(n) ? n : null
+}
+
+/** Display label always from catalog when uno is known. */
+export function formatServerLabel(
+  serverUno: number | null | undefined,
+  fallbackName?: string | null,
+): string {
+  if (serverUno == null || !Number.isFinite(serverUno)) return fallbackName || '—'
+  const name = serverNameOf(serverUno)
+  return `${serverUno} · ${name}`
 }
 
 /** Build getSummary URL for one ServerUno. Accepts template or concrete URL with ServerUno=. */

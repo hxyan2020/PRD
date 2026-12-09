@@ -1,5 +1,6 @@
 import { configKeyForRow } from './crawlServers'
 import { isQuoteStaleVsScan, maxPriceTimeKey, parsePriceTimeKey } from './parseQuoteApi'
+import { serverNameOf } from './quoteServers'
 import type { QuoteRow, ScanSummary, ServerCrawlResult } from './types'
 
 /** Bid/ask missing, non-finite, or non-positive → no usable price. */
@@ -122,7 +123,7 @@ export function serverResultsFromRows(
     const uno = r.serverUno ?? 0
     const cur = map.get(uno)
     if (cur) cur.rows.push(r)
-    else map.set(uno, { name: r.serverName || String(uno), rows: [r] })
+    else map.set(uno, { name: serverNameOf(uno) || r.serverName || String(uno), rows: [r] })
   }
   return [...map.entries()]
     .sort((a, b) => a[0] - b[0])
@@ -130,7 +131,7 @@ export function serverResultsFromRows(
       const priced = rs.filter(rowHasPrice)
       return {
         serverUno,
-        serverName: name,
+        serverName: serverNameOf(serverUno) || name,
         ok: priced.length > 0,
         rowCount: rs.length,
         maxPriceTime: maxPriceTimeKey(priced.length ? priced : rs) || undefined,
