@@ -2398,14 +2398,21 @@ export function PriceAlarmPage() {
             to="/price-alarm"
             end
             {...tipTabMonitor}
-            aria-busy={busy || crawlProgress?.phase === 'pulling' || undefined}
+            aria-busy={
+              busy ||
+              crawlProgress?.phase === 'pulling' ||
+              liveBusy ||
+              undefined
+            }
             className={({ isActive }) =>
-              `${tipTabMonitor.className}${isActive ? ' active' : ''}${
-                busy || crawlProgress?.phase === 'pulling' ? ' is-pulling' : ''
+              `${tipTabMonitor.className} pa-tab-monitor${isActive ? ' active' : ''}${
+                busy || crawlProgress?.phase === 'pulling' || liveBusy
+                  ? ' is-loading'
+                  : ''
               }`
             }
           >
-            {(busy || crawlProgress?.phase === 'pulling') && (
+            {(busy || crawlProgress?.phase === 'pulling' || liveBusy) && (
               <span className="pa-tab-spinner" aria-hidden="true" />
             )}
             {t('paTabMonitor')}
