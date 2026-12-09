@@ -4536,6 +4536,50 @@ td.mono,
 .pa-chip-inline.pa-chip-health.is-bad {
   color: #b91c1c;
 }
+.pa-chip-inline.pa-chip-health.is-api {
+  color: #0f766e;
+  background: rgba(15, 118, 110, 0.1);
+  border-color: rgba(15, 118, 110, 0.28);
+}
+button.pa-chip-api {
+  cursor: pointer;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  border-style: solid;
+  border-width: 1px;
+  border-radius: 999px;
+  padding: 0.1rem 0.45rem;
+  background: rgba(5, 150, 105, 0.12);
+  border-color: rgba(5, 150, 105, 0.3);
+}
+button.pa-chip-api.is-api {
+  background: rgba(15, 118, 110, 0.1);
+  border-color: rgba(15, 118, 110, 0.28);
+  color: #0f766e;
+}
+button.pa-chip-api:hover,
+button.pa-chip-api:focus-visible {
+  filter: brightness(0.96);
+  outline: none;
+}
+.pa-api-modal .pa-api-popup-url {
+  margin: 0.65rem 0 0;
+  padding: 0.75rem 0.85rem;
+  max-height: 12rem;
+  overflow: auto;
+  white-space: pre-wrap;
+  word-break: break-all;
+  font-family: var(--mono);
+  font-size: 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.7);
+}
+.pa-api-modal .pa-api-popup-url a {
+  color: inherit;
+}
 .pa-scan-maxpt {
   margin: 0.55rem 0 0;
   font-size: 0.8rem;

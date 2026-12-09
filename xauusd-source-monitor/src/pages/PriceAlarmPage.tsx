@@ -34,6 +34,7 @@ import {
 import {
   findSource,
   kindLabel,
+  sourceApiStatus,
   sourcesForClass,
   suggestSourceId,
 } from '../engine/priceAlarm/quoteSources'
@@ -184,6 +185,12 @@ export function PriceAlarmPage() {
   const [crawlProgress, setCrawlProgress] = useState<string | null>(null)
   const [serverFilter, setServerFilter] = useState<string>('all')
   const [logTab, setLogTab] = useState<'scan' | 'spread' | 'archive'>('scan')
+  const [apiPopup, setApiPopup] = useState<{
+    title: string
+    url: string
+    live: boolean
+  } | null>(null)
+  const [apiCopied, setApiCopied] = useState(false)
 
   useEffect(() => {
     saveState(state)
@@ -1370,7 +1377,37 @@ export function PriceAlarmPage() {
               <div className="pa-coverage-grid">
                 {sourceCoverage.classes.map((c) => {
                   const def = c.defaultSource
-                  const liveOk = Boolean(def?.liveFetch && def.liveFetch !== 'none')
+                  const defApi = sourceApiStatus(def)
+                  const openApi = (title: string, url: string, live: boolean) => {
+                    setApiCopied(false)
+                    setApiPopup({ title, url, live })
+                  }
+                  const renderApiChip = (
+                    title: string,
+                    status: ReturnType<typeof sourceApiStatus>,
+                    liveLabel = t('paCoverageLive'),
+                  ) => {
+                    if (status.available && status.url) {
+                      return (
+                        <button
+                          type="button"
+                          className={`pa-chip-inline pa-chip-health pa-chip-api ${
+                            status.live ? 'is-ok' : 'is-api'
+                          }`}
+                          onClick={() => openApi(title, status.url!, status.live)}
+                          title={status.url}
+                        >
+                          {status.live ? liveLabel : t('paCoverageLive')}
+                        </button>
+                      )
+                    }
+                    // Was「仅目录」with no resolvable quote API → 无法获取
+                    return (
+                      <span className="pa-chip-inline pa-chip-health is-bad">
+                        {t('paCoverageUnavailable')}
+                      </span>
+                    )
+                  }
                   return (
                     <article key={c.assetClass} className="pa-coverage-card">
                       <header>
@@ -1383,14 +1420,8 @@ export function PriceAlarmPage() {
                         <em>{t('paCoverageDefault')}</em>{' '}
                         {def ? (
                           <>
-                            <strong>{zh ? def.nameZh : def.name}</strong>
-                            <span
-                              className={`pa-chip-inline pa-chip-health ${
-                                liveOk ? 'is-ok' : 'is-bad'
-                              }`}
-                            >
-                              {liveOk ? t('paCoverageLiveOk') : t('paCoverageCatalogOnly')}
-                            </span>
+                            <strong>{zh ? def.nameZh : def.name}</strong>{' '}
+                            {renderApiChip(zh ? def.nameZh : def.name, defApi, t('paCoverageLiveOk'))}
                           </>
                         ) : (
                           '—'
@@ -1398,17 +1429,17 @@ export function PriceAlarmPage() {
                       </p>
                       {c.usedSources.length > 0 ? (
                         <ul className="pa-coverage-used">
-                          {c.usedSources.slice(0, 4).map((u) => (
-                            <li key={u.id}>
-                              <code>{zh ? u.nameZh : u.name}</code>
-                              <span>×{u.count}</span>
-                              {u.live && (
-                                <span className="pa-chip-inline pa-chip-health is-ok">
-                                  {t('paCoverageLive')}
-                                </span>
-                              )}
-                            </li>
-                          ))}
+                          {c.usedSources.slice(0, 4).map((u) => {
+                            const meta = findSource(u.id)
+                            const st = sourceApiStatus(meta)
+                            return (
+                              <li key={u.id}>
+                                <code>{zh ? u.nameZh : u.name}</code>
+                                <span>×{u.count}</span>
+                                {renderApiChip(zh ? u.nameZh : u.name, st)}
+                              </li>
+                            )
+                          })}
                         </ul>
                       ) : (
                         <p className="muted pa-coverage-empty">{t('paCoverageNoSymbols')}</p>
@@ -1418,29 +1449,18 @@ export function PriceAlarmPage() {
                           {t('paCoverageCatalog').replace('{n}', String(c.catalog.length))}
                         </summary>
                         <ol>
-                          {c.catalog.map((s) => (
-                            <li key={s.id}>
-                              <span>
-                                {zh ? s.nameZh : s.name}{' '}
-                                <em className="muted">({kindLabel(s.kind, zh)})</em>
-                              </span>
-                              {s.liveFetch && s.liveFetch !== 'none' ? (
-                                <span className="pa-chip-inline pa-chip-health is-ok">
-                                  {t('paCoverageLive')}
+                          {c.catalog.map((s) => {
+                            const st = sourceApiStatus(s)
+                            return (
+                              <li key={s.id}>
+                                <span>
+                                  {zh ? s.nameZh : s.name}{' '}
+                                  <em className="muted">({kindLabel(s.kind, zh)})</em>
                                 </span>
-                              ) : (
-                                <span className="muted">{t('paCoverageCatalogOnly')}</span>
-                              )}
-                              <div className="pa-src-meta">
-                                API:{' '}
-                                {s.publicApi ? (
-                                  <code className="pa-api-url">{s.publicApi}</code>
-                                ) : (
-                                  t('paSrcNoPublicApi')
-                                )}
-                              </div>
-                            </li>
-                          ))}
+                                {renderApiChip(zh ? s.nameZh : s.name, st)}
+                              </li>
+                            )
+                          })}
                         </ol>
                       </details>
                     </article>
@@ -1669,6 +1689,67 @@ export function PriceAlarmPage() {
         )}
       </section>
       </>
+      )}
+
+      {apiPopup && (
+        <div
+          className="pa-modal-backdrop"
+          role="presentation"
+          onClick={() => setApiPopup(null)}
+        >
+          <div
+            className="pa-modal pa-api-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="pa-api-popup-title"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <header>
+              <h3 id="pa-api-popup-title">
+                {t('paCoverageApiPopupTitle')}: <code>{apiPopup.title}</code>
+              </h3>
+              <button
+                type="button"
+                className="archive-btn pa-modal-close"
+                onClick={() => setApiPopup(null)}
+              >
+                ✕
+              </button>
+            </header>
+            <p className="muted">
+              {apiPopup.live ? t('paCoverageLiveOk') : t('paCoverageLive')}
+            </p>
+            <pre className="pa-api-popup-url">
+              <a href={apiPopup.url} target="_blank" rel="noreferrer">
+                {apiPopup.url}
+              </a>
+            </pre>
+            <div className="pa-row-actions pa-modal-actions">
+              <a
+                className="archive-btn primary-archive"
+                href={apiPopup.url}
+                target="_blank"
+                rel="noreferrer"
+              >
+                {t('paCoverageApiOpen')}
+              </a>
+              <button
+                type="button"
+                className="archive-btn"
+                onClick={async () => {
+                  try {
+                    await navigator.clipboard.writeText(apiPopup.url)
+                    setApiCopied(true)
+                  } catch {
+                    setApiCopied(false)
+                  }
+                }}
+              >
+                {apiCopied ? t('paCoverageApiCopied') : t('paCoverageApiCopy')}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
       {reviewSym && reviewCfg && (
