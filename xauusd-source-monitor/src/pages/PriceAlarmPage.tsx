@@ -1224,19 +1224,19 @@ export function PriceAlarmPage() {
         <table className="pa-table">
           <thead>
             <tr>
-              <th>{t('paColServer')}</th>
-              <th>{t('paColSymbol')}</th>
-              <th>{t('paColBaseSymbol')}</th>
-              <th>{t('paColClass')}</th>
-              <th>{t('paColBidAsk')}</th>
-              <th>{t('paColPriceTime')}</th>
-              <th>{t('paColSource')}</th>
-              <th>{t('paColInternal')}</th>
-              <th>{t('paColApiMid')}</th>
-              <th>{t('paColMarketMid')}</th>
-              <th>{t('paColVsSource')}</th>
-              <th>{t('paColThr')}</th>
-              <th>{t('paColActions')}</th>
+              <th className="pa-col-server">{t('paColServer')}</th>
+              <th className="pa-col-symbol">{t('paColSymbol')}</th>
+              <th className="pa-col-base">{t('paColBaseSymbol')}</th>
+              <th className="pa-col-class">{t('paColClass')}</th>
+              <th className="pa-col-bidask">{t('paColBidAsk')}</th>
+              <th className="pa-col-ptime">{t('paColPriceTime')}</th>
+              <th className="pa-col-source">{t('paColSource')}</th>
+              <th className="pa-col-internal">{t('paColInternal')}</th>
+              <th className="pa-col-apimid">{t('paColApiMid')}</th>
+              <th className="pa-col-mktmid">{t('paColMarketMid')}</th>
+              <th className="pa-col-spread">{t('paColVsSource')}</th>
+              <th className="pa-col-thr">{t('paColThr')}</th>
+              <th className="pa-col-actions">{t('paColActions')}</th>
             </tr>
           </thead>
           <tbody>
@@ -1258,7 +1258,7 @@ export function PriceAlarmPage() {
                   .filter(Boolean)
                   .join(' ')}
               >
-                <td className="mono">
+                <td className="mono pa-col-server">
                   {v.r.serverUno != null ? (
                     <>
                       {v.r.serverUno}
@@ -1268,33 +1268,47 @@ export function PriceAlarmPage() {
                     '—'
                   )}
                 </td>
-                <td>
-                  <code>{displaySymbol(v.r)}</code>
-                  {v.over && (
-                    <span
-                      className={`pa-dot${v.staleQuote ? ' is-stale' : ''}`}
-                      title={v.staleQuote ? t('paScanNotUpdated') : t('paAlarmActive')}
-                    />
-                  )}
+                <td className="pa-col-symbol">
+                  <span className="pa-sym-main">
+                    {!v.sourceMissing && (
+                      <SourceLogo
+                        sourceId={v.srcId}
+                        name={v.srcName || v.srcId || ''}
+                        size={14}
+                        className="pa-mobile-only"
+                      />
+                    )}
+                    <code>{displaySymbol(v.r)}</code>
+                    {v.over && (
+                      <span
+                        className={`pa-dot${v.staleQuote ? ' is-stale' : ''}`}
+                        title={v.staleQuote ? t('paScanNotUpdated') : t('paAlarmActive')}
+                      />
+                    )}
+                  </span>
                   {v.over && v.staleQuote && (
                     <span className="pa-chip-inline pa-chip-stale">{t('paScanNotUpdated')}</span>
                   )}
+                  <div className="pa-kind pa-mobile-only pa-sym-meta">
+                    {v.r.bid} / {v.r.ask}
+                    {v.r.serverUno != null ? ` · ${v.r.serverUno}` : ''}
+                  </div>
                 </td>
-                <td>
+                <td className="pa-col-base">
                   <code>{displayBaseSymbol(v.r)}</code>
                 </td>
-                <td>
+                <td className="pa-col-class">
                   {v.ac === 'unmatched' ? (
                     <span className="pa-unmatched">{assetClassLabel(v.ac, zh ? 'zh' : 'en')}</span>
                   ) : (
                     assetClassLabel(v.ac, zh ? 'zh' : 'en')
                   )}
                 </td>
-                <td className="mono">
+                <td className="mono pa-col-bidask">
                   {v.r.bid} / {v.r.ask}
                 </td>
-                <td className="mono">{v.r.priceTimeLabel}</td>
-                <td>
+                <td className="mono pa-col-ptime">{v.r.priceTimeLabel}</td>
+                <td className="pa-col-source">
                   {v.sourceMissing ? (
                     <span className="pa-unmatched">{t('paNoSource')}</span>
                   ) : (
@@ -1307,11 +1321,11 @@ export function PriceAlarmPage() {
                     </span>
                   )}
                 </td>
-                <td className="mono">{formatSpreadPct(v.L?.internalPct)}</td>
-                <td className="mono">
+                <td className="mono pa-col-internal">{formatSpreadPct(v.L?.internalPct)}</td>
+                <td className="mono pa-col-apimid">
                   {formatMid(v.L?.apiMid ?? midPrice(v.r.bid, v.r.ask))}
                 </td>
-                <td className="mono" title={v.L?.via || undefined}>
+                <td className="mono pa-col-mktmid" title={v.L?.via || undefined}>
                   {v.L?.mid != null ? (
                     <>
                       {formatMid(v.L.mid)}
@@ -1325,7 +1339,7 @@ export function PriceAlarmPage() {
                     '—'
                   )}
                 </td>
-                <td className="mono" title={v.L?.error || undefined}>
+                <td className="mono pa-col-spread" title={v.L?.error || undefined}>
                   {v.L?.spreadPct != null ? (
                     v.staleQuote ? (
                       <>
@@ -1345,8 +1359,8 @@ export function PriceAlarmPage() {
                     '—'
                   )}
                 </td>
-                <td className="mono">{v.thr.toFixed(2)}%</td>
-                <td>{renderActions(v)}</td>
+                <td className="mono pa-col-thr">{v.thr.toFixed(2)}%</td>
+                <td className="pa-col-actions">{renderActions(v)}</td>
               </tr>
             ))}
           </tbody>
