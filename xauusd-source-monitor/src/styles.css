@@ -1704,6 +1704,28 @@ td.mono,
   color: #fff7ed;
 }
 
+.subnav a.is-pulling {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.pa-tab-spinner {
+  width: 0.72rem;
+  height: 0.72rem;
+  border-radius: 50%;
+  border: 2px solid color-mix(in srgb, currentColor 35%, transparent);
+  border-top-color: currentColor;
+  animation: pa-tab-spin 0.7s linear infinite;
+  flex-shrink: 0;
+}
+
+@keyframes pa-tab-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 .login-shell {
   min-height: 100vh;
   display: grid;
