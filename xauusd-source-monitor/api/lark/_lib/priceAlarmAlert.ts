@@ -48,7 +48,12 @@ export type PaEvalResult = {
   priorMaxPriceTime: string | null
 }
 
-export type ImmediateAlertReason = 'no_price' | 'stale_price' | 'no_market' | 'spread'
+export type ImmediateAlertReason =
+  | 'no_price'
+  | 'stale_price'
+  | 'stale_market'
+  | 'no_market'
+  | 'spread'
 
 /** Desk → Lark immediate push payload (one or more anomaly symbols). */
 export type ImmediateBreach = {
@@ -79,7 +84,7 @@ export type ImmediateBreach = {
   priceTimeLabel?: string
   detectedAt: number
   trigger?: 'internal' | 'vs_source' | 'both'
-  /** no_price / stale_price / no_market / spread */
+  /** no_price / stale_price / stale_market / no_market / spread */
   alertReason?: ImmediateAlertReason
   note?: string
 }
@@ -508,8 +513,9 @@ function formatSgt(ms: number): string {
 function reasonRank(r: ImmediateAlertReason | undefined): number {
   if (r === 'no_price') return 0
   if (r === 'stale_price') return 1
-  if (r === 'no_market') return 2
-  return 3
+  if (r === 'stale_market') return 2
+  if (r === 'no_market') return 3
+  return 4
 }
 
 export function normalizeImmediateBreaches(raw: unknown): ImmediateBreach[] {
@@ -574,11 +580,14 @@ export function normalizeImmediateBreaches(raw: unknown): ImmediateBreach[] {
     const explicit =
       o.alertReason === 'no_price' ||
       o.alertReason === 'stale_price' ||
+      o.alertReason === 'stale_market' ||
       o.alertReason === 'spread' ||
       o.alertReason === 'no_market'
         ? (o.alertReason as ImmediateAlertReason)
         : null
     let alertReason: ImmediateAlertReason | null = explicit
+    // Desk note can disambiguate market vs our stale when alertReason was omitted.
+    if (!alertReason && note === 'market_priceTime_lag') alertReason = 'stale_market'
     if (!alertReason) {
       if (!hasOurPrice({ bid, ask, apiMid })) alertReason = 'no_price'
       else if (isOurPriceNotUpdated(priceTime || priceTimeLabel, detected)) alertReason = 'stale_price'
@@ -679,9 +688,10 @@ export function localizePaNote(note: string | null | undefined, zh: boolean): st
   if (!zh) return raw
   const map: Record<string, string> = {
     no_source: '没有匹配报价源',
-    no_market: '无市场中间价',
-    no_price: '我方无可用买卖价',
-    stale_priceTime_vs_scan: '价格时间相对扫描滞后',
+    no_market: '市场无报价',
+    no_price: '我方无报价',
+    stale_priceTime_vs_scan: '我方价格时间相对扫描滞后',
+    market_priceTime_lag: '市场价格时间相对我方滞后',
     mid_vs_market: '中间价相对市场超阈',
     scan_internal_width: '我方买卖宽度超阈',
     market_closed: '报价源休市',
@@ -708,15 +718,18 @@ export function buildImmediateBreachCard(
   const n = breaches.length
   const noPriceN = breaches.filter((b) => b.alertReason === 'no_price').length
   const noMarketN = breaches.filter((b) => b.alertReason === 'no_market').length
-  const staleN = breaches.filter((b) => b.alertReason === 'stale_price').length
+  const staleOurN = breaches.filter((b) => b.alertReason === 'stale_price').length
+  const staleMktN = breaches.filter((b) => b.alertReason === 'stale_market').length
   const spreadN = breaches.filter((b) => b.alertReason === 'spread').length
   const partsZh: string[] = []
-  if (noPriceN) partsZh.push(`我方无价格 ${noPriceN}`)
-  if (staleN) partsZh.push(`价格未更新 ${staleN}`)
-  if (noMarketN) partsZh.push(`无市场源 ${noMarketN}`)
+  if (noPriceN) partsZh.push(`我方无报价 ${noPriceN}`)
+  if (staleOurN) partsZh.push(`我方价格未更新 ${staleOurN}`)
+  if (staleMktN) partsZh.push(`市场价格未更新 ${staleMktN}`)
+  if (noMarketN) partsZh.push(`市场无报价 ${noMarketN}`)
   if (spreadN) partsZh.push(`价差超阈 ${spreadN}`)
   const title = partsZh.length ? `${partsZh.join(' / ')} · ${n}` : `异常告警 ${n}`
-  const head = `🔔 **共 ${n} 个异常商品**（我方无价格 / 价格未更新 / 没有市场数据源 / 价差超阈）— 全部列出 · 仅 @Yan Haixiang`
+  const head =
+    `🔔 **共 ${n} 个异常商品**（我方无报价 / 市场无报价 / 我方价格未更新 / 市场价格未更新 / 价差超阈）— 全部列出 · 仅 @Yan Haixiang`
 
   const top = breaches.slice(0, IMMEDIATE_ALARM_LIST_MAX)
   const more = Math.max(0, n - top.length)
@@ -752,16 +765,18 @@ export function buildImmediateBreachCard(
       b.bid != null && b.ask != null ? ` · bid/ask \`${fmtPx(b.bid)}\` / \`${fmtPx(b.ask)}\`` : ''
     const noteZh = localizePaNote(b.note, true)
     let lead: string
+    const apparent =
+      Number.isFinite(b.spreadPct) && b.spreadPct > 0
+        ? ` · 表观价差 \`${fmtPct(b.spreadPct)}\``
+        : ''
     if (reason === 'no_price') {
-      lead = `${redErr('我方无价格')}${noteZh ? `（${noteZh}）` : ''}`
+      lead = `${redErr('我方无报价')}${noteZh ? `（${noteZh}）` : ''}`
     } else if (reason === 'no_market') {
-      lead = `${redErr('没有市场数据源')}${noteZh ? `（${noteZh}）` : ''}`
+      lead = `${redErr('市场无报价')}${noteZh ? `（${noteZh}）` : ''}`
     } else if (reason === 'stale_price') {
-      lead = `${redErr('价格未更新')}${
-        Number.isFinite(b.spreadPct) && b.spreadPct > 0
-          ? ` · 表观价差 \`${fmtPct(b.spreadPct)}\``
-          : ''
-      }`
+      lead = `${redErr('我方价格未更新')}${apparent}`
+    } else if (reason === 'stale_market') {
+      lead = `${redErr('市场价格未更新')}${apparent}`
     } else {
       lead = `${redErr(`价差 ${fmtPct(b.spreadPct)}`)}`
     }
