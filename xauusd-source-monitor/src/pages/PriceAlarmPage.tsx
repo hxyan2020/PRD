@@ -19,6 +19,7 @@ import {
 } from '../engine/priceAlarm/liveQuotes'
 import {
   formatMid,
+  formatPriceTime,
   formatSpreadPct,
   internalSpreadPct,
   isOurPriceNotUpdated,
@@ -1455,7 +1456,12 @@ export function PriceAlarmPage() {
                 <td className="mono pa-col-bidask">
                   {v.r.bid} / {v.r.ask}
                 </td>
-                <td className="mono pa-col-ptime">{v.r.priceTimeLabel}</td>
+                <td className="mono pa-col-ptime">
+                  {formatPriceTime(
+                    v.r.priceTime,
+                    state.lastLiveAt ?? state.lastScanSummary?.scannedAt ?? Date.now(),
+                  )}
+                </td>
                 <td className="pa-col-source">
                   {v.sourceMissing ? (
                     <span className="pa-unmatched">{t('paNoSource')}</span>

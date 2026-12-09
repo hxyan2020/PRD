@@ -22,8 +22,37 @@ function findIndex(headers: string[], aliases: string[]): number {
   return -1
 }
 
-/** Format YYYYMMDDHHMMSS → readable UTC label */
-export function formatPriceTime(raw: number | string): string {
+const SGT_OFFSET_MS = 8 * 60 * 60 * 1000
+/** Allow clock skew / feed delay before treating a reading as "in the future". */
+const FUTURE_SLACK_MS = 2 * 60 * 60 * 1000
+
+/** Format epoch ms → `YYYY-MM-DD HH:mm:ss SGT` (same zone as 最近扫描). */
+export function formatSgtStamp(ms: number): string {
+  try {
+    const parts = new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Asia/Singapore',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hour12: false,
+    }).formatToParts(new Date(ms))
+    const get = (t: string) => parts.find((p) => p.type === t)?.value || ''
+    return `${get('year')}-${get('month')}-${get('day')} ${get('hour')}:${get('minute')}:${get('second')} SGT`
+  } catch {
+    return new Date(ms).toISOString()
+  }
+}
+
+/**
+ * Format Quote API YYYYMMDDHHMMSS → SGT label aligned with 最近扫描.
+ * Digits are interpreted via {@link priceTimeToMs} (UTC vs SGT wall-clock).
+ */
+export function formatPriceTime(raw: number | string, scanAt = Date.now()): string {
+  const ms = priceTimeToMs(raw, scanAt)
+  if (ms != null) return formatSgtStamp(ms)
   const s = String(raw).replace(/\D/g, '')
   if (s.length < 14) return String(raw)
   return `${s.slice(0, 4)}-${s.slice(4, 6)}-${s.slice(6, 8)} ${s.slice(8, 10)}:${s.slice(10, 12)}:${s.slice(12, 14)}`
@@ -38,7 +67,8 @@ export const QUOTE_STALE_VS_SCAN_MS = 15 * 60 * 1000
 
 /**
  * Parse YYYYMMDDHHMMSS priceTime to epoch ms.
- * Digits are first read as UTC; if that is far in the future vs `scanAt`, retry as SGT wall clock.
+ * Desk runs in SGT: prefer wall-clock as Asia/Singapore. If that is >2h in the
+ * future vs `scanAt`, fall back to UTC digits (some feeds emit UTC).
  */
 export function priceTimeToMs(
   raw: number | string | null | undefined,
@@ -55,11 +85,10 @@ export function priceTimeToMs(
   const sec = Number(s.slice(12, 14))
   if (![y, mo, d, h, mi, sec].every((n) => Number.isFinite(n))) return null
   const asUtc = Date.UTC(y, mo - 1, d, h, mi, sec)
-  // Future by >2h → likely SGT (UTC+8) digits without zone
-  if (asUtc - scanAt > 2 * 60 * 60 * 1000) {
-    return asUtc - 8 * 60 * 60 * 1000
-  }
-  return asUtc
+  const asSgt = asUtc - SGT_OFFSET_MS
+  // Prefer SGT wall clock (matches 最近扫描). UTC only if SGT is absurdly ahead.
+  if (asSgt - scanAt > FUTURE_SLACK_MS) return asUtc
+  return asSgt
 }
 
 /** Milliseconds scanAt is ahead of priceTime; null if priceTime unparseable. */
