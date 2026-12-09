@@ -54,6 +54,11 @@ export interface SymbolConfig {
   assetClass: AssetClass
   /** Manual override of auto match; empty = unmatched / none */
   sourceId: string | null
+  /**
+   * Preferred failover walk order (source ids). When set, peers are tried in this
+   * sequence (primary still forced first). Null/omit → catalog popularity.
+   */
+  sourceOrder?: string[] | null
   /** null = use global */
   thresholdPct: number | null
   /** null = use global ourStaleLagMinutes */

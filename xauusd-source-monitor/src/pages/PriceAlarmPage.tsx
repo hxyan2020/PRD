@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { NavLink, useLocation } from 'react-router-dom'
 import {
   assetClassLabel,
@@ -54,10 +54,11 @@ import {
 } from '../engine/priceAlarm/quoteServers'
 import {
   availableSourcesOrdered,
+  catalogSourcesOrdered,
   findSource,
   kindLabel,
+  reorderSourceIds,
   sourceApiStatus,
-  sourcesForClass,
   suggestSourceId,
 } from '../engine/priceAlarm/quoteSources'
 import { compareAlarmsOnlyRows } from '../engine/priceAlarm/alarmSort'
@@ -549,6 +550,9 @@ export function PriceAlarmPage() {
     live: boolean
   } | null>(null)
   const [apiCopied, setApiCopied] = useState(false)
+  /** Review modal: source id currently dragged for failover reorder */
+  const [dragSourceId, setDragSourceId] = useState<string | null>(null)
+  const dragSourceIdRef = useRef<string | null>(null)
 
   const addCandidateName = (raw: string) => {
     const q = raw.trim()
@@ -1194,12 +1198,14 @@ export function PriceAlarmPage() {
           }
           // Cache by symbol+primary+class+thr+apiMid so spread-aware failover is shared
           // across bare-suffix siblings with the same mid.
-          const marketCacheKey = `${matchSym}::${srcId || ''}::${ac}::${thr}::${apiMid.toFixed(6)}`
+          const orderKey = (cfg?.sourceOrder || []).join(',')
+          const marketCacheKey = `${matchSym}::${srcId || ''}::${ac}::${thr}::${apiMid.toFixed(6)}::${orderKey}`
           let pending = marketFetchCache.get(marketCacheKey)
           if (!pending) {
             pending = fetchBestSourceMid(matchSym, srcId, ac, {
               apiMid,
               thresholdPct: thr,
+              sourceOrder: cfg?.sourceOrder,
             })
             marketFetchCache.set(marketCacheKey, pending)
           }
@@ -1719,6 +1725,7 @@ export function PriceAlarmPage() {
       // Source / class / per-symbol limits apply to every suffix variant of the same bare symbol.
       const syncKeys =
         'sourceId' in patch ||
+        'sourceOrder' in patch ||
         'assetClass' in patch ||
         'thresholdPct' in patch ||
         'ourStaleLagMinutes' in patch ||
@@ -1734,6 +1741,7 @@ export function PriceAlarmPage() {
               symbol: k,
               assetClass: classifyAsset(matchSymbol(r)),
               sourceId: null as string | null,
+              sourceOrder: null as string[] | null,
               thresholdPct: null as number | null,
               ourStaleLagMinutes: null as number | null,
               marketStaleLagMinutes: null as number | null,
@@ -1749,6 +1757,9 @@ export function PriceAlarmPage() {
                 ...cur,
                 symbol: k,
                 ...('sourceId' in patch ? { sourceId: patch.sourceId ?? null } : {}),
+                ...('sourceOrder' in patch
+                  ? { sourceOrder: patch.sourceOrder ?? null }
+                  : {}),
                 ...('assetClass' in patch && patch.assetClass
                   ? { assetClass: patch.assetClass }
                   : {}),
@@ -1924,7 +1935,13 @@ export function PriceAlarmPage() {
   }
 
   const reviewCfg = reviewSym ? state.configs[reviewSym] : null
-  const reviewSources = reviewCfg ? sourcesForClass(reviewCfg.assetClass) : []
+  const reviewSources = reviewCfg
+    ? catalogSourcesOrdered(
+        reviewCfg.assetClass,
+        reviewCfg.sourceId,
+        reviewCfg.sourceOrder,
+      )
+    : []
   const reviewSymParts = reviewSym ? parseRowKey(reviewSym) : null
   const reviewRawSymbol = reviewSymParts?.symbol || reviewSym || ''
   const reviewMatchSymbol = matchSymbol({
@@ -2447,7 +2464,11 @@ export function PriceAlarmPage() {
                 <td className="pa-col-source">
                   {(() => {
                     const primaryId = v.L?.usedSourceId || v.srcId
-                    const available = availableSourcesOrdered(v.ac, primaryId)
+                    const available = availableSourcesOrdered(
+                      v.ac,
+                      primaryId,
+                      state.configs[v.key]?.sourceOrder,
+                    )
                     const open = Boolean(expandedSourceKeys[v.key])
                     const activeId = v.L?.usedSourceId || v.srcId
                     if (!available.length) {
@@ -3767,107 +3788,187 @@ export function PriceAlarmPage() {
             </label>
 
             <h4>{t('paSourceCatalog')}</h4>
+            <p className="muted pa-hint">{t('paSourceOrderHint')}</p>
             {reviewCfg.assetClass === 'unmatched' ? (
               <p className="muted">{t('paNoSourceCatalog')}</p>
             ) : (
               <ul className="pa-source-list">
-                <li>
+                <li className="pa-source-fixed">
                   <label>
                     <input
                       type="radio"
                       name={`src-${reviewSym}`}
                       checked={!reviewCfg.sourceId}
-                      onChange={() => updateConfig(reviewSym, { sourceId: null, needsReview: false })}
+                      onChange={() =>
+                        updateConfig(reviewSym, {
+                          sourceId: null,
+                          needsReview: false,
+                        })
+                      }
                     />
                     <span>
                       <strong>{t('paNoSource')}</strong>
                     </span>
                   </label>
                 </li>
-                {reviewSources.map((s) => (
-                  <li key={s.id} className={reviewCfg.sourceId === s.id ? 'on' : ''}>
-                    <label>
-                      <input
-                        type="radio"
-                        name={`src-${reviewSym}`}
-                        checked={reviewCfg.sourceId === s.id}
-                        onChange={() =>
-                          updateConfig(reviewSym, {
-                            sourceId: s.id,
-                            needsReview: false,
-                            alarmDismissed: false,
-                          })
-                        }
-                      />
-                      <span>
-                        <strong className="pa-review-src-title">
-                          <SourceLogo
-                            sourceId={s.id}
-                            name={zh ? s.nameZh : s.name}
-                            size={18}
-                          />{' '}
-                          #{s.popularity} {zh ? s.nameZh : s.name}
-                        </strong>
-                        <span className="pa-kind"> · {kindLabel(s.kind, zh)}</span>
-                        <br />
-                        <span className="muted">{zh ? s.introZh : s.introEn}</span>
-                        <br />
-                        <span className="pa-src-meta">
-                          API:{' '}
-                          {(() => {
-                            const resolved = resolveSourceApiForSymbol(reviewMatchSymbol, s)
-                            return resolved.url ? (
-                              <>
-                                <code className="pa-api-url">{resolved.url}</code>
-                                {resolved.note ? (
-                                  <span className="muted"> · {resolved.note}</span>
-                                ) : null}
-                              </>
-                            ) : (
-                              t('paSrcNoSymbolApi')
-                            )
-                          })()}
-                          <br />
-                          {t('paSrcHours')}: {s.sessionHours}
-                          <br />
-                          {t('paSrcClosed')}: {s.closedWhen}
-                          <br />
-                          {(() => {
-                            const kind = sessionKindForSource(s.id, reviewCfg.assetClass)
-                            const spec = SESSION_SPECS[kind]
-                            return (
-                              <>
-                                {t('paSrcHoursSource')}:{' '}
-                                <a
-                                  href={spec.url}
-                                  target="_blank"
-                                  rel="noreferrer"
-                                  className="pa-hours-src-link"
-                                >
-                                  {zh ? spec.citeZh : spec.citeEn}
-                                </a>
-                                <span className="muted">
-                                  {' '}
-                                  · {t('paSourceClosedVerified')} {spec.verifiedOn}
-                                </span>
-                                <br />
-                                <span className="muted">
-                                  {zh ? spec.scheduleZh : spec.scheduleEn}
-                                </span>
-                                <br />
-                              </>
-                            )
-                          })()}
-                          {t('paSrcWeekend')}: {s.weekendHoliday}
-                          <br />
-                          {t('paSrcFees')}: {s.feeTier}
-                          <br />
-                          {t('paSrcFreq')}: {s.quoteFrequency}
-                        </span>
+                {reviewSources.map((s, idx) => {
+                  const orderLabel = tf('paSourceOrderRank', { n: String(idx + 1) })
+                  const isPrimary = reviewCfg.sourceId === s.id
+                  return (
+                    <li
+                      key={s.id}
+                      className={`${isPrimary ? 'on' : ''}${
+                        dragSourceId === s.id ? ' is-dragging' : ''
+                      }`.trim()}
+                      draggable
+                      onDragStart={(e) => {
+                        dragSourceIdRef.current = s.id
+                        setDragSourceId(s.id)
+                        e.dataTransfer.effectAllowed = 'move'
+                        e.dataTransfer.setData('text/plain', s.id)
+                      }}
+                      onDragOver={(e) => {
+                        e.preventDefault()
+                        e.dataTransfer.dropEffect = 'move'
+                      }}
+                      onDrop={(e) => {
+                        e.preventDefault()
+                        e.stopPropagation()
+                        const fromId =
+                          dragSourceIdRef.current ||
+                          e.dataTransfer.getData('text/plain') ||
+                          ''
+                        dragSourceIdRef.current = null
+                        setDragSourceId(null)
+                        if (!fromId || fromId === s.id) return
+                        const ids = reviewSources.map((x) => x.id)
+                        const nextOrder = reorderSourceIds(ids, fromId, s.id)
+                        // Dropped item becomes primary (#1) when moved to top; else keep radio.
+                        const nextPrimary =
+                          nextOrder[0] === fromId && fromId !== reviewCfg.sourceId
+                            ? fromId
+                            : reviewCfg.sourceId
+                        updateConfig(reviewSym, {
+                          sourceOrder: nextOrder,
+                          ...(nextPrimary !== reviewCfg.sourceId
+                            ? {
+                                sourceId: nextPrimary,
+                                needsReview: false,
+                                alarmDismissed: false,
+                              }
+                            : {}),
+                        })
+                      }}
+                      onDragEnd={() => {
+                        dragSourceIdRef.current = null
+                        setDragSourceId(null)
+                      }}
+                    >
+                      <span
+                        className="pa-src-drag"
+                        title={t('paSourceDragHandle')}
+                        aria-hidden
+                      >
+                        ⋮⋮
                       </span>
-                    </label>
-                  </li>
-                ))}
+                      <label>
+                        <input
+                          type="radio"
+                          name={`src-${reviewSym}`}
+                          checked={isPrimary}
+                          onChange={() => {
+                            const ids = reviewSources.map((x) => x.id)
+                            const nextOrder = [
+                              s.id,
+                              ...ids.filter((id) => id !== s.id),
+                            ]
+                            updateConfig(reviewSym, {
+                              sourceId: s.id,
+                              sourceOrder: nextOrder,
+                              needsReview: false,
+                              alarmDismissed: false,
+                            })
+                          }}
+                        />
+                        <span>
+                          <strong className="pa-review-src-title">
+                            <span className="pa-src-order-badge" title={t('paSourceOrder')}>
+                              {orderLabel}
+                            </span>{' '}
+                            <SourceLogo
+                              sourceId={s.id}
+                              name={zh ? s.nameZh : s.name}
+                              size={18}
+                            />{' '}
+                            {zh ? s.nameZh : s.name}
+                            {isPrimary ? (
+                              <span className="pa-src-inuse"> {t('paSourceInUse')}</span>
+                            ) : null}
+                          </strong>
+                          <span className="pa-kind"> · {kindLabel(s.kind, zh)}</span>
+                          <br />
+                          <span className="muted">{zh ? s.introZh : s.introEn}</span>
+                          <br />
+                          <span className="pa-src-meta">
+                            API:{' '}
+                            {(() => {
+                              const resolved = resolveSourceApiForSymbol(
+                                reviewMatchSymbol,
+                                s,
+                              )
+                              return resolved.url ? (
+                                <>
+                                  <code className="pa-api-url">{resolved.url}</code>
+                                  {resolved.note ? (
+                                    <span className="muted"> · {resolved.note}</span>
+                                  ) : null}
+                                </>
+                              ) : (
+                                t('paSrcNoSymbolApi')
+                              )
+                            })()}
+                            <br />
+                            {t('paSrcHours')}: {s.sessionHours}
+                            <br />
+                            {t('paSrcClosed')}: {s.closedWhen}
+                            <br />
+                            {(() => {
+                              const kind = sessionKindForSource(s.id, reviewCfg.assetClass)
+                              const spec = SESSION_SPECS[kind]
+                              return (
+                                <>
+                                  {t('paSrcHoursSource')}:{' '}
+                                  <a
+                                    href={spec.url}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="pa-hours-src-link"
+                                  >
+                                    {zh ? spec.citeZh : spec.citeEn}
+                                  </a>
+                                  <span className="muted">
+                                    {' '}
+                                    · {t('paSourceClosedVerified')} {spec.verifiedOn}
+                                  </span>
+                                  <br />
+                                  <span className="muted">
+                                    {zh ? spec.scheduleZh : spec.scheduleEn}
+                                  </span>
+                                  <br />
+                                </>
+                              )
+                            })()}
+                            {t('paSrcWeekend')}: {s.weekendHoliday}
+                            <br />
+                            {t('paSrcFees')}: {s.feeTier}
+                            <br />
+                            {t('paSrcFreq')}: {s.quoteFrequency}
+                          </span>
+                        </span>
+                      </label>
+                    </li>
+                  )
+                })}
               </ul>
             )}
 
@@ -3883,6 +3984,7 @@ export function PriceAlarmPage() {
                     updateConfig(reviewSym, {
                       assetClass: ac,
                       sourceId: suggestSourceId(matchSym, ac),
+                      sourceOrder: null,
                       needsReview: false,
                     })
                   },

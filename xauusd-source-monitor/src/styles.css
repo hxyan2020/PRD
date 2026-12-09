@@ -5471,17 +5471,61 @@ a.pa-chip-closed-src:hover {
   -webkit-overflow-scrolling: touch;
 }
 .pa-source-list li {
+  display: flex;
+  gap: 0.4rem;
+  align-items: flex-start;
   padding: 0.55rem 0.65rem;
   border: 1px solid var(--line);
   border-radius: 8px;
   background: rgba(255, 252, 246, 0.9);
 }
+.pa-source-list li.pa-source-fixed {
+  opacity: 0.92;
+}
 .pa-source-list li.on {
   border-color: rgba(161, 98, 7, 0.55);
   background: rgba(254, 243, 199, 0.45);
 }
+.pa-source-list li.is-dragging {
+  opacity: 0.55;
+  border-style: dashed;
+}
+.pa-source-list li[draggable='true'] {
+  cursor: grab;
+}
+.pa-source-list li[draggable='true']:active {
+  cursor: grabbing;
+}
+.pa-src-drag {
+  flex: 0 0 auto;
+  margin-top: 0.15rem;
+  padding: 0.1rem 0.2rem;
+  color: var(--muted);
+  font-size: 0.85rem;
+  line-height: 1;
+  letter-spacing: -0.12em;
+  user-select: none;
+  cursor: grab;
+}
+.pa-src-order-badge {
+  display: inline-block;
+  margin-right: 0.15rem;
+  padding: 0.05rem 0.4rem;
+  border-radius: 4px;
+  background: rgba(15, 23, 42, 0.08);
+  color: var(--ink);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  vertical-align: middle;
+}
+.pa-source-list li.on .pa-src-order-badge {
+  background: rgba(161, 98, 7, 0.18);
+}
 .pa-source-list label {
   display: flex;
+  flex: 1;
+  min-width: 0;
   gap: 0.55rem;
   align-items: flex-start;
   cursor: pointer;

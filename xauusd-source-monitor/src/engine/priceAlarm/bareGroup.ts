@@ -87,6 +87,7 @@ export function syncBareGroupConfigs(
         ...cur,
         assetClass: sharedClass !== 'unmatched' ? sharedClass : cur.assetClass,
         sourceId: sourceId ?? cur.sourceId,
+        sourceOrder: canonCfg?.sourceOrder ?? cur.sourceOrder ?? null,
         serverUno: r.serverUno ?? cur.serverUno,
         serverName: r.serverName ?? cur.serverName,
       }

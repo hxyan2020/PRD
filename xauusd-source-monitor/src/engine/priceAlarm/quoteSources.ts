@@ -938,19 +938,78 @@ export function sourceApiStatus(meta: QuoteSourceMeta | null | undefined): Sourc
 }
 
 /**
+ * Merge a saved sourceOrder with the catalog list.
+ * Unknown ids dropped; missing catalog ids appended in catalog order.
+ * When primaryId is set and present, it is forced to the front.
+ */
+export function applySourceOrder(
+  list: QuoteSourceMeta[],
+  primaryId?: string | null,
+  customOrder?: string[] | null,
+): QuoteSourceMeta[] {
+  if (!list.length) return list
+  let ordered = list
+  if (customOrder?.length) {
+    const byId = new Map(list.map((s) => [s.id, s]))
+    const seen = new Set<string>()
+    const next: QuoteSourceMeta[] = []
+    for (const id of customOrder) {
+      const s = byId.get(id)
+      if (!s || seen.has(id)) continue
+      next.push(s)
+      seen.add(id)
+    }
+    for (const s of list) {
+      if (seen.has(s.id)) continue
+      next.push(s)
+    }
+    ordered = next
+  }
+  if (!primaryId) return ordered
+  const primary = ordered.find((s) => s.id === primaryId)
+  if (!primary) return ordered
+  return [primary, ...ordered.filter((s) => s.id !== primaryId)]
+}
+
+/**
  * Available peer sources for a class (hides 无法获取), ordered for failover:
- * configured primary first (when available), then catalog popularity.
+ * custom sourceOrder (when set), then primary forced first, else catalog popularity.
  */
 export function availableSourcesOrdered(
   assetClass: AssetClass,
   primaryId?: string | null,
+  customOrder?: string[] | null,
 ): QuoteSourceMeta[] {
   if (assetClass === 'unmatched') return []
   const list = sourcesForClass(assetClass).filter((s) => sourceApiStatus(s).available)
-  if (!primaryId) return list
-  const primary = list.find((s) => s.id === primaryId)
-  if (!primary) return list
-  return [primary, ...list.filter((s) => s.id !== primaryId)]
+  return applySourceOrder(list, primaryId, customOrder)
+}
+
+/** Full class catalog in failover / review order (includes unavailable). */
+export function catalogSourcesOrdered(
+  assetClass: AssetClass,
+  primaryId?: string | null,
+  customOrder?: string[] | null,
+): QuoteSourceMeta[] {
+  if (assetClass === 'unmatched') return []
+  return applySourceOrder(sourcesForClass(assetClass), primaryId, customOrder)
+}
+
+/** Move `fromId` before `toId` in an id list (append if toId missing). */
+export function reorderSourceIds(
+  ids: string[],
+  fromId: string,
+  toId: string,
+): string[] {
+  if (fromId === toId) return ids
+  const next = ids.filter((id) => id !== fromId)
+  const toIdx = next.indexOf(toId)
+  if (toIdx < 0) {
+    next.push(fromId)
+    return next
+  }
+  next.splice(toIdx, 0, fromId)
+  return next
 }
 
 function firstLive(list: QuoteSourceMeta[]): QuoteSourceMeta | undefined {
