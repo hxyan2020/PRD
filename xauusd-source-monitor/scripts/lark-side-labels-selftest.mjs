@@ -68,12 +68,20 @@ const single = buildImmediateBreachCard(
     symbol: `S${i}`,
     alertReason: 'stale_price',
     note: 'stale_priceTime_vs_scan',
+    spreadPct: i, // higher index = more impact
   })),
   'zh-Hans',
 )
 const singleTitle = single.header?.title?.content || ''
 assert.equal(singleTitle, '我方价格未更新 24')
 assert.doesNotMatch(singleTitle, /24 · 24/)
+const singleMd = JSON.stringify(single)
+assert.match(singleMd, /每类仅列影响最大的/)
+assert.match(singleMd, /打开价差告警面板/)
+assert.match(singleMd, /\*\*S23\*\*/) // highest impact listed
+assert.match(singleMd, /\*\*S19\*\*/)
+assert.doesNotMatch(singleMd, /\*\*S0\*\*/) // low impact omitted from list
+assert.match(singleMd, /另有 19 个未列出/)
 
 console.log('lark-side-labels-selftest: ok')
 console.log({ title, singleTitle })
