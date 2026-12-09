@@ -10,10 +10,12 @@ import {
   formatLpCompactMeta,
   labelCategory,
   labelCost,
+  labelHours,
   labelLatency,
   localizedLpLists,
 } from "@/lib/i18n/lp-display";
 import { dateLocale, isZh } from "@/lib/i18n/locale";
+import { rankExplanations } from "@/lib/rank";
 import type { RankedLp } from "@/lib/types";
 
 type Col =
@@ -148,6 +150,9 @@ export function SortableResults({
       <div className="space-y-3 p-3 md:hidden">
         {rows.map((r) => {
           const open = openId === r.lp.id;
+          const explained = product
+            ? rankExplanations(r.lp, product, locale)
+            : { reasons: r.reasons, liveNotes: r.liveNotes };
           return (
             <article
               key={r.lp.id}
@@ -190,8 +195,8 @@ export function SortableResults({
                     {isZh(locale) ? r.lp.kbBodyZh.slice(0, 180) : r.lp.kbBodyEn.slice(0, 180)}…
                   </p>
                   <div className="mt-3 grid gap-3">
-                    <Block title={t("detail.reasons")} items={r.reasons} />
-                    <Block title={t("detail.live")} items={r.liveNotes} />
+                    <Block title={t("detail.reasons")} items={explained.reasons} />
+                    <Block title={t("detail.live")} items={explained.liveNotes} />
                     <Block
                       title={t("detail.strengths")}
                       items={localizedLpLists(r.lp, locale).strengths}
@@ -263,7 +268,7 @@ export function SortableResults({
                   </span>
                 </td>
                 <td className="px-3 py-2">{labelCategory(locale, r.lp.category)}</td>
-                <td className="px-3 py-2">{r.lp.hours}</td>
+                <td className="px-3 py-2">{labelHours(locale, r.lp.hours)}</td>
                 <td className="px-3 py-2">{labelCost(locale, r.lp.costTier)}</td>
                 <td className="px-3 py-2">{r.lp.pricingQuality}/5</td>
                 <td className="max-w-[220px] px-3 py-2">
@@ -288,7 +293,11 @@ export function SortableResults({
       <div className="hidden md:block">
         {rows
           .filter((r) => r.lp.id === openId)
-          .map((r) => (
+          .map((r) => {
+            const explained = product
+              ? rankExplanations(r.lp, product, locale)
+              : { reasons: r.reasons, liveNotes: r.liveNotes };
+            return (
             <div key={r.lp.id} className="border-t border-line bg-foam/80 px-4 py-4 sm:px-5">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
@@ -318,8 +327,8 @@ export function SortableResults({
                 )}
               </div>
               <div className="mt-4 grid gap-4 md:grid-cols-2">
-                <Block title={t("detail.reasons")} items={r.reasons} />
-                <Block title={t("detail.live")} items={r.liveNotes} />
+                <Block title={t("detail.reasons")} items={explained.reasons} />
+                <Block title={t("detail.live")} items={explained.liveNotes} />
                 <Block
                   title={t("detail.strengths")}
                   items={localizedLpLists(r.lp, locale).strengths}
@@ -330,7 +339,8 @@ export function SortableResults({
                 />
               </div>
             </div>
-          ))}
+            );
+          })}
       </div>
     </section>
   );

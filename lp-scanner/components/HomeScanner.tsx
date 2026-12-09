@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { LpLogo } from "@/components/LpLogo";
 import { QualityResearchRunner } from "@/components/QualityResearchRunner";
 import { RegionFlags } from "@/components/RegionFlags";
@@ -26,13 +26,16 @@ export function HomeScanner() {
   const [lpResult, setLpResult] = useState<LpResearchResult | null>(null);
   const [added, setAdded] = useState(false);
   const [quality, setQuality] = useState<QualityTarget | null>(null);
+  const localeBoot = useRef(locale);
 
-  async function scan() {
+  async function scan(opts?: { quiet?: boolean }) {
     const q = query.trim();
     if (!q || busy) return;
     setBusy(true);
-    setAdded(false);
-    setQuality(null);
+    if (!opts?.quiet) {
+      setAdded(false);
+      setQuality(null);
+    }
     try {
       if (mode === "product") {
         const res = await fetch(`/api/scan/product?q=${encodeURIComponent(q)}&locale=${locale}`);
@@ -49,6 +52,16 @@ export function HomeScanner() {
       setBusy(false);
     }
   }
+
+  // Re-fetch LP research when language changes so API copy matches the UI.
+  // Product rank reasons/notes are also rebuilt client-side from the current locale.
+  useEffect(() => {
+    if (localeBoot.current === locale) return;
+    localeBoot.current = locale;
+    if (!productResult && !lpResult) return;
+    void scan({ quiet: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when locale flips
+  }, [locale]);
 
   async function addToRepo() {
     if (!lpResult) return;

@@ -8,6 +8,7 @@ import {
   formatLpCompactMeta,
   labelCategory,
   labelCost,
+  labelHours,
   localizedLpLists,
 } from "@/lib/i18n/lp-display";
 import type { LpRecord } from "@/lib/types";
@@ -286,7 +287,7 @@ export function RepositoryDesk() {
                       <option value="market-hours">market-hours</option>
                     </select>
                   ) : (
-                    lp.hours
+                    labelHours(locale, lp.hours)
                   )}
                 </td>
                 <td className="px-3 py-3">{labelCost(locale, lp.costTier)}</td>

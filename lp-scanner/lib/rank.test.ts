@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { SEED_LPS } from "@/lib/data/seed-lps";
-import { rankLpsForProduct } from "@/lib/rank";
+import { rankExplanations, rankLpsForProduct } from "@/lib/rank";
 
 describe("rankLpsForProduct", () => {
   it("ranks gold specialists highly for XAUUSD", () => {
@@ -17,5 +17,21 @@ describe("rankLpsForProduct", () => {
     const top = result.rankings[0];
     expect(top.lp.category).toBe("crypto");
     expect(["Binance", "Bybit", "OKX"]).toContain(top.lp.name);
+  });
+
+  it("localizes ranking reasons and live notes for zh-CN", () => {
+    const isprime = SEED_LPS.find((lp) => lp.slug === "isprime")!;
+    const { reasons, liveNotes } = rankExplanations(isprime, "XAUUSD", "zh-CN");
+    expect(reasons.join("\n")).toMatch(/知识库/);
+    expect(reasons.join("\n")).toMatch(/定价质量|成本档位|交易时段/);
+    expect(reasons.join("\n")).not.toMatch(/KB capability|Cost tier:|Pricing quality rated/);
+    expect(liveNotes.join("\n")).toMatch(/最佳场景|实时研究/);
+    expect(liveNotes.join("\n")).not.toMatch(/Best-fit use cases|Live research note/);
+  });
+
+  it("localizes ranking reasons for zh-TW", () => {
+    const isprime = SEED_LPS.find((lp) => lp.slug === "isprime")!;
+    const { reasons } = rankExplanations(isprime, "XAUUSD", "zh-TW");
+    expect(reasons.join("\n")).toMatch(/知識庫|定價品質|成本檔位/);
   });
 });

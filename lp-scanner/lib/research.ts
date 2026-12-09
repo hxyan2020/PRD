@@ -1,5 +1,10 @@
 import { SEED_LPS, slugifyName } from "@/lib/data/seed-lps";
-import { localizedLpLists } from "@/lib/i18n/lp-display";
+import {
+  labelCategory,
+  labelCost,
+  labelHours,
+  localizedLpLists,
+} from "@/lib/i18n/lp-display";
 import type { Locale, LpRecord, LpResearchResult } from "@/lib/types";
 import { isZh } from "@/lib/i18n/locale";
 
@@ -96,23 +101,38 @@ export async function researchLp(
         : lp.usedByVantage,
     )
     .slice(0, 5)
-    .map((lp) => ({
-      name: lp.name,
-      relation: lp.usedByVantage
-        ? isZh(locale)
-          ? "Vantage 在用"
-          : "Used by Vantage"
-        : isZh(locale)
-          ? "仓库候选"
-          : "Repo candidate",
-      edge: matched
-        ? isZh(locale)
-          ? `对比 ${matched.name}：定价 ${lp.pricingQuality}/5，成本 ${lp.costTier}，时段 ${lp.hours}`
-          : `vs ${matched.name}: pricing ${lp.pricingQuality}/5, cost ${lp.costTier}, hours ${lp.hours}`
-        : isZh(locale)
-          ? `已知画像：${lp.bestFor[0] || lp.category}`
-          : `Known profile: ${lp.bestFor[0] || lp.category}`,
-    }));
+    .map((lp) => {
+      const lists = localizedLpLists(lp, locale);
+      const cost = labelCost(locale, lp.costTier);
+      const hours = labelHours(locale, lp.hours);
+      const tw = locale === "zh-TW";
+      const zh = isZh(locale);
+      return {
+        name: lp.name,
+        relation: lp.usedByVantage
+          ? tw
+            ? "Vantage 在用"
+            : zh
+              ? "Vantage 在用"
+              : "Used by Vantage"
+          : tw
+            ? "倉庫候選"
+            : zh
+              ? "仓库候选"
+              : "Repo candidate",
+        edge: matched
+          ? tw
+            ? `對比 ${matched.name}：定價 ${lp.pricingQuality}/5，成本 ${cost}，時段 ${hours}`
+            : zh
+              ? `对比 ${matched.name}：定价 ${lp.pricingQuality}/5，成本 ${cost}，时段 ${hours}`
+              : `vs ${matched.name}: pricing ${lp.pricingQuality}/5, cost ${cost}, hours ${hours}`
+          : tw
+            ? `已知畫像：${lists.bestFor[0] || labelCategory(locale, lp.category)}`
+            : zh
+              ? `已知画像：${lists.bestFor[0] || labelCategory(locale, lp.category)}`
+              : `Known profile: ${lists.bestFor[0] || labelCategory(locale, lp.category)}`,
+      };
+    });
 
   if (matched) {
     return {
@@ -127,15 +147,20 @@ export async function researchLp(
       recommendedProducts: matched.products.slice(0, 8),
       competitorComparison: competitors,
       liveFindings: [
-        ...(isZh(locale)
+        ...(locale === "zh-TW"
           ? [
-              `静态知识库已收录，Vantage 使用标记：${matched.usedByVantage ? "是" : "否"}`,
-              `区域：${localizedLpLists(matched, locale).regions.join("、")}；监管：${matched.regulation.join("、")}`,
+              `靜態知識庫已收錄，Vantage 使用標記：${matched.usedByVantage ? "是" : "否"}`,
+              `區域：${localizedLpLists(matched, locale).regions.join("、")}；監管：${matched.regulation.join("、")}`,
             ]
-          : [
-              `In KB. Vantage-used: ${matched.usedByVantage ? "yes" : "no"}`,
-              `Regions: ${matched.regions.join(", ")}; regulation: ${matched.regulation.join(", ")}`,
-            ]),
+          : isZh(locale)
+            ? [
+                `静态知识库已收录，Vantage 使用标记：${matched.usedByVantage ? "是" : "否"}`,
+                `区域：${localizedLpLists(matched, locale).regions.join("、")}；监管：${matched.regulation.join("、")}`,
+              ]
+            : [
+                `In KB. Vantage-used: ${matched.usedByVantage ? "yes" : "no"}`,
+                `Regions: ${localizedLpLists(matched, locale).regions.join(", ")}; regulation: ${matched.regulation.join(", ")}`,
+              ]),
         ...live.map((f) => f.blurb),
       ],
       sources: [
