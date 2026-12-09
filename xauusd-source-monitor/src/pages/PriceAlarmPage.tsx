@@ -2,10 +2,12 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { NavLink, useLocation } from 'react-router-dom'
 import {
   assetClassLabel,
+  bareGroupKey,
   bareSymbol,
   classifyAsset,
   matchSymbol,
 } from '../engine/priceAlarm/assetClass'
+import { canonicalRowsByBareGroup, syncBareGroupConfigs } from '../engine/priceAlarm/bareGroup'
 import {
   configKeyForRow,
   crawlQuoteServers,
@@ -100,8 +102,13 @@ type LiveMap = Record<
   {
     /** Market mid */
     mid: number | null
-    /** API mid = (bid+ask)/2 */
+    /** API mid = (bid+ask)/2 — shared across bare-symbol suffix variants */
     apiMid?: number
+    /** Canonical Quote API bid/ask for the bare group */
+    ourBid?: number
+    ourAsk?: number
+    ourPriceTime?: number | string
+    ourPriceTimeLabel?: string
     /** |apiMid−marketMid|/marketMid % */
     spreadPct: number | null
     internalPct: number
@@ -152,6 +159,18 @@ type RowView = {
 
 type LiveCell = LiveMap[string] | undefined
 
+/** Prefer shared bare-group 我方 quote from live map when present. */
+function effectiveOurQuote(r: QuoteRow, L: LiveCell): QuoteRow {
+  if (L?.ourBid == null || L?.ourAsk == null) return r
+  return {
+    ...r,
+    bid: L.ourBid,
+    ask: L.ourAsk,
+    priceTime: L.ourPriceTime ?? r.priceTime,
+    priceTimeLabel: L.ourPriceTimeLabel ?? r.priceTimeLabel,
+  }
+}
+
 type MonitorSortKey =
   | 'server'
   | 'symbol'
@@ -192,10 +211,14 @@ function monitorSortValue(v: RowView, key: MonitorSortKey, classLabel: string): 
       return displayBaseSymbol(v.r)
     case 'class':
       return classLabel
-    case 'bidask':
-      return midPrice(v.r.bid, v.r.ask)
-    case 'ptime':
-      return v.r.priceTime || v.r.priceTimeLabel || ''
+    case 'bidask': {
+      const our = effectiveOurQuote(v.r, v.L)
+      return midPrice(our.bid, our.ask)
+    }
+    case 'ptime': {
+      const our = effectiveOurQuote(v.r, v.L)
+      return our.priceTime || our.priceTimeLabel || ''
+    }
     case 'mktptime':
       return v.L?.marketPriceTimeMs ?? null
     case 'source':
@@ -255,7 +278,8 @@ function computeRowAlarmFlags(opts: {
   over: boolean
   alarmHit: boolean
 } {
-  const { r, cfg, ac, L, thr, scanAt } = opts
+  const { cfg, ac, L, thr, scanAt } = opts
+  const r = effectiveOurQuote(opts.r, L)
   const ourLag = opts.ourStaleLagMs
   const mktLag = opts.marketStaleLagMs
   const dismissed = Boolean(cfg?.alarmDismissed)
@@ -546,14 +570,15 @@ export function PriceAlarmPage() {
       if (cfg?.alarmDismissed) continue
       const thr = thresholdFor(cfg, state.globalThresholdPct)
       const L = live[key]
+      const our = effectiveOurQuote(r, L)
       const staleQuote =
-        rowHasPrice(r) &&
-        isOurPriceNotUpdated(r.priceTime || r.priceTimeLabel, scanAt, ourStaleLagMs)
+        rowHasPrice(our) &&
+        isOurPriceNotUpdated(our.priceTime || our.priceTimeLabel, scanAt, ourStaleLagMs)
       const marketStale =
-        rowHasPrice(r) &&
+        rowHasPrice(our) &&
         !staleQuote &&
         isMarketPriceNotUpdated(
-          r.priceTime || r.priceTimeLabel,
+          our.priceTime || our.priceTimeLabel,
           L?.marketPriceTimeMs,
           marketStaleLagMs,
         )
@@ -907,6 +932,12 @@ export function PriceAlarmPage() {
       setLiveProgress({ done: 0, total, symbol: '…' })
       setLive({})
       try {
+      // Same bare symbol on a server shares 我方 mid; market fetch deduped by bare+source.
+      const canonByGroup = canonicalRowsByBareGroup(targetRows)
+      const marketFetchCache = new Map<
+        string,
+        Promise<Awaited<ReturnType<typeof fetchBestSourceMid>>>
+      >()
       const queue = [...targetRows]
       const markDone = (symbol: string) => {
         done += 1
@@ -918,23 +949,32 @@ export function PriceAlarmPage() {
           const r = queue.shift()
           if (!r) break
           const key = configKeyForRow(r)
-          const cfg = configs[key]
+          const gk = bareGroupKey(r.serverUno, r)
+          const canon = canonByGroup.get(gk) || r
+          const canonKey = configKeyForRow(canon)
+          const cfg = configs[canonKey] || configs[key]
           const thr = thresholdFor(cfg, state.globalThresholdPct)
-          const apiMid = midPrice(r.bid, r.ask)
-          const internal = internalSpreadPct(r.bid, r.ask)
+          // Shared 我方 mid across AUDCAD / AUDCAD.c / …
+          const apiMid = midPrice(canon.bid, canon.ask)
+          const internal = internalSpreadPct(canon.bid, canon.ask)
           const srcId = cfg?.sourceId ?? null
-          const ac = cfg?.assetClass || classifyAsset(matchSymbol(r))
+          const matchSym = matchSymbol(canon)
+          const ac = cfg?.assetClass || classifyAsset(matchSym)
           // Even with no configured sourceId, try live peers for the asset class
           // (one product can map to many peer sources).
           if (!srcId && ac === 'unmatched') {
             map[key] = {
               mid: null,
               apiMid,
+              ourBid: canon.bid,
+              ourAsk: canon.ask,
+              ourPriceTime: canon.priceTime,
+              ourPriceTimeLabel: canon.priceTimeLabel,
               spreadPct: null,
               internalPct: internal,
               error: t('paNoSourceMatched'),
             }
-            if (!rowHasPrice(r)) {
+            if (!rowHasPrice(canon)) {
               breaches.push(
                 makeSpreadBreachLog({
                   at,
@@ -942,9 +982,9 @@ export function PriceAlarmPage() {
                   symbol: r.symbol,
                   serverUno: r.serverUno,
                   serverName: r.serverName,
-                  bid: r.bid,
-                  ask: r.ask,
-                  priceTime: String(r.priceTime),
+                  bid: canon.bid,
+                  ask: canon.ask,
+                  priceTime: String(canon.priceTime),
                   internalSpreadPct: internal,
                   vsSourceSpreadPct: null,
                   sourceId: null,
@@ -954,7 +994,9 @@ export function PriceAlarmPage() {
                   note: 'no_price',
                 }),
               )
-            } else if (isOurPriceNotUpdated(r.priceTime || r.priceTimeLabel, at, ourStaleLagMs)) {
+            } else if (
+              isOurPriceNotUpdated(canon.priceTime || canon.priceTimeLabel, at, ourStaleLagMs)
+            ) {
               breaches.push(
                 makeSpreadBreachLog({
                   at,
@@ -962,9 +1004,9 @@ export function PriceAlarmPage() {
                   symbol: r.symbol,
                   serverUno: r.serverUno,
                   serverName: r.serverName,
-                  bid: r.bid,
-                  ask: r.ask,
-                  priceTime: String(r.priceTime),
+                  bid: canon.bid,
+                  ask: canon.ask,
+                  priceTime: String(canon.priceTime),
                   internalSpreadPct: internal,
                   vsSourceSpreadPct: null,
                   sourceId: null,
@@ -983,9 +1025,9 @@ export function PriceAlarmPage() {
                   symbol: r.symbol,
                   serverUno: r.serverUno,
                   serverName: r.serverName,
-                  bid: r.bid,
-                  ask: r.ask,
-                  priceTime: String(r.priceTime),
+                  bid: canon.bid,
+                  ask: canon.ask,
+                  priceTime: String(canon.priceTime),
                   internalSpreadPct: internal,
                   vsSourceSpreadPct: null,
                   sourceId: null,
@@ -999,7 +1041,13 @@ export function PriceAlarmPage() {
             markDone(r.symbol)
             continue
           }
-          const res = await fetchBestSourceMid(matchSymbol(r), srcId, ac)
+          const marketCacheKey = `${matchSym}::${srcId || ''}::${ac}`
+          let pending = marketFetchCache.get(marketCacheKey)
+          if (!pending) {
+            pending = fetchBestSourceMid(matchSym, srcId, ac)
+            marketFetchCache.set(marketCacheKey, pending)
+          }
+          const res = await pending
           // Primary compare: API mid (bid+ask)/2 vs similar market mid
           // One product may try several peer sources until a live mid returns.
           const spreadPct =
@@ -1016,6 +1064,10 @@ export function PriceAlarmPage() {
           map[key] = {
             mid: res.mid,
             apiMid,
+            ourBid: canon.bid,
+            ourAsk: canon.ask,
+            ourPriceTime: canon.priceTime,
+            ourPriceTimeLabel: canon.priceTimeLabel,
             spreadPct,
             internalPct: internal,
             error: res.error,
@@ -1028,7 +1080,7 @@ export function PriceAlarmPage() {
           if (usedSourceId && usedSourceId !== srcId && res.mid != null) {
             map[key].promoteSourceId = usedSourceId
           }
-          if (!rowHasPrice(r)) {
+          if (!rowHasPrice(canon)) {
             breaches.push(
               makeSpreadBreachLog({
                 at,
@@ -1036,9 +1088,9 @@ export function PriceAlarmPage() {
                 symbol: r.symbol,
                 serverUno: r.serverUno,
                 serverName: r.serverName,
-                bid: r.bid,
-                ask: r.ask,
-                priceTime: String(r.priceTime),
+                bid: canon.bid,
+                ask: canon.ask,
+                priceTime: String(canon.priceTime),
                 internalSpreadPct: internal,
                 vsSourceSpreadPct: null,
                 sourceId: srcId,
@@ -1051,11 +1103,15 @@ export function PriceAlarmPage() {
             markDone(r.symbol)
             continue
           }
-          const stale = isOurPriceNotUpdated(r.priceTime || r.priceTimeLabel, at, ourStaleLagMs)
+          const stale = isOurPriceNotUpdated(
+            canon.priceTime || canon.priceTimeLabel,
+            at,
+            ourStaleLagMs,
+          )
           const marketStale =
             !stale &&
             isMarketPriceNotUpdated(
-              r.priceTime || r.priceTimeLabel,
+              canon.priceTime || canon.priceTimeLabel,
               marketPriceTimeMs,
               marketStaleLagMs,
             )
@@ -1067,9 +1123,9 @@ export function PriceAlarmPage() {
                 symbol: r.symbol,
                 serverUno: r.serverUno,
                 serverName: r.serverName,
-                bid: r.bid,
-                ask: r.ask,
-                priceTime: String(r.priceTime),
+                bid: canon.bid,
+                ask: canon.ask,
+                priceTime: String(canon.priceTime),
                 internalSpreadPct: internal,
                 vsSourceSpreadPct: null,
                 sourceId: srcId,
@@ -1087,9 +1143,9 @@ export function PriceAlarmPage() {
                 symbol: r.symbol,
                 serverUno: r.serverUno,
                 serverName: r.serverName,
-                bid: r.bid,
-                ask: r.ask,
-                priceTime: String(r.priceTime),
+                bid: canon.bid,
+                ask: canon.ask,
+                priceTime: String(canon.priceTime),
                 internalSpreadPct: internal,
                 vsSourceSpreadPct: spreadPct,
                 sourceId: usedSourceId,
@@ -1107,9 +1163,9 @@ export function PriceAlarmPage() {
                 symbol: r.symbol,
                 serverUno: r.serverUno,
                 serverName: r.serverName,
-                bid: r.bid,
-                ask: r.ask,
-                priceTime: String(r.priceTime),
+                bid: canon.bid,
+                ask: canon.ask,
+                priceTime: String(canon.priceTime),
                 internalSpreadPct: internal,
                 vsSourceSpreadPct: spreadPct,
                 sourceId: usedSourceId,
@@ -1127,9 +1183,9 @@ export function PriceAlarmPage() {
                 symbol: r.symbol,
                 serverUno: r.serverUno,
                 serverName: r.serverName,
-                bid: r.bid,
-                ask: r.ask,
-                priceTime: String(r.priceTime),
+                bid: canon.bid,
+                ask: canon.ask,
+                priceTime: String(canon.priceTime),
                 internalSpreadPct: internal,
                 vsSourceSpreadPct: spreadPct,
                 sourceId: usedSourceId,
@@ -1163,6 +1219,8 @@ export function PriceAlarmPage() {
             [key]: { ...c, sourceId: L.promoteSourceId },
           }
         }
+        // Keep AUDCAD / AUDCAD.c / … on the same promoted peer source.
+        configsNext = syncBareGroupConfigs(targetRows, configsNext)
         const breachKeys = new Set(breaches.map((b) => b.key).filter(Boolean) as string[])
         for (const b of breaches) {
           if (!b.key) continue
@@ -1262,13 +1320,48 @@ export function PriceAlarmPage() {
   }, [state.lastLiveAt])
 
   const updateConfig = (key: string, patch: Partial<SymbolConfig>) => {
-    setState((prev) => ({
-      ...prev,
-      configs: {
+    setState((prev) => {
+      let configs: Record<string, SymbolConfig> = {
         ...prev.configs,
         [key]: { ...prev.configs[key], symbol: key, ...patch } as SymbolConfig,
-      },
-    }))
+      }
+      // Source / class edits apply to every suffix variant of the same bare symbol.
+      if ('sourceId' in patch || 'assetClass' in patch) {
+        const edited = rows.find((r) => configKeyForRow(r) === key)
+        if (edited) {
+          const gk = bareGroupKey(edited.serverUno, edited)
+          for (const r of rows) {
+            if (bareGroupKey(r.serverUno, r) !== gk) continue
+            const k = configKeyForRow(r)
+            const cur = configs[k] || {
+              symbol: k,
+              assetClass: classifyAsset(matchSymbol(r)),
+              sourceId: null as string | null,
+              thresholdPct: null as number | null,
+              notes: '',
+              alarmDismissed: false,
+              needsReview: false,
+              serverUno: r.serverUno,
+              serverName: r.serverName,
+            }
+            configs = {
+              ...configs,
+              [k]: {
+                ...cur,
+                symbol: k,
+                ...('sourceId' in patch ? { sourceId: patch.sourceId ?? null } : {}),
+                ...('assetClass' in patch && patch.assetClass
+                  ? { assetClass: patch.assetClass }
+                  : {}),
+                serverUno: r.serverUno ?? cur.serverUno,
+                serverName: r.serverName ?? cur.serverName,
+              } as SymbolConfig,
+            }
+          }
+        }
+      }
+      return { ...prev, configs }
+    })
   }
 
   /** Dry-run / force Yan DM — only mid-vs-live-peer breaches (skip empty 友商 mid). */
@@ -1283,34 +1376,35 @@ export function PriceAlarmPage() {
         const cfg = state.configs[key]
         if (cfg?.alarmDismissed) continue
         const L = live[key]
+        const our = effectiveOurQuote(r, L)
         const thr = thresholdFor(cfg, state.globalThresholdPct)
         const marketMid =
           L?.mid != null && Number.isFinite(L.mid) && L.mid > 0 ? L.mid : null
-        const priced = rowHasPrice(r)
-        const apiMidRaw = L?.apiMid ?? midPrice(r.bid, r.ask)
+        const priced = rowHasPrice(our)
+        const apiMidRaw = L?.apiMid ?? midPrice(our.bid, our.ask)
         const apiMid = priced && Number.isFinite(apiMidRaw) && apiMidRaw > 0 ? apiMidRaw : undefined
         const spreadPct =
           L?.spreadPct != null && Number.isFinite(L.spreadPct)
             ? L.spreadPct
-            : L?.internalPct ?? internalSpreadPct(r.bid, r.ask)
-        const priceTime = String(r.priceTime ?? '')
+            : L?.internalPct ?? internalSpreadPct(our.bid, our.ask)
+        const priceTime = String(our.priceTime ?? '')
         const marketSourceId = L?.usedSourceId ?? L?.promoteSourceId ?? cfg?.sourceId ?? null
         const alertReason = resolveAlertReason({
           priceTime,
-          priceTimeLabel: r.priceTimeLabel,
+          priceTimeLabel: our.priceTimeLabel,
           detectedAt: now,
           marketMid,
           spreadPct,
           thresholdPct: thr,
-          bid: r.bid,
-          ask: r.ask,
+          bid: our.bid,
+          ask: our.ask,
           apiMid,
           alertReason: !priced
             ? 'no_price'
-            : isOurPriceNotUpdated(r.priceTime || r.priceTimeLabel, now, ourStaleLagMs)
+            : isOurPriceNotUpdated(our.priceTime || our.priceTimeLabel, now, ourStaleLagMs)
               ? 'stale_price'
               : isMarketPriceNotUpdated(
-                    r.priceTime || r.priceTimeLabel,
+                    our.priceTime || our.priceTimeLabel,
                     L?.marketPriceTimeMs,
                     marketStaleLagMs,
                   )
@@ -1327,14 +1421,14 @@ export function PriceAlarmPage() {
           serverName: r.serverName,
           spreadPct,
           thresholdPct: thr,
-          bid: r.bid,
-          ask: r.ask,
+          bid: our.bid,
+          ask: our.ask,
           apiMid,
           marketMid,
           marketSourceId,
           marketSourceName: marketSourceLabel(marketSourceId, L?.via, true),
           priceTime,
-          priceTimeLabel: r.priceTimeLabel,
+          priceTimeLabel: our.priceTimeLabel,
           detectedAt: now,
           trigger:
             alertReason === 'no_market' || alertReason === 'no_price' ? 'internal' : 'vs_source',
@@ -1792,7 +1886,10 @@ export function PriceAlarmPage() {
                     </span>
                   )}
                   <div className="pa-kind pa-mobile-only pa-sym-meta">
-                    {v.r.bid} / {v.r.ask}
+                    {(() => {
+                      const our = effectiveOurQuote(v.r, v.L)
+                      return `${our.bid} / ${our.ask}`
+                    })()}
                     {v.r.serverUno != null ? ` · ${v.r.serverUno}` : ''}
                   </div>
                 </td>
@@ -1807,11 +1904,14 @@ export function PriceAlarmPage() {
                   )}
                 </td>
                 <td className="mono pa-col-bidask">
-                  {v.r.bid} / {v.r.ask}
+                  {(() => {
+                    const our = effectiveOurQuote(v.r, v.L)
+                    return `${our.bid} / ${our.ask}`
+                  })()}
                 </td>
                 <td className="mono pa-col-ptime">
                   {formatPriceTime(
-                    v.r.priceTime,
+                    effectiveOurQuote(v.r, v.L).priceTime,
                     state.lastLiveAt ?? state.lastScanSummary?.scannedAt ?? Date.now(),
                   )}
                 </td>

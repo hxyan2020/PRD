@@ -1,4 +1,5 @@
 import { COVERAGE_CLASSES, classifyAsset, matchSymbol } from './assetClass'
+import { syncBareGroupConfigs } from './bareGroup'
 import { configKeyForRow } from './crawlServers'
 import { findSource, sourceApiStatus, sourcesForClass, suggestSourceId } from './quoteSources'
 import type { AssetClass, QuoteRow, QuoteSourceMeta, SymbolConfig } from './types'
@@ -182,5 +183,5 @@ export function rematchConfigs(
       }
     }
   }
-  return next
+  return syncBareGroupConfigs(rows, next)
 }

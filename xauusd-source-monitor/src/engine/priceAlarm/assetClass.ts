@@ -105,9 +105,42 @@ export function normalizeSymbol(symbol: string): string {
   return s
 }
 
-/** Prefer row.baseSymbol when present; otherwise derive from symbol. */
+/** Prefer row.baseSymbol when present; otherwise derive from symbol. Always normalized. */
 export function matchSymbol(row: { symbol: string; baseSymbol?: string }): string {
-  return (row.baseSymbol || bareSymbol(row.symbol) || row.symbol).trim()
+  return normalizeSymbol(row.baseSymbol || bareSymbol(row.symbol) || row.symbol)
+}
+
+/** Same ServerUno + bare symbol → one quote identity (AUDCAD / AUDCAD.c / AUDCAD+). */
+export function bareGroupKey(
+  serverUno: number | null | undefined,
+  rowOrSymbol: { symbol: string; baseSymbol?: string } | string,
+): string {
+  const bare =
+    typeof rowOrSymbol === 'string' ? normalizeSymbol(rowOrSymbol) : matchSymbol(rowOrSymbol)
+  const uno =
+    serverUno != null && Number.isFinite(serverUno) ? String(serverUno) : 'x'
+  return `${uno}::${bare}`
+}
+
+/** Prefer clean unsuffixed / priced rows as the canonical Quote API quote for a bare group. */
+export function pickCanonicalRow<T extends { symbol: string; bid: number; ask: number }>(
+  rows: T[],
+): T {
+  if (rows.length === 1) return rows[0]
+  const score = (r: T) => {
+    let s = 0
+    if (Number.isFinite(r.bid) && Number.isFinite(r.ask) && r.bid > 0 && r.ask > 0) s += 100
+    const raw = r.symbol.trim()
+    // No broker suffix / punctuation → preferred
+    if (!/[.+_\-#/]/.test(raw)) s += 50
+    // Exact bare form (case-insensitive)
+    if (normalizeSymbol(raw) === raw.toUpperCase().replace(/[^A-Z0-9]/g, '')) s += 20
+    s -= raw.length
+    return s
+  }
+  return [...rows].sort(
+    (a, b) => score(b) - score(a) || a.symbol.localeCompare(b.symbol, undefined, { sensitivity: 'base' }),
+  )[0]
 }
 
 /** @deprecated prefer normalizeSymbol — kept for existing imports */
