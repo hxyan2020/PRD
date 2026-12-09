@@ -13,7 +13,10 @@ import {
 } from '../engine/priceAlarm/crawlServers'
 import { SAMPLE_API_URL, SAMPLE_QUOTE_SUMMARY } from '../engine/priceAlarm/fixture'
 import { ensureDeskToken } from '../engine/priceAlarm/deskProxy'
-import { fetchBestSourceMid } from '../engine/priceAlarm/liveQuotes'
+import {
+  fetchBestSourceMid,
+  resolveSourceApiForSymbol,
+} from '../engine/priceAlarm/liveQuotes'
 import {
   formatMid,
   formatSpreadPct,
@@ -794,6 +797,8 @@ export function PriceAlarmPage() {
   const reviewCfg = reviewSym ? state.configs[reviewSym] : null
   const reviewSources = reviewCfg ? sourcesForClass(reviewCfg.assetClass) : []
   const reviewSymParts = reviewSym ? parseRowKey(reviewSym) : null
+  const reviewRawSymbol = reviewSymParts?.symbol || reviewSym || ''
+  const reviewMatchSymbol = bareSymbol(reviewRawSymbol) || reviewRawSymbol
 
   const rowViews: RowView[] = filtered.map((r) => {
     const key = configKeyForRow(r)
@@ -1426,6 +1431,14 @@ export function PriceAlarmPage() {
                               ) : (
                                 <span className="muted">{t('paCoverageCatalogOnly')}</span>
                               )}
+                              <div className="pa-src-meta">
+                                API:{' '}
+                                {s.publicApi ? (
+                                  <code className="pa-api-url">{s.publicApi}</code>
+                                ) : (
+                                  t('paSrcNoPublicApi')
+                                )}
+                              </div>
                             </li>
                           ))}
                         </ol>
@@ -1757,7 +1770,15 @@ export function PriceAlarmPage() {
                         <span className="muted">{zh ? s.introZh : s.introEn}</span>
                         <br />
                         <span className="pa-src-meta">
-                          API: {s.publicApi || t('paSrcNoPublicApi')}
+                          API:{' '}
+                          {(() => {
+                            const resolved = resolveSourceApiForSymbol(reviewMatchSymbol, s)
+                            return resolved.url ? (
+                              <code className="pa-api-url">{resolved.url}</code>
+                            ) : (
+                              t('paSrcNoSymbolApi')
+                            )
+                          })()}
                           <br />
                           {t('paSrcHours')}: {s.sessionHours}
                           <br />

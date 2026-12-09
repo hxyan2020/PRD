@@ -64,7 +64,7 @@ const COMMODITY_YAHOO: Record<string, string> = {
   HG: 'HG=F',
 }
 
-function cryptoBinanceSymbol(symbol: string): string | null {
+export function cryptoBinanceSymbol(symbol: string): string | null {
   const base = normalizeSymbol(symbol)
   const mapQuote = (q: string) => (q === 'USD' ? 'USDT' : q)
   for (const q of ['USDT', 'USDC', 'BTC', 'ETH', 'EUR', 'JPY', 'USD']) {
@@ -75,6 +75,66 @@ function cryptoBinanceSymbol(symbol: string): string | null {
     }
   }
   return null
+}
+
+export function cryptoOkxInstId(symbol: string): string | null {
+  const base = normalizeSymbol(symbol)
+  for (const q of ['USDT', 'USD', 'BTC', 'ETH', 'EUR', 'JPY']) {
+    if (base.endsWith(q) && base.length > q.length) {
+      const left = base.slice(0, base.length - q.length)
+      const quote = q === 'USD' ? 'USDT' : q
+      return `${left}-${quote}`
+    }
+  }
+  return null
+}
+
+/**
+ * Product-specific live API URL for the review modal.
+ * Catalog/generic templates (`meta.publicApi`) stay on the 友商源 tab only.
+ */
+export function resolveSourceApiForSymbol(
+  symbol: string,
+  meta: QuoteSourceMeta | null | undefined,
+): { url: string | null; note?: string } {
+  if (!meta) return { url: null }
+  const live = meta.liveFetch || 'none'
+  if (live === 'none') {
+    return {
+      url: meta.publicApi || null,
+      note: meta.publicApi ? undefined : 'catalog-only',
+    }
+  }
+  if (live === 'binance') {
+    const pair = cryptoBinanceSymbol(symbol)
+    if (!pair) return { url: null, note: 'no-binance-mapping' }
+    return {
+      url: `https://api.binance.com/api/v3/ticker/bookTicker?symbol=${pair}`,
+    }
+  }
+  if (live === 'okx') {
+    const inst = cryptoOkxInstId(symbol)
+    if (!inst) return { url: null, note: 'no-okx-mapping' }
+    return {
+      url: `https://www.okx.com/api/v5/market/ticker?instId=${encodeURIComponent(inst)}`,
+    }
+  }
+  if (live === 'frankfurter') {
+    const pair = fxPair(symbol)
+    if (!pair) return { url: null, note: 'not-fx-pair' }
+    const from = pair.base === 'CNH' ? 'CNY' : pair.base
+    const to = pair.quote === 'CNH' ? 'CNY' : pair.quote
+    return {
+      url: `https://api.frankfurter.app/latest?from=${from}&to=${to}`,
+    }
+  }
+  if (live === 'yahoo') {
+    const hint = yahooSymbolHint(symbol, meta)
+    return {
+      url: `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(hint)}?interval=1m&range=1d`,
+    }
+  }
+  return { url: meta.publicApi || null }
 }
 
 async function fetchBinanceMid(symbol: string): Promise<LiveQuoteResult> {
@@ -97,16 +157,7 @@ async function fetchBinanceMid(symbol: string): Promise<LiveQuoteResult> {
 }
 
 async function fetchOkxMid(symbol: string): Promise<LiveQuoteResult> {
-  const base = normalizeSymbol(symbol)
-  let inst: string | null = null
-  for (const q of ['USDT', 'USD', 'BTC', 'ETH', 'EUR', 'JPY']) {
-    if (base.endsWith(q) && base.length > q.length) {
-      const left = base.slice(0, base.length - q.length)
-      const quote = q === 'USD' ? 'USDT' : q
-      inst = `${left}-${quote}`
-      break
-    }
-  }
+  const inst = cryptoOkxInstId(symbol)
   if (!inst) return { mid: null, error: 'No OKX mapping' }
   const { ok, status, json } = await deskProxyJson(
     `https://www.okx.com/api/v5/market/ticker?instId=${inst}`,
