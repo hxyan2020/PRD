@@ -95,14 +95,22 @@ export function HomeScanner() {
           <button
             type="button"
             className={`touch-target rounded-md px-3 text-sm ${mode === "product" ? "bg-navy text-foam" : "bg-slate/60 text-navy-2"}`}
-            onClick={() => setMode("product")}
+            onClick={() => {
+              setMode("product");
+              setQuery("XAUUSD");
+              setQuality(null);
+            }}
           >
             {t("home.tab.product")}
           </button>
           <button
             type="button"
             className={`touch-target rounded-md px-3 text-sm ${mode === "lp" ? "bg-navy text-foam" : "bg-slate/60 text-navy-2"}`}
-            onClick={() => setMode("lp")}
+            onClick={() => {
+              setMode("lp");
+              setQuery("");
+              setQuality(null);
+            }}
           >
             {t("home.tab.lp")}
           </button>
