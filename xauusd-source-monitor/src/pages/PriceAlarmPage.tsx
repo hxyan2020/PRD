@@ -21,6 +21,10 @@ import {
   resolveSourceApiForSymbol,
 } from '../engine/priceAlarm/liveQuotes'
 import {
+  isPeerMarketClosed,
+  peerMarketClosedStatus,
+} from '../engine/priceAlarm/marketHours'
+import {
   formatMarketPriceTime,
   formatMid,
   formatPriceTime,
@@ -125,6 +129,8 @@ type LiveMap = Record<
     usedSourceId?: string | null
     /** True when used mid is under the row threshold after failover walk */
     underThreshold?: boolean
+    /** All walked peers are in closed session */
+    marketClosed?: boolean
     /** Failover trail for this bare-symbol fetch */
     comparedSources?: ComparedSourceAttempt[]
     /** Peer/market quote clock (epoch ms) */
@@ -173,6 +179,8 @@ type RowView = {
   staleQuote: boolean
   /** |our − market| priceTime over threshold → 市场价格未更新 */
   marketStale: boolean
+  /** Peer quote source session closed → no peer alarms */
+  marketClosed: boolean
   /** Spread over threshold → row red (excludes stale / no-source) */
   rowRed: boolean
   /** No data source or price lag → row yellow */
@@ -296,6 +304,7 @@ function computeRowAlarmFlags(opts: {
   peerMidMissing: boolean
   midOver: boolean
   noMarketInternalOver: boolean
+  marketClosed: boolean
   rowRed: boolean
   rowYellow: boolean
   over: boolean
@@ -307,29 +316,47 @@ function computeRowAlarmFlags(opts: {
   const mktLag = opts.marketStaleLagMs
   const dismissed = Boolean(cfg?.alarmDismissed)
   const priced = rowHasPrice(r)
+  const peerId = L?.usedSourceId || cfg?.sourceId || null
+  const marketClosed =
+    ac !== 'unmatched' &&
+    (Boolean(L?.marketClosed) || isPeerMarketClosed(ac, peerId, scanAt))
   const staleQuote =
-    priced && isOurPriceNotUpdated(r.priceTime || r.priceTimeLabel, scanAt, ourLag)
+    priced &&
+    !marketClosed &&
+    isOurPriceNotUpdated(r.priceTime || r.priceTimeLabel, scanAt, ourLag)
   const marketStale =
     priced &&
+    !marketClosed &&
     !staleQuote &&
     L !== undefined &&
     isMarketPriceNotUpdated(r.priceTime || r.priceTimeLabel, L.marketPriceTimeMs, mktLag)
   const sourceMissing = !cfg?.sourceId || ac === 'unmatched'
+  // Closed session: missing peer mid is expected — do not yellow/Lark.
   const peerMidMissing =
-    priced && L !== undefined && !(L.mid != null && Number.isFinite(L.mid) && L.mid > 0)
-  const midOver = L?.spreadPct != null && L.spreadPct >= thr
+    priced &&
+    !marketClosed &&
+    L !== undefined &&
+    !(L.mid != null && Number.isFinite(L.mid) && L.mid > 0)
+  const midOver = !marketClosed && L?.spreadPct != null && L.spreadPct >= thr
   const noMarketInternalOver =
-    L?.spreadPct == null && !cfg?.sourceId && L?.internalPct != null && L.internalPct >= thr
+    !marketClosed &&
+    L?.spreadPct == null &&
+    !cfg?.sourceId &&
+    L?.internalPct != null &&
+    L.internalPct >= thr
   const rowRed = Boolean(!dismissed && midOver && !staleQuote && !marketStale)
   // Yellow = current data issues only. Do NOT paint yellow for sticky needsReview —
   // that left healthy Yahoo rows (0.02% << threshold) looking alarmed after old scans.
+  // Also skip peer noise while the quote source session is closed.
   const rowYellow = Boolean(
     !rowRed &&
       !dismissed &&
+      !marketClosed &&
       (sourceMissing || peerMidMissing || staleQuote || marketStale || noMarketInternalOver),
   )
   const over = Boolean(
     !dismissed &&
+      !marketClosed &&
       ((midOver && !staleQuote && !marketStale) ||
         noMarketInternalOver ||
         staleQuote ||
@@ -345,6 +372,7 @@ function computeRowAlarmFlags(opts: {
     peerMidMissing,
     midOver,
     noMarketInternalOver,
+    marketClosed,
     rowRed,
     rowYellow,
     over,
@@ -1100,35 +1128,42 @@ export function PriceAlarmPage() {
             res.mid != null && Number.isFinite(res.mid) && apiMid > 0
               ? vsSourceSpreadPct(apiMid, res.mid)
               : null
-          const usedSourceId = res.mid != null ? res.usedSourceId ?? srcId : null
+          const usedSourceId = res.usedSourceId ?? srcId
           const comparedAlert = comparedSourcesForAlert(res.comparedSources, true)
           const comparedLog: SpreadLogEntry['comparedSources'] = comparedAlert
+          const peerClosed =
+            Boolean(res.marketClosed) ||
+            (ac !== 'unmatched' && isPeerMarketClosed(ac, usedSourceId || srcId, at))
           const marketPriceTimeMs =
-            res.mid != null
+            !peerClosed && res.mid != null
               ? res.priceTimeMs != null && Number.isFinite(res.priceTimeMs)
                 ? res.priceTimeMs
                 : Date.now()
               : null
           map[key] = {
-            mid: res.mid,
+            mid: peerClosed ? null : res.mid,
             apiMid,
             ourBid: canon.bid,
             ourAsk: canon.ask,
             ourPriceTime: canon.priceTime,
             ourPriceTimeLabel: canon.priceTimeLabel,
-            spreadPct,
+            spreadPct: peerClosed ? null : spreadPct,
             internalPct: internal,
-            error: res.error,
+            error: peerClosed ? 'market_closed' : res.error,
             via: res.via,
             usedSourceId,
             underThreshold: res.underThreshold,
+            marketClosed: peerClosed,
             comparedSources: res.comparedSources,
-            marketPriceTimeMs,
+            marketPriceTimeMs: peerClosed ? null : marketPriceTimeMs,
             marketPriceTimeLabel:
-              marketPriceTimeMs != null ? formatMarketPriceTime(marketPriceTimeMs) : undefined,
+              !peerClosed && marketPriceTimeMs != null
+                ? formatMarketPriceTime(marketPriceTimeMs)
+                : undefined,
           }
           // Only promote when a failover peer is under threshold (healthy match).
           if (
+            !peerClosed &&
             res.underThreshold &&
             usedSourceId &&
             usedSourceId !== srcId &&
@@ -1157,6 +1192,11 @@ export function PriceAlarmPage() {
                 comparedSources: comparedLog,
               }),
             )
+            markDone(r.symbol)
+            continue
+          }
+          // Quote source closed → no peer-relative / stale alarms for this row.
+          if (peerClosed) {
             markDone(r.symbol)
             continue
           }
@@ -1477,6 +1517,12 @@ export function PriceAlarmPage() {
         const priceTime = String(our.priceTime ?? '')
         const marketSourceId = L?.usedSourceId ?? L?.promoteSourceId ?? cfg?.sourceId ?? null
         const comparedSources = comparedSourcesForAlert(L?.comparedSources, true)
+        const ac = cfg?.assetClass || classifyAsset(matchSymbol(r))
+        const peerClosed =
+          Boolean(L?.marketClosed) ||
+          (ac !== 'unmatched' && isPeerMarketClosed(ac, marketSourceId, now))
+        // Closed peer session: only keep 我方无价格; skip spread / stale / no_market noise.
+        if (peerClosed && priced) continue
         const alertReason = resolveAlertReason({
           priceTime,
           priceTimeLabel: our.priceTimeLabel,
@@ -1604,6 +1650,7 @@ export function PriceAlarmPage() {
         over: flags.over,
         staleQuote: flags.staleQuote,
         marketStale: flags.marketStale,
+        marketClosed: flags.marketClosed,
         rowRed: flags.rowRed,
         rowYellow: flags.rowYellow,
         sourceMissing: flags.sourceMissing,
@@ -2151,10 +2198,21 @@ export function PriceAlarmPage() {
                                   {isActive && (
                                     <span className="pa-src-inuse">{t('paSourceInUse')}</span>
                                   )}
+                                  {v.marketClosed && isActive && (
+                                    <span className="pa-src-closed">{t('paSourceClosed')}</span>
+                                  )}
                                 </li>
                               )
                             })}
                           </ol>
+                        )}
+                        {v.marketClosed && (
+                          <span className="pa-chip-inline pa-chip-closed" title={
+                            peerMarketClosedStatus(v.ac, activeId)?.labelZh ||
+                            t('paSourceClosedHint')
+                          }>
+                            {t('paSourceClosed')}
+                          </span>
                         )}
                       </div>
                     )
@@ -2165,13 +2223,17 @@ export function PriceAlarmPage() {
                   {formatMid(v.L?.apiMid ?? midPrice(v.r.bid, v.r.ask))}
                 </td>
                 <td className="mono pa-col-mktmid" title={v.L?.via || undefined}>
-                  {v.L?.mid != null ? (
+                  {v.marketClosed ? (
+                    <span className="pa-chip-inline pa-chip-closed">{t('paSourceClosed')}</span>
+                  ) : v.L?.mid != null ? (
                     <>
                       {formatMid(v.L.mid)}
                       {v.L.via ? <div className="pa-kind">{v.L.via}</div> : null}
                     </>
                   ) : v.L?.error ? (
-                    <span className="pa-live-err">{v.L.error}</span>
+                    <span className="pa-live-err">
+                      {v.L.error === 'market_closed' ? t('paSourceClosed') : v.L.error}
+                    </span>
                   ) : liveBusy && !v.L ? (
                     '…'
                   ) : (
@@ -2179,7 +2241,9 @@ export function PriceAlarmPage() {
                   )}
                 </td>
                 <td className="mono pa-col-spread" title={v.L?.error || undefined}>
-                  {v.L?.spreadPct != null ? (
+                  {v.marketClosed ? (
+                    <span className="muted">—</span>
+                  ) : v.L?.spreadPct != null ? (
                     v.staleQuote || v.marketStale ? (
                       <>
                         <span className="pa-chip-inline pa-chip-stale">
@@ -2195,7 +2259,9 @@ export function PriceAlarmPage() {
                       formatSpreadPct(v.L.spreadPct)
                     )
                   ) : v.L?.error ? (
-                    <span className="pa-live-err">{v.L.error}</span>
+                    <span className="pa-live-err">
+                      {v.L.error === 'market_closed' ? t('paSourceClosed') : v.L.error}
+                    </span>
                   ) : liveBusy && !v.L ? (
                     '…'
                   ) : (
