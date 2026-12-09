@@ -61,8 +61,14 @@ export function parsePriceTimeKey(raw: number | string): string {
   return String(raw).replace(/\D/g, '') || String(raw)
 }
 
-/** When quote priceTime lags scan by this much → label 价格未更新 (not spread breach). */
+/** When quote priceTime lags scan by this much → label 我方价格未更新 (not spread breach). */
 export const QUOTE_STALE_VS_SCAN_MS = 15 * 60 * 1000
+
+export function staleLagMinutesToMs(minutes: number, fallbackMs = QUOTE_STALE_VS_SCAN_MS): number {
+  const m = Number(minutes)
+  if (!Number.isFinite(m) || m <= 0) return fallbackMs
+  return Math.round(m * 60 * 1000)
+}
 
 /**
  * Parse YYYYMMDDHHMMSS priceTime to epoch ms.
@@ -106,7 +112,7 @@ export function isQuoteStaleVsScan(
   return lag >= maxLagMs
 }
 
-/** Our-side (Quote API) priceTime missing / unparseable / lagging scan → 价格未更新. */
+/** Our-side (Quote API) priceTime missing / unparseable / lagging scan → 我方价格未更新. */
 export function isOurPriceNotUpdated(
   priceTime: number | string | null | undefined,
   scanAt = Date.now(),
@@ -116,6 +122,42 @@ export function isOurPriceNotUpdated(
   const digits = String(priceTime).replace(/\D/g, '')
   if (digits.length < 14) return true
   return isQuoteStaleVsScan(priceTime, scanAt, maxLagMs)
+}
+
+/** |our priceTime − market priceTime| in ms; null if either side missing. */
+export function marketPriceLagMs(
+  ourPriceTime: number | string | null | undefined,
+  marketPriceTimeMs: number | null | undefined,
+): number | null {
+  const ourMs = priceTimeToMs(ourPriceTime)
+  if (ourMs == null || marketPriceTimeMs == null || !Number.isFinite(marketPriceTimeMs)) return null
+  return Math.abs(ourMs - marketPriceTimeMs)
+}
+
+/** Market vs our priceTime gap over threshold → 市场价格未更新. */
+export function isMarketPriceNotUpdated(
+  ourPriceTime: number | string | null | undefined,
+  marketPriceTimeMs: number | null | undefined,
+  maxLagMs = QUOTE_STALE_VS_SCAN_MS,
+): boolean {
+  const lag = marketPriceLagMs(ourPriceTime, marketPriceTimeMs)
+  if (lag == null) return false
+  return lag >= maxLagMs
+}
+
+/** Format epoch ms as SGT display (shared with Quote API labels). */
+export function formatMarketPriceTime(ms: number | null | undefined): string {
+  if (ms == null || !Number.isFinite(ms)) return '—'
+  return `${new Date(ms).toLocaleString('en-SG', {
+    timeZone: 'Asia/Singapore',
+    hour12: false,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+  })} SGT`
 }
 
 /**

@@ -7,6 +7,8 @@ export type AlarmSortRow = {
   r: QuoteRow
   thr: number
   staleQuote: boolean
+  /** 市场价格未更新 */
+  marketStale: boolean
   rowRed: boolean
   sourceMissing: boolean
   L?: {
@@ -17,7 +19,7 @@ export type AlarmSortRow = {
 
 /**
  * 「仅告警／待审核」默认排序：
- * 0 超阈值 → 1 无价格 → 2 价格未更新 → 3 其他
+ * 0 超阈值 → 1 无价格 → 2 我方价格未更新 → 3 市场价格未更新 → 4 其他
  * 超阈值组内按价差绝对值从大到小。
  */
 export function alarmOnlyPriority(v: AlarmSortRow): number {
@@ -28,10 +30,11 @@ export function alarmOnlyPriority(v: AlarmSortRow): number {
     v.sourceMissing &&
     v.L?.internalPct != null &&
     v.L.internalPct >= v.thr
-  if (!v.staleQuote && (v.rowRed || midOver || internalOver)) return 0
+  if (!v.staleQuote && !v.marketStale && (v.rowRed || midOver || internalOver)) return 0
   if (!priced) return 1
   if (v.staleQuote) return 2
-  return 3
+  if (v.marketStale) return 3
+  return 4
 }
 
 export function alarmAbsSpread(v: AlarmSortRow): number {

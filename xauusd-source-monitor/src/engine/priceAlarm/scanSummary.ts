@@ -1,5 +1,11 @@
 import { configKeyForRow } from './crawlServers'
-import { isQuoteStaleVsScan, maxPriceTimeKey, parsePriceTimeKey } from './parseQuoteApi'
+import {
+  isMarketPriceNotUpdated,
+  isQuoteStaleVsScan,
+  maxPriceTimeKey,
+  parsePriceTimeKey,
+  QUOTE_STALE_VS_SCAN_MS,
+} from './parseQuoteApi'
 import { serverNameOf } from './quoteServers'
 import type { QuoteRow, ScanSummary, ServerCrawlResult } from './types'
 
@@ -13,19 +19,24 @@ export function isServerUnhealthy(s: ServerCrawlResult): boolean {
 }
 
 /** Minimal live mid map used for peer/友商 scan chips. */
-export type PeerLiveMidMap = Record<string, { mid: number | null } | undefined>
+export type PeerLiveMidMap = Record<
+  string,
+  { mid: number | null; marketPriceTimeMs?: number | null } | undefined
+>
 
 /**
  * Peer/友商 side of the scan strip (after live refresh entries exist):
  * - peerNoPrice: API has bid/ask but no usable market mid
- * - peerNotUpdated: market mid exists, yet API priceTime lags the scan (≥15m)
+ * - peerNotUpdated: |our priceTime − market priceTime| over threshold (fallback: our lag vs scan)
  */
 export function computePeerScanStats(opts: {
   rows: QuoteRow[]
   live: PeerLiveMidMap
   scannedAt?: number
+  marketStaleLagMs?: number
 }): { peerNoPriceCount: number; peerNotUpdatedCount: number } {
   const at = opts.scannedAt ?? Date.now()
+  const mktLag = opts.marketStaleLagMs ?? QUOTE_STALE_VS_SCAN_MS
   let peerNoPriceCount = 0
   let peerNotUpdatedCount = 0
   for (const r of opts.rows) {
@@ -38,7 +49,10 @@ export function computePeerScanStats(opts: {
       peerNoPriceCount++
       continue
     }
-    if (isQuoteStaleVsScan(r.priceTime || r.priceTimeLabel, at)) {
+    if (
+      isMarketPriceNotUpdated(r.priceTime || r.priceTimeLabel, L.marketPriceTimeMs, mktLag) ||
+      (L.marketPriceTimeMs == null && isQuoteStaleVsScan(r.priceTime || r.priceTimeLabel, at))
+    ) {
       peerNotUpdatedCount++
     }
   }

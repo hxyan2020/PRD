@@ -19,6 +19,14 @@ const KEY = 'cfd-desk-price-alarm-v1'
 const ARCHIVE_MAX = 48
 
 export const DEFAULT_THRESHOLD_PCT = 5
+/** Default minutes for our / market priceTime stale alarms. */
+export const DEFAULT_STALE_LAG_MINUTES = 15
+
+function clampStaleMinutes(n: unknown, fallback = DEFAULT_STALE_LAG_MINUTES): number {
+  const v = Number(n)
+  if (!Number.isFinite(v) || v <= 0) return fallback
+  return Math.min(24 * 60, Math.max(1, Math.round(v)))
+}
 
 export function defaultState(): PriceAlarmState {
   return {
@@ -26,6 +34,8 @@ export function defaultState(): PriceAlarmState {
     crawlAllServers: true,
     crawlServerNames: [],
     globalThresholdPct: DEFAULT_THRESHOLD_PCT,
+    ourStaleLagMinutes: DEFAULT_STALE_LAG_MINUTES,
+    marketStaleLagMinutes: DEFAULT_STALE_LAG_MINUTES,
     lastAcceptedMaxPriceTime: null,
     configs: {},
     archive: [],
@@ -60,6 +70,8 @@ export function loadState(): PriceAlarmState {
       crawlServerNames: Array.isArray(parsed.crawlServerNames)
         ? parsed.crawlServerNames.map(String).filter(Boolean)
         : [],
+      ourStaleLagMinutes: clampStaleMinutes(parsed.ourStaleLagMinutes),
+      marketStaleLagMinutes: clampStaleMinutes(parsed.marketStaleLagMinutes),
       lastLive,
       archive,
       lastServerResults,

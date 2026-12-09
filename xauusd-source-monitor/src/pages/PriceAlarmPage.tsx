@@ -18,14 +18,17 @@ import {
   resolveSourceApiForSymbol,
 } from '../engine/priceAlarm/liveQuotes'
 import {
+  formatMarketPriceTime,
   formatMid,
   formatPriceTime,
   formatSpreadPct,
   internalSpreadPct,
+  isMarketPriceNotUpdated,
   isOurPriceNotUpdated,
   maxPriceTimeKey,
   midPrice,
   parseQuoteApiPayload,
+  staleLagMinutesToMs,
   vsSourceSpreadPct,
 } from '../engine/priceAlarm/parseQuoteApi'
 import {
@@ -73,6 +76,7 @@ import {
   serverResultsFromRows,
 } from '../engine/priceAlarm/scanSummary'
 import {
+  DEFAULT_STALE_LAG_MINUTES,
   DEFAULT_THRESHOLD_PCT,
   ensureConfigs,
   loadState,
@@ -107,6 +111,9 @@ type LiveMap = Record<
     promoteSourceId?: string
     /** Source id used for the live market mid */
     usedSourceId?: string | null
+    /** Peer/market quote clock (epoch ms) */
+    marketPriceTimeMs?: number | null
+    marketPriceTimeLabel?: string
   }
 >
 
@@ -132,8 +139,10 @@ type RowView = {
   thr: number
   /** True mid-vs-market (or no-market internal) breach still active */
   over: boolean
-  /** Quote priceTime lags scan → treat as 价格未更新, not spread */
+  /** Our Quote API priceTime lags scan → 我方价格未更新 */
   staleQuote: boolean
+  /** |our − market| priceTime over threshold → 市场价格未更新 */
+  marketStale: boolean
   /** Spread over threshold → row red (excludes stale / no-source) */
   rowRed: boolean
   /** No data source or price lag → row yellow */
@@ -150,6 +159,7 @@ type MonitorSortKey =
   | 'class'
   | 'bidask'
   | 'ptime'
+  | 'mktptime'
   | 'source'
   | 'internal'
   | 'apimid'
@@ -186,6 +196,8 @@ function monitorSortValue(v: RowView, key: MonitorSortKey, classLabel: string): 
       return midPrice(v.r.bid, v.r.ask)
     case 'ptime':
       return v.r.priceTime || v.r.priceTimeLabel || ''
+    case 'mktptime':
+      return v.L?.marketPriceTimeMs ?? null
     case 'source':
       return v.srcName || ''
     case 'internal':
@@ -228,9 +240,12 @@ function computeRowAlarmFlags(opts: {
   L: LiveCell
   thr: number
   scanAt: number
+  ourStaleLagMs?: number
+  marketStaleLagMs?: number
 }): {
   priced: boolean
   staleQuote: boolean
+  marketStale: boolean
   sourceMissing: boolean
   peerMidMissing: boolean
   midOver: boolean
@@ -241,31 +256,44 @@ function computeRowAlarmFlags(opts: {
   alarmHit: boolean
 } {
   const { r, cfg, ac, L, thr, scanAt } = opts
+  const ourLag = opts.ourStaleLagMs
+  const mktLag = opts.marketStaleLagMs
   const dismissed = Boolean(cfg?.alarmDismissed)
   const priced = rowHasPrice(r)
-  const staleQuote = priced && isOurPriceNotUpdated(r.priceTime || r.priceTimeLabel, scanAt)
+  const staleQuote =
+    priced && isOurPriceNotUpdated(r.priceTime || r.priceTimeLabel, scanAt, ourLag)
+  const marketStale =
+    priced &&
+    !staleQuote &&
+    L !== undefined &&
+    isMarketPriceNotUpdated(r.priceTime || r.priceTimeLabel, L.marketPriceTimeMs, mktLag)
   const sourceMissing = !cfg?.sourceId || ac === 'unmatched'
   const peerMidMissing =
     priced && L !== undefined && !(L.mid != null && Number.isFinite(L.mid) && L.mid > 0)
   const midOver = L?.spreadPct != null && L.spreadPct >= thr
   const noMarketInternalOver =
     L?.spreadPct == null && !cfg?.sourceId && L?.internalPct != null && L.internalPct >= thr
-  const rowRed = Boolean(!dismissed && midOver && !staleQuote)
+  const rowRed = Boolean(!dismissed && midOver && !staleQuote && !marketStale)
   // Yellow = current data issues only. Do NOT paint yellow for sticky needsReview —
   // that left healthy Yahoo rows (0.02% << threshold) looking alarmed after old scans.
   const rowYellow = Boolean(
     !rowRed &&
       !dismissed &&
-      (sourceMissing || peerMidMissing || staleQuote || noMarketInternalOver),
+      (sourceMissing || peerMidMissing || staleQuote || marketStale || noMarketInternalOver),
   )
   const over = Boolean(
-    !dismissed && ((midOver && !staleQuote) || noMarketInternalOver || staleQuote),
+    !dismissed &&
+      ((midOver && !staleQuote && !marketStale) ||
+        noMarketInternalOver ||
+        staleQuote ||
+        marketStale),
   )
   // 「仅告警 / 待复核」= colored alarm rows or explicit needsReview.
   const alarmHit = rowRed || rowYellow || Boolean(cfg?.needsReview && !dismissed)
   return {
     priced,
     staleQuote,
+    marketStale,
     sourceMissing,
     peerMidMissing,
     midOver,
@@ -393,7 +421,19 @@ export function PriceAlarmPage() {
   const [candidateQuery, setCandidateQuery] = useState('')
   const [candidateErr, setCandidateErr] = useState<string | null>(null)
   const [logTab, setLogTab] = useState<'scan' | 'spread' | 'archive'>('scan')
+  const [ingestSettingsOpen, setIngestSettingsOpen] = useState(false)
+  const [batchThrAll, setBatchThrAll] = useState(String(DEFAULT_THRESHOLD_PCT))
+  const [batchThrClass, setBatchThrClass] = useState<AssetClass | 'all'>('forex')
+  const [batchThrClassPct, setBatchThrClassPct] = useState(String(DEFAULT_THRESHOLD_PCT))
   const catalogNames = useMemo(() => catalogServerNames(), [])
+  const ourStaleLagMs = useMemo(
+    () => staleLagMinutesToMs(state.ourStaleLagMinutes ?? DEFAULT_STALE_LAG_MINUTES),
+    [state.ourStaleLagMinutes],
+  )
+  const marketStaleLagMs = useMemo(
+    () => staleLagMinutesToMs(state.marketStaleLagMinutes ?? DEFAULT_STALE_LAG_MINUTES),
+    [state.marketStaleLagMinutes],
+  )
   const [apiPopup, setApiPopup] = useState<{
     title: string
     url: string
@@ -474,6 +514,8 @@ export function PriceAlarmPage() {
           L: live[key],
           thr: thresholdFor(cfg, state.globalThresholdPct),
           scanAt: state.lastLiveAt ?? state.lastScanSummary?.scannedAt ?? Date.now(),
+          ourStaleLagMs,
+          marketStaleLagMs,
         })
         if (!flags.alarmHit) return false
       }
@@ -490,6 +532,8 @@ export function PriceAlarmPage() {
     state.lastLiveAt,
     state.lastScanSummary?.scannedAt,
     live,
+    ourStaleLagMs,
+    marketStaleLagMs,
   ])
 
   /** Badge / 监控 (n): mid-vs-market spread over threshold only (红行价差超阈). */
@@ -503,12 +547,21 @@ export function PriceAlarmPage() {
       const thr = thresholdFor(cfg, state.globalThresholdPct)
       const L = live[key]
       const staleQuote =
-        rowHasPrice(r) && isOurPriceNotUpdated(r.priceTime || r.priceTimeLabel, scanAt)
+        rowHasPrice(r) &&
+        isOurPriceNotUpdated(r.priceTime || r.priceTimeLabel, scanAt, ourStaleLagMs)
+      const marketStale =
+        rowHasPrice(r) &&
+        !staleQuote &&
+        isMarketPriceNotUpdated(
+          r.priceTime || r.priceTimeLabel,
+          L?.marketPriceTimeMs,
+          marketStaleLagMs,
+        )
       // 价差大过阈值 — exclude stale / no-source / internal-width-only
-      if (L?.spreadPct != null && L.spreadPct >= thr && !staleQuote) n++
+      if (L?.spreadPct != null && L.spreadPct >= thr && !staleQuote && !marketStale) n++
     }
     return n
-  }, [rows, live, state])
+  }, [rows, live, state, ourStaleLagMs, marketStaleLagMs])
 
   const peerScanStats = useMemo(
     () =>
@@ -901,7 +954,7 @@ export function PriceAlarmPage() {
                   note: 'no_price',
                 }),
               )
-            } else if (isOurPriceNotUpdated(r.priceTime || r.priceTimeLabel, at)) {
+            } else if (isOurPriceNotUpdated(r.priceTime || r.priceTimeLabel, at, ourStaleLagMs)) {
               breaches.push(
                 makeSpreadBreachLog({
                   at,
@@ -954,6 +1007,12 @@ export function PriceAlarmPage() {
               ? vsSourceSpreadPct(apiMid, res.mid)
               : null
           const usedSourceId = res.mid != null ? res.usedSourceId ?? srcId : null
+          const marketPriceTimeMs =
+            res.mid != null
+              ? res.priceTimeMs != null && Number.isFinite(res.priceTimeMs)
+                ? res.priceTimeMs
+                : Date.now()
+              : null
           map[key] = {
             mid: res.mid,
             apiMid,
@@ -962,6 +1021,9 @@ export function PriceAlarmPage() {
             error: res.error,
             via: res.via,
             usedSourceId,
+            marketPriceTimeMs,
+            marketPriceTimeLabel:
+              marketPriceTimeMs != null ? formatMarketPriceTime(marketPriceTimeMs) : undefined,
           }
           if (usedSourceId && usedSourceId !== srcId && res.mid != null) {
             map[key].promoteSourceId = usedSourceId
@@ -989,7 +1051,14 @@ export function PriceAlarmPage() {
             markDone(r.symbol)
             continue
           }
-          const stale = isOurPriceNotUpdated(r.priceTime || r.priceTimeLabel, at)
+          const stale = isOurPriceNotUpdated(r.priceTime || r.priceTimeLabel, at, ourStaleLagMs)
+          const marketStale =
+            !stale &&
+            isMarketPriceNotUpdated(
+              r.priceTime || r.priceTimeLabel,
+              marketPriceTimeMs,
+              marketStaleLagMs,
+            )
           if (res.mid == null || !Number.isFinite(res.mid) || !(res.mid > 0)) {
             breaches.push(
               makeSpreadBreachLog({
@@ -1030,6 +1099,26 @@ export function PriceAlarmPage() {
                 note: 'stale_priceTime_vs_scan',
               }),
             )
+          } else if (marketStale) {
+            breaches.push(
+              makeSpreadBreachLog({
+                at,
+                key,
+                symbol: r.symbol,
+                serverUno: r.serverUno,
+                serverName: r.serverName,
+                bid: r.bid,
+                ask: r.ask,
+                priceTime: String(r.priceTime),
+                internalSpreadPct: internal,
+                vsSourceSpreadPct: spreadPct,
+                sourceId: usedSourceId,
+                sourceMid: res.mid,
+                thresholdPct: thr,
+                trigger: 'vs_source',
+                note: 'market_priceTime_lag',
+              }),
+            )
           } else if (spreadPct != null && spreadPct >= thr) {
             breaches.push(
               makeSpreadBreachLog({
@@ -1061,6 +1150,7 @@ export function PriceAlarmPage() {
         rows: targetRows,
         live: map,
         scannedAt: at,
+        marketStaleLagMs,
       })
       setState((prev) => {
         let configsNext = prev.configs
@@ -1092,7 +1182,16 @@ export function PriceAlarmPage() {
           const L = map[key]
           const thr = thresholdFor(c, state.globalThresholdPct)
           const ac = c.assetClass || classifyAsset(matchSymbol(r))
-          const flags = computeRowAlarmFlags({ r, cfg: c, ac, L, thr, scanAt: at })
+          const flags = computeRowAlarmFlags({
+            r,
+            cfg: c,
+            ac,
+            L,
+            thr,
+            scanAt: at,
+            ourStaleLagMs,
+            marketStaleLagMs,
+          })
           if (!flags.rowRed && !flags.rowYellow) {
             configsNext = {
               ...configsNext,
@@ -1153,7 +1252,7 @@ export function PriceAlarmPage() {
         }, 1800)
       }
     },
-    [t, tf, state.globalThresholdPct, notifyYanImmediate],
+    [t, tf, state.globalThresholdPct, ourStaleLagMs, marketStaleLagMs, notifyYanImmediate],
   )
 
   useEffect(() => {
@@ -1208,11 +1307,17 @@ export function PriceAlarmPage() {
           apiMid,
           alertReason: !priced
             ? 'no_price'
-            : isOurPriceNotUpdated(r.priceTime || r.priceTimeLabel, now)
+            : isOurPriceNotUpdated(r.priceTime || r.priceTimeLabel, now, ourStaleLagMs)
               ? 'stale_price'
-              : marketMid == null
-                ? 'no_market'
-                : undefined,
+              : isMarketPriceNotUpdated(
+                    r.priceTime || r.priceTimeLabel,
+                    L?.marketPriceTimeMs,
+                    marketStaleLagMs,
+                  )
+                ? 'stale_price'
+                : marketMid == null
+                  ? 'no_market'
+                  : undefined,
         })
         if (!alertReason) continue
         breaches.push({
@@ -1287,7 +1392,16 @@ export function PriceAlarmPage() {
       const L = live[key]
       const thr = thresholdFor(cfg, state.globalThresholdPct)
       const scanAt = state.lastLiveAt ?? state.lastScanSummary?.scannedAt ?? Date.now()
-      const flags = computeRowAlarmFlags({ r, cfg, ac, L, thr, scanAt })
+      const flags = computeRowAlarmFlags({
+        r,
+        cfg,
+        ac,
+        L,
+        thr,
+        scanAt,
+        ourStaleLagMs,
+        marketStaleLagMs,
+      })
       return {
         r,
         key,
@@ -1299,6 +1413,7 @@ export function PriceAlarmPage() {
         thr,
         over: flags.over,
         staleQuote: flags.staleQuote,
+        marketStale: flags.marketStale,
         rowRed: flags.rowRed,
         rowYellow: flags.rowYellow,
         sourceMissing: flags.sourceMissing,
@@ -1320,6 +1435,8 @@ export function PriceAlarmPage() {
     zh,
     monitorSort,
     alarmsOnly,
+    ourStaleLagMs,
+    marketStaleLagMs,
   ])
 
   const onMonitorHeaderDblClick = (key: MonitorSortKey) => {
@@ -1493,7 +1610,7 @@ export function PriceAlarmPage() {
               </span>
               <span className="pa-chip-inline pa-chip-stale">
                 {' '}
-                · {t('paScanNotUpdated')} {t('paScanSideApi')}{' '}
+                · {t('paScanOurNotUpdated')} {t('paScanSideApi')}{' '}
                 {state.lastScanSummary.notUpdatedCount} · {t('paScanSidePeer')}{' '}
                 {peerScanStats.peerNotUpdatedCount}
               </span>
@@ -1608,7 +1725,8 @@ export function PriceAlarmPage() {
               {sortableTh('base', 'pa-col-base', t('paColBaseSymbol'))}
               {sortableTh('class', 'pa-col-class', t('paColClass'))}
               {sortableTh('bidask', 'pa-col-bidask', t('paColBidAsk'))}
-              {sortableTh('ptime', 'pa-col-ptime', t('paColPriceTime'))}
+              {sortableTh('ptime', 'pa-col-ptime', t('paColOurPriceTime'))}
+              {sortableTh('mktptime', 'pa-col-mktptime', t('paColMarketPriceTime'))}
               {sortableTh('source', 'pa-col-source', t('paColSource'))}
               {sortableTh('internal', 'pa-col-internal', t('paColInternal'))}
               {sortableTh('apimid', 'pa-col-apimid', t('paColApiMid'))}
@@ -1621,7 +1739,7 @@ export function PriceAlarmPage() {
           <tbody>
             {!rowViews.length && (
               <tr>
-                <td colSpan={13} className="muted">
+                <td colSpan={14} className="muted">
                   {t('paEmpty')}
                 </td>
               </tr>
@@ -1657,14 +1775,21 @@ export function PriceAlarmPage() {
                           v.rowRed
                             ? t('paAlarmActive')
                             : v.staleQuote
-                              ? t('paScanNotUpdated')
-                              : t('paNoSourceMatched')
+                              ? t('paScanOurNotUpdated')
+                              : v.marketStale
+                                ? t('paScanMarketNotUpdated')
+                                : t('paNoSourceMatched')
                         }
                       />
                     )}
                   </span>
                   {v.rowYellow && v.staleQuote && (
-                    <span className="pa-chip-inline pa-chip-stale">{t('paScanNotUpdated')}</span>
+                    <span className="pa-chip-inline pa-chip-stale">{t('paScanOurNotUpdated')}</span>
+                  )}
+                  {v.rowYellow && v.marketStale && !v.staleQuote && (
+                    <span className="pa-chip-inline pa-chip-stale">
+                      {t('paScanMarketNotUpdated')}
+                    </span>
                   )}
                   <div className="pa-kind pa-mobile-only pa-sym-meta">
                     {v.r.bid} / {v.r.ask}
@@ -1689,6 +1814,12 @@ export function PriceAlarmPage() {
                     v.r.priceTime,
                     state.lastLiveAt ?? state.lastScanSummary?.scannedAt ?? Date.now(),
                   )}
+                </td>
+                <td className="mono pa-col-mktptime">
+                  {v.L?.marketPriceTimeLabel ||
+                    (v.L?.marketPriceTimeMs != null
+                      ? formatMarketPriceTime(v.L.marketPriceTimeMs)
+                      : '—')}
                 </td>
                 <td className="pa-col-source">
                   {v.sourceMissing ? (
@@ -1723,9 +1854,13 @@ export function PriceAlarmPage() {
                 </td>
                 <td className="mono pa-col-spread" title={v.L?.error || undefined}>
                   {v.L?.spreadPct != null ? (
-                    v.staleQuote ? (
+                    v.staleQuote || v.marketStale ? (
                       <>
-                        <span className="pa-chip-inline pa-chip-stale">{t('paScanNotUpdated')}</span>
+                        <span className="pa-chip-inline pa-chip-stale">
+                          {v.staleQuote
+                            ? t('paScanOurNotUpdated')
+                            : t('paScanMarketNotUpdated')}
+                        </span>
                         <div className="pa-kind">
                           {t('paApparentSpread')} {formatSpreadPct(v.L.spreadPct)}
                         </div>
@@ -1874,23 +2009,6 @@ export function PriceAlarmPage() {
           <button type="button" className="archive-btn" onClick={onLoadSample}>
             {t('paLoadSample')}
           </button>
-          <label className="pa-thresh">
-            <span>{t('paGlobalThreshold')}</span>
-            <input
-              type="number"
-              min={0.01}
-              step={0.01}
-              inputMode="decimal"
-              value={state.globalThresholdPct}
-              onChange={(e) =>
-                setState((s) => ({
-                  ...s,
-                  globalThresholdPct: Math.max(0.01, Number(e.target.value) || DEFAULT_THRESHOLD_PCT),
-                }))
-              }
-            />
-            <span>%</span>
-          </label>
         </div>
         {crawlProgress && <p className="muted pa-meta">{crawlProgress}</p>}
           {pasteOpen && (
@@ -1952,7 +2070,7 @@ export function PriceAlarmPage() {
                   }`}
                 >
                   <em>
-                    {t('paScanNotUpdated')} {t('paScanSideApi')}/
+                    {t('paScanOurNotUpdated')} {t('paScanSideApi')}/
                     {t('paScanSidePeer')}
                   </em>
                   <strong>
@@ -2048,6 +2166,184 @@ export function PriceAlarmPage() {
               </div>
             </div>
           )}
+
+          <div className="pa-ingest-settings">
+            <button
+              type="button"
+              className="archive-btn pa-settings-toggle"
+              aria-expanded={ingestSettingsOpen}
+              onClick={() => setIngestSettingsOpen((v) => !v)}
+            >
+              {ingestSettingsOpen ? t('paSettingsHide') : t('paSettingsShow')}
+            </button>
+            {ingestSettingsOpen && (
+              <div className="pa-ingest-settings-body">
+                <section className="pa-settings-block">
+                  <h4>{t('paSettingsThrTitle')}</h4>
+                  <p className="muted pa-hint">{t('paSettingsThrHint')}</p>
+                  <label className="pa-thresh pa-settings-row">
+                    <span>{t('paGlobalThreshold')}</span>
+                    <input
+                      type="number"
+                      min={0.01}
+                      step={0.01}
+                      inputMode="decimal"
+                      value={state.globalThresholdPct}
+                      onChange={(e) =>
+                        setState((s) => ({
+                          ...s,
+                          globalThresholdPct: Math.max(
+                            0.01,
+                            Number(e.target.value) || DEFAULT_THRESHOLD_PCT,
+                          ),
+                        }))
+                      }
+                    />
+                    <span>%</span>
+                  </label>
+                  <hr className="pa-settings-rule" />
+                  <div className="pa-settings-row pa-settings-batch">
+                    <label className="ao-field">
+                      <span>{t('paBatchThrAll')}</span>
+                      <input
+                        type="number"
+                        min={0.01}
+                        step={0.01}
+                        inputMode="decimal"
+                        value={batchThrAll}
+                        onChange={(e) => setBatchThrAll(e.target.value)}
+                      />
+                    </label>
+                    <button
+                      type="button"
+                      className="archive-btn primary-archive"
+                      onClick={() => {
+                        const pct = Math.max(0.01, Number(batchThrAll) || DEFAULT_THRESHOLD_PCT)
+                        setState((s) => {
+                          const configs = { ...s.configs }
+                          for (const [k, c] of Object.entries(configs)) {
+                            configs[k] = { ...c, thresholdPct: pct }
+                          }
+                          for (const r of s.lastLive || []) {
+                            const key = configKeyForRow(r)
+                            if (!configs[key]) continue
+                            configs[key] = { ...configs[key], thresholdPct: pct }
+                          }
+                          return { ...s, globalThresholdPct: pct, configs }
+                        })
+                        setBatchThrAll(String(pct))
+                      }}
+                    >
+                      {t('paBatchThrAllApply')}
+                    </button>
+                  </div>
+                  <hr className="pa-settings-rule" />
+                  <div className="pa-settings-row pa-settings-batch">
+                    <label className="ao-field">
+                      <span>{t('paBatchThrClass')}</span>
+                      <select
+                        className="ao-select"
+                        value={batchThrClass}
+                        onChange={(e) => setBatchThrClass(e.target.value as AssetClass | 'all')}
+                      >
+                        <option value="forex">{assetClassLabel('forex', zh ? 'zh' : 'en')}</option>
+                        <option value="crypto">{assetClassLabel('crypto', zh ? 'zh' : 'en')}</option>
+                        <option value="commodity">
+                          {assetClassLabel('commodity', zh ? 'zh' : 'en')}
+                        </option>
+                        <option value="equity">{assetClassLabel('equity', zh ? 'zh' : 'en')}</option>
+                        <option value="index">{assetClassLabel('index', zh ? 'zh' : 'en')}</option>
+                        <option value="unmatched">
+                          {assetClassLabel('unmatched', zh ? 'zh' : 'en')}
+                        </option>
+                      </select>
+                    </label>
+                    <label className="ao-field">
+                      <span>{t('paBatchThrClassPct')}</span>
+                      <input
+                        type="number"
+                        min={0.01}
+                        step={0.01}
+                        inputMode="decimal"
+                        value={batchThrClassPct}
+                        onChange={(e) => setBatchThrClassPct(e.target.value)}
+                      />
+                    </label>
+                    <button
+                      type="button"
+                      className="archive-btn primary-archive"
+                      onClick={() => {
+                        const pct = Math.max(
+                          0.01,
+                          Number(batchThrClassPct) || DEFAULT_THRESHOLD_PCT,
+                        )
+                        setState((s) => {
+                          const configs = { ...s.configs }
+                          for (const [k, c] of Object.entries(configs)) {
+                            const ac = c.assetClass || 'unmatched'
+                            if (ac !== batchThrClass) continue
+                            configs[k] = { ...c, thresholdPct: pct }
+                          }
+                          return { ...s, configs }
+                        })
+                        setBatchThrClassPct(String(pct))
+                      }}
+                    >
+                      {t('paBatchThrClassApply')}
+                    </button>
+                  </div>
+                </section>
+
+                <hr className="pa-settings-rule" />
+
+                <section className="pa-settings-block">
+                  <h4>{t('paSettingsStaleTitle')}</h4>
+                  <p className="muted pa-hint">{t('paSettingsStaleHint')}</p>
+                  <label className="pa-thresh pa-settings-row">
+                    <span>{t('paOurStaleLag')}</span>
+                    <input
+                      type="number"
+                      min={1}
+                      step={1}
+                      inputMode="numeric"
+                      value={state.ourStaleLagMinutes ?? DEFAULT_STALE_LAG_MINUTES}
+                      onChange={(e) =>
+                        setState((s) => ({
+                          ...s,
+                          ourStaleLagMinutes: Math.max(
+                            1,
+                            Math.round(Number(e.target.value) || DEFAULT_STALE_LAG_MINUTES),
+                          ),
+                        }))
+                      }
+                    />
+                    <span>{t('paMinutes')}</span>
+                  </label>
+                  <hr className="pa-settings-rule" />
+                  <label className="pa-thresh pa-settings-row">
+                    <span>{t('paMarketStaleLag')}</span>
+                    <input
+                      type="number"
+                      min={1}
+                      step={1}
+                      inputMode="numeric"
+                      value={state.marketStaleLagMinutes ?? DEFAULT_STALE_LAG_MINUTES}
+                      onChange={(e) =>
+                        setState((s) => ({
+                          ...s,
+                          marketStaleLagMinutes: Math.max(
+                            1,
+                            Math.round(Number(e.target.value) || DEFAULT_STALE_LAG_MINUTES),
+                          ),
+                        }))
+                      }
+                    />
+                    <span>{t('paMinutes')}</span>
+                  </label>
+                </section>
+              </div>
+            )}
+          </div>
         </div>
       </section>
       )}
@@ -2311,7 +2607,7 @@ export function PriceAlarmPage() {
                     {t('paScanSidePeer')} {e.summary.peerNoPriceCount ?? 0}
                   </span>
                   <span className="pa-chip-inline pa-chip-stale">
-                    {t('paScanNotUpdated')} {t('paScanSideApi')}{' '}
+                    {t('paScanOurNotUpdated')} {t('paScanSideApi')}{' '}
                     {e.summary.notUpdatedCount} · {t('paScanSidePeer')}{' '}
                     {e.summary.peerNotUpdatedCount ?? 0}
                   </span>

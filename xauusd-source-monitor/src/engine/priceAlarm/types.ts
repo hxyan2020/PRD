@@ -175,6 +175,16 @@ export interface PriceAlarmState {
    */
   crawlServerNames: string[]
   globalThresholdPct: number
+  /**
+   * Our Quote API priceTime lag vs scan (minutes) → 我方价格未更新.
+   * Default 15.
+   */
+  ourStaleLagMinutes: number
+  /**
+   * |our priceTime − market priceTime| (minutes) → 市场价格未更新.
+   * Default 15.
+   */
+  marketStaleLagMinutes: number
   lastAcceptedMaxPriceTime: string | null
   configs: Record<string, SymbolConfig>
   archive: ArchiveSnap[]
