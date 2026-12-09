@@ -1,10 +1,12 @@
 /**
- * availableSourcesOrdered: hide unavailable, primary-first order.
+ * availableSourcesOrdered: hide unavailable, primary-first + custom order.
  * Run: npx tsx scripts/available-sources-order-selftest.mjs
  */
 import assert from 'node:assert/strict'
 import {
   availableSourcesOrdered,
+  catalogSourcesOrdered,
+  reorderSourceIds,
   sourceApiStatus,
   sourcesForClass,
 } from '../src/engine/priceAlarm/quoteSources.ts'
@@ -29,6 +31,23 @@ const primary = eq[Math.min(1, eq.length - 1)]
 const reordered = availableSourcesOrdered('equity', primary.id)
 assert.equal(reordered[0].id, primary.id)
 assert.equal(reordered.length, eq.length)
+
+const customIds = [eq[2].id, eq[0].id, eq[1].id]
+const custom = availableSourcesOrdered('equity', null, customIds)
+assert.equal(custom[0].id, eq[2].id)
+assert.equal(custom[1].id, eq[0].id)
+const customPrimary = availableSourcesOrdered('equity', eq[1].id, customIds)
+assert.equal(customPrimary[0].id, eq[1].id)
+assert.equal(customPrimary[1].id, eq[2].id)
+
+const cat = catalogSourcesOrdered('equity', null, [eq[2].id])
+assert.equal(cat[0].id, eq[2].id)
+assert.equal(cat.length, sourcesForClass('equity').length)
+
+assert.deepEqual(
+  reorderSourceIds(['a', 'b', 'c'], 'c', 'a'),
+  ['c', 'a', 'b'],
+)
 
 assert.deepEqual(availableSourcesOrdered('unmatched', null), [])
 console.log('available-sources-order-selftest: ok')

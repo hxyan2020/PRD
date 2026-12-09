@@ -2,7 +2,7 @@ import { classifyAsset, normalizeSymbol } from './assetClass'
 import { deskProxyJson } from './deskProxy'
 import { isPeerMarketClosed, peerMarketClosedStatus } from './marketHours'
 import { vsSourceSpreadPct } from './parseQuoteApi'
-import { findSource, sourcesForClass } from './quoteSources'
+import { applySourceOrder, findSource, sourcesForClass } from './quoteSources'
 import type { AssetClass, QuoteSourceMeta } from './types'
 
 export type LiveQuoteResult = {
@@ -43,6 +43,8 @@ export type FetchBestSourceOpts = {
   thresholdPct?: number
   /** Clock for session calendars (tests) */
   now?: Date | number
+  /** Per-symbol failover preference (source ids) */
+  sourceOrder?: string[] | null
 }
 
 const INDEX_YAHOO: Record<string, string> = {
@@ -776,11 +778,12 @@ export async function fetchSourceMid(
   return { mid: null, error: 'Unsupported liveFetch' }
 }
 
-/** Live-capable peer order: configured primary first, then class popularity. */
+/** Live-capable peer order: custom sourceOrder, primary first, then class popularity. */
 export function liveSourceFailoverOrder(
   primaryId: string | null,
   assetClass?: AssetClass,
   symbol?: string,
+  customOrder?: string[] | null,
 ): string[] {
   const ac =
     assetClass && assetClass !== 'unmatched'
@@ -788,14 +791,9 @@ export function liveSourceFailoverOrder(
       : symbol
         ? classifyAsset(symbol)
         : 'unmatched'
-  const order: string[] = []
-  if (primaryId) order.push(primaryId)
-  if (ac !== 'unmatched') {
-    for (const s of sourcesForClass(ac)) {
-      if (s.liveFetch && s.liveFetch !== 'none' && !order.includes(s.id)) order.push(s.id)
-    }
-  }
-  return order
+  if (ac === 'unmatched') return primaryId ? [primaryId] : []
+  const live = sourcesForClass(ac).filter((s) => s.liveFetch && s.liveFetch !== 'none')
+  return applySourceOrder(live, primaryId, customOrder).map((s) => s.id)
 }
 
 /**
@@ -865,7 +863,7 @@ export async function fetchBestSourceMid(
   opts?: FetchBestSourceOpts,
 ): Promise<BestSourceMidResult> {
   const ac = assetClass && assetClass !== 'unmatched' ? assetClass : classifyAsset(symbol)
-  const order = liveSourceFailoverOrder(primaryId, ac, symbol)
+  const order = liveSourceFailoverOrder(primaryId, ac, symbol, opts?.sourceOrder)
   const apiMid = opts?.apiMid
   const thr = opts?.thresholdPct
   const now = opts?.now ?? Date.now()
