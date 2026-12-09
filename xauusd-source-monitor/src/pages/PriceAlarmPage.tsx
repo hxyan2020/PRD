@@ -46,6 +46,7 @@ import {
   serverNameOf,
 } from '../engine/priceAlarm/quoteServers'
 import {
+  availableSourcesOrdered,
   findSource,
   kindLabel,
   sourceApiStatus,
@@ -465,6 +466,8 @@ export function PriceAlarmPage() {
   const [filter, setFilter] = useState('')
   const [classFilter, setClassFilter] = useState<AssetClass | 'all'>('all')
   const [reviewSym, setReviewSym] = useState<string | null>(null)
+  /** Monitor 报价源 column: which rows show the available-source order list */
+  const [expandedSourceKeys, setExpandedSourceKeys] = useState<Record<string, boolean>>({})
   const [live, setLive] = useState<LiveMap>({})
   const [liveBusy, setLiveBusy] = useState(false)
   const [liveProgress, setLiveProgress] = useState<{
@@ -2084,17 +2087,78 @@ export function PriceAlarmPage() {
                       : '—')}
                 </td>
                 <td className="pa-col-source">
-                  {v.sourceMissing ? (
-                    <span className="pa-unmatched">{t('paNoSource')}</span>
-                  ) : (
-                    <span className="pa-coverage-src-name">
-                      <SourceLogo sourceId={v.srcId} name={v.srcName || v.srcId || ''} size={16} />
-                      <span>
-                        {v.srcName}
-                        {v.srcKind && <span className="pa-kind"> · {v.srcKind}</span>}
-                      </span>
-                    </span>
-                  )}
+                  {(() => {
+                    const primaryId = v.L?.usedSourceId || v.srcId
+                    const available = availableSourcesOrdered(v.ac, primaryId)
+                    const open = Boolean(expandedSourceKeys[v.key])
+                    const activeId = v.L?.usedSourceId || v.srcId
+                    if (!available.length) {
+                      return <span className="pa-unmatched">{t('paNoSource')}</span>
+                    }
+                    const activeMeta = activeId ? findSource(activeId) : null
+                    const showHead = activeMeta && sourceApiStatus(activeMeta).available
+                      ? activeMeta
+                      : available[0]
+                    const showName = zh ? showHead.nameZh : showHead.name
+                    const showKind = kindLabel(showHead.kind, zh)
+                    return (
+                      <div className={`pa-src-cell${open ? ' is-open' : ''}`}>
+                        <button
+                          type="button"
+                          className="pa-src-toggle"
+                          aria-expanded={open}
+                          title={open ? t('paSourceCollapse') : t('paSourceExpand')}
+                          onClick={() =>
+                            setExpandedSourceKeys((prev) => ({
+                              ...prev,
+                              [v.key]: !prev[v.key],
+                            }))
+                          }
+                        >
+                          <span className="pa-coverage-src-name">
+                            <SourceLogo
+                              sourceId={showHead.id}
+                              name={showName}
+                              size={16}
+                            />
+                            <span>
+                              {showName}
+                              <span className="pa-kind"> · {showKind}</span>
+                            </span>
+                          </span>
+                          <span className="pa-src-chevron" aria-hidden>
+                            {open ? '▾' : '▸'}
+                            <span className="pa-src-count">{available.length}</span>
+                          </span>
+                        </button>
+                        {open && (
+                          <ol className="pa-src-order" aria-label={t('paSourceOrder')}>
+                            {available.map((s, i) => {
+                              const name = zh ? s.nameZh : s.name
+                              const kind = kindLabel(s.kind, zh)
+                              const isActive = s.id === activeId
+                              return (
+                                <li
+                                  key={s.id}
+                                  className={isActive ? 'is-active' : undefined}
+                                >
+                                  <span className="pa-src-rank">{i + 1}</span>
+                                  <SourceLogo sourceId={s.id} name={name} size={14} />
+                                  <span className="pa-src-order-name">
+                                    {name}
+                                    <span className="pa-kind"> · {kind}</span>
+                                  </span>
+                                  {isActive && (
+                                    <span className="pa-src-inuse">{t('paSourceInUse')}</span>
+                                  )}
+                                </li>
+                              )
+                            })}
+                          </ol>
+                        )}
+                      </div>
+                    )
+                  })()}
                 </td>
                 <td className="mono pa-col-internal">{formatSpreadPct(v.L?.internalPct)}</td>
                 <td className="mono pa-col-apimid">

@@ -937,6 +937,22 @@ export function sourceApiStatus(meta: QuoteSourceMeta | null | undefined): Sourc
   return { available: false, url: null, live: false }
 }
 
+/**
+ * Available peer sources for a class (hides 无法获取), ordered for failover:
+ * configured primary first (when available), then catalog popularity.
+ */
+export function availableSourcesOrdered(
+  assetClass: AssetClass,
+  primaryId?: string | null,
+): QuoteSourceMeta[] {
+  if (assetClass === 'unmatched') return []
+  const list = sourcesForClass(assetClass).filter((s) => sourceApiStatus(s).available)
+  if (!primaryId) return list
+  const primary = list.find((s) => s.id === primaryId)
+  if (!primary) return list
+  return [primary, ...list.filter((s) => s.id !== primaryId)]
+}
+
 function firstLive(list: QuoteSourceMeta[]): QuoteSourceMeta | undefined {
   return list.find((s) => s.liveFetch && s.liveFetch !== 'none')
 }
