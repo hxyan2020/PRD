@@ -189,6 +189,10 @@ type RowView = {
   /** No data source or price lag → row yellow */
   rowYellow: boolean
   sourceMissing: boolean
+  /** Our bid/ask present */
+  priced: boolean
+  /** Live peer mid missing while our quote exists */
+  peerMidMissing: boolean
 }
 
 type LiveCell = LiveMap[string] | undefined
@@ -422,9 +426,13 @@ function toImmediateBreach(
       ? ('no_price' as const)
       : note === 'stale_priceTime_vs_scan'
         ? ('stale_price' as const)
-        : note === 'mid_vs_market'
-          ? ('spread' as const)
-          : undefined
+        : note === 'market_priceTime_lag'
+          ? ('stale_market' as const)
+          : note === 'no_market' || note === 'no_source'
+            ? ('no_market' as const)
+            : note === 'mid_vs_market'
+              ? ('spread' as const)
+              : undefined
   const alertReason = resolveAlertReason({
     priceTime,
     priceTimeLabel,
@@ -1549,7 +1557,7 @@ export function PriceAlarmPage() {
                     L?.marketPriceTimeMs,
                     marketStaleLagMsFor(cfg, globalMarketStaleMin),
                   )
-                ? 'stale_price'
+                ? 'stale_market'
                 : marketMid == null
                   ? 'no_market'
                   : undefined,
@@ -1582,7 +1590,9 @@ export function PriceAlarmPage() {
                 ? L?.error || 'no_market'
                 : alertReason === 'stale_price'
                   ? 'stale_priceTime_vs_scan'
-                  : undefined,
+                  : alertReason === 'stale_market'
+                    ? 'market_priceTime_lag'
+                    : undefined,
         })
       }
       if (!breaches.length) {
@@ -1592,7 +1602,7 @@ export function PriceAlarmPage() {
               ok: true,
               skipped: true,
               reason: 'no_anomalies',
-              hint: '当前没有我方无价格 / 价格未更新 / 没有市场数据源 / 价差超阈的异常项。',
+              hint: '当前没有我方无报价 / 市场无报价 / 我方价格未更新 / 市场价格未更新 / 价差超阈的异常项。',
             },
             null,
             2,
@@ -1657,6 +1667,8 @@ export function PriceAlarmPage() {
         rowRed: flags.rowRed,
         rowYellow: flags.rowYellow,
         sourceMissing: flags.sourceMissing,
+        priced: flags.priced,
+        peerMidMissing: flags.peerMidMissing,
       }
     })
     if (alarmsOnly) {
@@ -1904,15 +1916,13 @@ export function PriceAlarmPage() {
               SGT · {state.lastScanSummary.symbolCount} {t('paSymbols')}
               <span className="pa-chip-inline pa-chip-noprice">
                 {' '}
-                · {t('paScanNoPrice')} {t('paScanSideApi')}{' '}
-                {state.lastScanSummary.noPriceCount} · {t('paScanSidePeer')}{' '}
-                {peerScanStats.peerNoPriceCount}
+                · {t('paScanOurNoQuote')} {state.lastScanSummary.noPriceCount} ·{' '}
+                {t('paScanMarketNoQuote')} {peerScanStats.peerNoPriceCount}
               </span>
               <span className="pa-chip-inline pa-chip-stale">
                 {' '}
-                · {t('paScanOurNotUpdated')} {t('paScanSideApi')}{' '}
-                {state.lastScanSummary.notUpdatedCount} · {t('paScanSidePeer')}{' '}
-                {peerScanStats.peerNotUpdatedCount}
+                · {t('paScanOurNotUpdated')} {state.lastScanSummary.notUpdatedCount} ·{' '}
+                {t('paScanMarketNotUpdated')} {peerScanStats.peerNotUpdatedCount}
               </span>
               <span
                 className={`pa-chip-inline ${
@@ -2092,6 +2102,12 @@ export function PriceAlarmPage() {
                       />
                     )}
                   </span>
+                  {v.rowYellow && !v.priced && (
+                    <span className="pa-chip-inline pa-chip-noprice">{t('paScanOurNoQuote')}</span>
+                  )}
+                  {v.rowYellow && v.priced && v.peerMidMissing && !v.staleQuote && !v.marketStale && (
+                    <span className="pa-chip-inline pa-chip-noprice">{t('paScanMarketNoQuote')}</span>
+                  )}
                   {v.rowYellow && v.staleQuote && (
                     <span className="pa-chip-inline pa-chip-stale">{t('paScanOurNotUpdated')}</span>
                   )}
@@ -2251,6 +2267,8 @@ export function PriceAlarmPage() {
                       {formatMid(v.L.mid)}
                       {v.L.via ? <div className="pa-kind">{v.L.via}</div> : null}
                     </>
+                  ) : v.peerMidMissing ? (
+                    <span className="pa-live-err">{t('paScanMarketNoQuote')}</span>
                   ) : v.L?.error ? (
                     <span className="pa-live-err">
                       {v.L.error === 'market_closed' ? t('paSourceClosed') : v.L.error}
@@ -2264,6 +2282,8 @@ export function PriceAlarmPage() {
                 <td className="mono pa-col-spread" title={v.L?.error || undefined}>
                   {v.marketClosed ? (
                     <span className="muted">—</span>
+                  ) : !v.priced ? (
+                    <span className="pa-chip-inline pa-chip-noprice">{t('paScanOurNoQuote')}</span>
                   ) : v.L?.spreadPct != null ? (
                     v.staleQuote || v.marketStale ? (
                       <>
@@ -2279,6 +2299,8 @@ export function PriceAlarmPage() {
                     ) : (
                       formatSpreadPct(v.L.spreadPct)
                     )
+                  ) : v.peerMidMissing ? (
+                    <span className="pa-chip-inline pa-chip-noprice">{t('paScanMarketNoQuote')}</span>
                   ) : v.L?.error ? (
                     <span className="pa-live-err">
                       {v.L.error === 'market_closed' ? t('paSourceClosed') : v.L.error}
@@ -2495,7 +2517,7 @@ export function PriceAlarmPage() {
                   }`}
                 >
                   <em>
-                    {t('paScanNoPrice')} {t('paScanSideApi')}/{t('paScanSidePeer')}
+                    {t('paScanOurNoQuote')}/{t('paScanMarketNoQuote')}
                   </em>
                   <strong>
                     {state.lastScanSummary.noPriceCount}/
@@ -2513,8 +2535,7 @@ export function PriceAlarmPage() {
                   }`}
                 >
                   <em>
-                    {t('paScanOurNotUpdated')} {t('paScanSideApi')}/
-                    {t('paScanSidePeer')}
+                    {t('paScanOurNotUpdated')}/{t('paScanMarketNotUpdated')}
                   </em>
                   <strong>
                     {state.lastScanSummary.notUpdatedCount}/
@@ -3071,13 +3092,12 @@ export function PriceAlarmPage() {
                     {t('paScanSymbols')} {e.summary.symbolCount}
                   </span>
                   <span className="pa-chip-inline pa-chip-noprice">
-                    {t('paScanNoPrice')} {t('paScanSideApi')} {e.summary.noPriceCount} ·{' '}
-                    {t('paScanSidePeer')} {e.summary.peerNoPriceCount ?? 0}
+                    {t('paScanOurNoQuote')} {e.summary.noPriceCount} · {t('paScanMarketNoQuote')}{' '}
+                    {e.summary.peerNoPriceCount ?? 0}
                   </span>
                   <span className="pa-chip-inline pa-chip-stale">
-                    {t('paScanOurNotUpdated')} {t('paScanSideApi')}{' '}
-                    {e.summary.notUpdatedCount} · {t('paScanSidePeer')}{' '}
-                    {e.summary.peerNotUpdatedCount ?? 0}
+                    {t('paScanOurNotUpdated')} {e.summary.notUpdatedCount} ·{' '}
+                    {t('paScanMarketNotUpdated')} {e.summary.peerNotUpdatedCount ?? 0}
                   </span>
                   <span className="pa-chip-inline pa-chip-servers">
                     {e.summary.healthyServerCount}/{e.summary.serverCount}{' '}

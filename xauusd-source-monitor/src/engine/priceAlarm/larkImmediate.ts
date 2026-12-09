@@ -8,7 +8,12 @@ const DEDUPE_KEY = 'cfd-desk-price-alarm-lark-dedupe-v1'
 const COOLDOWN_MS = 10 * 60 * 1000
 const SPREAD_DELTA_PCT = 1
 
-export type ImmediateAlertReason = 'no_price' | 'stale_price' | 'no_market' | 'spread'
+export type ImmediateAlertReason =
+  | 'no_price'
+  | 'stale_price'
+  | 'stale_market'
+  | 'no_market'
+  | 'spread'
 
 export type ImmediateDeskBreach = {
   key: string
@@ -39,7 +44,7 @@ export type ImmediateDeskBreach = {
   priceTimeLabel?: string
   detectedAt: number
   trigger: 'internal' | 'vs_source' | 'both'
-  /** spread / stale_price / no_market */
+  /** spread / stale_price (我方) / stale_market (市场) / no_price / no_market */
   alertReason?: ImmediateAlertReason
   /** Optional detail (fetch error, no_source, …) */
   note?: string
@@ -84,10 +89,11 @@ function hasOurPrice(b: Pick<ImmediateDeskBreach, 'bid' | 'ask' | 'apiMid'>): bo
 
 /**
  * Classify desk anomaly for Lark (priority):
- * 1) our Quote API missing bid/ask → no_price
- * 2) our priceTime missing / lagging scan → stale_price
- * 3) no usable market mid → no_market
+ * 1) our Quote API missing bid/ask → no_price (我方无报价)
+ * 2) our priceTime missing / lagging scan → stale_price (我方价格未更新)
+ * 3) no usable market mid → no_market (市场无报价)
  * 4) mid spread ≥ threshold → spread
+ * Explicit `stale_market` (市场价格未更新) is honored when the desk sets it.
  */
 export function resolveAlertReason(
   b: Pick<
@@ -107,6 +113,7 @@ export function resolveAlertReason(
   if (
     b.alertReason === 'no_price' ||
     b.alertReason === 'stale_price' ||
+    b.alertReason === 'stale_market' ||
     b.alertReason === 'spread' ||
     b.alertReason === 'no_market'
   ) {
