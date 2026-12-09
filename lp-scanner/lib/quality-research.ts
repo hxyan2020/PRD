@@ -7,13 +7,22 @@ import {
 } from "@/lib/quality-metrics-scorecard";
 import type { QualityLiveApiBundle } from "@/lib/quality-live-apis";
 import { marketSummaryLine } from "@/lib/quality-live-apis";
+import {
+  buildIntegrationFeasibility,
+  type IntegrationFeasibility,
+} from "@/lib/lp-integration";
 import { buildQuotingStrategy, type QuotingStrategy } from "@/lib/quoting-strategy";
 import { formatOptimalRegions, resolveOptimalRegions } from "@/lib/regions";
 import { resolveProduct, type ProductProfile } from "@/lib/products";
 import type { Locale, LpRecord, RankedLp } from "@/lib/types";
 import { dateLocale, isZh } from "@/lib/i18n/locale";
 
-export type { QualityLpCard, QuotingStrategy, QualityMetricsScorecard };
+export type {
+  QualityLpCard,
+  QuotingStrategy,
+  QualityMetricsScorecard,
+  IntegrationFeasibility,
+};
 
 export type QualityStepStatus = "pending" | "running" | "done" | "warn";
 
@@ -95,6 +104,8 @@ export type QualityReport = {
   lpCards: QualityLpCard[];
   /** Product-level quoting recommendation after multi-LP quality run. */
   quotingStrategy?: QuotingStrategy;
+  /** Integration feasibility for priority LPs (API / fees / BD contact). */
+  integrationFeasibility?: IntegrationFeasibility;
   /** Final-report quantitative metrics (METRICS + weighted scorecard). */
   metricsScorecard: QualityMetricsScorecard;
   dataBottleneck: DataBottleneck;
@@ -890,6 +901,27 @@ export function buildQualityReport(args: {
         })
       : undefined;
 
+  const prioritySlugs = new Set(
+    (quotingStrategy?.legs ?? [])
+      .filter((l) => (quotingStrategy?.mode === "single" ? l.rank === 1 : l.weightPct > 0))
+      .slice(0, quotingStrategy?.mode === "single" ? 1 : 5)
+      .map((l) => l.slug),
+  );
+  const integrationLps =
+    mode === "product" && quotingStrategy
+      ? subjects.filter((s) => prioritySlugs.has(s.slug))
+      : mode === "lp" && primary
+        ? [primary]
+        : [];
+  const integrationFeasibility =
+    integrationLps.length > 0
+      ? buildIntegrationFeasibility({
+          locale,
+          product: symbol,
+          lps: integrationLps,
+        })
+      : undefined;
+
   const offersBySlug = Object.fromEntries(
     subjectScores.map((s) => [s.slug, s.offersProduct]),
   );
@@ -904,15 +936,9 @@ export function buildQualityReport(args: {
 
   const strategyVerdict =
     quotingStrategy && zh
-      ? `报价策略建议：${quotingStrategy.modeLabel}。选用 ${quotingStrategy.legs
-          .slice(0, 5)
-          .map((l) => `${l.name}(${l.weightPct}%)`)
-          .join("、")}。${quotingStrategy.rationale}`
+      ? `${quotingStrategy.headline}。${quotingStrategy.rationale}`
       : quotingStrategy
-        ? `Quoting strategy: ${quotingStrategy.modeLabel}. Use ${quotingStrategy.legs
-            .slice(0, 5)
-            .map((l) => `${l.name}(${l.weightPct}%)`)
-            .join(", ")}. ${quotingStrategy.rationale}`
+        ? `${quotingStrategy.headline}. ${quotingStrategy.rationale}`
         : undefined;
 
   return {
@@ -930,13 +956,14 @@ export function buildQualityReport(args: {
     subjects: subjectScores,
     lpCards,
     quotingStrategy,
+    integrationFeasibility,
     metricsScorecard,
     dataBottleneck,
     liveFindings,
     liveApi,
     disclaimer: zh
-      ? "本报告基于各 LP 仓库实档字段（产品表、定价、成本、延迟、时段、监管）、公开真实 API 行情/探测与检索，不能替代实盘 TCA、牌照法律意见或授信审批。红/黄/绿分为相对该品种的代理适配度。报价策略（聚合/FV）为建议，须用真实 FIX/成交样本校准。若标明数据可得性是瓶颈或某步标注无法获取，须先补齐实盘样本再下质量定论。"
-      : "This report uses each LP’s repository profile fields (products, pricing, cost, latency, hours, regulation), real public market/API probes, and public research. It does not replace live TCA, legal licence opinions, or credit approval. RYG scores are product-relative proxies. Aggregation/FV quoting advice must be calibrated with real FIX/fill samples. When data availability is the bottleneck or a step marks data unavailable, obtain live samples before a quality call.",
+      ? "本报告基于各 LP 仓库实档字段（产品表、定价、成本、延迟、时段、监管）、公开真实 API 行情/探测与检索，不能替代实盘 TCA、牌照法律意见或授信审批。红/黄/绿分为相对该品种的代理适配度。报价模式（权重聚合/级联备援/单一 LP）与接入可行性为建议，须用真实 FIX/成交样本与对方书面商务条款校准。若标明数据可得性是瓶颈或某步标注无法获取，须先补齐实盘样本再下质量定论。"
+      : "This report uses each LP’s repository profile fields (products, pricing, cost, latency, hours, regulation), real public market/API probes, and public research. It does not replace live TCA, legal licence opinions, or credit approval. RYG scores are product-relative proxies. Quoting mode (weighted aggregation / cascade / single LP) and integration feasibility are advisory — calibrate with real FIX/fill samples and written commercial terms. When data availability is the bottleneck or a step marks data unavailable, obtain live samples before a quality call.",
   };
 }
 
@@ -1157,10 +1184,11 @@ export function buildPrintableHtml(
 
   ${
     report.quotingStrategy
-      ? `<h2>${zh ? "报价策略" : "Quoting strategy"}</h2>
+      ? `<h2>${zh ? "优先 LP 与报价模式" : "Priority LPs & quoting mode"}</h2>
       <div class="verdict">
-        <p><strong>${esc(report.quotingStrategy.modeLabel)}</strong></p>
-        <p>${esc(report.quotingStrategy.rationale)}</p>
+        <p><strong>${esc(report.quotingStrategy.headline)}</strong></p>
+        <p>${esc(report.quotingStrategy.modeLabel)} — ${esc(report.quotingStrategy.rationale)}</p>
+        <p><em>${zh ? "优先选择" : "Priority"}:</em> ${esc(report.quotingStrategy.priorityLps.join(zh ? "、" : ", "))}</p>
         <ul>${report.quotingStrategy.legs
           .map(
             (l) =>
@@ -1174,20 +1202,42 @@ export function buildPrintableHtml(
   }
 
   ${
+    report.integrationFeasibility
+      ? `<h2>${esc(report.integrationFeasibility.title)}</h2>
+      <p class="meta">${esc(report.integrationFeasibility.subtitle)}</p>
+      ${report.integrationFeasibility.profiles
+        .map(
+          (p) => `<section class="step">
+          <h3>${esc(p.name)} <span class="chip ${p.readinessBand}">${p.readinessScore}/100</span></h3>
+          <p><strong>${zh ? "可商用接口" : "Commercial API"}:</strong> ${esc(p.api.summary)}</p>
+          <p><strong>${zh ? "费用如何计算" : "Fee calculation"}:</strong> ${esc(p.fees.howCalculated)}</p>
+          <p><strong>${zh ? "商务合作联系" : "BD / sales contact"}:</strong> ${esc(p.contact.note)}</p>
+          ${p.contact.formUrl ? `<p class="meta"><a href="${esc(p.contact.formUrl)}">${esc(p.contact.formUrl)}</a></p>` : ""}
+          ${!p.fees.known && p.fees.howToGet ? `<p class="meta"><em>${zh ? "如何获取费率" : "How to get fees"}:</em> ${esc(p.fees.howToGet)}</p>` : ""}
+          ${!p.contact.known && p.contact.howToGet ? `<p class="meta"><em>${zh ? "如何获取联系人" : "How to get contact"}:</em> ${esc(p.contact.howToGet)}</p>` : ""}
+        </section>`,
+        )
+        .join("\n")}
+      <p class="meta">${esc(report.integrationFeasibility.overallNote)}</p>`
+      : ""
+  }
+
+  ${
     report.lpCards?.length
-      ? `<h2>${zh ? "单 LP 质量报告（基于 LP 仓库实档）" : "Per-LP quality reports (LP repository profiles)"}</h2>
+      ? `<h2>${zh ? "单 LP 质量报告（默认折叠）" : "Per-LP quality reports (collapsed)"}</h2>
+      <p class="meta">${zh ? "以下各 LP 详情默认收起，点击展开。" : "Each LP detail is collapsed by default — expand to view."}</p>
       ${report.lpCards
         .map(
-          (c) => `<section class="step">
-          <h3>${c.rank != null ? `#${c.rank} ` : ""}${esc(c.name)}
-            <span class="chip ${c.band}">${c.score}/100 · ${esc(c.bandLabel)}</span></h3>
+          (c) => `<details class="step">
+          <summary style="cursor:pointer;font-weight:600">${c.rank != null ? `#${c.rank} ` : ""}${esc(c.name)}
+            <span class="chip ${c.band}">${c.score}/100 · ${esc(c.bandLabel)}</span></summary>
           <p>${esc(c.summary)}</p>
           <ul>${c.realData.map((d) => `<li><strong>${esc(d.label)}</strong>: ${esc(d.value)}</li>`).join("")}</ul>
           <div class="pc">
             <div><h4>${zh ? "优势" : "Pros"}</h4><ul>${c.pros.map((p) => `<li>${esc(p)}</li>`).join("") || "<li>—</li>"}</ul></div>
             <div><h4>${zh ? "局限" : "Cons"}</h4><ul>${c.cons.map((x) => `<li>${esc(x)}</li>`).join("") || "<li>—</li>"}</ul></div>
           </div>
-        </section>`,
+        </details>`,
         )
         .join("\n")}`
       : ""

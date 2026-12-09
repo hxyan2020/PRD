@@ -19,9 +19,21 @@ const ROLE_KEY: Record<QuotingStrategy["legs"][0]["role"], MessageKey> = {
   aggregator: "quality.role.aggregator",
 };
 
+const MODE_KEY: Record<QuotingStrategy["mode"], MessageKey> = {
+  aggregation: "quality.strategy.agg",
+  cascade: "quality.strategy.cascade",
+  single: "quality.strategy.single",
+};
+
 export function QuotingStrategyPanel({ strategy }: { strategy: QuotingStrategy }) {
   const { t } = useI18n();
-  const isAgg = strategy.mode === "aggregation";
+  const modeChip = t(MODE_KEY[strategy.mode]);
+  const weightLabel =
+    strategy.mode === "aggregation"
+      ? t("quality.strategy.weight")
+      : strategy.mode === "cascade"
+        ? t("quality.strategy.priorityShare")
+        : t("quality.strategy.allocation");
 
   return (
     <div className="rounded-xl border border-teal/40 bg-teal-soft/30 px-4 py-4">
@@ -29,11 +41,18 @@ export function QuotingStrategyPanel({ strategy }: { strategy: QuotingStrategy }
         {t("quality.strategy")}
       </p>
       <h3 className="mt-1 font-display text-xl text-navy sm:text-2xl">
-        {strategy.modeLabel}
-        <span className="ml-2 inline-flex rounded-full border border-teal/30 bg-white px-2 py-0.5 text-xs font-semibold text-teal">
-          {isAgg ? t("quality.strategy.agg") : t("quality.strategy.fv")}
-        </span>
+        {strategy.headline}
       </h3>
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        <span className="inline-flex rounded-full border border-teal/30 bg-white px-2 py-0.5 text-xs font-semibold text-teal">
+          {modeChip}
+        </span>
+        <span className="text-xs text-mist">{strategy.modeLabel}</span>
+      </div>
+      <p className="mt-2 text-sm font-medium text-navy">
+        {t("quality.strategy.priority")}:{" "}
+        <span className="text-teal">{strategy.priorityLps.join(" · ")}</span>
+      </p>
       <p className="mt-2 text-sm leading-relaxed text-navy-2">{strategy.rationale}</p>
 
       <div className="mt-4 overflow-x-auto">
@@ -43,9 +62,7 @@ export function QuotingStrategyPanel({ strategy }: { strategy: QuotingStrategy }
               <th className="py-1 pr-3">#</th>
               <th className="py-1 pr-3">{t("col.name")}</th>
               <th className="py-1 pr-3">{t("quality.strategy.role")}</th>
-              <th className="py-1 pr-3">
-                {isAgg ? t("quality.strategy.weight") : t("quality.strategy.priorityShare")}
-              </th>
+              <th className="py-1 pr-3">{weightLabel}</th>
               <th className="py-1">{t("quality.score")}</th>
             </tr>
           </thead>

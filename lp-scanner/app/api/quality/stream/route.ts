@@ -241,6 +241,16 @@ export async function GET(request: Request) {
           send("strategy", report.quotingStrategy);
         }
 
+        if (report.integrationFeasibility) {
+          send("status", {
+            phase: "integration",
+            message: isZh(locale)
+              ? "正在汇总接入可行性（接口 / 费用 / 商务联系）…"
+              : "Summarising integration feasibility (API / fees / BD contacts)…",
+          });
+          send("integration", report.integrationFeasibility);
+        }
+
         send("complete", {
           report: {
             ...report,

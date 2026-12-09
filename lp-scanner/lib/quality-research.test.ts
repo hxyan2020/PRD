@@ -51,8 +51,15 @@ describe("product-relative quality scores", () => {
     expect(report.lpCards.length).toBe(report.subjects.length);
     expect(report.lpCards[0].realData.some((d) => d.fromLp)).toBe(true);
     expect(report.quotingStrategy).toBeTruthy();
-    expect(["aggregation", "fv"]).toContain(report.quotingStrategy!.mode);
+    expect(["aggregation", "cascade", "single"]).toContain(report.quotingStrategy!.mode);
+    expect(report.quotingStrategy!.priorityLps.length).toBeGreaterThan(0);
+    expect(report.quotingStrategy!.headline).toMatch(/Priority|Aggregation|Cascade|Single/i);
     expect(report.quotingStrategy!.legs.length).toBeGreaterThan(0);
+    expect(report.integrationFeasibility).toBeTruthy();
+    expect(report.integrationFeasibility!.profiles.length).toBeGreaterThan(0);
+    expect(report.integrationFeasibility!.profiles[0]!.api.summary).toMatch(/Commercial API|可商用/i);
+    expect(report.integrationFeasibility!.profiles[0]!.fees.howCalculated.length).toBeGreaterThan(10);
+    expect(report.integrationFeasibility!.profiles[0]!.contact.note.length).toBeGreaterThan(10);
     expect(report.metricsScorecard.metrics).toHaveLength(8);
     expect(report.metricsScorecard.dimensions.length).toBeGreaterThanOrEqual(6);
     expect(report.metricsScorecard.unavailableCount).toBeGreaterThanOrEqual(3);
@@ -80,7 +87,9 @@ describe("product-relative quality scores", () => {
     expect(html).toContain("How to get");
     expect(html).toContain("bar-fill");
     expect(html).toContain("Analysis");
-    expect(html).toContain("Quoting strategy");
+    expect(html).toContain("Priority LPs");
+    expect(html).toContain("Integration feasibility");
+    expect(html).toContain("<details");
     expect(html).toContain("Per-LP quality reports");
     expect(html).toContain("Quantitative metrics");
     expect(html).toContain("Effective spread");
