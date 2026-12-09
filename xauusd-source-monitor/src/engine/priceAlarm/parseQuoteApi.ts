@@ -145,19 +145,10 @@ export function isMarketPriceNotUpdated(
   return lag >= maxLagMs
 }
 
-/** Format epoch ms as SGT display (shared with Quote API labels). */
+/** Format epoch ms as SGT display — same `YYYY-MM-DD HH:mm:ss SGT` as 我方 price time. */
 export function formatMarketPriceTime(ms: number | null | undefined): string {
   if (ms == null || !Number.isFinite(ms)) return '—'
-  return `${new Date(ms).toLocaleString('en-SG', {
-    timeZone: 'Asia/Singapore',
-    hour12: false,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-  })} SGT`
+  return formatSgtStamp(ms)
 }
 
 /**

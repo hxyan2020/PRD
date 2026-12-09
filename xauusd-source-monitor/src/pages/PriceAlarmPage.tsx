@@ -2131,10 +2131,9 @@ export function PriceAlarmPage() {
                   )}
                 </td>
                 <td className="mono pa-col-mktptime">
-                  {v.L?.marketPriceTimeLabel ||
-                    (v.L?.marketPriceTimeMs != null
-                      ? formatMarketPriceTime(v.L.marketPriceTimeMs)
-                      : '—')}
+                  {v.L?.marketPriceTimeMs != null
+                    ? formatMarketPriceTime(v.L.marketPriceTimeMs)
+                    : v.L?.marketPriceTimeLabel || '—'}
                 </td>
                 <td className="pa-col-source">
                   {(() => {

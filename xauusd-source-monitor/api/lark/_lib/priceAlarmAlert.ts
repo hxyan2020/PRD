@@ -485,20 +485,21 @@ export function shouldPush(evalResult: PaEvalResult): boolean {
   return evalResult.stale || evalResult.breaches.length > 0
 }
 
+/** `YYYY-MM-DD HH:mm:ss SGT` — same stamp shape as desk 我方/市场 price time columns. */
 function formatSgt(ms: number): string {
   try {
-    return (
-      new Date(ms).toLocaleString('en-SG', {
-        timeZone: 'Asia/Singapore',
-        hour12: false,
-        year: 'numeric',
-        month: '2-digit',
-        day: '2-digit',
-        hour: '2-digit',
-        minute: '2-digit',
-        second: '2-digit',
-      }) + ' SGT'
-    )
+    const parts = new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Asia/Singapore',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hour12: false,
+    }).formatToParts(new Date(ms))
+    const get = (t: string) => parts.find((p) => p.type === t)?.value || ''
+    return `${get('year')}-${get('month')}-${get('day')} ${get('hour')}:${get('minute')}:${get('second')} SGT`
   } catch {
     return new Date(ms).toISOString()
   }
