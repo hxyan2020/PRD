@@ -241,7 +241,7 @@ const en: Dict = {
   paCoverageSub:
     'Crypto / equity / forex / commodity / index — default live peer feed, assigned sources, and full catalog.',
   paCoverageRematch: 'Rematch all sources',
-  paCoverageSummary: 'Classified {matched}/{total} · unmatched {unmatched}',
+  paCoverageSummary: 'Connectable sources {connectable}/{total}',
   paCoverageDefault: 'Default peer',
   paCoverageLive: 'live',
   paCoverageLiveOk: 'live API',
@@ -980,7 +980,7 @@ const zhHant: Dict = {
   paCoverageSub:
     '加密 / 股票 / 外匯 / 大宗商品 / 指數 — 預設即時對照源、已分配來源與完整目錄。',
   paCoverageRematch: '重新匹配全部來源',
-  paCoverageSummary: '已分類 {matched}/{total} · 未匹配 {unmatched}',
+  paCoverageSummary: '可連接報價源 {connectable}/{total}',
   paCoverageDefault: '預設友商源',
   paCoverageLive: '即時',
   paCoverageLiveOk: '可拉即時價',
@@ -1585,7 +1585,7 @@ const zhHans: Dict = {
   paCoverageSub:
     '加密 / 股票 / 外汇 / 大宗商品 / 指数 — 默认即时对照源、已分配来源与完整目录。',
   paCoverageRematch: '重新匹配全部来源',
-  paCoverageSummary: '已分类 {matched}/{total} · 未匹配 {unmatched}',
+  paCoverageSummary: '可连接报价源 {connectable}/{total}',
   paCoverageDefault: '默认友商源',
   paCoverageLive: '即时',
   paCoverageLiveOk: '可拉即时价',

@@ -1,6 +1,6 @@
 import { COVERAGE_CLASSES, classifyAsset, matchSymbol } from './assetClass'
 import { configKeyForRow } from './crawlServers'
-import { findSource, sourcesForClass, suggestSourceId } from './quoteSources'
+import { findSource, sourceApiStatus, sourcesForClass, suggestSourceId } from './quoteSources'
 import type { AssetClass, QuoteRow, QuoteSourceMeta, SymbolConfig } from './types'
 
 export type ClassCoverage = {
@@ -8,6 +8,8 @@ export type ClassCoverage = {
   symbolCount: number
   matchedCount: number
   liveCount: number
+  /** Peer sources in this class catalog that expose a quote API */
+  catalogConnectableCount: number
   /** Default peer source we auto-assign for this class */
   defaultSource: QuoteSourceMeta | null
   /** Sources actually assigned on symbols, sorted by count desc */
@@ -26,10 +28,18 @@ export type SourceCoverageReport = {
   classes: ClassCoverage[]
   unmatchedCount: number
   totalSymbols: number
+  /** Unique peer sources across class catalogs */
+  totalSources: number
+  /** Unique peer sources with a resolvable quote API (可连接) */
+  connectableSources: number
 }
 
 function isLive(meta: QuoteSourceMeta | null | undefined): boolean {
   return Boolean(meta?.liveFetch && meta.liveFetch !== 'none')
+}
+
+function isConnectable(meta: QuoteSourceMeta | null | undefined): boolean {
+  return sourceApiStatus(meta).available
 }
 
 /**
@@ -96,21 +106,34 @@ export function buildSourceCoverage(
       })
       .sort((a, b) => b.count - a.count)
 
+    const catalogConnectableCount = catalog.filter((s) => isConnectable(s)).length
+
     return {
       assetClass,
       symbolCount: list.length,
       matchedCount,
       liveCount,
+      catalogConnectableCount,
       defaultSource,
       usedSources,
       catalog,
     }
   })
 
+  const byId = new Map<string, QuoteSourceMeta>()
+  for (const c of classes) {
+    for (const s of c.catalog) {
+      if (!byId.has(s.id)) byId.set(s.id, s)
+    }
+  }
+  const allSources = [...byId.values()]
+
   return {
     classes,
     unmatchedCount: (byClass.get('unmatched') || []).length,
     totalSymbols: rows.length,
+    totalSources: allSources.length,
+    connectableSources: allSources.filter((s) => isConnectable(s)).length,
   }
 }
 
