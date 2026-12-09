@@ -1,9 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { LpLogo } from "@/components/LpLogo";
 import { useI18n } from "@/lib/i18n/context";
 import type { MessageKey } from "@/lib/i18n/messages";
+import type { IntegrationFeasibility, LpIntegrationProfile } from "@/lib/lp-integration";
 import type { QuoteApiPaste, QuotingStrategy } from "@/lib/quoting-strategy";
 import type { ScoreBand } from "@/lib/quality-research";
 
@@ -26,8 +27,16 @@ const MODE_KEY: Record<QuotingStrategy["mode"], MessageKey> = {
   single: "quality.strategy.single",
 };
 
-export function QuotingStrategyPanel({ strategy }: { strategy: QuotingStrategy }) {
+export function QuotingStrategyPanel({
+  strategy,
+  integration,
+}: {
+  strategy: QuotingStrategy;
+  /** Folded into per-leg expand — not shown as a second LP list. */
+  integration?: IntegrationFeasibility | null;
+}) {
   const { t } = useI18n();
+  const [openSlug, setOpenSlug] = useState<string | null>(null);
   const modeChip = t(MODE_KEY[strategy.mode]);
   const weightLabel =
     strategy.mode === "aggregation"
@@ -38,6 +47,7 @@ export function QuotingStrategyPanel({ strategy }: { strategy: QuotingStrategy }
 
   const quote = strategy.referenceQuote;
   const apis = strategy.quoteApis ?? [];
+  const bySlug = new Map((integration?.profiles ?? []).map((p) => [p.slug, p]));
 
   return (
     <div className="rounded-xl border border-teal/40 bg-teal-soft/30 px-4 py-4">
@@ -53,10 +63,6 @@ export function QuotingStrategyPanel({ strategy }: { strategy: QuotingStrategy }
         </span>
         <span className="text-xs text-mist">{strategy.modeLabel}</span>
       </div>
-      <p className="mt-2 text-sm font-medium text-navy">
-        {t("quality.strategy.priority")}:{" "}
-        <span className="text-teal">{strategy.priorityLps.join(" · ")}</span>
-      </p>
       <p className="mt-2 text-sm leading-relaxed text-navy-2">{strategy.rationale}</p>
 
       <div className="mt-4 overflow-x-auto">
@@ -69,68 +75,99 @@ export function QuotingStrategyPanel({ strategy }: { strategy: QuotingStrategy }
               <th className="py-1 pr-3">{weightLabel}</th>
               <th className="py-1 pr-3">{t("quality.score")}</th>
               <th className="py-1 pr-3">{t("col.apiConnect")}</th>
-              <th className="py-1">{t("col.metrics")}</th>
+              <th className="py-1 pr-3">{t("col.metrics")}</th>
+              <th className="py-1">{t("quality.strategy.detail")}</th>
             </tr>
           </thead>
           <tbody>
-            {strategy.legs.map((leg) => (
-              <tr key={leg.slug} className="border-t border-line/60">
-                <td className="py-2 pr-3 font-mono text-xs text-mist">{leg.rank}</td>
-                <td className="py-2 pr-3">
-                  <span className="inline-flex items-center gap-2">
-                    <LpLogo
-                      lp={{ slug: leg.slug, name: leg.name, logoUrl: leg.logoUrl }}
-                      size="sm"
-                    />
-                    <span className="font-medium text-navy">{leg.name}</span>
-                  </span>
-                </td>
-                <td className="py-2 pr-3 text-navy-2">{t(ROLE_KEY[leg.role])}</td>
-                <td className="py-2 pr-3">
-                  <div className="flex items-center gap-2">
-                    <span className="font-mono font-semibold text-teal">{leg.weightPct}%</span>
-                    <span className="h-1.5 w-16 overflow-hidden rounded bg-slate/50">
+            {strategy.legs.map((leg) => {
+              const open = openSlug === leg.slug;
+              const profile = bySlug.get(leg.slug);
+              return (
+                <Fragment key={leg.slug}>
+                  <tr className="border-t border-line/60">
+                    <td className="py-2 pr-3 font-mono text-xs text-mist">{leg.rank}</td>
+                    <td className="py-2 pr-3">
+                      <span className="inline-flex items-center gap-2">
+                        <LpLogo
+                          lp={{ slug: leg.slug, name: leg.name, logoUrl: leg.logoUrl }}
+                          size="sm"
+                        />
+                        <span className="font-medium text-navy">{leg.name}</span>
+                      </span>
+                    </td>
+                    <td className="py-2 pr-3 text-navy-2">{t(ROLE_KEY[leg.role])}</td>
+                    <td className="py-2 pr-3">
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono font-semibold text-teal">{leg.weightPct}%</span>
+                        <span className="h-1.5 w-16 overflow-hidden rounded bg-slate/50">
+                          <span
+                            className="block h-full rounded bg-teal"
+                            style={{ width: `${Math.min(100, leg.weightPct)}%` }}
+                          />
+                        </span>
+                      </div>
+                    </td>
+                    <td className="py-2 pr-3">
                       <span
-                        className="block h-full rounded bg-teal"
-                        style={{ width: `${Math.min(100, leg.weightPct)}%` }}
+                        className={`inline-flex rounded-full border px-2 py-0.5 text-xs font-semibold ${bandClass(leg.band)}`}
+                      >
+                        {leg.score}
+                      </span>
+                    </td>
+                    <td className="py-2 pr-3">
+                      <ApiConnectCell
+                        status={leg.apiConnect}
+                        protocols={leg.apiProtocols}
+                        docsUrl={leg.apiDocsUrl}
                       />
-                    </span>
-                  </div>
-                </td>
-                <td className="py-2 pr-3">
-                  <span
-                    className={`inline-flex rounded-full border px-2 py-0.5 text-xs font-semibold ${bandClass(leg.band)}`}
-                  >
-                    {leg.score}
-                  </span>
-                </td>
-                <td className="py-2 pr-3">
-                  <ApiConnectCell
-                    status={leg.apiConnect}
-                    protocols={leg.apiProtocols}
-                    docsUrl={leg.apiDocsUrl}
-                  />
-                </td>
-                <td className="py-2">
-                  {leg.metricsScore != null ? (
-                    <div>
-                      <span className="font-mono font-semibold text-navy">{leg.metricsScore}</span>
-                      <span className="text-xs text-mist">/100</span>
-                      {leg.metricsDetail && (
-                        <p className="mt-0.5 max-w-[14rem] text-[11px] leading-snug text-mist">
-                          {leg.metricsDetail}
-                        </p>
+                    </td>
+                    <td className="py-2 pr-3">
+                      {leg.metricsScore != null ? (
+                        <div>
+                          <span className="font-mono font-semibold text-navy">{leg.metricsScore}</span>
+                          <span className="text-xs text-mist">/100</span>
+                          {leg.metricsDetail && (
+                            <p className="mt-0.5 max-w-[14rem] text-[11px] leading-snug text-mist">
+                              {leg.metricsDetail}
+                            </p>
+                          )}
+                        </div>
+                      ) : (
+                        <span className="text-mist">—</span>
                       )}
-                    </div>
-                  ) : (
-                    <span className="text-mist">—</span>
-                  )}
-                </td>
-              </tr>
-            ))}
+                    </td>
+                    <td className="py-2">
+                      {profile ? (
+                        <button
+                          type="button"
+                          className="rounded border border-line px-2 py-1 text-xs text-teal hover:border-teal"
+                          aria-expanded={open}
+                          onClick={() => setOpenSlug(open ? null : leg.slug)}
+                        >
+                          {open ? t("quality.collapse") : t("quality.strategy.detail")}
+                        </button>
+                      ) : (
+                        <span className="text-mist">—</span>
+                      )}
+                    </td>
+                  </tr>
+                  {open && profile ? (
+                    <tr className="border-t border-line/40 bg-white/70">
+                      <td colSpan={8} className="px-3 py-3">
+                        <IntegrationInline profile={profile} />
+                      </td>
+                    </tr>
+                  ) : null}
+                </Fragment>
+              );
+            })}
           </tbody>
         </table>
       </div>
+      {integration?.overallNote && (
+        <p className="mt-2 text-xs text-mist">{integration.overallNote}</p>
+      )}
 
       <p className="mt-3 text-xs font-semibold uppercase tracking-wide text-teal">
         {t("quality.strategy.apply")}
@@ -182,6 +219,63 @@ export function QuotingStrategyPanel({ strategy }: { strategy: QuotingStrategy }
 
       <p className="mt-3 text-xs text-mist">{strategy.dataNote}</p>
     </div>
+  );
+}
+
+function IntegrationInline({ profile }: { profile: LpIntegrationProfile }) {
+  const { t } = useI18n();
+  return (
+    <dl className="grid gap-2 text-xs text-navy-2 sm:grid-cols-3">
+      <div>
+        <dt className="font-semibold uppercase tracking-wide text-teal">
+          {t("quality.integration.fees")}
+        </dt>
+        <dd className="mt-0.5">{profile.fees.howCalculated}</dd>
+        {profile.fees.publicScheduleUrl && (
+          <dd className="mt-1">
+            <a
+              href={profile.fees.publicScheduleUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="text-teal underline-offset-2 hover:underline"
+            >
+              {profile.fees.publicScheduleUrl}
+            </a>
+          </dd>
+        )}
+      </div>
+      <div>
+        <dt className="font-semibold uppercase tracking-wide text-teal">
+          {t("quality.integration.contact")}
+        </dt>
+        <dd className="mt-0.5">{profile.contact.note}</dd>
+        {profile.contact.formUrl && (
+          <dd className="mt-1">
+            <a
+              href={profile.contact.formUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="text-teal underline-offset-2 hover:underline"
+            >
+              {profile.contact.formUrl}
+            </a>
+          </dd>
+        )}
+      </div>
+      <div>
+        <dt className="font-semibold uppercase tracking-wide text-teal">
+          {t("quality.integration.readiness")}
+        </dt>
+        <dd className="mt-0.5">
+          <span
+            className={`inline-flex rounded-full border px-2 py-0.5 text-[11px] font-semibold ${bandClass(profile.readinessBand)}`}
+          >
+            {profile.readinessScore}/100
+          </span>
+          <p className="mt-1 text-mist">{profile.api.summary}</p>
+        </dd>
+      </div>
+    </dl>
   );
 }
 
@@ -239,7 +333,6 @@ function QuoteApiRow({ api }: { api: QuoteApiPaste }) {
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1600);
     } catch {
-      // Fallback: select via prompt for environments without clipboard API
       window.prompt(t("quality.strategy.copyPrompt"), api.url);
     }
   }

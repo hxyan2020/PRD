@@ -483,20 +483,33 @@ export function QualityResearchRunner({
         )}
 
         {(strategy || report?.quotingStrategy) && (
-          <QuotingStrategyPanel strategy={strategy ?? report!.quotingStrategy!} />
+          <QuotingStrategyPanel
+            strategy={strategy ?? report!.quotingStrategy!}
+            integration={report?.integrationFeasibility}
+          />
         )}
 
         {report?.liveApi?.candles?.bars?.length ? (
           <QualityHistoryKlinePanel candles={report.liveApi.candles} locale={locale} />
         ) : null}
 
-        {report?.integrationFeasibility && (
-          <IntegrationFeasibilityPanel feasibility={report.integrationFeasibility} />
-        )}
+        {/* Standalone integration list only when there is no strategy table (e.g. single-LP mode). */}
+        {report?.integrationFeasibility &&
+          !(strategy || report.quotingStrategy) && (
+            <IntegrationFeasibilityPanel feasibility={report.integrationFeasibility} />
+          )}
 
-        {(lpCards.length > 0 || (report?.lpCards?.length ?? 0) > 0) && (
-          <QualityLpCardList cards={lpCards.length ? lpCards : report!.lpCards} />
-        )}
+        {(() => {
+          const allCards = lpCards.length ? lpCards : report?.lpCards ?? [];
+          const strategySlugs = new Set(
+            (strategy ?? report?.quotingStrategy)?.legs.map((l) => l.slug) ?? [],
+          );
+          // Prefer strategy table as the single LP roster; only show leftover cards.
+          const leftover = strategySlugs.size
+            ? allCards.filter((c) => !strategySlugs.has(c.slug))
+            : allCards;
+          return leftover.length > 0 ? <QualityLpCardList cards={leftover} /> : null;
+        })()}
 
         {steps.length > 0 && (
           <div className="rounded-xl border border-line bg-white/50">
@@ -594,7 +607,8 @@ export function QualityResearchRunner({
               {t("quality.verdict")}
               {report.product ? ` · ${report.product}` : ""}
             </p>
-            {report.subjects.length > 0 && (
+            {/* Subject chips duplicate the strategy legs table — only show when no strategy roster. */}
+            {report.subjects.length > 0 && !report.quotingStrategy && (
               <div className="mt-2 flex flex-wrap gap-2">
                 {report.subjects.map((s) => (
                   <span

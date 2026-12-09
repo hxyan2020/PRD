@@ -71,7 +71,10 @@ describe("product-relative quality scores", () => {
     expect(report.liveFindings.length).toBeGreaterThan(0);
     expect(report.dataBottleneck.hit).toBe(true);
     expect(report.verdict).toMatch(/data availability is the bottleneck/i);
-    expect(report.verdict).toMatch(/green|yellow|red|aggregation|fail-over|FV/i);
+    expect(report.verdict).toMatch(/green|yellow|red/i);
+    // Strategy headline lives only on QuotingStrategyPanel — not repeated in verdict.
+    expect(report.verdict).not.toMatch(/Priority LPs:|Weighted aggregation|Cascade fail-over/i);
+    expect(report.quotingStrategy!.headline).toMatch(/Priority|Aggregation|Cascade|Single/i);
     expect(report.steps.every((s) => (s.analysis?.length ?? 0) > 0)).toBe(true);
     expect(report.steps.every((s) => (s.dataSources?.length ?? 0) > 0)).toBe(true);
     expect(
@@ -94,9 +97,11 @@ describe("product-relative quality scores", () => {
     expect(html).toContain("bar-fill");
     expect(html).toContain("Analysis");
     expect(html).toContain("Priority LPs");
-    expect(html).toContain("Integration feasibility");
+    // Integration is folded into the strategy table (no second LP roster).
+    expect(html).toContain("Fees / BD");
+    expect(html).not.toContain("<h2>Integration feasibility</h2>");
     expect(html).toContain("<details");
-    expect(html).toContain("Per-LP quality reports");
+    expect(html).toContain("Other candidate LP details");
     // Without liveApi candles, printable still builds; candle SVG covered in live-api tests.
     expect(html).toContain("Quantitative metrics");
     expect(html).toContain("Effective spread");

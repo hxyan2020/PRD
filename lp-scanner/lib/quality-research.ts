@@ -1026,13 +1026,6 @@ export function buildQualityReport(args: {
         })
       : undefined;
 
-  const strategyVerdict =
-    quotingStrategy && zh
-      ? `${quotingStrategy.headline}。${quotingStrategy.rationale}`
-      : quotingStrategy
-        ? `${quotingStrategy.headline}. ${quotingStrategy.rationale}`
-        : undefined;
-
   return {
     mode,
     subject: mode === "product" ? symbol ?? "—" : primary?.name ?? "—",
@@ -1041,7 +1034,8 @@ export function buildQualityReport(args: {
     generatedAt: new Date().toISOString(),
     overallScore: overall,
     overallBand,
-    verdict: strategyVerdict ? `${verdict} ${strategyVerdict}` : verdict,
+    // Keep strategy headline/rationale only in QuotingStrategyPanel — do not repeat in verdict.
+    verdict,
     summaryPros,
     summaryCons,
     steps: enrichedSteps,
@@ -1359,7 +1353,6 @@ export function buildPrintableHtml(
       <div class="verdict">
         <p><strong>${esc(report.quotingStrategy.headline)}</strong></p>
         <p>${esc(report.quotingStrategy.modeLabel)} — ${esc(report.quotingStrategy.rationale)}</p>
-        <p><em>${zh ? "优先选择" : "Priority"}:</em> ${esc(report.quotingStrategy.priorityLps.join(zh ? "、" : ", "))}</p>
         <table style="width:100%;border-collapse:collapse;font-size:12px;margin-top:8px">
           <thead><tr>
             <th style="text-align:left;border-bottom:1px solid #c5d0db;padding:4px">#</th>
@@ -1369,6 +1362,7 @@ export function buildPrintableHtml(
             <th style="text-align:left;border-bottom:1px solid #c5d0db;padding:4px">${zh ? "适配分" : "Score"}</th>
             <th style="text-align:left;border-bottom:1px solid #c5d0db;padding:4px">${zh ? "API 可连接" : "API connect"}</th>
             <th style="text-align:left;border-bottom:1px solid #c5d0db;padding:4px">${zh ? "量化指标" : "Metrics"}</th>
+            <th style="text-align:left;border-bottom:1px solid #c5d0db;padding:4px">${zh ? "费用 / 商务" : "Fees / BD"}</th>
           </tr></thead>
           <tbody>${report.quotingStrategy.legs
             .map((l) => {
@@ -1388,6 +1382,10 @@ export function buildPrintableHtml(
                 l.metricsScore != null
                   ? `${l.metricsScore}/100${l.metricsDetail ? ` · ${esc(l.metricsDetail)}` : ""}`
                   : "—";
+              const integ = report.integrationFeasibility?.profiles.find((p) => p.slug === l.slug);
+              const feeBd = integ
+                ? `${esc(integ.fees.howCalculated)}<br/>${esc(integ.contact.note)}`
+                : "—";
               return `<tr>
               <td style="padding:4px;border-bottom:1px solid #e8eef4">${l.rank}</td>
               <td style="padding:4px;border-bottom:1px solid #e8eef4">${esc(l.name)}</td>
@@ -1396,10 +1394,16 @@ export function buildPrintableHtml(
               <td style="padding:4px;border-bottom:1px solid #e8eef4">${l.score}/100</td>
               <td style="padding:4px;border-bottom:1px solid #e8eef4">${apiLabel}${l.apiDocsUrl ? `<br/><a href="${esc(l.apiDocsUrl)}">${esc(l.apiDocsUrl)}</a>` : ""}</td>
               <td style="padding:4px;border-bottom:1px solid #e8eef4">${metricsLabel}</td>
+              <td style="padding:4px;border-bottom:1px solid #e8eef4">${feeBd}</td>
             </tr>`;
             })
             .join("")}</tbody>
         </table>
+        ${
+          report.integrationFeasibility?.overallNote
+            ? `<p class="meta">${esc(report.integrationFeasibility.overallNote)}</p>`
+            : ""
+        }
         <ul>${report.quotingStrategy.howToApply.map((h) => `<li>${esc(h)}</li>`).join("")}</ul>
         ${
           report.quotingStrategy.referenceQuote || (report.quotingStrategy.quoteApis?.length ?? 0) > 0
@@ -1438,7 +1442,8 @@ export function buildPrintableHtml(
   }
 
   ${
-    report.integrationFeasibility
+    // Avoid a second LP roster when strategy table already embeds fees/BD.
+    report.integrationFeasibility && !report.quotingStrategy
       ? `<h2>${esc(report.integrationFeasibility.title)}</h2>
       <p class="meta">${esc(report.integrationFeasibility.subtitle)}</p>
       ${report.integrationFeasibility.profiles
@@ -1459,10 +1464,13 @@ export function buildPrintableHtml(
   }
 
   ${
-    report.lpCards?.length
-      ? `<h2>${zh ? "单 LP 质量报告（默认折叠）" : "Per-LP quality reports (collapsed)"}</h2>
-      <p class="meta">${zh ? "以下各 LP 详情默认收起，点击展开。" : "Each LP detail is collapsed by default — expand to view."}</p>
-      ${report.lpCards
+    (() => {
+      const strategySlugs = new Set(report.quotingStrategy?.legs.map((l) => l.slug) ?? []);
+      const leftover = (report.lpCards ?? []).filter((c) => !strategySlugs.has(c.slug));
+      if (!leftover.length) return "";
+      return `<h2>${zh ? "其他候选 LP 详情（默认折叠）" : "Other candidate LP details (collapsed)"}</h2>
+      <p class="meta">${zh ? "优先名单已在上方策略表；此处仅补充未入选 LP。" : "Priority roster is in the strategy table above; only non-priority LPs appear here."}</p>
+      ${leftover
         .map(
           (c) => `<details class="step">
           <summary style="cursor:pointer;font-weight:600">${c.rank != null ? `#${c.rank} ` : ""}${esc(c.name)}
@@ -1475,8 +1483,8 @@ export function buildPrintableHtml(
           </div>
         </details>`,
         )
-        .join("\n")}`
-      : ""
+        .join("\n")}`;
+    })()
   }
 
   ${prefetchHtml}
