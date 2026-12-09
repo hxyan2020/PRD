@@ -7,6 +7,8 @@ const DESK_URL = 'https://quote-ai-troubleshooting-bot.vercel.app/#/price-alarm'
 
 export const DEFAULT_THRESHOLD_PCT = 5
 export const PRICE_ALARM_TOP_N = 8
+/** Immediate desk pushes list all anomalies up to this cap (hourly card still uses TOP_N). */
+export const IMMEDIATE_ALARM_LIST_MAX = 100
 
 export type PaQuoteRow = {
   symbol: string
@@ -46,9 +48,9 @@ export type PaEvalResult = {
   priorMaxPriceTime: string | null
 }
 
-export type ImmediateAlertReason = 'spread' | 'stale_price'
+export type ImmediateAlertReason = 'spread' | 'stale_price' | 'no_market'
 
-/** Desk → Lark immediate push payload (one or more over-threshold symbols). */
+/** Desk → Lark immediate push payload (one or more anomaly symbols). */
 export type ImmediateBreach = {
   symbol: string
   serverUno?: number
@@ -69,8 +71,9 @@ export type ImmediateBreach = {
   priceTimeLabel?: string
   detectedAt: number
   trigger?: 'internal' | 'vs_source' | 'both'
-  /** spread = real mid deviation; stale_price = priceTime too far behind scan */
+  /** spread / stale_price / no_market */
   alertReason?: ImmediateAlertReason
+  note?: string
 }
 
 /** Embedded sample (LAN mirror of Quote/getSummary) for dry / offline demos */
@@ -491,6 +494,12 @@ function formatSgt(ms: number): string {
   }
 }
 
+function reasonRank(r: ImmediateAlertReason | undefined): number {
+  if (r === 'no_market') return 0
+  if (r === 'stale_price') return 1
+  return 2
+}
+
 export function normalizeImmediateBreaches(raw: unknown): ImmediateBreach[] {
   if (!Array.isArray(raw)) return []
   const out: ImmediateBreach[] = []
@@ -501,15 +510,15 @@ export function normalizeImmediateBreaches(raw: unknown): ImmediateBreach[] {
     const spreadPct = Number(o.spreadPct)
     const thresholdPct = Number(o.thresholdPct)
     if (!symbol || !Number.isFinite(spreadPct) || !Number.isFinite(thresholdPct)) continue
-    if (!(spreadPct >= thresholdPct)) continue
-    // Require a real peer/market mid — drop empty 友商价格 rows.
-    const marketMidRaw = Number(o.marketMid)
-    if (!Number.isFinite(marketMidRaw) || !(marketMidRaw > 0)) continue
+    const marketMidNum = Number(o.marketMid)
+    const hasMarket = Number.isFinite(marketMidNum) && marketMidNum > 0
+    const marketMid = hasMarket ? marketMidNum : null
     const trigger =
       o.trigger === 'internal' || o.trigger === 'vs_source' || o.trigger === 'both'
         ? o.trigger
-        : 'vs_source'
-    if (trigger === 'internal') continue
+        : hasMarket
+          ? 'vs_source'
+          : 'internal'
     const detectedAt = Number(o.detectedAt)
     const bid = Number.isFinite(Number(o.bid)) ? Number(o.bid) : undefined
     const ask = Number.isFinite(Number(o.ask)) ? Number(o.ask) : undefined
@@ -530,11 +539,23 @@ export function normalizeImmediateBreaches(raw: unknown): ImmediateBreach[] {
     const detected = Number.isFinite(detectedAt) ? detectedAt : Date.now()
     const priceTime = o.priceTime != null ? String(o.priceTime) : undefined
     const priceTimeLabel = o.priceTimeLabel != null ? String(o.priceTimeLabel) : undefined
-    const explicitReason =
-      o.alertReason === 'stale_price' || o.alertReason === 'spread' ? o.alertReason : null
-    const alertReason: ImmediateAlertReason =
-      explicitReason ??
-      (isQuoteStaleVsScan(priceTime || priceTimeLabel, detected) ? 'stale_price' : 'spread')
+    const note = o.note != null && String(o.note).trim() ? String(o.note).trim() : undefined
+    const explicit =
+      o.alertReason === 'stale_price' ||
+      o.alertReason === 'spread' ||
+      o.alertReason === 'no_market'
+        ? (o.alertReason as ImmediateAlertReason)
+        : null
+    let alertReason: ImmediateAlertReason | null = explicit
+    if (!alertReason) {
+      if (!hasMarket) alertReason = 'no_market'
+      else if (isQuoteStaleVsScan(priceTime || priceTimeLabel, detected)) alertReason = 'stale_price'
+      else if (spreadPct >= thresholdPct) alertReason = 'spread'
+      else alertReason = null
+    }
+    if (!alertReason) continue
+    // Spread reason still requires over-threshold; stale/no_market always keep.
+    if (alertReason === 'spread' && !(spreadPct >= thresholdPct)) continue
     out.push({
       symbol,
       serverUno: Number.isFinite(Number(o.serverUno)) ? Number(o.serverUno) : undefined,
@@ -544,22 +565,21 @@ export function normalizeImmediateBreaches(raw: unknown): ImmediateBreach[] {
       bid,
       ask,
       apiMid,
-      marketMid: marketMidRaw,
+      marketMid,
       marketSourceId,
       marketSourceName,
       priceTime,
       priceTimeLabel,
       detectedAt: detected,
-      trigger: trigger === 'both' ? 'vs_source' : trigger,
+      trigger: alertReason === 'no_market' ? 'internal' : trigger === 'both' ? 'vs_source' : trigger,
       alertReason,
+      note,
     })
   }
   out.sort((a, b) => {
-    if (a.alertReason !== b.alertReason) {
-      // Stale-price first — often the root cause of fake huge spreads
-      if (a.alertReason === 'stale_price') return -1
-      if (b.alertReason === 'stale_price') return 1
-    }
+    const ra = reasonRank(a.alertReason)
+    const rb = reasonRank(b.alertReason)
+    if (ra !== rb) return ra - rb
     return b.spreadPct - a.spreadPct
   })
   return out
@@ -578,7 +598,7 @@ export function immediateDedupeKey(breaches: ImmediateBreach[]): string {
   )
 }
 
-/** Card for desk-triggered immediate over-threshold push to Yan. */
+/** Card for desk-triggered immediate anomaly push to Yan. */
 export function buildImmediateBreachCard(
   breaches: ImmediateBreach[],
   lang: Lang = 'zh-Hans',
@@ -587,33 +607,38 @@ export function buildImmediateBreachCard(
   const hant = lang === 'zh-Hant'
   const zh = hans || hant
   const n = breaches.length
+  const noMarketN = breaches.filter((b) => b.alertReason === 'no_market').length
   const staleN = breaches.filter((b) => b.alertReason === 'stale_price').length
-  const spreadN = n - staleN
-  let title: string
-  let head: string
-  if (staleN > 0 && spreadN === 0) {
-    title = zh ? `价格未更新 · 立即告警 ${n}` : `Price not updated · immediate ${n}`
-    head = zh
-      ? `🟠 **检测到 ${n} 个商品报价时间戳远落后于扫描时间** — 标注为价格未更新（非价差超阈）· 仅 @Yan Haixiang`
-      : `🟠 **${n} symbol(s) with quote time far behind scan** — labeled price-not-updated (not spread) · @Yan Haixiang only`
-  } else if (staleN > 0 && spreadN > 0) {
-    title = zh
-      ? `价格未更新 ${staleN} / 价差超阈 ${spreadN}`
-      : `Stale ${staleN} / spread ${spreadN}`
-    head = zh
-      ? `🟠 **${staleN} 个价格未更新** · 🔴 **${spreadN} 个价差超阈** — 立即私聊（仅 @Yan Haixiang）`
-      : `🟠 **${staleN} price-not-updated** · 🔴 **${spreadN} spread** — private DM (@Yan Haixiang only)`
-  } else {
-    title = zh ? `价差超阈 · 立即告警 ${n}` : `Spread breach · immediate ${n}`
-    head = zh
-      ? `🔴 **检测到 ${n} 个商品超过价差阈值** — 立即私聊推送（仅 @Yan Haixiang）`
-      : `🔴 **${n} symbol(s) over spread threshold** — immediate private DM (@Yan Haixiang only)`
+  const spreadN = breaches.filter((b) => b.alertReason === 'spread').length
+  const partsZh: string[] = []
+  const partsEn: string[] = []
+  if (noMarketN) {
+    partsZh.push(`无市场源 ${noMarketN}`)
+    partsEn.push(`no market ${noMarketN}`)
   }
+  if (staleN) {
+    partsZh.push(`价格未更新 ${staleN}`)
+    partsEn.push(`stale ${staleN}`)
+  }
+  if (spreadN) {
+    partsZh.push(`价差超阈 ${spreadN}`)
+    partsEn.push(`spread ${spreadN}`)
+  }
+  const title = zh
+    ? partsZh.length
+      ? `${partsZh.join(' / ')} · ${n}`
+      : `异常告警 ${n}`
+    : partsEn.length
+      ? `${partsEn.join(' / ')} · ${n}`
+      : `Anomalies ${n}`
+  const head = zh
+    ? `🔔 **共 ${n} 个异常商品**（价差超阈 / 价格未更新 / 没有市场数据源）— 全部列出 · 仅 @Yan Haixiang`
+    : `🔔 **${n} anomal(ies)** (spread / stale price / no market source) — full list · @Yan Haixiang only`
 
-  const top = breaches.slice(0, PRICE_ALARM_TOP_N)
+  const top = breaches.slice(0, IMMEDIATE_ALARM_LIST_MAX)
   const more = Math.max(0, n - top.length)
   const listMd = [
-    zh ? '**告警明细**' : '**Alerts**',
+    zh ? '**告警明细（全部）**' : '**Alerts (all)**',
     '',
     ...top.map((b, i) => {
       const srv =
@@ -630,25 +655,47 @@ export function buildImmediateBreachCard(
       const mkt = b.marketMid
       const bidAsk =
         b.bid != null && b.ask != null ? ` · bid/ask \`${fmtPx(b.bid)}\` / \`${fmtPx(b.ask)}\`` : ''
-      const stale = b.alertReason === 'stale_price'
+      const reason = b.alertReason || 'spread'
       if (zh) {
-        const lead = stale
-          ? `价格未更新 · 表观价差 \`${fmtPct(b.spreadPct)}\``
-          : `价差 \`${fmtPct(b.spreadPct)}\``
+        let lead: string
+        if (reason === 'no_market') {
+          lead = `没有市场数据源${b.note ? `（${b.note}）` : ''}`
+        } else if (reason === 'stale_price') {
+          lead = `价格未更新 · 表观价差 \`${fmtPct(b.spreadPct)}\``
+        } else {
+          lead = `价差 \`${fmtPct(b.spreadPct)}\``
+        }
+        const mktPart =
+          reason === 'no_market'
+            ? `市场中间价 \`—\``
+            : `市场中间价 \`${mkt != null ? fmtPx(mkt) : '—'}\`（${srcLabel}）`
         return [
-          `${i + 1}. **${b.symbol}** · ${srv} · ${lead} · API中间价 \`${apiMid != null ? fmtPx(apiMid) : '—'}\` · 市场中间价 \`${mkt != null ? fmtPx(mkt) : '—'}\`（${srcLabel}）${bidAsk}`,
-          `   _报价源 ${srcLabel} · 阈值 ${fmtPct(b.thresholdPct)} · 最后一次价格更新 ${pt} · 扫描时间 ${ts}_`,
+          `${i + 1}. **${b.symbol}** · ${srv} · ${lead} · API中间价 \`${apiMid != null ? fmtPx(apiMid) : '—'}\` · ${mktPart}${bidAsk}`,
+          `   _报价源 ${reason === 'no_market' ? '—' : srcLabel} · 阈值 ${fmtPct(b.thresholdPct)} · 最后一次价格更新 ${pt} · 扫描时间 ${ts}_`,
         ].join('\n')
       }
-      const lead = stale
-        ? `Price not updated · apparent spread \`${fmtPct(b.spreadPct)}\``
-        : `Spread \`${fmtPct(b.spreadPct)}\``
+      let lead: string
+      if (reason === 'no_market') {
+        lead = `No market source${b.note ? ` (${b.note})` : ''}`
+      } else if (reason === 'stale_price') {
+        lead = `Price not updated · apparent spread \`${fmtPct(b.spreadPct)}\``
+      } else {
+        lead = `Spread \`${fmtPct(b.spreadPct)}\``
+      }
+      const mktPart =
+        reason === 'no_market'
+          ? `Market mid \`—\``
+          : `Market mid \`${mkt != null ? fmtPx(mkt) : '—'}\` (${srcLabel})`
       return [
-        `${i + 1}. **${b.symbol}** · ${srv} · ${lead} · API mid \`${apiMid != null ? fmtPx(apiMid) : '—'}\` · Market mid \`${mkt != null ? fmtPx(mkt) : '—'}\` (${srcLabel})${bidAsk}`,
-        `   _Source ${srcLabel} · Threshold ${fmtPct(b.thresholdPct)} · Last price update ${pt} · Scan time ${ts}_`,
+        `${i + 1}. **${b.symbol}** · ${srv} · ${lead} · API mid \`${apiMid != null ? fmtPx(apiMid) : '—'}\` · ${mktPart}${bidAsk}`,
+        `   _Source ${reason === 'no_market' ? '—' : srcLabel} · Threshold ${fmtPct(b.thresholdPct)} · Last price update ${pt} · Scan time ${ts}_`,
       ].join('\n')
     }),
-    more > 0 ? (zh ? `\n_…另有 ${more} 个_` : `\n_…and ${more} more_`) : '',
+    more > 0
+      ? zh
+        ? `\n_…另有 ${more} 个（单卡上限 ${IMMEDIATE_ALARM_LIST_MAX}）_`
+        : `\n_…and ${more} more (card cap ${IMMEDIATE_ALARM_LIST_MAX})_`
+      : '',
   ].join('\n')
 
   const footer = zh
