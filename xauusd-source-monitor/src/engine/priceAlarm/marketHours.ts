@@ -284,11 +284,7 @@ function formatStamp(d: Date, timeZone: string): string {
   return `${p.year}-${pad2(p.month)}-${pad2(p.day)} ${pad2(p.hour)}:${pad2(p.minute)}`
 }
 
-function formatStampUtc(d: Date): string {
-  return `${d.getUTCFullYear()}-${pad2(d.getUTCMonth() + 1)}-${pad2(d.getUTCDate())} ${pad2(d.getUTCHours())}:${pad2(d.getUTCMinutes())}`
-}
-
-/** Multi-line tip: closed window in venue TZ + UTC + source cite. */
+/** Multi-line tip: closed window in SGT (same stamp style as desk price times) + cite. */
 export function formatClosedWindowTip(
   status: PeerSessionStatus | null | undefined,
   at: Date | number = new Date(),
@@ -303,23 +299,19 @@ export function formatClosedWindowTip(
       ? `休市 · ${cite}`
       : `Closed · ${cite}`
   }
-  const venue = zh ? win.venueLabelZh : win.venueLabelEn
-  const startV = formatStamp(win.start, win.venueTz)
-  const endV = formatStamp(win.end, win.venueTz)
-  const startU = formatStampUtc(win.start)
-  const endU = formatStampUtc(win.end)
+  // Venue calendars stay ET-based; tip display is always Asia/Singapore.
+  const startSgt = formatStamp(win.start, 'Asia/Singapore')
+  const endSgt = formatStamp(win.end, 'Asia/Singapore')
   if (zh) {
     return [
-      `休市时段（${venue}）`,
-      `${startV} – ${endV} ${venue}`,
-      `UTC ${startU} – ${endU}`,
+      '休市时段（SGT）',
+      `${startSgt} – ${endSgt} SGT`,
       cite,
     ].join('\n')
   }
   return [
-    `Closed window (${venue})`,
-    `${startV} – ${endV} ${venue}`,
-    `UTC ${startU} – ${endU}`,
+    'Closed window (SGT)',
+    `${startSgt} – ${endSgt} SGT`,
     cite,
   ].join('\n')
 }
