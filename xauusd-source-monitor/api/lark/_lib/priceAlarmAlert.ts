@@ -7,8 +7,13 @@ const DESK_URL = 'https://quote-ai-troubleshooting-bot.vercel.app/#/price-alarm'
 
 export const DEFAULT_THRESHOLD_PCT = 5
 export const PRICE_ALARM_TOP_N = 8
-/** Immediate desk pushes list all anomalies up to this cap (hourly card still uses TOP_N). */
-export const IMMEDIATE_ALARM_LIST_MAX = 100
+/**
+ * Immediate desk push: list at most this many symbols **per alertReason**
+ * (highest impact first). Remainder → open desk panel.
+ */
+export const IMMEDIATE_ALARM_PER_REASON = 5
+/** @deprecated use IMMEDIATE_ALARM_PER_REASON — kept for older imports */
+export const IMMEDIATE_ALARM_LIST_MAX = IMMEDIATE_ALARM_PER_REASON * 5
 
 export type PaQuoteRow = {
   symbol: string
@@ -55,6 +60,14 @@ export type ImmediateAlertReason =
   | 'no_market'
   | 'spread'
 
+const IMMEDIATE_REASON_ORDER: ImmediateAlertReason[] = [
+  'no_price',
+  'stale_price',
+  'stale_market',
+  'no_market',
+  'spread',
+]
+
 /** Desk → Lark immediate push payload (one or more anomaly symbols). */
 export type ImmediateBreach = {
   symbol: string
@@ -87,6 +100,67 @@ export type ImmediateBreach = {
   /** no_price / stale_price / stale_market / no_market / spread */
   alertReason?: ImmediateAlertReason
   note?: string
+}
+
+/** Larger = more impactful for Lark ranking within one reason. */
+export function immediateBreachImpact(b: ImmediateBreach): number {
+  const spread = Number.isFinite(b.spreadPct) ? Math.abs(b.spreadPct) : 0
+  const over =
+    Number.isFinite(b.thresholdPct) && b.thresholdPct > 0
+      ? Math.max(0, spread - b.thresholdPct)
+      : spread
+  switch (b.alertReason) {
+    case 'spread':
+      return over * 1000 + spread
+    case 'stale_price':
+    case 'stale_market':
+      // Prefer larger apparent mid gap when present.
+      return spread * 100 + over
+    case 'no_price':
+    case 'no_market':
+      return spread
+    default:
+      return spread
+  }
+}
+
+/**
+ * Keep full counts for the card header; list only the top N per reason.
+ */
+export function selectTopImmediateBreaches(
+  breaches: ImmediateBreach[],
+  perReason = IMMEDIATE_ALARM_PER_REASON,
+): { listed: ImmediateBreach[]; omitted: number; total: number } {
+  const n = Math.max(1, Math.floor(perReason))
+  const buckets = new Map<ImmediateAlertReason, ImmediateBreach[]>()
+  for (const b of breaches) {
+    const reason = (b.alertReason || 'spread') as ImmediateAlertReason
+    const list = buckets.get(reason)
+    if (list) list.push(b)
+    else buckets.set(reason, [b])
+  }
+  const listed: ImmediateBreach[] = []
+  for (const reason of IMMEDIATE_REASON_ORDER) {
+    const group = buckets.get(reason)
+    if (!group?.length) continue
+    group.sort((a, b) => {
+      const d = immediateBreachImpact(b) - immediateBreachImpact(a)
+      if (d !== 0) return d
+      return String(a.symbol).localeCompare(String(b.symbol), undefined, {
+        sensitivity: 'base',
+        numeric: true,
+      })
+    })
+    listed.push(...group.slice(0, n))
+  }
+  // Any unexpected reason keys — append after known order.
+  for (const [reason, group] of buckets) {
+    if ((IMMEDIATE_REASON_ORDER as string[]).includes(reason)) continue
+    group.sort((a, b) => immediateBreachImpact(b) - immediateBreachImpact(a))
+    listed.push(...group.slice(0, n))
+  }
+  const total = breaches.length
+  return { listed, omitted: Math.max(0, total - listed.length), total }
 }
 
 /** Embedded sample (LAN mirror of Quote/getSummary) for dry / offline demos */
@@ -733,11 +807,15 @@ export function buildImmediateBreachCard(
       ? partsZh[0]!
       : `${partsZh.join(' / ')} · ${n}`
     : `异常告警 ${n}`
+  const { listed: top, omitted: more } = selectTopImmediateBreaches(
+    breaches,
+    IMMEDIATE_ALARM_PER_REASON,
+  )
   const head =
-    `🔔 **共 ${n} 个异常商品**（我方无报价 / 市场无报价 / 我方价格未更新 / 市场价格未更新 / 价差超阈）— 全部列出 · 仅 @Yan Haixiang`
+    more > 0
+      ? `🔔 **共 ${n} 个异常商品** — 每类仅列影响最大的 **${IMMEDIATE_ALARM_PER_REASON}** 个，其余请回面板查看 · 仅 @Yan Haixiang`
+      : `🔔 **共 ${n} 个异常商品**（我方无报价 / 市场无报价 / 我方价格未更新 / 市场价格未更新 / 价差超阈）· 仅 @Yan Haixiang`
 
-  const top = breaches.slice(0, IMMEDIATE_ALARM_LIST_MAX)
-  const more = Math.max(0, n - top.length)
   const itemBlocks = top.map((b, i) => {
     const srv =
       b.serverUno != null ? `${b.serverUno}${b.serverName ? ' ' + b.serverName : ''}` : '—'
@@ -797,15 +875,19 @@ export function buildImmediateBreachCard(
   })
   // Blank line between each alert item for readability in Lark.
   const listMd = [
-    '**告警明细（全部）**',
+    more > 0
+      ? `**告警明细（每类 Top ${IMMEDIATE_ALARM_PER_REASON}）**`
+      : '**告警明细**',
     '',
     itemBlocks.join('\n\n'),
-    more > 0 ? `\n_…另有 ${more} 个（单卡上限 ${IMMEDIATE_ALARM_LIST_MAX}）_` : '',
+    more > 0
+      ? `\n_…另有 ${more} 个未列出 — 请打开价差告警面板查看全部_`
+      : '',
   ]
     .filter((s) => s !== '')
     .join('\n')
 
-  const footer = `_仅推送给 **@Yan Haixiang** 私聊 · 不进群 · [打开桌面价差告警](${DESK_URL})_`
+  const footer = `_仅推送给 **@Yan Haixiang** 私聊 · 不进群 · [打开价差告警面板](${DESK_URL})_`
 
   return {
     config: { wide_screen_mode: true },
@@ -825,7 +907,7 @@ export function buildImmediateBreachCard(
             tag: 'button',
             text: {
               tag: 'plain_text',
-              content: '打开价差告警',
+              content: '打开价差告警面板',
             },
             type: 'primary',
             multi_url: {
