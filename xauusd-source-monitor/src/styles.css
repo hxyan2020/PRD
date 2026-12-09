@@ -4902,14 +4902,15 @@ button.pa-chip-api:focus-visible {
   font-family: var(--mono);
   font-size: 0.8rem;
 }
+/* No source / priceTime lag */
 .pa-row-yellow {
-  background: rgba(250, 204, 21, 0.22);
+  background: rgba(250, 204, 21, 0.28);
+  box-shadow: inset 3px 0 0 #ca8a04;
 }
+/* Mid-vs-market spread over threshold */
 .pa-row-alarm {
-  box-shadow: inset 3px 0 0 #c2410c;
-}
-.pa-row-stale-quote {
-  box-shadow: inset 3px 0 0 #b45309;
+  background: rgba(220, 38, 38, 0.16);
+  box-shadow: inset 3px 0 0 #dc2626;
 }
 .pa-dot {
   display: inline-block;
@@ -4917,11 +4918,11 @@ button.pa-chip-api:focus-visible {
   height: 0.45rem;
   margin-left: 0.35rem;
   border-radius: 50%;
-  background: #c2410c;
+  background: #dc2626;
   vertical-align: middle;
 }
 .pa-dot.is-stale {
-  background: #b45309;
+  background: #ca8a04;
 }
 .pa-unmatched {
   color: var(--muted);
@@ -5404,11 +5405,10 @@ button.pa-chip-api:focus-visible {
     background: rgba(28, 25, 20, 0.04);
   }
   .pa-row-yellow td.pa-col-symbol {
-    background: #fef9c3;
+    background: #fef08a;
   }
-  .pa-row-alarm td.pa-col-symbol,
-  .pa-row-stale-quote td.pa-col-symbol {
-    background: #fff7ed;
+  .pa-row-alarm td.pa-col-symbol {
+    background: #fecaca;
   }
   .pa-col-source .pa-kind {
     display: none;
