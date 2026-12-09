@@ -101,10 +101,17 @@ export interface ServerCrawlResult {
 export interface ScanSummary {
   scannedAt: number
   symbolCount: number
-  /** bid/ask missing or ≤0 */
+  /** Quote API: bid/ask missing or ≤0 */
   noPriceCount: number
-  /** priceTime empty / unchanged vs prior / lagging max in batch */
+  /** Quote API: priceTime empty / unchanged vs prior */
   notUpdatedCount: number
+  /** Peer/友商: no usable live market mid (filled after live refresh) */
+  peerNoPriceCount?: number
+  /**
+   * Peer/友商 context: API priceTime far behind scan while a peer mid exists
+   * (stale quote compared to live market).
+   */
+  peerNotUpdatedCount?: number
   serverCount: number
   healthyServerCount: number
   unhealthyServerCount: number

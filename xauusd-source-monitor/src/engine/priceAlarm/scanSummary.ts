@@ -1,5 +1,5 @@
 import { configKeyForRow } from './crawlServers'
-import { maxPriceTimeKey, parsePriceTimeKey } from './parseQuoteApi'
+import { isQuoteStaleVsScan, maxPriceTimeKey, parsePriceTimeKey } from './parseQuoteApi'
 import type { QuoteRow, ScanSummary, ServerCrawlResult } from './types'
 
 /** Bid/ask missing, non-finite, or non-positive → no usable price. */
@@ -11,11 +11,44 @@ export function isServerUnhealthy(s: ServerCrawlResult): boolean {
   return !s.ok || s.rowCount <= 0
 }
 
+/** Minimal live mid map used for peer/友商 scan chips. */
+export type PeerLiveMidMap = Record<string, { mid: number | null } | undefined>
+
+/**
+ * Peer/友商 side of the scan strip (after live refresh entries exist):
+ * - peerNoPrice: API has bid/ask but no usable market mid
+ * - peerNotUpdated: market mid exists, yet API priceTime lags the scan (≥15m)
+ */
+export function computePeerScanStats(opts: {
+  rows: QuoteRow[]
+  live: PeerLiveMidMap
+  scannedAt?: number
+}): { peerNoPriceCount: number; peerNotUpdatedCount: number } {
+  const at = opts.scannedAt ?? Date.now()
+  let peerNoPriceCount = 0
+  let peerNotUpdatedCount = 0
+  for (const r of opts.rows) {
+    if (!rowHasPrice(r)) continue
+    const L = opts.live[configKeyForRow(r)]
+    // Skip symbols still waiting on live workers.
+    if (L === undefined) continue
+    const midOk = L.mid != null && Number.isFinite(L.mid) && L.mid > 0
+    if (!midOk) {
+      peerNoPriceCount++
+      continue
+    }
+    if (isQuoteStaleVsScan(r.priceTime || r.priceTimeLabel, at)) {
+      peerNotUpdatedCount++
+    }
+  }
+  return { peerNoPriceCount, peerNotUpdatedCount }
+}
+
 /**
  * Build post-scan summary for the ingest strip.
- * - noPrice: symbols without usable bid/ask
- * - notUpdated: priceTime empty, or unchanged/older vs previous scan for same server+symbol;
- *   if no previous map, lag behind this batch's max priceTime
+ * - noPrice: Quote API symbols without usable bid/ask
+ * - notUpdated: Quote API priceTime empty, or unchanged/older vs previous scan
+ * Peer/友商 counts are filled later via computePeerScanStats after live refresh.
  */
 export function computeScanSummary(opts: {
   rows: QuoteRow[]
@@ -62,6 +95,8 @@ export function computeScanSummary(opts: {
     symbolCount: rows.length,
     noPriceCount,
     notUpdatedCount,
+    peerNoPriceCount: 0,
+    peerNotUpdatedCount: 0,
     serverCount: servers.length,
     healthyServerCount: servers.length - unhealthy.length,
     unhealthyServerCount: unhealthy.length,
