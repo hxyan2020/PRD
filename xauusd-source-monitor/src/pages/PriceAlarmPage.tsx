@@ -302,6 +302,67 @@ function compareMonitorRows(
   return sort.dir === 'asc' ? c : -c
 }
 
+/** Throttle high-frequency crawl/compare progress so the bar only moves forward smoothly. */
+function createThrottledProgress(opts: {
+  intervalMs: number
+  onTick: (snap: { done: number; total: number; label: string }) => void
+}) {
+  let done = 0
+  let total = 0
+  let label = ''
+  let timer: ReturnType<typeof setTimeout> | null = null
+  let dirty = false
+  const emit = () => {
+    dirty = false
+    opts.onTick({ done, total, label })
+  }
+  const schedule = () => {
+    if (timer != null) return
+    timer = setTimeout(() => {
+      timer = null
+      if (dirty) emit()
+    }, opts.intervalMs)
+  }
+  return {
+    reset(nextTotal: number, nextLabel = '…') {
+      if (timer != null) {
+        clearTimeout(timer)
+        timer = null
+      }
+      done = 0
+      total = nextTotal
+      label = nextLabel
+      dirty = false
+      opts.onTick({ done, total, label })
+    },
+    bump(nextLabel: string) {
+      done += 1
+      label = nextLabel
+      dirty = true
+      schedule()
+    },
+    /** Pre-start label (crawl) without advancing done. */
+    peek(nextLabel: string) {
+      label = nextLabel
+      dirty = true
+      schedule()
+    },
+    flush() {
+      if (timer != null) {
+        clearTimeout(timer)
+        timer = null
+      }
+      if (dirty || true) emit()
+    },
+    get done() {
+      return done
+    },
+    get total() {
+      return total
+    },
+  }
+}
+
 /** Shared alarm flags — filter「仅告警」and row colors must stay in sync. */
 function computeRowAlarmFlags(opts: {
   r: QuoteRow
@@ -529,6 +590,8 @@ export function PriceAlarmPage() {
   const [alarmsOnly, setAlarmsOnly] = useState(false)
   /** Default on: hide 休市 rows; user may uncheck to show them. */
   const [hideClosed, setHideClosed] = useState(true)
+  /** Invalidate in-flight compare workers when a newer cycle starts. */
+  const liveCycleRef = useRef(0)
   const [larkBusy, setLarkBusy] = useState(false)
   const [larkOut, setLarkOut] = useState<string | null>(null)
   const [crawlProgress, setCrawlProgress] = useState<{
@@ -990,6 +1053,18 @@ export function PriceAlarmPage() {
       const selected = resolveServersByCandidates(state.crawlServerNames || [])
       // Empty candidates → full catalog; filled → on-demand selected only.
       // crawlAll must stay true so crawlQuoteServers honors the servers override.
+      const crawlUi = createThrottledProgress({
+        intervalMs: 120,
+        onTick: ({ done, total, label }) => {
+          setCrawlProgress({
+            phase: 'pulling',
+            done,
+            total,
+            label: label || '…',
+          })
+        },
+      })
+      let crawlTotalPinned = 0
       const crawled = await crawlQuoteServers({
         baseUrl: base,
         crawlAll: true,
@@ -998,15 +1073,19 @@ export function PriceAlarmPage() {
         onProgress: (p) => {
           const label = p.current
             ? `${p.current.serverUno} · ${p.current.serverName}`
-            : undefined
-          setCrawlProgress({
-            phase: 'pulling',
-            done: p.done,
-            total: p.total,
-            label,
-          })
+            : '…'
+          if (crawlTotalPinned === 0 && p.total > 0) {
+            crawlTotalPinned = p.total
+            crawlUi.reset(p.total, label)
+          }
+          if (p.done > crawlUi.done) {
+            while (crawlUi.done < p.done) crawlUi.bump(label)
+          } else {
+            crawlUi.peek(label)
+          }
         },
       })
+      crawlUi.flush()
       const okServers = crawled.results.filter((r) => r.ok && r.rowCount > 0).length
       const failLog = formatCrawlFailureLog(crawled.results)
       const failCount = crawled.results.filter((r) => !r.ok || r.rowCount <= 0).length
@@ -1173,6 +1252,7 @@ export function PriceAlarmPage() {
 
   const refreshLiveSpreads = useCallback(
     async (targetRows: QuoteRow[], configs: Record<string, SymbolConfig>) => {
+      const cycle = ++liveCycleRef.current
       setLiveBusy(true)
       const map: LiveMap = {}
       const breaches: SpreadLogEntry[] = []
@@ -1180,8 +1260,32 @@ export function PriceAlarmPage() {
       const opBatch: OpLogEntry[] = []
       const at = Date.now()
       const total = targetRows.length
-      let done = 0
-      setLiveProgress({ done: 0, total, symbol: '…' })
+      let livePublishTimer: ReturnType<typeof setTimeout> | null = null
+      const publishLive = (force = false) => {
+        if (cycle !== liveCycleRef.current) return
+        if (livePublishTimer != null) {
+          if (!force) return
+          clearTimeout(livePublishTimer)
+          livePublishTimer = null
+        }
+        if (force) {
+          setLive({ ...map })
+          return
+        }
+        livePublishTimer = setTimeout(() => {
+          livePublishTimer = null
+          if (cycle !== liveCycleRef.current) return
+          setLive({ ...map })
+        }, 120)
+      }
+      const progressUi = createThrottledProgress({
+        intervalMs: 120,
+        onTick: ({ done, total: tot, label }) => {
+          if (cycle !== liveCycleRef.current) return
+          setLiveProgress({ done, total: tot, symbol: label })
+        },
+      })
+      progressUi.reset(total, '…')
       setLive({})
       opBatch.push(
         makeOpLog({
@@ -1201,9 +1305,9 @@ export function PriceAlarmPage() {
       >()
       const queue = [...targetRows]
       const markDone = (symbol: string) => {
-        done += 1
-        setLive({ ...map })
-        setLiveProgress({ done, total, symbol })
+        if (cycle !== liveCycleRef.current) return
+        progressUi.bump(symbol)
+        publishLive(false)
       }
       const workers = Array.from({ length: 4 }, async () => {
         while (queue.length) {
@@ -1576,7 +1680,9 @@ export function PriceAlarmPage() {
         }
       })
       await Promise.all(workers)
-      setLive({ ...map })
+      if (cycle !== liveCycleRef.current) return
+      progressUi.flush()
+      publishLive(true)
       setLiveProgress({ done: total, total, symbol: '' })
       for (const b of breaches) {
         opBatch.push(
@@ -1760,12 +1866,16 @@ export function PriceAlarmPage() {
         }))
       }
       } finally {
-        setLiveBusy(false)
-        setLiveProgress({ done: total, total, symbol: '' })
-        // Keep final progress visible briefly, then clear.
-        window.setTimeout(() => {
-          setLiveProgress((cur) => (cur && cur.done >= cur.total ? null : cur))
-        }, 1800)
+        // Only the latest cycle owns the busy/progress chrome.
+        if (cycle === liveCycleRef.current) {
+          setLiveBusy(false)
+          setLiveProgress({ done: total, total, symbol: '' })
+          // Keep final progress visible briefly, then clear.
+          window.setTimeout(() => {
+            if (cycle !== liveCycleRef.current) return
+            setLiveProgress((cur) => (cur && cur.done >= cur.total ? null : cur))
+          }, 1800)
+        }
       }
     },
     [
@@ -2381,10 +2491,9 @@ export function PriceAlarmPage() {
             <div
               className="pa-live-status-bar"
               style={{
-                ['--pa-live-pct' as string]: `${Math.min(
-                  100,
-                  Math.round((crawlProgress.done / crawlProgress.total) * 100),
-                )}%`,
+                ['--pa-live-p' as string]: String(
+                  Math.min(1, Math.max(0, crawlProgress.done / crawlProgress.total)),
+                ),
               }}
             />
           )}
@@ -2528,10 +2637,9 @@ export function PriceAlarmPage() {
             <div
               className="pa-live-status-bar"
               style={{
-                ['--pa-live-pct' as string]: `${Math.min(
-                  100,
-                  Math.round((liveProgress.done / liveProgress.total) * 100),
-                )}%`,
+                ['--pa-live-p' as string]: String(
+                  Math.min(1, Math.max(0, liveProgress.done / liveProgress.total)),
+                ),
               }}
             />
           )}

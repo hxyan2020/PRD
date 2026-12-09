@@ -5167,6 +5167,10 @@ a.pa-chip-closed-src:hover {
   font-size: 0.85rem;
   color: var(--ink);
   font-variant-numeric: tabular-nums;
+  min-height: 1.25em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .pa-live-status-bar {
   margin-top: 0.45rem;
@@ -5179,9 +5183,12 @@ a.pa-chip-closed-src:hover {
   content: '';
   display: block;
   height: 100%;
-  width: var(--pa-live-pct, 0%);
+  width: 100%;
+  /* scaleX avoids width-transition fighting rapid updates (bar jumping back). */
+  transform: scaleX(var(--pa-live-p, 0));
+  transform-origin: left center;
   background: #0f766e;
-  transition: width 0.15s ease-out;
+  transition: transform 0.12s linear;
 }
 .pa-pull-status .pa-live-status-bar::after {
   background: #059669;
