@@ -610,45 +610,49 @@ export function buildImmediateBreachCard(
 
   const top = breaches.slice(0, IMMEDIATE_ALARM_LIST_MAX)
   const more = Math.max(0, n - top.length)
+  const itemBlocks = top.map((b, i) => {
+    const srv =
+      b.serverUno != null ? `${b.serverUno}${b.serverName ? ' ' + b.serverName : ''}` : '—'
+    const ts = formatSgt(b.detectedAt)
+    const pt = b.priceTimeLabel || b.priceTime || '—'
+    const srcLabel = b.marketSourceName || b.marketSourceId || '—'
+    const apiMid =
+      b.apiMid != null
+        ? b.apiMid
+        : b.bid != null && b.ask != null
+          ? (b.bid + b.ask) / 2
+          : null
+    const mkt = b.marketMid
+    const bidAsk =
+      b.bid != null && b.ask != null ? ` · bid/ask \`${fmtPx(b.bid)}\` / \`${fmtPx(b.ask)}\`` : ''
+    const reason = b.alertReason || 'spread'
+    const noteZh = localizePaNote(b.note, true)
+    let lead: string
+    if (reason === 'no_market') {
+      lead = `没有市场数据源${noteZh ? `（${noteZh}）` : ''}`
+    } else if (reason === 'stale_price') {
+      lead = `价格未更新 · 表观价差 \`${fmtPct(b.spreadPct)}\``
+    } else {
+      lead = `价差 \`${fmtPct(b.spreadPct)}\``
+    }
+    const mktPart =
+      reason === 'no_market'
+        ? `市场中间价 \`—\``
+        : `市场中间价 \`${mkt != null ? fmtPx(mkt) : '—'}\`（${srcLabel}）`
+    return [
+      `${i + 1}. **${b.symbol}** · ${srv} · ${lead} · 我方中间价 \`${apiMid != null ? fmtPx(apiMid) : '—'}\` · ${mktPart}${bidAsk}`,
+      `   _报价源 ${reason === 'no_market' ? '—' : srcLabel} · 阈值 ${fmtPct(b.thresholdPct)} · 最后一次价格更新 ${pt} · 扫描时间 ${ts}_`,
+    ].join('\n')
+  })
+  // Blank line between each alert item for readability in Lark.
   const listMd = [
     '**告警明细（全部）**',
     '',
-    ...top.map((b, i) => {
-      const srv =
-        b.serverUno != null ? `${b.serverUno}${b.serverName ? ' ' + b.serverName : ''}` : '—'
-      const ts = formatSgt(b.detectedAt)
-      const pt = b.priceTimeLabel || b.priceTime || '—'
-      const srcLabel = b.marketSourceName || b.marketSourceId || '—'
-      const apiMid =
-        b.apiMid != null
-          ? b.apiMid
-          : b.bid != null && b.ask != null
-            ? (b.bid + b.ask) / 2
-            : null
-      const mkt = b.marketMid
-      const bidAsk =
-        b.bid != null && b.ask != null ? ` · bid/ask \`${fmtPx(b.bid)}\` / \`${fmtPx(b.ask)}\`` : ''
-      const reason = b.alertReason || 'spread'
-      const noteZh = localizePaNote(b.note, true)
-      let lead: string
-      if (reason === 'no_market') {
-        lead = `没有市场数据源${noteZh ? `（${noteZh}）` : ''}`
-      } else if (reason === 'stale_price') {
-        lead = `价格未更新 · 表观价差 \`${fmtPct(b.spreadPct)}\``
-      } else {
-        lead = `价差 \`${fmtPct(b.spreadPct)}\``
-      }
-      const mktPart =
-        reason === 'no_market'
-          ? `市场中间价 \`—\``
-          : `市场中间价 \`${mkt != null ? fmtPx(mkt) : '—'}\`（${srcLabel}）`
-      return [
-        `${i + 1}. **${b.symbol}** · ${srv} · ${lead} · 我方中间价 \`${apiMid != null ? fmtPx(apiMid) : '—'}\` · ${mktPart}${bidAsk}`,
-        `   _报价源 ${reason === 'no_market' ? '—' : srcLabel} · 阈值 ${fmtPct(b.thresholdPct)} · 最后一次价格更新 ${pt} · 扫描时间 ${ts}_`,
-      ].join('\n')
-    }),
+    itemBlocks.join('\n\n'),
     more > 0 ? `\n_…另有 ${more} 个（单卡上限 ${IMMEDIATE_ALARM_LIST_MAX}）_` : '',
-  ].join('\n')
+  ]
+    .filter((s) => s !== '')
+    .join('\n')
 
   const footer = `_仅推送给 **@Yan Haixiang** 私聊 · 不进群 · [打开桌面价差告警](${DESK_URL})_`
 
