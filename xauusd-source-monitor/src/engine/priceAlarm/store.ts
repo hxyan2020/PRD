@@ -1,4 +1,5 @@
 import { bareSymbol, classifyAsset, matchSymbol } from './assetClass'
+import { lookupSymbolAssetType } from './symbolAssetTypes'
 import { syncBareGroupConfigs } from './bareGroup'
 import { configKeyForRow } from './crawlServers'
 import { DEFAULT_QUOTE_BASE, serverNameOf } from './quoteServers'
@@ -149,13 +150,16 @@ export function ensureConfigs(rows: QuoteRow[], existing: Record<string, SymbolC
   for (const r of rows) {
     const key = configKeyForRow(r)
     const matchSym = matchSymbol(r)
-    const assetClass = classifyAsset(matchSym)
+    const catalog = lookupSymbolAssetType(r.symbol) || lookupSymbolAssetType(matchSym)
+    const assetClass = catalog?.assetClass ?? classifyAsset(r.symbol)
     const sourceId = suggestSourceId(matchSym, assetClass)
+    const typeName = catalog?.typeName ?? null
     const cur = next[key]
     if (!cur) {
       next[key] = {
         symbol: key,
         assetClass,
+        assetTypeName: typeName,
         sourceId,
         thresholdPct: null,
         notes: '',
@@ -166,11 +170,26 @@ export function ensureConfigs(rows: QuoteRow[], existing: Record<string, SymbolC
       }
       continue
     }
-    // Upgrade stale unmatched / empty source using improved classifier
-    if (cur.assetClass === 'unmatched' || !cur.sourceId) {
+    // After load: always refresh book type / class when catalog hits.
+    // Otherwise upgrade unmatched / empty source via classifier.
+    if (catalog) {
+      const classChanged = cur.assetClass !== assetClass
+      next[key] = {
+        ...cur,
+        assetClass,
+        assetTypeName: typeName,
+        sourceId:
+          !cur.sourceId || cur.assetClass === 'unmatched' || classChanged
+            ? sourceId || cur.sourceId
+            : cur.sourceId,
+        serverUno: r.serverUno ?? cur.serverUno,
+        serverName: r.serverName ?? cur.serverName,
+      }
+    } else if (cur.assetClass === 'unmatched' || !cur.sourceId || !cur.assetTypeName) {
       next[key] = {
         ...cur,
         assetClass: assetClass !== 'unmatched' ? assetClass : cur.assetClass,
+        assetTypeName: typeName ?? cur.assetTypeName ?? null,
         sourceId: cur.sourceId || sourceId,
         serverUno: r.serverUno ?? cur.serverUno,
         serverName: r.serverName ?? cur.serverName,

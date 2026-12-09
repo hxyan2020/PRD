@@ -1,4 +1,5 @@
 import { COVERAGE_CLASSES, classifyAsset, matchSymbol } from './assetClass'
+import { lookupSymbolAssetType } from './symbolAssetTypes'
 import { syncBareGroupConfigs } from './bareGroup'
 import { configKeyForRow } from './crawlServers'
 import { findSource, sourceApiStatus, sourcesForClass, suggestSourceId } from './quoteSources'
@@ -149,12 +150,15 @@ export function rematchConfigs(
     const key = configKeyForRow(r)
     const cur = next[key]
     const matchSym = matchSymbol(r)
-    const assetClass = classifyAsset(matchSym)
+    const catalog = lookupSymbolAssetType(r.symbol) || lookupSymbolAssetType(matchSym)
+    const assetClass = catalog?.assetClass ?? classifyAsset(r.symbol)
     const sourceId = suggestSourceId(matchSym, assetClass)
+    const typeName = catalog?.typeName ?? null
     if (!cur) {
       next[key] = {
         symbol: key,
         assetClass,
+        assetTypeName: typeName,
         sourceId,
         thresholdPct: null,
         notes: '',
@@ -169,11 +173,13 @@ export function rematchConfigs(
       opts?.forceAll ||
       cur.assetClass === 'unmatched' ||
       !cur.sourceId ||
+      Boolean(catalog && cur.assetTypeName !== typeName) ||
       (assetClass !== 'unmatched' && cur.assetClass !== assetClass)
     if (should) {
       next[key] = {
         ...cur,
         assetClass,
+        assetTypeName: typeName ?? cur.assetTypeName ?? null,
         sourceId:
           opts?.forceAll || !cur.sourceId || cur.assetClass === 'unmatched'
             ? sourceId
