@@ -33,6 +33,55 @@ export function parsePriceTimeKey(raw: number | string): string {
   return String(raw).replace(/\D/g, '') || String(raw)
 }
 
+/** When quote priceTime lags scan by this much → label 价格未更新 (not spread breach). */
+export const QUOTE_STALE_VS_SCAN_MS = 15 * 60 * 1000
+
+/**
+ * Parse YYYYMMDDHHMMSS priceTime to epoch ms.
+ * Digits are first read as UTC; if that is far in the future vs `scanAt`, retry as SGT wall clock.
+ */
+export function priceTimeToMs(
+  raw: number | string | null | undefined,
+  scanAt = Date.now(),
+): number | null {
+  if (raw == null) return null
+  const s = String(raw).replace(/\D/g, '')
+  if (s.length < 14) return null
+  const y = Number(s.slice(0, 4))
+  const mo = Number(s.slice(4, 6))
+  const d = Number(s.slice(6, 8))
+  const h = Number(s.slice(8, 10))
+  const mi = Number(s.slice(10, 12))
+  const sec = Number(s.slice(12, 14))
+  if (![y, mo, d, h, mi, sec].every((n) => Number.isFinite(n))) return null
+  const asUtc = Date.UTC(y, mo - 1, d, h, mi, sec)
+  // Future by >2h → likely SGT (UTC+8) digits without zone
+  if (asUtc - scanAt > 2 * 60 * 60 * 1000) {
+    return asUtc - 8 * 60 * 60 * 1000
+  }
+  return asUtc
+}
+
+/** Milliseconds scanAt is ahead of priceTime; null if priceTime unparseable. */
+export function quoteLagMs(
+  priceTime: number | string | null | undefined,
+  scanAt = Date.now(),
+): number | null {
+  const pt = priceTimeToMs(priceTime, scanAt)
+  if (pt == null) return null
+  return scanAt - pt
+}
+
+export function isQuoteStaleVsScan(
+  priceTime: number | string | null | undefined,
+  scanAt = Date.now(),
+  maxLagMs = QUOTE_STALE_VS_SCAN_MS,
+): boolean {
+  const lag = quoteLagMs(priceTime, scanAt)
+  if (lag == null) return false
+  return lag >= maxLagMs
+}
+
 /**
  * Parse Quote/getSummary style payload:
  * { header: ["sym","bid","ask","priceTime"], data: [["AUDCAD", 0.93, 0.94, 20261208061800], ...] }

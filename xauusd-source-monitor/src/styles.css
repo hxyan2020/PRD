@@ -4842,6 +4842,9 @@ button.pa-chip-api:focus-visible {
 .pa-row-alarm {
   box-shadow: inset 3px 0 0 #c2410c;
 }
+.pa-row-stale-quote {
+  box-shadow: inset 3px 0 0 #b45309;
+}
 .pa-dot {
   display: inline-block;
   width: 0.45rem;
@@ -4850,6 +4853,9 @@ button.pa-chip-api:focus-visible {
   border-radius: 50%;
   background: #c2410c;
   vertical-align: middle;
+}
+.pa-dot.is-stale {
+  background: #b45309;
 }
 .pa-unmatched {
   color: var(--muted);
