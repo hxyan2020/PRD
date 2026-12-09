@@ -1,4 +1,4 @@
-import { classifyAsset, normalizeSymbol } from './assetClass'
+import { classifyAsset, equityPeerSymbol, normalizeSymbol } from './assetClass'
 import { deskProxyJson } from './deskProxy'
 import { isPeerMarketClosed, peerMarketClosedStatus } from './marketHours'
 import { vsSourceSpreadPct } from './parseQuoteApi'
@@ -392,11 +392,12 @@ export function catalogSymbolApiUrl(
       note: 'oauth',
     }),
     'eq-nasdaq': () => ({
-      url: `https://api.nasdaq.com/api/quote/${enc}/info?assetclass=stocks`,
+      url: yahooChartUrl(hint),
+      note: 'yahoo-equity-proxy',
     }),
     'eq-nyse': () => ({
-      url: `https://www.nyse.com/quote/XNYS:${enc}`,
-      note: 'venue-page',
+      url: yahooChartUrl(hint),
+      note: 'yahoo-equity-proxy',
     }),
     'eq-cta-utp': () => ({
       url: `https://api.polygon.io/v2/last/nbbo/${enc}`,
@@ -616,6 +617,10 @@ export function yahooSymbolHint(symbol: string, meta?: QuoteSourceMeta | null): 
 
   // HK numeric codes
   if (/^\d{4}$/.test(base)) return `${base}.HK`
+
+  // Equity CFDs: AAPLUSD / TSLAEUR → listing ticker for Yahoo / venue APIs
+  const equity = equityPeerSymbol(base)
+  if (equity) return equity
 
   return base
 }
