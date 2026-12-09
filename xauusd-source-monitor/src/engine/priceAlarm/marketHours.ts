@@ -72,40 +72,256 @@ export const SESSION_SPECS: Record<PeerSessionKind, SessionSourceRef> = {
 }
 
 type ZonedParts = {
+  year: number
+  month: number
+  day: number
   weekday: number // 1=Mon … 7=Sun (ISO)
   hour: number
   minute: number
   dayPeriodMin: number
 }
 
+const WEEKDAY_MAP: Record<string, number> = {
+  Mon: 1,
+  Tue: 2,
+  Wed: 3,
+  Thu: 4,
+  Fri: 5,
+  Sat: 6,
+  Sun: 7,
+}
+
 function zonedParts(at: Date, timeZone: string): ZonedParts {
   const dtf = new Intl.DateTimeFormat('en-GB', {
     timeZone,
     weekday: 'short',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
     hour: '2-digit',
     minute: '2-digit',
     hourCycle: 'h23',
   })
   const parts = dtf.formatToParts(at)
   const get = (type: string) => parts.find((p) => p.type === type)?.value || ''
-  const wd = get('weekday')
-  const weekdayMap: Record<string, number> = {
-    Mon: 1,
-    Tue: 2,
-    Wed: 3,
-    Thu: 4,
-    Fri: 5,
-    Sat: 6,
-    Sun: 7,
-  }
   const hour = Number(get('hour'))
   const minute = Number(get('minute'))
   return {
-    weekday: weekdayMap[wd] || 1,
+    year: Number(get('year')),
+    month: Number(get('month')),
+    day: Number(get('day')),
+    weekday: WEEKDAY_MAP[get('weekday')] || 1,
     hour,
     minute,
     dayPeriodMin: hour * 60 + minute,
   }
+}
+
+/** Convert a civil time in `timeZone` to a UTC Date (DST-aware). */
+export function zonedLocalToUtc(
+  year: number,
+  month: number,
+  day: number,
+  hour: number,
+  minute: number,
+  timeZone: string,
+): Date {
+  let utc = Date.UTC(year, month - 1, day, hour, minute, 0)
+  for (let i = 0; i < 4; i++) {
+    const p = zonedParts(new Date(utc), timeZone)
+    const asUtc = Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute)
+    const want = Date.UTC(year, month - 1, day, hour, minute)
+    const delta = want - asUtc
+    if (delta === 0) break
+    utc += delta
+  }
+  return new Date(utc)
+}
+
+function addCalendarDays(
+  year: number,
+  month: number,
+  day: number,
+  delta: number,
+): { year: number; month: number; day: number } {
+  const d = new Date(Date.UTC(year, month - 1, day + delta))
+  return { year: d.getUTCFullYear(), month: d.getUTCMonth() + 1, day: d.getUTCDate() }
+}
+
+export type ClosedWindow = {
+  start: Date
+  end: Date
+  venueTz: string
+  venueLabelZh: string
+  venueLabelEn: string
+}
+
+function windowAt(
+  y: number,
+  m: number,
+  d: number,
+  hh: number,
+  mm: number,
+  tz: string,
+): Date {
+  return zonedLocalToUtc(y, m, d, hh, mm, tz)
+}
+
+/**
+ * Current closed interval containing `at` (venue local + UTC for tip display).
+ * Returns null when the session is open / always_open.
+ */
+export function resolveClosedWindow(
+  kind: PeerSessionKind,
+  at: Date = new Date(),
+): ClosedWindow | null {
+  if (kind === 'always_open') return null
+  const tz = 'America/New_York'
+  const venueLabelZh = '美东'
+  const venueLabelEn = 'ET'
+  const p = zonedParts(at, tz)
+
+  if (kind === 'fx_week') {
+    if (!isFxWeekClosed(at)) return null
+    // Fri 17:00 ET → Sun 17:00 ET
+    let fri = { year: p.year, month: p.month, day: p.day }
+    if (p.weekday === 5) {
+      /* Friday after 17:00 — today */
+    } else if (p.weekday === 6) {
+      fri = addCalendarDays(p.year, p.month, p.day, -1)
+    } else if (p.weekday === 7) {
+      fri = addCalendarDays(p.year, p.month, p.day, -2)
+    }
+    const sun = addCalendarDays(fri.year, fri.month, fri.day, 2)
+    return {
+      start: windowAt(fri.year, fri.month, fri.day, 17, 0, tz),
+      end: windowAt(sun.year, sun.month, sun.day, 17, 0, tz),
+      venueTz: tz,
+      venueLabelZh,
+      venueLabelEn,
+    }
+  }
+
+  if (kind === 'cme_globex') {
+    if (!isCmeGlobexClosed(at)) return null
+    // Daily break Mon–Thu 17:00–18:00
+    if (p.weekday >= 1 && p.weekday <= 4 && p.dayPeriodMin >= 17 * 60 && p.dayPeriodMin < 18 * 60) {
+      return {
+        start: windowAt(p.year, p.month, p.day, 17, 0, tz),
+        end: windowAt(p.year, p.month, p.day, 18, 0, tz),
+        venueTz: tz,
+        venueLabelZh,
+        venueLabelEn,
+      }
+    }
+    // Weekend: Fri 17:00 → Sun 18:00
+    let fri = { year: p.year, month: p.month, day: p.day }
+    if (p.weekday === 5) {
+      /* Fri after 17 */
+    } else if (p.weekday === 6) {
+      fri = addCalendarDays(p.year, p.month, p.day, -1)
+    } else if (p.weekday === 7) {
+      fri = addCalendarDays(p.year, p.month, p.day, -2)
+    }
+    const sun = addCalendarDays(fri.year, fri.month, fri.day, 2)
+    return {
+      start: windowAt(fri.year, fri.month, fri.day, 17, 0, tz),
+      end: windowAt(sun.year, sun.month, sun.day, 18, 0, tz),
+      venueTz: tz,
+      venueLabelZh,
+      venueLabelEn,
+    }
+  }
+
+  // us_equity_rth
+  if (!isUsEquityRthClosed(at)) return null
+  const openH = 9
+  const openM = 30
+  const closeH = 16
+  if (p.weekday >= 1 && p.weekday <= 5 && p.dayPeriodMin < openH * 60 + openM) {
+    // Before open → prior close (Fri if Monday)
+    const back = p.weekday === 1 ? -3 : -1
+    const prev = addCalendarDays(p.year, p.month, p.day, back)
+    return {
+      start: windowAt(prev.year, prev.month, prev.day, closeH, 0, tz),
+      end: windowAt(p.year, p.month, p.day, openH, openM, tz),
+      venueTz: tz,
+      venueLabelZh,
+      venueLabelEn,
+    }
+  }
+  // After close or weekend → until next RTH open
+  let closeDay = { year: p.year, month: p.month, day: p.day }
+  if (p.weekday === 6) closeDay = addCalendarDays(p.year, p.month, p.day, -1)
+  else if (p.weekday === 7) closeDay = addCalendarDays(p.year, p.month, p.day, -2)
+  else if (p.weekday >= 1 && p.weekday <= 5 && p.dayPeriodMin >= closeH * 60) {
+    /* today after close */
+  }
+  let openDay = addCalendarDays(closeDay.year, closeDay.month, closeDay.day, 1)
+  // Fri close → Mon open
+  const closeParts = zonedParts(
+    windowAt(closeDay.year, closeDay.month, closeDay.day, closeH, 0, tz),
+    tz,
+  )
+  if (closeParts.weekday === 5) {
+    openDay = addCalendarDays(closeDay.year, closeDay.month, closeDay.day, 3)
+  }
+  return {
+    start: windowAt(closeDay.year, closeDay.month, closeDay.day, closeH, 0, tz),
+    end: windowAt(openDay.year, openDay.month, openDay.day, openH, openM, tz),
+    venueTz: tz,
+    venueLabelZh,
+    venueLabelEn,
+  }
+}
+
+function pad2(n: number): string {
+  return String(n).padStart(2, '0')
+}
+
+function formatStamp(d: Date, timeZone: string): string {
+  const p = zonedParts(d, timeZone)
+  return `${p.year}-${pad2(p.month)}-${pad2(p.day)} ${pad2(p.hour)}:${pad2(p.minute)}`
+}
+
+function formatStampUtc(d: Date): string {
+  return `${d.getUTCFullYear()}-${pad2(d.getUTCMonth() + 1)}-${pad2(d.getUTCDate())} ${pad2(d.getUTCHours())}:${pad2(d.getUTCMinutes())}`
+}
+
+/** Multi-line tip: closed window in venue TZ + UTC + source cite. */
+export function formatClosedWindowTip(
+  status: PeerSessionStatus | null | undefined,
+  at: Date | number = new Date(),
+  zh = true,
+): string {
+  if (!status?.closed) return ''
+  const when = typeof at === 'number' ? new Date(at) : at
+  const win = resolveClosedWindow(status.kind, when)
+  const cite = zh ? status.source.citeZh : status.source.citeEn
+  if (!win) {
+    return zh
+      ? `休市 · ${cite}`
+      : `Closed · ${cite}`
+  }
+  const venue = zh ? win.venueLabelZh : win.venueLabelEn
+  const startV = formatStamp(win.start, win.venueTz)
+  const endV = formatStamp(win.end, win.venueTz)
+  const startU = formatStampUtc(win.start)
+  const endU = formatStampUtc(win.end)
+  if (zh) {
+    return [
+      `休市时段（${venue}）`,
+      `${startV} – ${endV} ${venue}`,
+      `UTC ${startU} – ${endU}`,
+      cite,
+    ].join('\n')
+  }
+  return [
+    `Closed window (${venue})`,
+    `${startV} – ${endV} ${venue}`,
+    `UTC ${startU} – ${endU}`,
+    cite,
+  ].join('\n')
 }
 
 /**
