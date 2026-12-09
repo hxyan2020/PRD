@@ -21,6 +21,9 @@ export type ImmediateDeskBreach = {
   apiMid?: number
   /** Similar market mid used for compare */
   marketMid?: number | null
+  /** Peer source that supplied marketMid */
+  marketSourceId?: string | null
+  marketSourceName?: string | null
   priceTime: string
   priceTimeLabel?: string
   detectedAt: number
@@ -129,6 +132,8 @@ export async function pushImmediateBreachesToYan(opts: {
       ask: b.ask,
       apiMid: b.apiMid ?? (b.bid + b.ask) / 2,
       marketMid: b.marketMid ?? null,
+      marketSourceId: b.marketSourceId ?? null,
+      marketSourceName: b.marketSourceName ?? null,
       priceTime: b.priceTime,
       priceTimeLabel: b.priceTimeLabel,
       detectedAt: b.detectedAt,

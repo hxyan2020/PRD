@@ -93,8 +93,21 @@ type LiveMap = Record<
     via?: string
     /** Live peer that actually returned a mid (may differ from configured source) */
     promoteSourceId?: string
+    /** Source id used for the live market mid */
+    usedSourceId?: string | null
   }
 >
+
+function marketSourceLabel(
+  sourceId: string | null | undefined,
+  via: string | undefined,
+  preferZh: boolean,
+): string | null {
+  const meta = findSource(sourceId)
+  if (meta) return preferZh ? meta.nameZh : meta.name
+  if (via?.trim()) return via.trim()
+  return sourceId || null
+}
 
 type RowView = {
   r: QuoteRow
@@ -125,6 +138,7 @@ function displayBaseSymbol(r: QuoteRow): string {
 function toImmediateBreach(
   e: SpreadLogEntry,
   priceTimeLabel?: string,
+  preferZh = true,
 ): ImmediateDeskBreach | null {
   if (e.kind !== 'breach' || !e.symbol || !e.key || !e.trigger) return null
   // Lark only: mid vs live peer. Skip internal / no_source / empty 友商 mid.
@@ -137,6 +151,7 @@ function toImmediateBreach(
   if (!(spread >= thr)) return null
   const bid = e.bid ?? 0
   const ask = e.ask ?? 0
+  const marketSourceId = e.sourceId ?? null
   return {
     key: e.key,
     symbol: e.symbol,
@@ -148,6 +163,8 @@ function toImmediateBreach(
     ask,
     apiMid: midPrice(bid, ask),
     marketMid,
+    marketSourceId,
+    marketSourceName: marketSourceLabel(marketSourceId, undefined, preferZh),
     priceTime: e.priceTime || '',
     priceTimeLabel,
     detectedAt: e.at,
@@ -273,8 +290,11 @@ export function PriceAlarmPage() {
 
   const notifyYanImmediate = useCallback(
     (entries: SpreadLogEntry[], labelByKey?: Record<string, string>) => {
+      const preferZh = larkLang !== 'en'
       const mapped = entries
-        .map((e) => toImmediateBreach(e, e.key ? labelByKey?.[e.key] : undefined))
+        .map((e) =>
+          toImmediateBreach(e, e.key ? labelByKey?.[e.key] : undefined, preferZh),
+        )
         .filter((x): x is ImmediateDeskBreach => Boolean(x))
       if (!mapped.length) return
       void pushImmediateBreachesToYan({
@@ -631,6 +651,7 @@ export function PriceAlarmPage() {
             res.mid != null && Number.isFinite(res.mid) && apiMid > 0
               ? vsSourceSpreadPct(apiMid, res.mid)
               : null
+          const usedSourceId = res.mid != null ? res.usedSourceId ?? srcId : null
           map[key] = {
             mid: res.mid,
             apiMid,
@@ -638,9 +659,10 @@ export function PriceAlarmPage() {
             internalPct: internal,
             error: res.error,
             via: res.via,
+            usedSourceId,
           }
-          if (res.usedSourceId && res.usedSourceId !== srcId && res.mid != null) {
-            map[key].promoteSourceId = res.usedSourceId
+          if (usedSourceId && usedSourceId !== srcId && res.mid != null) {
+            map[key].promoteSourceId = usedSourceId
           }
           if (spreadPct != null && spreadPct >= thr) {
             breaches.push(
@@ -655,7 +677,7 @@ export function PriceAlarmPage() {
                 priceTime: String(r.priceTime),
                 internalSpreadPct: internal,
                 vsSourceSpreadPct: spreadPct,
-                sourceId: srcId,
+                sourceId: usedSourceId,
                 sourceMid: res.mid,
                 thresholdPct: thr,
                 trigger: 'vs_source',
@@ -754,6 +776,7 @@ export function PriceAlarmPage() {
         ) {
           continue
         }
+        const marketSourceId = L.usedSourceId ?? L.promoteSourceId ?? cfg?.sourceId ?? null
         breaches.push({
           key,
           symbol: r.symbol,
@@ -765,6 +788,8 @@ export function PriceAlarmPage() {
           ask: r.ask,
           apiMid: L.apiMid ?? midPrice(r.bid, r.ask),
           marketMid: L.mid,
+          marketSourceId,
+          marketSourceName: marketSourceLabel(marketSourceId, L.via, zh),
           priceTime: String(r.priceTime),
           priceTimeLabel: r.priceTimeLabel,
           detectedAt: now,
