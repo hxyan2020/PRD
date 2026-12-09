@@ -5200,6 +5200,57 @@ a.pa-chip-closed-src:hover {
   gap: 0.2rem;
   align-items: flex-start;
 }
+.pa-closed-tip {
+  cursor: help;
+  text-decoration: underline dotted color-mix(in srgb, var(--muted, #6b6458) 70%, transparent);
+  text-underline-offset: 2px;
+}
+.pa-guide {
+  margin: 0 0 1.25rem;
+  padding: 1rem 1.1rem 1.25rem;
+  max-width: 46rem;
+}
+.pa-guide h3 {
+  margin: 0 0 0.45rem;
+}
+.pa-guide h4 {
+  margin: 1.1rem 0 0.4rem;
+  font-size: 0.98rem;
+}
+.pa-guide-intro {
+  margin: 0 0 0.35rem;
+  color: var(--muted);
+  line-height: 1.45;
+}
+.pa-guide-list {
+  margin: 0.2rem 0 0;
+  padding-left: 1.25rem;
+  display: grid;
+  gap: 0.35rem;
+  line-height: 1.45;
+}
+.pa-guide-calendars {
+  display: grid;
+  gap: 0.55rem;
+  margin: 0.65rem 0 0;
+}
+.pa-guide-cal {
+  padding: 0.55rem 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: rgba(255, 252, 247, 0.75);
+  font-size: 0.88rem;
+  line-height: 1.4;
+}
+.pa-guide-cal p {
+  margin: 0.2rem 0 0.25rem;
+}
+.pa-guide-cal a {
+  color: var(--gold-deep);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
 .pa-logs {
   margin: 0 0 1.25rem;
   padding: 0.85rem 1rem;
