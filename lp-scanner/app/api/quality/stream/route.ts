@@ -1,4 +1,5 @@
 import { listLps } from "@/lib/db";
+import { buildApiPrefetchInventory } from "@/lib/quality-api-gates";
 import { fetchQualityLiveApis } from "@/lib/quality-live-apis";
 import { buildQualityReport, stepDelayMs } from "@/lib/quality-research";
 import { rankLpsForProduct } from "@/lib/rank";
@@ -31,24 +32,47 @@ export async function GET(request: Request) {
       try {
         send("status", {
           phase: "init",
-          message:
-            isZh(locale) ? "正在加载仓库与知识库…" : "Loading repository & knowledge base…",
+          message: isZh(locale)
+            ? "正在加载仓库…"
+            : "Loading repository…",
         });
 
         const all = await listLps();
         let report;
 
         if (mode === "product") {
+          const rankedEarly = rankLpsForProduct(all, query, locale);
+          const related = rankedEarly.rankings.filter((r) => r.offersProduct);
+          const pool = related.length ? related : rankedEarly.rankings;
+          const profile = resolveProduct(rankedEarly.product);
+
+          // 1) Prefetch APIs first — before step work
+          send("status", {
+            phase: "live_apis",
+            message: isZh(locale)
+              ? `开始质量测试：先自动捞取 ${rankedEarly.product} 公开 API…`
+              : `Quality test start: prefetching public APIs for ${rankedEarly.product}…`,
+          });
+          const liveApi = await fetchQualityLiveApis({
+            locale,
+            symbol: profile?.symbol ?? rankedEarly.product,
+            assetClass: profile?.assetClass,
+            lps: pool.map((r) => r.lp),
+          });
+          const inventory = buildApiPrefetchInventory(liveApi, locale);
+          send("api_prefetch", inventory);
+          send("status", {
+            phase: "live_apis",
+            message: inventory.summaryLine,
+          });
+
           send("status", {
             phase: "rank",
-            message:
-              isZh(locale)
-                ? `正在对品种 ${query} 排序候选 LP…`
-                : `Ranking candidate LPs for ${query}…`,
+            message: isZh(locale)
+              ? `正在对品种 ${query} 排序候选 LP…`
+              : `Ranking candidate LPs for ${query}…`,
           });
-          const ranked = rankLpsForProduct(all, query, locale);
-          const related = ranked.rankings.filter((r) => r.offersProduct);
-          const pool = related.length ? related : ranked.rankings;
+          const ranked = rankedEarly;
           send("status", {
             phase: "live",
             message: isZh(locale)
@@ -57,7 +81,6 @@ export async function GET(request: Request) {
           });
           const liveBySlug: Record<string, string[]> = {};
           const liveFindings: string[] = [];
-          // Live-research top names (cap to keep stream responsive); all LPs still use repo fields.
           const liveTargets = pool.slice(0, 5);
           for (let i = 0; i < liveTargets.length; i++) {
             const row = liveTargets[i]!;
@@ -77,25 +100,7 @@ export async function GET(request: Request) {
               liveFindings.push(`${row.lp.name}: ${f}`);
             }
           }
-          send("status", {
-            phase: "live_apis",
-            message: isZh(locale)
-              ? `正在用真实公开 API 拉取 ${ranked.product} 行情/盘口/历史日 K/官网探测…`
-              : `Fetching real public APIs for ${ranked.product} (tick/book/history K-line/website probes)…`,
-          });
-          const profile = resolveProduct(ranked.product);
-          const liveApi = await fetchQualityLiveApis({
-            locale,
-            symbol: profile?.symbol ?? ranked.product,
-            assetClass: profile?.assetClass,
-            lps: pool.map((r) => r.lp),
-          });
-          send("status", {
-            phase: "live_apis",
-            message: isZh(locale)
-              ? `公开 API：成功 ${liveApi.attempts.filter((a) => a.ok).length}/${liveApi.attempts.length}${liveApi.market ? ` · mid=${liveApi.market.mid}` : " · 行情未取得"}`
-              : `Public APIs: ${liveApi.attempts.filter((a) => a.ok).length}/${liveApi.attempts.length} ok${liveApi.market ? ` · mid=${liveApi.market.mid}` : " · no tick"}`,
-          });
+
           report = buildQualityReport({
             mode: "product",
             locale,
@@ -109,8 +114,9 @@ export async function GET(request: Request) {
         } else {
           send("status", {
             phase: "resolve",
-            message:
-              isZh(locale) ? `正在解析 LP ${query || lpId}…` : `Resolving LP ${query || lpId}…`,
+            message: isZh(locale)
+              ? `正在解析 LP ${query || lpId}…`
+              : `Resolving LP ${query || lpId}…`,
           });
           const matched = lpId
             ? all.find((l) => l.id === lpId || l.slug === lpId)
@@ -156,24 +162,17 @@ export async function GET(request: Request) {
                 l.assetClasses.some((a) => primary.assetClasses.includes(a)),
             )
             .slice(0, 4);
-          send("status", {
-            phase: "live",
-            message:
-              isZh(locale)
-                ? "正在拉取公开资料与品种适配分…"
-                : "Pulling public sources + product-fit scores…",
-          });
-          const live = await researchLp(all, primary.name, locale).catch(() => null);
           const ranked = productHint
             ? rankLpsForProduct(all, productHint, locale)
             : undefined;
           const productForApis = productHint ?? ranked?.product;
           const profile = productForApis ? resolveProduct(productForApis) : undefined;
+
           send("status", {
             phase: "live_apis",
             message: isZh(locale)
-              ? `正在用真实公开 API 拉取${profile?.symbol ? ` ${profile.symbol}` : ""} 行情与官网探测…`
-              : `Fetching real public APIs${profile?.symbol ? ` for ${profile.symbol}` : ""} (tick + website probes)…`,
+              ? `开始质量测试：先自动捞取${profile?.symbol ? ` ${profile.symbol}` : ""} 公开 API…`
+              : `Quality test start: prefetching public APIs${profile?.symbol ? ` for ${profile.symbol}` : ""}…`,
           });
           const liveApi = await fetchQualityLiveApis({
             locale,
@@ -181,6 +180,21 @@ export async function GET(request: Request) {
             assetClass: profile?.assetClass ?? primary.assetClasses[0],
             lps: [primary, ...peers],
           });
+          const inventory = buildApiPrefetchInventory(liveApi, locale);
+          send("api_prefetch", inventory);
+          send("status", {
+            phase: "live_apis",
+            message: inventory.summaryLine,
+          });
+
+          send("status", {
+            phase: "live",
+            message: isZh(locale)
+              ? "正在拉取公开资料与品种适配分…"
+              : "Pulling public sources + product-fit scores…",
+          });
+          const live = await researchLp(all, primary.name, locale).catch(() => null);
+
           report = buildQualityReport({
             mode: "lp",
             locale,
@@ -198,25 +212,36 @@ export async function GET(request: Request) {
           overallScore: report.overallScore,
           stepCount: report.steps.length,
           generatedAt: report.generatedAt,
+          skippedSteps: report.steps.filter((s) => s.status === "skipped").map((s) => s.id),
         });
 
+        if (report.apiPrefetch) {
+          send("api_prefetch", report.apiPrefetch);
+        }
+
         for (const step of report.steps) {
+          const skipped = step.status === "skipped";
           send("status", {
             phase: "steps",
             current: step.title,
             index: step.index,
             total: report.steps.length,
-            message: isZh(locale)
-              ? `步骤 ${step.index}/${report.steps.length}：${step.title}`
-              : `Step ${step.index}/${report.steps.length}: ${step.title}`,
+            message: skipped
+              ? isZh(locale)
+                ? `步骤 ${step.index}/${report.steps.length}：跳过 — ${step.title}`
+                : `Step ${step.index}/${report.steps.length}: skipped — ${step.title}`
+              : isZh(locale)
+                ? `步骤 ${step.index}/${report.steps.length}：${step.title}`
+                : `Step ${step.index}/${report.steps.length}: ${step.title}`,
           });
           send("step_start", {
             id: step.id,
             index: step.index,
             title: step.title,
             action: step.action,
+            skipped,
           });
-          await new Promise((r) => setTimeout(r, stepDelayMs(step.index)));
+          await new Promise((r) => setTimeout(r, stepDelayMs(step.index, step.status)));
           send("step_done", step);
         }
 
@@ -254,7 +279,6 @@ export async function GET(request: Request) {
         send("complete", {
           report: {
             ...report,
-            // steps / cards already streamed; include full for download
           },
         });
       } catch (err) {

@@ -5,6 +5,11 @@ import {
   buildQualityMetricsScorecard,
   type QualityMetricsScorecard,
 } from "@/lib/quality-metrics-scorecard";
+import {
+  applyUnavailableStepSkips,
+  buildApiPrefetchInventory,
+  type ApiPrefetchInventory,
+} from "@/lib/quality-api-gates";
 import type { QualityLiveApiBundle } from "@/lib/quality-live-apis";
 import { marketSummaryLine } from "@/lib/quality-live-apis";
 import {
@@ -24,7 +29,7 @@ export type {
   IntegrationFeasibility,
 };
 
-export type QualityStepStatus = "pending" | "running" | "done" | "warn";
+export type QualityStepStatus = "pending" | "running" | "done" | "warn" | "skipped";
 
 /** Product-fit traffic light for proxy quality scores (0–100). */
 export type ScoreBand = "green" | "yellow" | "red";
@@ -36,6 +41,8 @@ export type QualityDataSource = {
   url?: string;
   howToGet?: string;
   note?: string;
+  /** open / closed / paid — from API prefetch classification */
+  access?: "open" | "closed" | "paid";
 };
 
 export type QualityChartSeries = {
@@ -88,6 +95,8 @@ export type QualityStep = {
   cons: string[];
   dataSources?: QualityDataSource[];
   charts?: QualityChart[];
+  /** Present when the step was skipped because required APIs are closed/paid. */
+  skipReason?: string;
 };
 
 export type DataBottleneck = {
@@ -134,6 +143,8 @@ export type QualityReport = {
   liveFindings: string[];
   /** Real public-API attempts for this run (success summaries or explicit gaps). */
   liveApi?: QualityLiveApiBundle;
+  /** Prefetch inventory built before steps run (open / closed / paid). */
+  apiPrefetch?: ApiPrefetchInventory;
   disclaimer: string;
 };
 
@@ -509,22 +520,54 @@ export function buildQualityReport(args: {
       : [],
   });
 
-  // 1b Data availability gate
+  // 1b Data availability gate — presents API prefetch inventory
+  const prefetchPreview = liveApi
+    ? buildApiPrefetchInventory(liveApi, locale)
+    : undefined;
+  const prefetchDetails = prefetchPreview
+    ? [
+        prefetchPreview.summaryLine,
+        ...(prefetchPreview.open.length
+          ? [
+              zh
+                ? `开放 API：${prefetchPreview.open.map((i) => i.name).join("、")}`
+                : `Open APIs: ${prefetchPreview.open.map((i) => i.name).join(", ")}`,
+            ]
+          : []),
+        ...(prefetchPreview.closed.length
+          ? [
+              zh
+                ? `不开放/失败：${prefetchPreview.closed.map((i) => i.name).join("、")}`
+                : `Closed/failed: ${prefetchPreview.closed.map((i) => i.name).join(", ")}`,
+            ]
+          : []),
+        ...(prefetchPreview.paid.length
+          ? [
+              zh
+                ? `需购买/商务：${prefetchPreview.paid.map((i) => i.name).join("、")}`
+                : `Paid/commercial: ${prefetchPreview.paid.map((i) => i.name).join(", ")}`,
+            ]
+          : []),
+        ...dataBottleneck.gaps,
+      ]
+    : dataBottleneck.gaps;
   steps.push({
     id: "data",
     index: 2,
-    title: zh ? "数据可得性检查" : "Data availability check",
+    title: zh ? "数据可得性检查（API 预取）" : "Data availability check (API prefetch)",
     action: zh
-      ? "核对本轮能否拿到实盘盘口、TCA、拒单与压力窗样本；缺什么就明确说是瓶颈。"
-      : "Check whether live book, TCA, reject and stress-window samples are available; name the bottleneck when they are not.",
-    result: dataBottleneck.hit
-      ? zh
-        ? "已命中：数据可得性是瓶颈。"
-        : "Hit: data availability is the bottleneck."
-      : zh
-        ? "代理数据可用；仍需 PoC 验证。"
-        : "Proxy data usable; PoC still required.",
-    details: dataBottleneck.gaps,
+      ? "开测后先自动捞取公开 API；对不开放或需购买的来源逐项注明；后续依赖这些数据的步骤将跳过。"
+      : "On start, auto-prefetch public APIs; mark closed or paid sources; later steps that need them are skipped.",
+    result: prefetchPreview
+      ? prefetchPreview.summaryLine
+      : dataBottleneck.hit
+        ? zh
+          ? "已命中：数据可得性是瓶颈。"
+          : "Hit: data availability is the bottleneck."
+        : zh
+          ? "代理数据可用；仍需 PoC 验证。"
+          : "Proxy data usable; PoC still required.",
+    details: prefetchDetails,
     status: dataBottleneck.hit ? "warn" : "done",
     pros: dataBottleneck.hit
       ? []
@@ -532,8 +575,8 @@ export function buildQualityReport(args: {
     cons: dataBottleneck.hit
       ? [
           zh
-            ? "数据可得性是瓶颈 — 在补齐实盘样本前，质量结论只能是代理分"
-            : "Data availability is the bottleneck — quality verdict stays proxy-only until live samples exist",
+            ? "数据可得性是瓶颈 — 在补齐实盘样本前，质量结论只能是代理分；依赖缺口 API 的步骤已跳过"
+            : "Data availability is the bottleneck — quality verdict stays proxy-only until live samples exist; steps needing gap APIs are skipped",
           ...dataBottleneck.gaps.slice(0, 3),
         ]
       : dataBottleneck.gaps.slice(0, 2),
@@ -894,15 +937,22 @@ export function buildQualityReport(args: {
   });
 
   const chartSubjects = subjectScores.slice(0, 8);
-  const enrichedSteps = enrichQualitySteps({
-    locale,
-    steps,
-    subjects: chartSubjects,
-    lps: subjects.slice(0, 8),
-    symbol,
-    session,
+  const enrichedSteps = applyUnavailableStepSkips(
+    enrichQualitySteps({
+      locale,
+      steps,
+      subjects: chartSubjects,
+      lps: subjects.slice(0, 8),
+      symbol,
+      session,
+      liveApi,
+    }),
     liveApi,
-  });
+    locale,
+  );
+  const apiPrefetch = liveApi
+    ? buildApiPrefetchInventory(liveApi, locale)
+    : undefined;
 
   const lpCards = buildQualityLpCards({
     locale,
@@ -991,13 +1041,16 @@ export function buildQualityReport(args: {
     dataBottleneck,
     liveFindings,
     liveApi,
+    apiPrefetch,
     disclaimer: zh
       ? "本报告基于各 LP 仓库实档字段（产品表、定价、成本、延迟、时段、监管）、公开真实 API 行情/探测与检索，不能替代实盘 TCA、牌照法律意见或授信审批。红/黄/绿分为相对该品种的代理适配度。报价模式（权重聚合/级联备援/单一 LP）与接入可行性为建议，须用真实 FIX/成交样本与对方书面商务条款校准。若标明数据可得性是瓶颈或某步标注无法获取，须先补齐实盘样本再下质量定论。"
       : "This report uses each LP’s repository profile fields (products, pricing, cost, latency, hours, regulation), real public market/API probes, and public research. It does not replace live TCA, legal licence opinions, or credit approval. RYG scores are product-relative proxies. Quoting mode (weighted aggregation / cascade / single LP) and integration feasibility are advisory — calibrate with real FIX/fill samples and written commercial terms. When data availability is the bottleneck or a step marks data unavailable, obtain live samples before a quality call.",
   };
 }
 
-export function stepDelayMs(index: number): number {
+export function stepDelayMs(index: number, status?: QualityStepStatus): number {
+  // Skipped steps finish immediately after a brief flash.
+  if (status === "skipped") return delayHint(120);
   // Longer stagger so typing + chart reveal stay readable per step
   return delayHint(900 + index * 220);
 }
@@ -1119,13 +1172,37 @@ export function buildPrintableHtml(
       .join("")}</ul></div>`;
   };
 
+  const prefetchHtml = report.apiPrefetch
+    ? `<section class="step"><h3>${zh ? "API 预取清单" : "API prefetch inventory"}</h3>
+      <p>${esc(report.apiPrefetch.summaryLine)}</p>
+      <p><strong>${zh ? "开放" : "Open"} (${report.apiPrefetch.open.length})</strong>: ${esc(
+        report.apiPrefetch.open.map((i) => i.name).join(zh ? "、" : ", ") || "—",
+      )}</p>
+      <p><strong>${zh ? "不开放/失败" : "Closed/failed"} (${report.apiPrefetch.closed.length})</strong>: ${esc(
+        report.apiPrefetch.closed.map((i) => i.name).join(zh ? "、" : ", ") || "—",
+      )}</p>
+      <p><strong>${zh ? "需购买/商务" : "Paid/commercial"} (${report.apiPrefetch.paid.length})</strong>: ${esc(
+        report.apiPrefetch.paid.map((i) => i.name).join(zh ? "、" : ", ") || "—",
+      )}</p></section>`
+    : "";
+
   const stepsHtml = report.steps
     .map(
       (s) => `
       <section class="step">
-        <h3>${s.index}. ${esc(s.title)} <span class="badge">${esc(s.status)}</span></h3>
-        <p><strong>${zh ? "动作" : "Action"}:</strong> ${esc(s.action)}</p>
-        <p><strong>${zh ? "结果" : "Result"}:</strong> ${esc(s.result)}</p>
+        <h3>${s.index}. ${esc(s.title)} <span class="badge">${esc(
+          s.status === "skipped"
+            ? zh
+              ? "已跳过"
+              : "skipped"
+            : s.status,
+        )}</span></h3>
+        ${
+          s.status === "skipped"
+            ? `<p><strong>${zh ? "跳过原因" : "Skip reason"}:</strong> ${esc(s.skipReason || s.result)}</p>`
+            : `<p><strong>${zh ? "动作" : "Action"}:</strong> ${esc(s.action)}</p>
+        <p><strong>${zh ? "结果" : "Result"}:</strong> ${esc(s.result)}</p>`
+        }
         ${
           s.analysis
             ? `<p><strong>${zh ? "分析" : "Analysis"}:</strong> ${esc(s.analysis)}</p>`
@@ -1324,6 +1401,8 @@ export function buildPrintableHtml(
         .join("\n")}`
       : ""
   }
+
+  ${prefetchHtml}
 
   <h2>${zh ? "分步研究记录" : "Step-by-step research log"}</h2>
   ${stepsHtml}

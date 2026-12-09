@@ -74,7 +74,11 @@ describe("product-relative quality scores", () => {
     expect(report.verdict).toMatch(/green|yellow|red|aggregation|fail-over|FV/i);
     expect(report.steps.every((s) => (s.analysis?.length ?? 0) > 0)).toBe(true);
     expect(report.steps.every((s) => (s.dataSources?.length ?? 0) > 0)).toBe(true);
-    expect(report.steps.every((s) => (s.charts?.length ?? 0) > 0)).toBe(true);
+    expect(
+      report.steps
+        .filter((s) => s.status !== "skipped")
+        .every((s) => (s.charts?.length ?? 0) > 0),
+    ).toBe(true);
     const dataStep = report.steps.find((s) => s.id === "data")!;
     expect(dataStep.dataSources!.some((d) => d.available)).toBe(true);
     expect(dataStep.dataSources!.some((d) => !d.available && d.howToGet)).toBe(true);
@@ -145,6 +149,34 @@ describe("product-relative quality scores", () => {
     const html = buildPrintableHtml(report);
     expect(html).toContain("流动性质量研究报告");
     expect(html).toContain("绿");
+  });
+
+  it("skips lastlook/stress after API prefetch marks them paid", async () => {
+    const { fetchQualityLiveApis } = await import("@/lib/quality-live-apis");
+    const ranked = rankLpsForProduct(SEED_LPS, "XAUUSD", "zh-CN");
+    const liveApi = await fetchQualityLiveApis({
+      locale: "zh-CN",
+      symbol: "XAUUSD",
+      assetClass: "metals",
+      lps: ranked.rankings.slice(0, 3).map((r) => r.lp),
+    });
+    const report = buildQualityReport({
+      mode: "product",
+      locale: "zh-CN",
+      product: ranked.product,
+      lps: ranked.rankings.map((r) => r.lp),
+      rankings: ranked.rankings,
+      liveApi,
+    });
+    expect(report.apiPrefetch).toBeTruthy();
+    expect(report.apiPrefetch!.paid.length).toBeGreaterThanOrEqual(4);
+    expect(report.apiPrefetch!.summaryLine).toMatch(/预取|开放|需购买/);
+    const last = report.steps.find((s) => s.id === "lastlook")!;
+    const stress = report.steps.find((s) => s.id === "stress")!;
+    expect(last.status).toBe("skipped");
+    expect(stress.status).toBe("skipped");
+    expect(last.skipReason || last.result).toMatch(/跳过/);
+    expect(report.steps.find((s) => s.id === "data")!.title).toMatch(/预取/);
   });
 
   it("flags sparse LP profiles with subject-specific gaps", () => {

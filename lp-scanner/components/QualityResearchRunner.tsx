@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { ApiPrefetchPanel } from "@/components/ApiPrefetchPanel";
 import { LpLogo } from "@/components/LpLogo";
 import { QualityLpCardList } from "@/components/QualityLpCardList";
 import { QualityMetricsScorecardPanel } from "@/components/QualityMetricsScorecard";
@@ -10,6 +11,7 @@ import { QualityHistoryKlinePanel } from "@/components/QualityHistoryKlinePanel"
 import { QuotingStrategyPanel } from "@/components/QuotingStrategyPanel";
 import { useI18n } from "@/lib/i18n/context";
 import { isZh } from "@/lib/i18n/locale";
+import type { ApiPrefetchInventory } from "@/lib/quality-api-gates";
 import type { QualityLpCard } from "@/lib/quality-lp-cards";
 import type { QuotingStrategy } from "@/lib/quoting-strategy";
 import {
@@ -42,7 +44,9 @@ function bandTextClass(band: ScoreBand): string {
   return "text-rose-700";
 }
 
-type UiStep = QualityStep & { uiStatus: "pending" | "running" | "done" | "warn" };
+type UiStep = QualityStep & {
+  uiStatus: "pending" | "running" | "done" | "warn" | "skipped";
+};
 
 export function QualityResearchRunner({
   mode,
@@ -60,6 +64,7 @@ export function QualityResearchRunner({
   const [steps, setSteps] = useState<UiStep[]>([]);
   const [lpCards, setLpCards] = useState<QualityLpCard[]>([]);
   const [strategy, setStrategy] = useState<QuotingStrategy | null>(null);
+  const [apiPrefetch, setApiPrefetch] = useState<ApiPrefetchInventory | null>(null);
   const [report, setReport] = useState<QualityReport | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [stepsOpen, setStepsOpen] = useState(true);
@@ -101,10 +106,15 @@ export function QualityResearchRunner({
     setSteps([]);
     setLpCards([]);
     setStrategy(null);
+    setApiPrefetch(null);
     setStepsOpen(true);
     setCurrentItem("");
     setProgress(null);
-    setLiveMsg(isZh(locale) ? "启动实时质量研究…" : "Starting live quality research…");
+    setLiveMsg(
+      isZh(locale)
+        ? "启动质量测试：先自动捞取 API…"
+        : "Starting quality test: prefetching APIs first…",
+    );
 
     const params = new URLSearchParams({
       mode,
@@ -161,6 +171,11 @@ export function QualityResearchRunner({
       }
       return;
     }
+    if (event === "api_prefetch") {
+      setApiPrefetch(payload as unknown as ApiPrefetchInventory);
+      setLiveMsg(String((payload as ApiPrefetchInventory).summaryLine ?? ""));
+      return;
+    }
     if (event === "meta") {
       const total = Number(payload.stepCount);
       if (Number.isFinite(total) && total > 0) {
@@ -199,7 +214,12 @@ export function QualityResearchRunner({
     }
     if (event === "step_done") {
       const step = payload as unknown as QualityStep;
-      const uiStatus: UiStep["uiStatus"] = step.status === "warn" ? "warn" : "done";
+      const uiStatus: UiStep["uiStatus"] =
+        step.status === "skipped"
+          ? "skipped"
+          : step.status === "warn"
+            ? "warn"
+            : "done";
       setSteps((prev) => {
         const others = prev.filter((s) => s.id !== step.id);
         return [...others, { ...step, uiStatus }].sort((a, b) => a.index - b.index);
@@ -224,6 +244,7 @@ export function QualityResearchRunner({
       setReport(full);
       if (full.lpCards?.length) setLpCards(full.lpCards);
       if (full.quotingStrategy) setStrategy(full.quotingStrategy);
+      if (full.apiPrefetch) setApiPrefetch(full.apiPrefetch);
       // After a product multi-LP run, collapse the long shared step log so strategy + LP cards lead.
       if (full.mode === "product") setStepsOpen(false);
       setCurrentItem("");
@@ -268,7 +289,9 @@ export function QualityResearchRunner({
   }
 
   const runningStep = steps.find((s) => s.uiStatus === "running");
-  const doneSteps = steps.filter((s) => s.uiStatus === "done" || s.uiStatus === "warn");
+  const doneSteps = steps.filter(
+    (s) => s.uiStatus === "done" || s.uiStatus === "warn" || s.uiStatus === "skipped",
+  );
   const pct =
     progress && progress.total > 0
       ? Math.min(100, Math.round((progress.index / progress.total) * 100))
@@ -313,6 +336,8 @@ export function QualityResearchRunner({
                 {liveMsg || t("quality.running")}
               </p>
             </div>
+
+            {apiPrefetch && <ApiPrefetchPanel inventory={apiPrefetch} compact />}
 
             <div>
               <p className="text-xs font-semibold uppercase tracking-wide text-teal">
@@ -364,14 +389,18 @@ export function QualityResearchRunner({
                       </span>
                       <span
                         className={`chip shrink-0 ${
-                          s.uiStatus === "warn"
-                            ? "bg-amber-soft text-amber"
-                            : "bg-teal-soft text-teal"
+                          s.uiStatus === "skipped"
+                            ? "bg-slate/30 text-mist"
+                            : s.uiStatus === "warn"
+                              ? "bg-amber-soft text-amber"
+                              : "bg-teal-soft text-teal"
                         }`}
                       >
-                        {s.uiStatus === "warn"
-                          ? t("quality.status.warn")
-                          : t("quality.status.done")}
+                        {s.uiStatus === "skipped"
+                          ? t("quality.status.skipped")
+                          : s.uiStatus === "warn"
+                            ? t("quality.status.warn")
+                            : t("quality.status.done")}
                       </span>
                     </li>
                   ))}
@@ -442,6 +471,10 @@ export function QualityResearchRunner({
           <p className="text-sm text-mist">{t("quality.idle")}</p>
         )}
 
+        {(apiPrefetch || report?.apiPrefetch) && (
+          <ApiPrefetchPanel inventory={apiPrefetch ?? report!.apiPrefetch!} />
+        )}
+
         {(strategy || report?.quotingStrategy) && (
           <QuotingStrategyPanel strategy={strategy ?? report!.quotingStrategy!} />
         )}
@@ -485,9 +518,11 @@ export function QualityResearchRunner({
                     className={`rounded-xl border px-3 py-3 sm:px-4 ${
                       s.uiStatus === "running"
                         ? "border-teal bg-teal-soft/40"
-                        : s.uiStatus === "warn"
-                          ? "border-amber/40 bg-amber-soft/40"
-                          : "border-line bg-foam/80"
+                        : s.uiStatus === "skipped"
+                          ? "border-slate/40 bg-slate/10 opacity-90"
+                          : s.uiStatus === "warn"
+                            ? "border-amber/40 bg-amber-soft/40"
+                            : "border-line bg-foam/80"
                     }`}
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -498,16 +533,20 @@ export function QualityResearchRunner({
                         className={`chip ${
                           s.uiStatus === "running"
                             ? "bg-teal text-white"
-                            : s.uiStatus === "warn"
-                              ? "bg-amber-soft text-amber"
-                              : "bg-teal-soft text-teal"
+                            : s.uiStatus === "skipped"
+                              ? "bg-slate/30 text-mist"
+                              : s.uiStatus === "warn"
+                                ? "bg-amber-soft text-amber"
+                                : "bg-teal-soft text-teal"
                         }`}
                       >
                         {s.uiStatus === "running"
                           ? t("quality.status.running")
-                          : s.uiStatus === "warn"
-                            ? t("quality.status.warn")
-                            : t("quality.status.done")}
+                          : s.uiStatus === "skipped"
+                            ? t("quality.status.skipped")
+                            : s.uiStatus === "warn"
+                              ? t("quality.status.warn")
+                              : t("quality.status.done")}
                       </span>
                     </div>
                     <QualityStepBody step={s} />

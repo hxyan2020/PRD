@@ -6,11 +6,18 @@ import { TypingText } from "@/components/TypingText";
 import { useI18n } from "@/lib/i18n/context";
 import type { QualityDataSource, QualityStep } from "@/lib/quality-research";
 
-type UiStatus = "pending" | "running" | "done" | "warn";
+type UiStatus = "pending" | "running" | "done" | "warn" | "skipped";
 
 type Props = {
   step: QualityStep & { uiStatus: UiStatus };
 };
+
+function accessChip(access: QualityDataSource["access"], t: (k: string) => string) {
+  if (access === "open") return t("quality.access.open");
+  if (access === "paid") return t("quality.access.paid");
+  if (access === "closed") return t("quality.access.closed");
+  return null;
+}
 
 function DataSourceList({ sources }: { sources: QualityDataSource[] }) {
   const { t } = useI18n();
@@ -50,17 +57,25 @@ function DataSourceList({ sources }: { sources: QualityDataSource[] }) {
             className={`rounded-md border px-3 py-2 text-sm ${
               ds.available
                 ? "border-emerald-200 bg-emerald-50/70"
-                : "border-amber/30 bg-amber-soft/40"
+                : ds.access === "paid"
+                  ? "border-rose-200 bg-rose-50/50"
+                  : "border-amber/30 bg-amber-soft/40"
             }`}
           >
             <div className="flex flex-wrap items-center gap-2">
               <span className="font-medium text-navy">{ds.name}</span>
               <span
                 className={`chip text-[10px] ${
-                  ds.available ? "bg-emerald-100 text-emerald-800" : "bg-amber-soft text-amber"
+                  ds.available
+                    ? "bg-emerald-100 text-emerald-800"
+                    : ds.access === "paid"
+                      ? "bg-rose-100 text-rose-800"
+                      : "bg-amber-soft text-amber"
                 }`}
               >
-                {ds.available ? t("quality.dataAvailable") : t("quality.dataUnavailable")}
+                {ds.available
+                  ? t("quality.dataAvailable")
+                  : accessChip(ds.access, t) ?? t("quality.dataUnavailable")}
               </span>
             </div>
             {ds.note && <p className="mt-1 text-xs text-mist">{ds.note}</p>}
@@ -97,24 +112,34 @@ function DataSourceList({ sources }: { sources: QualityDataSource[] }) {
 export function QualityStepBody({ step }: Props) {
   const { t } = useI18n();
   const running = step.uiStatus === "running";
-  const finished = step.uiStatus === "done" || step.uiStatus === "warn";
+  const skipped = step.uiStatus === "skipped" || step.status === "skipped";
+  const finished = step.uiStatus === "done" || step.uiStatus === "warn" || skipped;
   const analysis = step.analysis || step.result;
 
   return (
     <>
-      <p className="mt-2 text-sm text-mist">
-        <span className="font-medium text-navy-2">{t("quality.action")}: </span>
-        <TypingText text={step.action} active={running || finished} cps={running ? 56 : 72} />
-      </p>
+      {skipped && (step.skipReason || step.result) && (
+        <p className="mt-2 rounded-md border border-slate/40 bg-slate/10 px-3 py-2 text-sm text-navy-2">
+          <span className="font-semibold text-mist">{t("quality.status.skipped")}: </span>
+          {step.skipReason || step.result}
+        </p>
+      )}
 
-      {finished && step.result && (
+      {!skipped && (
+        <p className="mt-2 text-sm text-mist">
+          <span className="font-medium text-navy-2">{t("quality.action")}: </span>
+          <TypingText text={step.action} active={running || finished} cps={running ? 56 : 72} />
+        </p>
+      )}
+
+      {finished && !skipped && step.result && (
         <p className="mt-1 text-sm text-navy-2">
           <span className="font-medium">{t("quality.result")}: </span>
           <TypingText text={step.result} active cps={52} />
         </p>
       )}
 
-      {finished && analysis && (
+      {finished && !skipped && analysis && (
         <p className="mt-2 text-sm leading-relaxed text-navy-2">
           <span className="font-medium text-teal">{t("quality.analysis")}: </span>
           <TypingText text={analysis} active cps={44} />

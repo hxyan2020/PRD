@@ -334,10 +334,10 @@ export function enrichQualitySteps(args: {
     },
     data: {
       analysis: tw
-        ? `逐步核對真實 API：公開行情/盤口${liveApi?.market ? "已取得" : "未取得"}；歷史 K 線${liveApi?.candles ? `已取得 ${liveApi.candles.bars.length} 根` : "未取得"}；LP FIX/TCA/拒單/壓力窗無公開 API。${mktLine ? ` ${mktLine}` : ""}`
+        ? `開測先自動預取 API：公開行情/盤口${liveApi?.market ? "已取得（開放）" : "未取得（不開放或失敗）"}；歷史 K 線${liveApi?.candles ? `已取得 ${liveApi.candles.bars.length} 根（開放）` : "未取得"}；LP FIX/TCA/拒單/壓力窗標為需購買/商務 — 依賴它們的後續步驟會跳過。${mktLine ? ` ${mktLine}` : ""}`
         : zh
-          ? `逐步核对真实 API：公开行情/盘口${liveApi?.market ? "已取得" : "未取得"}；历史 K 线${liveApi?.candles ? `已取得 ${liveApi.candles.bars.length} 根` : "未取得"}；LP FIX/TCA/拒单/压力窗无公开 API。${mktLine ? ` ${mktLine}` : ""}`
-          : `Checked real APIs: public tick/book ${liveApi?.market ? "fetched" : "unavailable"}; historical K-line ${liveApi?.candles ? `${liveApi.candles.bars.length} bars` : "unavailable"}; LP FIX/TCA/rejects/stress have no public API.${mktLine ? ` ${mktLine}` : ""}`,
+          ? `开测先自动预取 API：公开行情/盘口${liveApi?.market ? "已取得（开放）" : "未取得（不开放或失败）"}；历史 K 线${liveApi?.candles ? `已取得 ${liveApi.candles.bars.length} 根（开放）` : "未取得"}；LP FIX/TCA/拒单/压力窗标为需购买/商务 — 依赖它们的后续步骤会跳过。${mktLine ? ` ${mktLine}` : ""}`
+          : `Prefetch on start: public tick/book ${liveApi?.market ? "fetched (open)" : "unavailable (closed/failed)"}; historical K-line ${liveApi?.candles ? `${liveApi.candles.bars.length} bars (open)` : "unavailable"}; LP FIX/TCA/rejects/stress marked paid/commercial — dependent later steps are skipped.${mktLine ? ` ${mktLine}` : ""}`,
       dataSources: [...avail, ...regs, ...allLiveSources(liveApi)],
       details: [
         ...(steps.find((s) => s.id === "data")?.details ?? []),

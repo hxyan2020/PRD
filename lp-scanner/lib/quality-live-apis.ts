@@ -6,11 +6,16 @@
 import type { Locale, LpRecord } from "@/lib/types";
 import { isZh } from "@/lib/i18n/locale";
 
+/** open = free public fetch ok; closed = endpoint blocked/failed/no machine API; paid = needs purchase or LP commercial access */
+export type LiveApiAccess = "open" | "closed" | "paid";
+
 export type LiveApiAttempt = {
   id: string;
   name: string;
   url: string;
   ok: boolean;
+  /** Set on every attempt after prefetch classification. */
+  access?: LiveApiAccess;
   httpStatus?: number;
   latencyMs?: number;
   summary?: string;
@@ -937,7 +942,8 @@ export async function fetchQualityLiveApis(args: {
       name: "FX executable bid/ask (public)",
       url: "https://www.equidity.com/blog/how-to-select-a-liquidity-provider-for-your-brokerage/",
       ok: false,
-      error: "no free public BBO API",
+      access: "paid",
+      error: "no free public BBO API — requires paid feed or LP FIX",
       howToGet: howNoPublicApi(locale, "FX executable bid/ask (needs LP FIX / paid feed)"),
     });
     const hist = await fetchFrankfurterHistoryCandles(base, quote, symbol ?? `${base}${quote}`, locale);
@@ -1001,7 +1007,8 @@ export async function fetchQualityLiveApis(args: {
       name: gap.name,
       url: gap.url,
       ok: false,
-      error: "not a public API",
+      access: "paid",
+      error: "not a public API — purchase / LP commercial access required",
       howToGet: howNoPublicApi(locale, gap.what),
     });
   }
@@ -1036,11 +1043,26 @@ export async function fetchQualityLiveApis(args: {
     });
   }
 
+  const classified = attempts.map((a) => {
+    if (a.access) return a;
+    if (a.ok) return { ...a, access: "open" as const };
+    if (
+      a.id.startsWith("lp-") ||
+      a.id === "fx-bbo" ||
+      /paid|purchase|commercial|Demo\/UAT|付费|購買|购买|商用/i.test(
+        `${a.error ?? ""} ${a.howToGet ?? ""}`,
+      )
+    ) {
+      return { ...a, access: "paid" as const };
+    }
+    return { ...a, access: "closed" as const };
+  });
+
   return {
     fetchedAt: new Date().toISOString(),
     symbol,
     assetClass,
-    attempts,
+    attempts: classified,
     market,
     bookDepth,
     candles,
@@ -1061,7 +1083,21 @@ export function liveAttemptToDataSource(
   url?: string;
   howToGet?: string;
   note?: string;
+  access?: LiveApiAccess;
 } {
+  const access: LiveApiAccess =
+    a.access ??
+    (a.ok
+      ? "open"
+      : a.id.startsWith("lp-") || a.id === "fx-bbo"
+        ? "paid"
+        : "closed");
+  const accessNote =
+    access === "paid"
+      ? "paid/commercial"
+      : access === "closed"
+        ? "closed/unavailable"
+        : "open";
   return {
     id: a.id,
     name: a.name,
@@ -1069,9 +1105,12 @@ export function liveAttemptToDataSource(
     // Always expose a clickable link (live result URL or acquisition guide).
     url: a.url || ACQUIRE_URL,
     howToGet: a.ok ? undefined : a.howToGet,
+    access,
     note: a.ok
-      ? [a.summary, a.latencyMs != null ? `${a.latencyMs}ms` : null].filter(Boolean).join(" · ")
-      : a.error,
+      ? [a.summary, a.latencyMs != null ? `${a.latencyMs}ms` : null, accessNote]
+          .filter(Boolean)
+          .join(" · ")
+      : [a.error, accessNote].filter(Boolean).join(" · "),
   };
 }
 
