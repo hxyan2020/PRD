@@ -27,6 +27,14 @@ export type ImmediateDeskBreach = {
   /** Peer source that supplied marketMid */
   marketSourceId?: string | null
   marketSourceName?: string | null
+  /** Every peer walked for this symbol (failover trail for the card). */
+  comparedSources?: Array<{
+    sourceId: string
+    name?: string
+    mid?: number | null
+    spreadPct?: number | null
+    error?: string
+  }>
   priceTime: string
   priceTimeLabel?: string
   detectedAt: number
@@ -195,6 +203,7 @@ export async function pushImmediateBreachesToYan(opts: {
       marketMid: b.marketMid ?? null,
       marketSourceId: b.marketSourceId ?? null,
       marketSourceName: b.marketSourceName ?? null,
+      comparedSources: b.comparedSources?.length ? b.comparedSources : undefined,
       priceTime: b.priceTime,
       priceTimeLabel: b.priceTimeLabel,
       detectedAt: b.detectedAt,

@@ -17,6 +17,7 @@ import { SAMPLE_API_URL, SAMPLE_QUOTE_SUMMARY } from '../engine/priceAlarm/fixtu
 import { ensureDeskToken } from '../engine/priceAlarm/deskProxy'
 import {
   fetchBestSourceMid,
+  type ComparedSourceAttempt,
   resolveSourceApiForSymbol,
 } from '../engine/priceAlarm/liveQuotes'
 import {
@@ -121,6 +122,10 @@ type LiveMap = Record<
     promoteSourceId?: string
     /** Source id used for the live market mid */
     usedSourceId?: string | null
+    /** True when used mid is under the row threshold after failover walk */
+    underThreshold?: boolean
+    /** Failover trail for this bare-symbol fetch */
+    comparedSources?: ComparedSourceAttempt[]
     /** Peer/market quote clock (epoch ms) */
     marketPriceTimeMs?: number | null
     marketPriceTimeLabel?: string
@@ -136,6 +141,20 @@ function marketSourceLabel(
   if (meta) return preferZh ? meta.nameZh : meta.name
   if (via?.trim()) return via.trim()
   return sourceId || null
+}
+
+function comparedSourcesForAlert(
+  compared: ComparedSourceAttempt[] | undefined,
+  preferZh: boolean,
+): ImmediateDeskBreach['comparedSources'] {
+  if (!compared?.length) return undefined
+  return compared.map((a) => ({
+    sourceId: a.sourceId,
+    name: marketSourceLabel(a.sourceId, a.via, preferZh) || a.sourceId,
+    mid: a.mid,
+    spreadPct: a.spreadPct,
+    error: a.error,
+  }))
 }
 
 type RowView = {
@@ -387,6 +406,18 @@ function toImmediateBreach(
     alertReason: explicitReason,
   })
   if (!alertReason) return null
+  const comparedSources = e.comparedSources?.length
+    ? e.comparedSources.map((c) => ({
+        sourceId: c.sourceId,
+        name:
+          c.name ||
+          marketSourceLabel(c.sourceId, undefined, preferZh) ||
+          c.sourceId,
+        mid: c.mid,
+        spreadPct: c.spreadPct,
+        error: c.error,
+      }))
+    : undefined
   return {
     key: e.key,
     symbol: e.symbol,
@@ -400,6 +431,7 @@ function toImmediateBreach(
     marketMid,
     marketSourceId,
     marketSourceName: marketSourceLabel(marketSourceId, undefined, preferZh),
+    ...(comparedSources?.length ? { comparedSources } : {}),
     priceTime,
     priceTimeLabel,
     detectedAt,
@@ -1048,20 +1080,26 @@ export function PriceAlarmPage() {
             markDone(r.symbol)
             continue
           }
-          const marketCacheKey = `${matchSym}::${srcId || ''}::${ac}`
+          // Cache by symbol+primary+class+thr+apiMid so spread-aware failover is shared
+          // across bare-suffix siblings with the same mid.
+          const marketCacheKey = `${matchSym}::${srcId || ''}::${ac}::${thr}::${apiMid.toFixed(6)}`
           let pending = marketFetchCache.get(marketCacheKey)
           if (!pending) {
-            pending = fetchBestSourceMid(matchSym, srcId, ac)
+            pending = fetchBestSourceMid(matchSym, srcId, ac, {
+              apiMid,
+              thresholdPct: thr,
+            })
             marketFetchCache.set(marketCacheKey, pending)
           }
           const res = await pending
-          // Primary compare: API mid (bid+ask)/2 vs similar market mid
-          // One product may try several peer sources until a live mid returns.
+          // Walk peers until under-threshold mid, or exhaust all live-capable sources.
           const spreadPct =
             res.mid != null && Number.isFinite(res.mid) && apiMid > 0
               ? vsSourceSpreadPct(apiMid, res.mid)
               : null
           const usedSourceId = res.mid != null ? res.usedSourceId ?? srcId : null
+          const comparedAlert = comparedSourcesForAlert(res.comparedSources, true)
+          const comparedLog: SpreadLogEntry['comparedSources'] = comparedAlert
           const marketPriceTimeMs =
             res.mid != null
               ? res.priceTimeMs != null && Number.isFinite(res.priceTimeMs)
@@ -1080,11 +1118,19 @@ export function PriceAlarmPage() {
             error: res.error,
             via: res.via,
             usedSourceId,
+            underThreshold: res.underThreshold,
+            comparedSources: res.comparedSources,
             marketPriceTimeMs,
             marketPriceTimeLabel:
               marketPriceTimeMs != null ? formatMarketPriceTime(marketPriceTimeMs) : undefined,
           }
-          if (usedSourceId && usedSourceId !== srcId && res.mid != null) {
+          // Only promote when a failover peer is under threshold (healthy match).
+          if (
+            res.underThreshold &&
+            usedSourceId &&
+            usedSourceId !== srcId &&
+            res.mid != null
+          ) {
             map[key].promoteSourceId = usedSourceId
           }
           if (!rowHasPrice(canon)) {
@@ -1105,6 +1151,7 @@ export function PriceAlarmPage() {
                 thresholdPct: thr,
                 trigger: 'internal',
                 note: 'no_price',
+                comparedSources: comparedLog,
               }),
             )
             markDone(r.symbol)
@@ -1140,6 +1187,7 @@ export function PriceAlarmPage() {
                 thresholdPct: thr,
                 trigger: 'internal',
                 note: res.error || 'no_market',
+                comparedSources: comparedLog,
               }),
             )
           } else if (stale) {
@@ -1160,6 +1208,7 @@ export function PriceAlarmPage() {
                 thresholdPct: thr,
                 trigger: 'vs_source',
                 note: 'stale_priceTime_vs_scan',
+                comparedSources: comparedLog,
               }),
             )
           } else if (marketStale) {
@@ -1180,9 +1229,11 @@ export function PriceAlarmPage() {
                 thresholdPct: thr,
                 trigger: 'vs_source',
                 note: 'market_priceTime_lag',
+                comparedSources: comparedLog,
               }),
             )
           } else if (spreadPct != null && spreadPct >= thr) {
+            // Exhausted all peers — every available mid still ≥ thr.
             breaches.push(
               makeSpreadBreachLog({
                 at,
@@ -1200,6 +1251,7 @@ export function PriceAlarmPage() {
                 thresholdPct: thr,
                 trigger: 'vs_source',
                 note: 'mid_vs_market',
+                comparedSources: comparedLog,
               }),
             )
           }
@@ -1421,6 +1473,7 @@ export function PriceAlarmPage() {
             : L?.internalPct ?? internalSpreadPct(our.bid, our.ask)
         const priceTime = String(our.priceTime ?? '')
         const marketSourceId = L?.usedSourceId ?? L?.promoteSourceId ?? cfg?.sourceId ?? null
+        const comparedSources = comparedSourcesForAlert(L?.comparedSources, true)
         const alertReason = resolveAlertReason({
           priceTime,
           priceTimeLabel: our.priceTimeLabel,
@@ -1463,6 +1516,7 @@ export function PriceAlarmPage() {
           marketMid,
           marketSourceId,
           marketSourceName: marketSourceLabel(marketSourceId, L?.via, true),
+          ...(comparedSources?.length ? { comparedSources } : {}),
           priceTime,
           priceTimeLabel: our.priceTimeLabel,
           detectedAt: now,
