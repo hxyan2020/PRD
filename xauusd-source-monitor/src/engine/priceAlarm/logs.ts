@@ -63,6 +63,7 @@ export function makeSpreadBreachLog(opts: {
   thresholdPct: number
   trigger: 'internal' | 'vs_source' | 'both'
   note?: string
+  comparedSources?: SpreadLogEntry['comparedSources']
 }): SpreadLogEntry {
   return {
     id: rid('spb'),
@@ -82,6 +83,7 @@ export function makeSpreadBreachLog(opts: {
     thresholdPct: opts.thresholdPct,
     trigger: opts.trigger,
     note: opts.note,
+    ...(opts.comparedSources?.length ? { comparedSources: opts.comparedSources } : {}),
   }
 }
 

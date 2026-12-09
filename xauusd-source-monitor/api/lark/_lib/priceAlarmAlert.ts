@@ -67,6 +67,14 @@ export type ImmediateBreach = {
   /** Peer source that supplied marketMid */
   marketSourceId?: string | null
   marketSourceName?: string | null
+  /** Failover trail — every peer compared for this symbol */
+  comparedSources?: Array<{
+    sourceId: string
+    name?: string
+    mid?: number | null
+    spreadPct?: number | null
+    error?: string
+  }>
   priceTime?: string
   priceTimeLabel?: string
   detectedAt: number
@@ -539,6 +547,25 @@ export function normalizeImmediateBreaches(raw: unknown): ImmediateBreach[] {
       o.marketSourceName != null && String(o.marketSourceName).trim()
         ? String(o.marketSourceName).trim()
         : null
+    const comparedSources = Array.isArray(o.comparedSources)
+      ? o.comparedSources
+          .map((raw) => {
+            if (!raw || typeof raw !== 'object') return null
+            const c = raw as Record<string, unknown>
+            const sourceId = String(c.sourceId || '').trim()
+            if (!sourceId) return null
+            const midN = Number(c.mid)
+            const spN = Number(c.spreadPct)
+            return {
+              sourceId,
+              name: c.name != null && String(c.name).trim() ? String(c.name).trim() : undefined,
+              mid: Number.isFinite(midN) && midN > 0 ? midN : null,
+              spreadPct: Number.isFinite(spN) ? spN : null,
+              error: c.error != null && String(c.error).trim() ? String(c.error).trim() : undefined,
+            }
+          })
+          .filter((x): x is NonNullable<typeof x> => Boolean(x))
+      : undefined
     const detected = Number.isFinite(detectedAt) ? detectedAt : Date.now()
     const priceTime = o.priceTime != null ? String(o.priceTime) : undefined
     const priceTimeLabel = o.priceTimeLabel != null ? String(o.priceTimeLabel) : undefined
@@ -573,6 +600,7 @@ export function normalizeImmediateBreaches(raw: unknown): ImmediateBreach[] {
       marketMid,
       marketSourceId,
       marketSourceName,
+      ...(comparedSources?.length ? { comparedSources } : {}),
       priceTime,
       priceTimeLabel,
       detectedAt: detected,
@@ -606,6 +634,41 @@ export function immediateDedupeKey(breaches: ImmediateBreach[]): string {
       )
       .join('|')
   )
+}
+
+/** Format failover trail for Lark: every peer compared for one symbol. */
+export function formatComparedSourcesLine(
+  compared:
+    | Array<{
+        sourceId: string
+        name?: string
+        mid?: number | null
+        spreadPct?: number | null
+        error?: string
+      }>
+    | null
+    | undefined,
+  fallbackLabel?: string | null,
+): string {
+  if (!compared?.length) {
+    return fallbackLabel?.trim() ? `报价源 ${fallbackLabel.trim()}` : '报价源 —'
+  }
+  const parts = compared.map((c) => {
+    const label = (c.name || c.sourceId || '—').trim() || '—'
+    if (c.mid != null && Number.isFinite(c.mid) && c.mid > 0) {
+      if (c.spreadPct != null && Number.isFinite(c.spreadPct)) {
+        return `${label} ${fmtPct(c.spreadPct)}`
+      }
+      return `${label} mid ${fmtPx(c.mid)}`
+    }
+    const err = (c.error || '').trim()
+    if (err) {
+      const short = err.length > 24 ? `${err.slice(0, 24)}…` : err
+      return `${label} 无价（${short}）`
+    }
+    return `${label} 无价`
+  })
+  return `比对源 ${parts.join(' → ')}`
 }
 
 /** Map desk/engine note codes to Chinese for Lark cards. */
@@ -663,6 +726,11 @@ export function buildImmediateBreachCard(
     const ptRaw = b.priceTime || b.priceTimeLabel || ''
     const pt = ptRaw ? formatPriceTime(ptRaw, b.detectedAt) : '—'
     const srcLabel = b.marketSourceName || b.marketSourceId || '—'
+    const reason = b.alertReason || 'spread'
+    const comparedLine = formatComparedSourcesLine(
+      b.comparedSources,
+      reason === 'no_market' || reason === 'no_price' ? null : srcLabel,
+    )
     const ourMidOk =
       b.apiMid != null
         ? Number.isFinite(b.apiMid) && b.apiMid > 0
@@ -680,7 +748,6 @@ export function buildImmediateBreachCard(
     const mkt = b.marketMid
     const bidAsk =
       b.bid != null && b.ask != null ? ` · bid/ask \`${fmtPx(b.bid)}\` / \`${fmtPx(b.ask)}\`` : ''
-    const reason = b.alertReason || 'spread'
     const noteZh = localizePaNote(b.note, true)
     let lead: string
     if (reason === 'no_price') {
@@ -703,7 +770,7 @@ export function buildImmediateBreachCard(
     const ourMidPart = `我方中间价 \`${apiMid != null ? fmtPx(apiMid) : '—'}\``
     return [
       `${i + 1}. **${b.symbol}** · ${srv} · ${lead} · ${ourMidPart} · ${mktPart}${bidAsk}`,
-      `   _报价源 ${reason === 'no_market' || reason === 'no_price' ? '—' : srcLabel} · 阈值 ${fmtPct(b.thresholdPct)} · 最后一次价格更新 ${pt} · 扫描时间 ${ts}_`,
+      `   _${comparedLine} · 阈值 ${fmtPct(b.thresholdPct)} · 最后一次价格更新 ${pt} · 扫描时间 ${ts}_`,
     ].join('\n')
   })
   // Blank line between each alert item for readability in Lark.

@@ -1,5 +1,6 @@
 import { classifyAsset, normalizeSymbol } from './assetClass'
 import { deskProxyJson } from './deskProxy'
+import { vsSourceSpreadPct } from './parseQuoteApi'
 import { findSource, sourcesForClass } from './quoteSources'
 import type { AssetClass, QuoteSourceMeta } from './types'
 
@@ -11,6 +12,32 @@ export type LiveQuoteResult = {
   via?: string
   /** Peer/market quote clock (epoch ms) when the venue exposes one. */
   priceTimeMs?: number | null
+}
+
+/** One peer venue tried while walking failover order. */
+export type ComparedSourceAttempt = {
+  sourceId: string
+  mid: number | null
+  /** |apiMid−mid|/mid % when both available; null if mid missing */
+  spreadPct: number | null
+  error?: string
+  via?: string
+  priceTimeMs?: number | null
+}
+
+export type BestSourceMidResult = LiveQuoteResult & {
+  usedSourceId: string | null
+  /** Every live-capable peer walked (primary first, then popularity). */
+  comparedSources: ComparedSourceAttempt[]
+  /** True when used mid is under threshold (or no thr/apiMid supplied). */
+  underThreshold: boolean
+}
+
+export type FetchBestSourceOpts = {
+  /** Our Quote API mid — required for spread-aware failover */
+  apiMid?: number
+  /** Alarm threshold %; when set, skip peers with mid but spread ≥ thr */
+  thresholdPct?: number
 }
 
 const INDEX_YAHOO: Record<string, string> = {
@@ -744,29 +771,173 @@ export async function fetchSourceMid(
   return { mid: null, error: 'Unsupported liveFetch' }
 }
 
+/** Live-capable peer order: configured primary first, then class popularity. */
+export function liveSourceFailoverOrder(
+  primaryId: string | null,
+  assetClass?: AssetClass,
+  symbol?: string,
+): string[] {
+  const ac =
+    assetClass && assetClass !== 'unmatched'
+      ? assetClass
+      : symbol
+        ? classifyAsset(symbol)
+        : 'unmatched'
+  const order: string[] = []
+  if (primaryId) order.push(primaryId)
+  if (ac !== 'unmatched') {
+    for (const s of sourcesForClass(ac)) {
+      if (s.liveFetch && s.liveFetch !== 'none' && !order.includes(s.id)) order.push(s.id)
+    }
+  }
+  return order
+}
+
 /**
- * Try primary peer source, then other live-capable sources for the asset class.
- * One product may map to many peer sources — we walk them until a mid returns.
+ * After walking peers: prefer first under-threshold mid (caller stops early);
+ * if none, pick lowest spread among available mids for display; else primary fail.
+ */
+export function resolveFailoverPick(
+  compared: ComparedSourceAttempt[],
+  primaryId: string | null,
+  underThresholdHit: ComparedSourceAttempt | null,
+): {
+  usedSourceId: string | null
+  underThreshold: boolean
+  mid: number | null
+  attempt: ComparedSourceAttempt | null
+} {
+  if (underThresholdHit && underThresholdHit.mid != null) {
+    return {
+      usedSourceId: underThresholdHit.sourceId,
+      underThreshold: true,
+      mid: underThresholdHit.mid,
+      attempt: underThresholdHit,
+    }
+  }
+  let best: ComparedSourceAttempt | null = null
+  for (const a of compared) {
+    if (a.mid == null || !Number.isFinite(a.mid) || !(a.mid > 0)) continue
+    if (
+      !best ||
+      (a.spreadPct != null &&
+        Number.isFinite(a.spreadPct) &&
+        (best.spreadPct == null ||
+          !Number.isFinite(best.spreadPct) ||
+          a.spreadPct < best.spreadPct))
+    ) {
+      best = a
+    }
+  }
+  if (best) {
+    return {
+      usedSourceId: best.sourceId,
+      underThreshold: false,
+      mid: best.mid,
+      attempt: best,
+    }
+  }
+  const primaryAttempt =
+    (primaryId && compared.find((a) => a.sourceId === primaryId)) || compared[compared.length - 1] || null
+  return {
+    usedSourceId: primaryId,
+    underThreshold: false,
+    mid: null,
+    attempt: primaryAttempt,
+  }
+}
+
+/**
+ * Try primary peer, then other live-capable sources for the asset class.
+ * When `apiMid` + `thresholdPct` are set: skip unavailable peers AND peers whose
+ * mid-vs-our spread is ≥ threshold; stop at the first under-threshold mid.
+ * Always returns `comparedSources` for the final alert list.
  */
 export async function fetchBestSourceMid(
   symbol: string,
   primaryId: string | null,
   assetClass?: AssetClass,
-): Promise<LiveQuoteResult & { usedSourceId: string | null }> {
+  opts?: FetchBestSourceOpts,
+): Promise<BestSourceMidResult> {
   const ac = assetClass && assetClass !== 'unmatched' ? assetClass : classifyAsset(symbol)
-  const order: string[] = []
-  if (primaryId) order.push(primaryId)
-  for (const s of sourcesForClass(ac)) {
-    if (s.liveFetch && s.liveFetch !== 'none' && !order.includes(s.id)) order.push(s.id)
-  }
+  const order = liveSourceFailoverOrder(primaryId, ac, symbol)
+  const apiMid = opts?.apiMid
+  const thr = opts?.thresholdPct
+  const spreadAware =
+    apiMid != null && Number.isFinite(apiMid) && apiMid > 0 && thr != null && Number.isFinite(thr) && thr > 0
+
+  const compared: ComparedSourceAttempt[] = []
+  let underHit: ComparedSourceAttempt | null = null
   let last: LiveQuoteResult = { mid: null, error: 'No quote source matched' }
   let primaryFail: LiveQuoteResult | null = null
+  const byId = new Map<string, LiveQuoteResult>()
+
   for (const id of order) {
     const res = await fetchSourceMid(symbol, id)
-    if (res.mid != null) return { ...res, usedSourceId: id }
-    // Keep the configured / primary venue's error so UI source ≠ Binance/OKX mismatch
-    if (primaryId && id === primaryId) primaryFail = res
+    byId.set(id, res)
     last = res
+    if (primaryId && id === primaryId) primaryFail = res
+    const spread =
+      res.mid != null && Number.isFinite(res.mid) && res.mid > 0 && spreadAware
+        ? vsSourceSpreadPct(apiMid!, res.mid)
+        : res.mid != null &&
+            Number.isFinite(res.mid) &&
+            res.mid > 0 &&
+            apiMid != null &&
+            Number.isFinite(apiMid) &&
+            apiMid > 0
+          ? vsSourceSpreadPct(apiMid, res.mid)
+          : null
+    const attempt: ComparedSourceAttempt = {
+      sourceId: id,
+      mid: res.mid != null && Number.isFinite(res.mid) && res.mid > 0 ? res.mid : null,
+      spreadPct: spread,
+      error: res.error,
+      via: res.via,
+      priceTimeMs: res.priceTimeMs,
+    }
+    compared.push(attempt)
+
+    if (attempt.mid == null) continue
+
+    if (!spreadAware) {
+      // Legacy: first available mid wins.
+      return {
+        ...res,
+        usedSourceId: id,
+        comparedSources: compared,
+        underThreshold: true,
+      }
+    }
+
+    if (spread != null && spread < thr!) {
+      underHit = attempt
+      // Keep walking? User asked 顺位切换 until a usable source — stop at first OK.
+      break
+    }
+    // mid available but spread ≥ thr → try next peer
   }
-  return { ...(primaryFail ?? last), usedSourceId: primaryId }
+
+  const pick = resolveFailoverPick(compared, primaryId, underHit)
+  if (pick.attempt && pick.mid != null) {
+    const res = byId.get(pick.attempt.sourceId) ?? {
+      mid: pick.mid,
+      error: pick.attempt.error,
+      via: pick.attempt.via,
+      priceTimeMs: pick.attempt.priceTimeMs,
+    }
+    return {
+      ...res,
+      mid: pick.mid,
+      usedSourceId: pick.usedSourceId,
+      comparedSources: compared,
+      underThreshold: pick.underThreshold,
+    }
+  }
+  return {
+    ...(primaryFail ?? last),
+    usedSourceId: pick.usedSourceId,
+    comparedSources: compared,
+    underThreshold: false,
+  }
 }

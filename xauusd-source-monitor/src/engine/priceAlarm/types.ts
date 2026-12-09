@@ -164,6 +164,17 @@ export interface SpreadLogEntry {
   vsSourceSpreadPct?: number | null
   sourceId?: string | null
   sourceMid?: number | null
+  /**
+   * Peers walked for this symbol (failover): sourceId + mid/spread/error.
+   * Used so the final alert can list every compared 友商源.
+   */
+  comparedSources?: Array<{
+    sourceId: string
+    mid?: number | null
+    spreadPct?: number | null
+    error?: string
+    name?: string
+  }>
   trigger?: 'internal' | 'vs_source' | 'both'
   note?: string
 }
