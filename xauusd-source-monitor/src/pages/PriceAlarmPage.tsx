@@ -2288,10 +2288,16 @@ export function PriceAlarmPage() {
             to="/price-alarm"
             end
             {...tipTabMonitor}
+            aria-busy={busy || crawlProgress?.phase === 'pulling' || undefined}
             className={({ isActive }) =>
-              `${tipTabMonitor.className}${isActive ? ' active' : ''}`
+              `${tipTabMonitor.className}${isActive ? ' active' : ''}${
+                busy || crawlProgress?.phase === 'pulling' ? ' is-pulling' : ''
+              }`
             }
           >
+            {(busy || crawlProgress?.phase === 'pulling') && (
+              <span className="pa-tab-spinner" aria-hidden="true" />
+            )}
             {t('paTabMonitor')}
             {alarmCount > 0 ? ` (${alarmCount})` : ''}
           </NavLink>
