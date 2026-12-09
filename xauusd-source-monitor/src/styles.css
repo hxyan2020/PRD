@@ -4753,6 +4753,25 @@ button.pa-chip-api:focus-visible {
   filter: brightness(0.96);
   outline: none;
 }
+button.pa-chip-unavail {
+  cursor: help;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  border-style: solid;
+  border-width: 1px;
+  border-radius: 999px;
+  padding: 0.1rem 0.45rem;
+  color: #b91c1c;
+  background: rgba(185, 28, 28, 0.08);
+  border-color: rgba(185, 28, 28, 0.28);
+}
+button.pa-chip-unavail:hover,
+button.pa-chip-unavail:focus-visible {
+  filter: brightness(0.97);
+  outline: none;
+}
 .pa-api-modal .pa-api-popup-url {
   margin: 0.65rem 0 0;
   padding: 0.75rem 0.85rem;

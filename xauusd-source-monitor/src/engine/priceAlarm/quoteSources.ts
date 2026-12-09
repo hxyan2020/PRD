@@ -913,14 +913,34 @@ export type SourceApiStatus = {
   url: string | null
   /** Live mid fetch is wired in the desk */
   live: boolean
+  /** When !available — why this desk cannot pull */
+  unavailableCode?: SourceUnavailableCode | null
+}
+
+/** Why a catalog peer shows 无法获取 / cannot be pulled from this desk. */
+export type SourceUnavailableCode =
+  | 'paid_subscription'
+  | 'membership'
+  | 'private_venue'
+  | 'no_public_api'
+
+/** Read unavailable reason from sourceApiStatus (null when pullable). */
+export function sourceUnavailableCode(
+  meta: QuoteSourceMeta | null | undefined,
+): SourceUnavailableCode | null {
+  const st = sourceApiStatus(meta)
+  if (st.available) return null
+  return st.unavailableCode || 'no_public_api'
 }
 
 /** Best-effort generic API for a peer source; empty → 无法获取 on 友商源. */
 export function sourceApiStatus(meta: QuoteSourceMeta | null | undefined): SourceApiStatus {
-  if (!meta) return { available: false, url: null, live: false }
+  if (!meta) {
+    return { available: false, url: null, live: false, unavailableCode: 'no_public_api' }
+  }
   const live = Boolean(meta.liveFetch && meta.liveFetch !== 'none')
   const listed = (meta.publicApi || '').trim()
-  if (listed) return { available: true, url: listed, live }
+  if (listed) return { available: true, url: listed, live, unavailableCode: null }
   if (live) {
     const synthesized =
       meta.liveFetch === 'binance'
@@ -932,9 +952,23 @@ export function sourceApiStatus(meta: QuoteSourceMeta | null | undefined): Sourc
             : meta.liveFetch === 'yahoo'
               ? 'https://query1.finance.yahoo.com/v8/finance/chart/'
               : ''
-    if (synthesized) return { available: true, url: synthesized, live: true }
+    if (synthesized) return { available: true, url: synthesized, live: true, unavailableCode: null }
   }
-  return { available: false, url: null, live: false }
+  // Inline classify without recursing through sourceApiStatus.
+  const fee = `${meta.feeTier || ''}`.toLowerCase()
+  let unavailableCode: SourceUnavailableCode = 'no_public_api'
+  if (
+    /terminal|subscription|contract|license|bloomberg|refinitiv|lseg|api\s*fee|paid|vendor/.test(
+      fee,
+    )
+  ) {
+    unavailableCode = 'paid_subscription'
+  } else if (/member|institutional|membership|volume\s*\/|tiered/.test(fee)) {
+    unavailableCode = 'membership'
+  } else if (meta.kind === 'exchange' || meta.kind === 'lp' || meta.kind === 'data_vendor') {
+    unavailableCode = 'private_venue'
+  }
+  return { available: false, url: null, live: false, unavailableCode }
 }
 
 /**
