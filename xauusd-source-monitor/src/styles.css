@@ -5120,7 +5120,13 @@ td.mono,
     display: none !important;
   }
   .pa-mobile-only {
-    display: grid !important;
+    display: block !important;
+  }
+  /* Monitor keeps the table only (duplicate cards removed). */
+  .pa-table-wrap {
+    display: block;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
   }
   .pa-archive-list {
     padding-left: 1rem;
