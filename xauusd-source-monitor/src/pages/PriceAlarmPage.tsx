@@ -368,25 +368,20 @@ export function PriceAlarmPage() {
     live,
   ])
 
+  /** Badge / 监控 (n): mid-vs-market spread over threshold only (红行价差超阈). */
   const alarmCount = useMemo(() => {
     let n = 0
-    if (state.staleAlarm && !state.staleAlarmDismissed) n++
+    const scanAt = state.lastLiveAt ?? state.lastScanSummary?.scannedAt ?? Date.now()
     for (const r of rows) {
       const key = configKeyForRow(r)
       const cfg = state.configs[key]
+      if (cfg?.alarmDismissed) continue
       const thr = thresholdFor(cfg, state.globalThresholdPct)
       const L = live[key]
-      if (cfg?.alarmDismissed) continue
-      // Count mid-vs-market first; internal width only when no market source
-      if (L?.spreadPct != null && L.spreadPct >= thr) n++
-      else if (
-        L?.spreadPct == null &&
-        !cfg?.sourceId &&
-        L?.internalPct != null &&
-        L.internalPct >= thr
-      ) {
-        n++
-      }
+      const staleQuote =
+        rowHasPrice(r) && isOurPriceNotUpdated(r.priceTime || r.priceTimeLabel, scanAt)
+      // 价差大过阈值 — exclude stale / no-source / internal-width-only
+      if (L?.spreadPct != null && L.spreadPct >= thr && !staleQuote) n++
     }
     return n
   }, [rows, live, state])

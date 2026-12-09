@@ -147,7 +147,7 @@ const en: Dict = {
   paIngestHintShort: 'LAN URLs need Paste JSON / sample, or HTTP desk on the same network.',
   paIngestShow: 'Expand',
   paIngestHide: 'Collapse',
-  paActiveAlarms: 'Active alarms',
+  paActiveAlarms: 'Mid spread over threshold',
   paStaleTitle: 'Stale priceTime — data not adopted',
   paStaleBody:
     'Hourly feed priceTime did not change vs last accepted snapshot. Spreads were not updated. Click Pull again to retry (force accept), or dismiss this alert.',
@@ -886,7 +886,7 @@ const zhHant: Dict = {
   paIngestHintShort: '內網地址請貼 JSON／樣例，或同網段用 HTTP 打開桌面再拉取。',
   paIngestShow: '展開',
   paIngestHide: '收起',
-  paActiveAlarms: '進行中告警',
+  paActiveAlarms: '中間價價差超閾個數',
   paStaleTitle: 'priceTime 未更新 — 未採納本次數據',
   paStaleBody:
     '相對上次已採納快照，priceTime 沒有變化。價差未更新。請再點「拉取」強制重試，或點掉本告警。',
@@ -1492,7 +1492,7 @@ const zhHans: Dict = {
   paIngestHintShort: '内网地址请贴 JSON／样例，或同网段用 HTTP 打开桌面再拉取。',
   paIngestShow: '展开',
   paIngestHide: '收起',
-  paActiveAlarms: '进行中告警',
+  paActiveAlarms: '中间价价差超阈个数',
   paStaleTitle: 'priceTime 未更新 — 未采纳本次数据',
   paStaleBody: '本次拉取的 max priceTime 与上次已采纳快照相同，数据未写入。可强制再拉，或忽略本次提示。',
   paPullRetry: '再次拉取（强制采纳）',
