@@ -167,8 +167,13 @@ export interface SpreadLogEntry {
 export interface PriceAlarmState {
   /** Base URL or template with {serverUno} / ServerUno= */
   apiUrl: string
-  /** Crawl every catalog ServerUno (default true) */
+  /** Crawl every catalog ServerUno (default true) — used when crawlServerNames is empty */
   crawlAllServers: boolean
+  /**
+   * Candidate server_name values for on-demand pull.
+   * Empty → pull all catalog servers (整点/默认全量).
+   */
+  crawlServerNames: string[]
   globalThresholdPct: number
   lastAcceptedMaxPriceTime: string | null
   configs: Record<string, SymbolConfig>

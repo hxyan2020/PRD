@@ -24,6 +24,7 @@ export function defaultState(): PriceAlarmState {
   return {
     apiUrl: DEFAULT_QUOTE_BASE,
     crawlAllServers: true,
+    crawlServerNames: [],
     globalThresholdPct: DEFAULT_THRESHOLD_PCT,
     lastAcceptedMaxPriceTime: null,
     configs: {},
@@ -56,6 +57,9 @@ export function loadState(): PriceAlarmState {
     return {
       ...defaultState(),
       ...parsed,
+      crawlServerNames: Array.isArray(parsed.crawlServerNames)
+        ? parsed.crawlServerNames.map(String).filter(Boolean)
+        : [],
       lastLive,
       archive,
       lastServerResults,
