@@ -1,5 +1,7 @@
 import { isZh } from "@/lib/i18n/locale";
+import { lookupLpApiConnect, type ApiConnectStatus } from "@/lib/lp-integration";
 import type { QualityLiveApiBundle } from "@/lib/quality-live-apis";
+import type { QualityMetricsScorecard } from "@/lib/quality-metrics-scorecard";
 import type { ScoreBand } from "@/lib/quality-research";
 import type { Locale, LpRecord } from "@/lib/types";
 
@@ -16,6 +18,14 @@ export type QuotingLeg = {
   score: number;
   band: ScoreBand;
   usedByVantage: boolean;
+  /** Commercial API connectable? */
+  apiConnect?: ApiConnectStatus;
+  apiProtocols?: string;
+  apiDocsUrl?: string;
+  /** Avg of available proxy quantitative metrics (0–100), if any. */
+  metricsScore?: number;
+  /** Short breakdown e.g. "cost 84 · depth 99". */
+  metricsDetail?: string;
 };
 
 /** Reference public quote shown next to config recommendations. */
@@ -317,6 +327,48 @@ function formatMarketPriceNote(q: ReferenceQuote): string {
   }
   if (q.spreadBps != null) parts.push(`spread=${q.spreadBps.toFixed(2)}bps`);
   return parts.join(" · ");
+}
+
+/** Fill API-connect + quantitative metric columns on every quoting candidate leg. */
+export function enrichQuotingLegsColumns(
+  strategy: QuotingStrategy,
+  lps: LpRecord[],
+  scorecard?: QualityMetricsScorecard | null,
+): QuotingStrategy {
+  const bySlug = new Map(lps.map((l) => [l.slug, l]));
+  const legs = strategy.legs.map((leg) => {
+    const lp = bySlug.get(leg.slug);
+    const api = lp ? lookupLpApiConnect(lp) : undefined;
+    const metrics = summarizeScorecardMetricsForLp(leg.slug, scorecard);
+    return {
+      ...leg,
+      apiConnect: api?.status,
+      apiProtocols: api?.protocols.join(" / "),
+      apiDocsUrl: api?.docsUrl,
+      metricsScore: metrics.score,
+      metricsDetail: metrics.detail,
+    };
+  });
+  return { ...strategy, legs };
+}
+
+export function summarizeScorecardMetricsForLp(
+  slug: string,
+  scorecard?: QualityMetricsScorecard | null,
+): { score?: number; detail?: string } {
+  if (!scorecard) return {};
+  const parts: { label: string; score: number }[] = [];
+  for (const m of scorecard.metrics) {
+    if (m.status !== "proxy") continue;
+    const row = m.perLp.find((p) => p.slug === slug);
+    if (row?.score == null) continue;
+    const label = m.name.split(/[ /／]/)[0] ?? m.id;
+    parts.push({ label, score: row.score });
+  }
+  if (!parts.length) return {};
+  const score = Math.round(parts.reduce((a, b) => a + b.score, 0) / parts.length);
+  const detail = parts.map((p) => `${p.label} ${p.score}`).join(" · ");
+  return { score, detail };
 }
 
 /**

@@ -67,7 +67,9 @@ export function QuotingStrategyPanel({ strategy }: { strategy: QuotingStrategy }
               <th className="py-1 pr-3">{t("col.name")}</th>
               <th className="py-1 pr-3">{t("quality.strategy.role")}</th>
               <th className="py-1 pr-3">{weightLabel}</th>
-              <th className="py-1">{t("quality.score")}</th>
+              <th className="py-1 pr-3">{t("quality.score")}</th>
+              <th className="py-1 pr-3">{t("col.apiConnect")}</th>
+              <th className="py-1">{t("col.metrics")}</th>
             </tr>
           </thead>
           <tbody>
@@ -95,12 +97,34 @@ export function QuotingStrategyPanel({ strategy }: { strategy: QuotingStrategy }
                     </span>
                   </div>
                 </td>
-                <td className="py-2">
+                <td className="py-2 pr-3">
                   <span
                     className={`inline-flex rounded-full border px-2 py-0.5 text-xs font-semibold ${bandClass(leg.band)}`}
                   >
                     {leg.score}
                   </span>
+                </td>
+                <td className="py-2 pr-3">
+                  <ApiConnectCell
+                    status={leg.apiConnect}
+                    protocols={leg.apiProtocols}
+                    docsUrl={leg.apiDocsUrl}
+                  />
+                </td>
+                <td className="py-2">
+                  {leg.metricsScore != null ? (
+                    <div>
+                      <span className="font-mono font-semibold text-navy">{leg.metricsScore}</span>
+                      <span className="text-xs text-mist">/100</span>
+                      {leg.metricsDetail && (
+                        <p className="mt-0.5 max-w-[14rem] text-[11px] leading-snug text-mist">
+                          {leg.metricsDetail}
+                        </p>
+                      )}
+                    </div>
+                  ) : (
+                    <span className="text-mist">—</span>
+                  )}
                 </td>
               </tr>
             ))}
@@ -157,6 +181,50 @@ export function QuotingStrategyPanel({ strategy }: { strategy: QuotingStrategy }
       )}
 
       <p className="mt-3 text-xs text-mist">{strategy.dataNote}</p>
+    </div>
+  );
+}
+
+function ApiConnectCell({
+  status,
+  protocols,
+  docsUrl,
+}: {
+  status?: "yes" | "no" | "unknown";
+  protocols?: string;
+  docsUrl?: string;
+}) {
+  const { t } = useI18n();
+  if (!status) return <span className="text-mist">—</span>;
+  const label =
+    status === "yes"
+      ? t("col.apiConnect.yes")
+      : status === "no"
+        ? t("col.apiConnect.no")
+        : t("col.apiConnect.unknown");
+  const chip =
+    status === "yes"
+      ? "bg-emerald-100 text-emerald-800 border-emerald-300"
+      : status === "no"
+        ? "bg-rose-100 text-rose-800 border-rose-300"
+        : "bg-amber-soft text-amber border-amber/40";
+  return (
+    <div className="max-w-[11rem]">
+      <span className={`inline-flex rounded-full border px-2 py-0.5 text-[11px] font-semibold ${chip}`}>
+        {label}
+      </span>
+      {protocols && <p className="mt-0.5 text-[11px] text-mist">{protocols}</p>}
+      {docsUrl && (
+        <a
+          href={docsUrl}
+          target={docsUrl.startsWith("http") ? "_blank" : undefined}
+          rel={docsUrl.startsWith("http") ? "noreferrer" : undefined}
+          className="mt-0.5 block truncate text-[11px] text-teal underline-offset-2 hover:underline"
+          onClick={(e) => e.stopPropagation()}
+        >
+          {docsUrl.replace(/^https?:\/\//, "")}
+        </a>
+      )}
     </div>
   );
 }

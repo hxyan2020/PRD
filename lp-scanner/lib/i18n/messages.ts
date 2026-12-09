@@ -32,6 +32,11 @@ const en = {
   "col.pricing": "Pricing",
   "col.regions": "Regions",
   "col.latency": "Latency",
+  "col.apiConnect": "API connect",
+  "col.apiConnect.yes": "Yes",
+  "col.apiConnect.no": "No",
+  "col.apiConnect.unknown": "Unconfirmed",
+  "col.metrics": "Metrics",
   "col.score": "Score",
   "col.help.rank":
     "Position after sorting this product scan (1 = highest score). Changes when you re-sort columns.",
@@ -50,6 +55,10 @@ const en = {
     "Desk-preferred coverage regions for this LP (not a full legal footprint). Flags are local SVG icons.",
   "col.help.latency":
     "Expected latency profile: ultra-low, low, or medium. Ultra-low and low add a small score boost.",
+  "col.help.apiConnect":
+    "Whether a commercial quote/trade API (FIX/REST/WS) is known to be connectable for brokers. Yes = catalog confirms commercial API; Unconfirmed = typical but needs sales Demo/UAT; No = not offered. Link opens docs/site when known.",
+  "col.help.metrics":
+    "Quantitative proxy metrics when available (0–100). On Home: repository cost/pricing/latency proxy. After a quality run: average of scored execution proxies (cost, depth, integrity, uptime, …). Live-gap metrics (fill/reject/slippage) stay out until venue samples exist.",
   "col.help.score":
     "Product-fit ranking score for this scan (higher is better). Built from repository fields + product context — not live TCA.\n\nHow it is calculated:\n• KB family capability (gold / FX / …) × 0.7\n• Coverage: +18 if product or asset class is listed, else −40\n• Pricing quality (1–5) × 4\n• Cost tier: low +8 · medium +4 · negotiated +5 · high +0\n• Hours fit vs product session (about −25 to +12)\n• Used by Vantage: +10\n• Latency: ultra-low +6 · low +3\n\nRounded to 1 decimal. Expand a row to see that LP’s exact score reasons.",
   "yes": "Yes",
@@ -292,6 +301,11 @@ const zh = {
   "col.pricing": "定价",
   "col.regions": "区域",
   "col.latency": "延迟",
+  "col.apiConnect": "API 可连接",
+  "col.apiConnect.yes": "是",
+  "col.apiConnect.no": "否",
+  "col.apiConnect.unknown": "待确认",
+  "col.metrics": "量化指标",
   "col.score": "得分",
   "col.help.rank": "本次品种扫描排序后的名次（1 = 得分最高）。切换列排序时会变化。",
   "col.help.name": "流动性提供商名称与标志，来自 LP 仓库。",
@@ -306,6 +320,10 @@ const zh = {
     "该 LP 的台面偏好覆盖区域（非完整法律足迹）。旗帜为本地 SVG 图标。",
   "col.help.latency":
     "预期延迟档位：超低、低或中。超低与低会给得分少量加分。",
+  "col.help.apiConnect":
+    "是否已知可商用报价/交易 API（FIX/REST/WS）可连接。是=目录确认有商用接口；待确认=行业常见但需销售 Demo/UAT；否=不提供。有文档/官网时给出链接。",
+  "col.help.metrics":
+    "可用时的量化代理分（0–100）。首页：仓库成本/定价/延迟合成代理。质量测试后：可打分执行指标（成本、深度、完整性、可用性等）均值。成交/拒单/滑点等实盘缺口在无场内样本前不计入。",
   "col.help.score":
     "本次扫描的品种适配排序分（越高越好）。由仓库字段 + 品种上下文合成，不是实盘 TCA。\n\n如何计算：\n• 知识库品种家族能力分（黄金 / 外汇 / …）× 0.7\n• 覆盖：仓库含该品种或资产类 +18，否则 −40\n• 定价质量（1–5）× 4\n• 成本档：低 +8 · 中 +4 · 协商 +5 · 高 +0\n• 时段与品种需求匹配（约 −25 到 +12）\n• Vantage 在用：+10\n• 延迟：超低 +6 · 低 +3\n\n四舍五入到 1 位小数。展开行可看该 LP 的具体得分理由。",
   "yes": "是",
@@ -543,6 +561,11 @@ const zhTW: { [K in keyof typeof en]: string } = {
   "col.pricing": "定價",
   "col.regions": "區域",
   "col.latency": "延遲",
+  "col.apiConnect": "API 可連接",
+  "col.apiConnect.yes": "是",
+  "col.apiConnect.no": "否",
+  "col.apiConnect.unknown": "待確認",
+  "col.metrics": "量化指標",
   "col.score": "得分",
   "col.help.rank": "本次品種掃描排序後的名次（1 = 得分最高）。切換列排序時會變化。",
   "col.help.name": "流動性提供商名稱與標誌，來自 LP 倉庫。",
@@ -557,6 +580,10 @@ const zhTW: { [K in keyof typeof en]: string } = {
     "該 LP 的檯面偏好覆蓋區域（非完整法律足跡）。旗幟為本地 SVG 圖示。",
   "col.help.latency":
     "預期延遲檔位：超低、低或中。超低與低會給得分少量加分。",
+  "col.help.apiConnect":
+    "是否已知可商用報價/交易 API（FIX/REST/WS）可連接。是=目錄確認有商用接口；待確認=行業常見但需銷售 Demo/UAT；否=不提供。有文件/官網時給出連結。",
+  "col.help.metrics":
+    "可用時的量化代理分（0–100）。首頁：倉庫成本/定價/延遲合成代理。質量測試後：可打分執行指標（成本、深度、完整性、可用性等）均值。成交/拒單/滑點等實盤缺口在無場內樣本前不計入。",
   "col.help.score":
     "本次掃描的品種適配排序分（越高越好）。由倉庫欄位 + 品種上下文合成，不是實盤 TCA。\n\n如何計算：\n• 知識庫品種家族能力分（黃金 / 外匯 / …）× 0.7\n• 覆蓋：倉庫含該品種或資產類 +18，否則 −40\n• 定價品質（1–5）× 4\n• 成本檔：低 +8 · 中 +4 · 協商 +5 · 高 +0\n• 時段與品種需求匹配（約 −25 到 +12）\n• Vantage 在用：+10\n• 延遲：超低 +6 · 低 +3\n\n四捨五入到 1 位小數。展開列可看該 LP 的具體得分理由。",
   "yes": "是",

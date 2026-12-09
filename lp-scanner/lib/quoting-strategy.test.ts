@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { SEED_LPS } from "@/lib/data/seed-lps";
 import type { QualityLiveApiBundle } from "@/lib/quality-live-apis";
-import { attachQuoteApis, buildQuotingStrategy } from "@/lib/quoting-strategy";
+import {
+  attachQuoteApis,
+  buildQuotingStrategy,
+  enrichQuotingLegsColumns,
+} from "@/lib/quoting-strategy";
 import { computeLpProductScore, scoreBand } from "@/lib/quality-research";
 import { rankLpsForProduct } from "@/lib/rank";
 
@@ -80,6 +84,48 @@ describe("buildQuotingStrategy", () => {
     expect(strategy.mode).toBe("single");
     expect(strategy.priorityLps).toEqual(["AlphaLP"]);
     expect(strategy.legs[0]?.weightPct).toBe(100);
+  });
+
+  it("enriches legs with API connect and metrics when scorecard present", () => {
+    const { offered, subjects } = subjectsFor("XAUUSD", "gold", "24/5", "metals");
+    const base = buildQuotingStrategy({
+      locale: "zh-CN",
+      product: "XAUUSD",
+      subjects,
+      lps: offered.map((r) => r.lp),
+    });
+    const enriched = enrichQuotingLegsColumns(base, offered.map((r) => r.lp), {
+      title: "t",
+      subtitle: "s",
+      metrics: [
+        {
+          id: "effective-cost",
+          name: "Effective spread / cost",
+          what: "",
+          how: "",
+          target: "",
+          status: "proxy",
+          score: 80,
+          valueLabel: "80",
+          evidence: "",
+          links: [],
+          perLp: base.legs.map((l) => ({
+            name: l.name,
+            slug: l.slug,
+            score: 80,
+            note: "proxy",
+          })),
+        },
+      ],
+      dimensions: [],
+      weightedScore: 80,
+      weightedBand: "yellow",
+      measuredCount: 1,
+      unavailableCount: 0,
+    });
+    expect(enriched.legs[0]?.apiConnect).toBeDefined();
+    expect(enriched.legs[0]?.metricsScore).toBe(80);
+    expect(enriched.legs[0]?.metricsDetail).toMatch(/Effective|80/);
   });
 
   it("attaches reference price and copy-paste quote API URLs", () => {

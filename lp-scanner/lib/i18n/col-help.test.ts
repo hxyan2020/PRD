@@ -12,6 +12,8 @@ const HELP_KEYS: MessageKey[] = [
   "col.help.pricing",
   "col.help.optimalRegions",
   "col.help.latency",
+  "col.help.apiConnect",
+  "col.help.metrics",
   "col.help.score",
 ];
 

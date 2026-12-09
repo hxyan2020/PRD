@@ -19,6 +19,7 @@ import {
 import {
   attachQuoteApis,
   buildQuotingStrategy,
+  enrichQuotingLegsColumns,
   type QuotingStrategy,
 } from "@/lib/quoting-strategy";
 import { formatOptimalRegions, resolveOptimalRegions } from "@/lib/regions";
@@ -974,15 +975,32 @@ export function buildQualityReport(args: {
     scoreKey,
   });
 
+  const offersBySlug = Object.fromEntries(
+    subjectScores.map((s) => [s.slug, s.offersProduct]),
+  );
+  const metricsScorecard = buildQualityMetricsScorecard({
+    locale,
+    product: symbol,
+    session,
+    scoreKey,
+    lps: subjects,
+    offersBySlug,
+    liveApi,
+  });
+
   const quotingStrategy =
     mode === "product" && symbol
       ? attachQuoteApis(
-          buildQuotingStrategy({
-            locale,
-            product: symbol,
-            subjects: subjectScores,
-            lps: subjects,
-          }),
+          enrichQuotingLegsColumns(
+            buildQuotingStrategy({
+              locale,
+              product: symbol,
+              subjects: subjectScores,
+              lps: subjects,
+            }),
+            subjects,
+            metricsScorecard,
+          ),
           liveApi,
         )
       : undefined;
@@ -1007,19 +1025,6 @@ export function buildQualityReport(args: {
           lps: integrationLps,
         })
       : undefined;
-
-  const offersBySlug = Object.fromEntries(
-    subjectScores.map((s) => [s.slug, s.offersProduct]),
-  );
-  const metricsScorecard = buildQualityMetricsScorecard({
-    locale,
-    product: symbol,
-    session,
-    scoreKey,
-    lps: subjects,
-    offersBySlug,
-    liveApi,
-  });
 
   const strategyVerdict =
     quotingStrategy && zh
@@ -1355,12 +1360,46 @@ export function buildPrintableHtml(
         <p><strong>${esc(report.quotingStrategy.headline)}</strong></p>
         <p>${esc(report.quotingStrategy.modeLabel)} — ${esc(report.quotingStrategy.rationale)}</p>
         <p><em>${zh ? "优先选择" : "Priority"}:</em> ${esc(report.quotingStrategy.priorityLps.join(zh ? "、" : ", "))}</p>
-        <ul>${report.quotingStrategy.legs
-          .map(
-            (l) =>
-              `<li>#${l.rank} ${esc(l.name)} · ${esc(l.role)} · ${l.weightPct}% · ${l.score}/100</li>`,
-          )
-          .join("")}</ul>
+        <table style="width:100%;border-collapse:collapse;font-size:12px;margin-top:8px">
+          <thead><tr>
+            <th style="text-align:left;border-bottom:1px solid #c5d0db;padding:4px">#</th>
+            <th style="text-align:left;border-bottom:1px solid #c5d0db;padding:4px">${zh ? "LP" : "LP"}</th>
+            <th style="text-align:left;border-bottom:1px solid #c5d0db;padding:4px">${zh ? "角色" : "Role"}</th>
+            <th style="text-align:left;border-bottom:1px solid #c5d0db;padding:4px">${zh ? "权重" : "Weight"}</th>
+            <th style="text-align:left;border-bottom:1px solid #c5d0db;padding:4px">${zh ? "适配分" : "Score"}</th>
+            <th style="text-align:left;border-bottom:1px solid #c5d0db;padding:4px">${zh ? "API 可连接" : "API connect"}</th>
+            <th style="text-align:left;border-bottom:1px solid #c5d0db;padding:4px">${zh ? "量化指标" : "Metrics"}</th>
+          </tr></thead>
+          <tbody>${report.quotingStrategy.legs
+            .map((l) => {
+              const apiLabel =
+                l.apiConnect === "yes"
+                  ? zh
+                    ? `是${l.apiProtocols ? `（${esc(l.apiProtocols)}）` : ""}`
+                    : `Yes${l.apiProtocols ? ` (${esc(l.apiProtocols)})` : ""}`
+                  : l.apiConnect === "no"
+                    ? zh
+                      ? "否"
+                      : "No"
+                    : zh
+                      ? "待确认"
+                      : "Unknown";
+              const metricsLabel =
+                l.metricsScore != null
+                  ? `${l.metricsScore}/100${l.metricsDetail ? ` · ${esc(l.metricsDetail)}` : ""}`
+                  : "—";
+              return `<tr>
+              <td style="padding:4px;border-bottom:1px solid #e8eef4">${l.rank}</td>
+              <td style="padding:4px;border-bottom:1px solid #e8eef4">${esc(l.name)}</td>
+              <td style="padding:4px;border-bottom:1px solid #e8eef4">${esc(l.role)}</td>
+              <td style="padding:4px;border-bottom:1px solid #e8eef4">${l.weightPct}%</td>
+              <td style="padding:4px;border-bottom:1px solid #e8eef4">${l.score}/100</td>
+              <td style="padding:4px;border-bottom:1px solid #e8eef4">${apiLabel}${l.apiDocsUrl ? `<br/><a href="${esc(l.apiDocsUrl)}">${esc(l.apiDocsUrl)}</a>` : ""}</td>
+              <td style="padding:4px;border-bottom:1px solid #e8eef4">${metricsLabel}</td>
+            </tr>`;
+            })
+            .join("")}</tbody>
+        </table>
         <ul>${report.quotingStrategy.howToApply.map((h) => `<li>${esc(h)}</li>`).join("")}</ul>
         ${
           report.quotingStrategy.referenceQuote || (report.quotingStrategy.quoteApis?.length ?? 0) > 0

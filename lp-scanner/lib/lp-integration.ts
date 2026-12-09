@@ -761,6 +761,30 @@ function localizeProfile(
   };
 }
 
+/** Commercial API connectability for table columns. */
+export type ApiConnectStatus = "yes" | "no" | "unknown";
+
+export function lookupLpApiConnect(lp: LpRecord): {
+  status: ApiConnectStatus;
+  protocols: string[];
+  docsUrl?: string;
+  summary: string;
+} {
+  const raw = mergeEntry(lp);
+  const status: ApiConnectStatus =
+    raw.api.commercialReady === true
+      ? "yes"
+      : raw.api.commercialReady === false
+        ? "no"
+        : "unknown";
+  return {
+    status,
+    protocols: raw.api.protocols,
+    docsUrl: raw.api.docsUrl ?? lp.website,
+    summary: raw.api.summary,
+  };
+}
+
 /**
  * Build integration feasibility for the recommended (priority) LPs.
  */

@@ -15,6 +15,7 @@ import {
   localizedLpLists,
 } from "@/lib/i18n/lp-display";
 import { dateLocale, isZh } from "@/lib/i18n/locale";
+import { buildLpTableExtras } from "@/lib/lp-table-extras";
 import { rankExplanations } from "@/lib/rank";
 import type { RankedLp } from "@/lib/types";
 
@@ -28,6 +29,8 @@ type Col =
   | "pricing"
   | "regions"
   | "latency"
+  | "apiConnect"
+  | "metrics"
   | "score";
 
 const COL_HELP: Record<Col, MessageKey> = {
@@ -40,6 +43,8 @@ const COL_HELP: Record<Col, MessageKey> = {
   pricing: "col.help.pricing",
   regions: "col.help.optimalRegions",
   latency: "col.help.latency",
+  apiConnect: "col.help.apiConnect",
+  metrics: "col.help.metrics",
   score: "col.help.score",
 };
 
@@ -63,17 +68,25 @@ export function SortableResults({
   });
   const [openId, setOpenId] = useState<string | null>(rankings[0]?.lp.id ?? null);
 
+  const extrasById = useMemo(() => {
+    const map = new Map<string, ReturnType<typeof buildLpTableExtras>>();
+    for (const r of rankings) {
+      map.set(r.lp.id, buildLpTableExtras(r.lp));
+    }
+    return map;
+  }, [rankings]);
+
   const rows = useMemo(() => {
     const copy = [...rankings];
     copy.sort((a, b) => {
       const dir = sort.dir === "asc" ? 1 : -1;
-      const av = value(a, sort.col);
-      const bv = value(b, sort.col);
+      const av = value(a, sort.col, extrasById.get(a.lp.id));
+      const bv = value(b, sort.col, extrasById.get(b.lp.id));
       if (typeof av === "number" && typeof bv === "number") return (av - bv) * dir;
       return String(av).localeCompare(String(bv)) * dir;
     });
     return copy;
-  }, [rankings, sort]);
+  }, [rankings, sort, extrasById]);
 
   function toggle(col: Col) {
     setSort((s) =>
@@ -91,10 +104,12 @@ export function SortableResults({
     { col: "pricing", label: t("col.pricing") },
     { col: "regions", label: t("col.optimalRegions") },
     { col: "latency", label: t("col.latency") },
+    { col: "apiConnect", label: t("col.apiConnect") },
+    { col: "metrics", label: t("col.metrics") },
     { col: "score", label: t("col.score") },
   ];
 
-  const mobileSortCols: Col[] = ["score", "pricing", "cost", "hours", "name"];
+  const mobileSortCols: Col[] = ["score", "metrics", "apiConnect", "pricing", "cost", "name"];
 
   return (
     <section className="panel animate-rise overflow-hidden">
@@ -187,10 +202,47 @@ export function SortableResults({
                     {r.score}
                   </p>
                   <p className="text-xs text-mist">{r.lp.pricingQuality}/5</p>
+                  {(() => {
+                    const ex = extrasById.get(r.lp.id);
+                    if (!ex) return null;
+                    return (
+                      <p className="mt-1 text-[11px] text-mist">
+                        {ex.apiConnect === "yes"
+                          ? t("col.apiConnect.yes")
+                          : ex.apiConnect === "no"
+                            ? t("col.apiConnect.no")
+                            : t("col.apiConnect.unknown")}
+                        {ex.metricsScore != null ? ` · ${ex.metricsScore}` : ""}
+                      </p>
+                    );
+                  })()}
                 </div>
               </button>
               {open && (
                 <div className="mt-3 border-t border-line/70 pt-3">
+                  {(() => {
+                    const ex = extrasById.get(r.lp.id);
+                    if (!ex) return null;
+                    return (
+                      <div className="mb-3 grid gap-2 text-xs sm:grid-cols-2">
+                        <p>
+                          <span className="font-semibold text-navy">{t("col.apiConnect")}: </span>
+                          {ex.apiConnect === "yes"
+                            ? t("col.apiConnect.yes")
+                            : ex.apiConnect === "no"
+                              ? t("col.apiConnect.no")
+                              : t("col.apiConnect.unknown")}
+                          {ex.apiProtocols ? ` · ${ex.apiProtocols}` : ""}
+                        </p>
+                        <p>
+                          <span className="font-semibold text-navy">{t("col.metrics")}: </span>
+                          {ex.metricsScore != null
+                            ? `${ex.metricsScore}/100 · ${ex.metricsDetail ?? ""}`
+                            : "—"}
+                        </p>
+                      </div>
+                    );
+                  })()}
                   <p className="text-sm text-mist">
                     {isZh(locale) ? r.lp.kbBodyZh.slice(0, 180) : r.lp.kbBodyEn.slice(0, 180)}…
                   </p>
@@ -279,6 +331,51 @@ export function SortableResults({
                   />
                 </td>
                 <td className="px-3 py-2">{labelLatency(locale, r.lp.latencyProfile)}</td>
+                <td className="px-3 py-2">
+                  {(() => {
+                    const ex = extrasById.get(r.lp.id);
+                    if (!ex) return <span className="text-mist">—</span>;
+                    const label =
+                      ex.apiConnect === "yes"
+                        ? t("col.apiConnect.yes")
+                        : ex.apiConnect === "no"
+                          ? t("col.apiConnect.no")
+                          : t("col.apiConnect.unknown");
+                    const chip =
+                      ex.apiConnect === "yes"
+                        ? "bg-emerald-100 text-emerald-800 border-emerald-300"
+                        : ex.apiConnect === "no"
+                          ? "bg-rose-100 text-rose-800 border-rose-300"
+                          : "bg-amber-soft text-amber border-amber/40";
+                    return (
+                      <div className="max-w-[9.5rem]">
+                        <span
+                          className={`inline-flex rounded-full border px-2 py-0.5 text-[11px] font-semibold ${chip}`}
+                        >
+                          {label}
+                        </span>
+                        {ex.apiProtocols && (
+                          <p className="mt-0.5 text-[11px] text-mist">{ex.apiProtocols}</p>
+                        )}
+                      </div>
+                    );
+                  })()}
+                </td>
+                <td className="px-3 py-2">
+                  {(() => {
+                    const ex = extrasById.get(r.lp.id);
+                    if (ex?.metricsScore == null) return <span className="text-mist">—</span>;
+                    return (
+                      <div className="max-w-[12rem]" title={ex.metricsDetail}>
+                        <span className="font-mono font-semibold text-navy">{ex.metricsScore}</span>
+                        <span className="text-xs text-mist">/100</span>
+                        {ex.metricsDetail && (
+                          <p className="mt-0.5 text-[11px] leading-snug text-mist">{ex.metricsDetail}</p>
+                        )}
+                      </div>
+                    );
+                  })()}
+                </td>
                 <td
                   className="px-3 py-2 font-semibold text-teal"
                   title={t("col.help.score")}
@@ -359,7 +456,11 @@ function Block({ title, items }: { title: string; items: string[] }) {
   );
 }
 
-function value(r: RankedLp, col: Col): string | number | boolean {
+function value(
+  r: RankedLp,
+  col: Col,
+  extras?: ReturnType<typeof buildLpTableExtras>,
+): string | number | boolean {
   switch (col) {
     case "rank":
       return r.rank;
@@ -379,6 +480,10 @@ function value(r: RankedLp, col: Col): string | number | boolean {
       return r.columns.regions;
     case "latency":
       return r.lp.latencyProfile;
+    case "apiConnect":
+      return extras?.apiConnect === "yes" ? 2 : extras?.apiConnect === "unknown" ? 1 : 0;
+    case "metrics":
+      return extras?.metricsScore ?? -1;
     case "score":
       return r.score;
   }
