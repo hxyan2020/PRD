@@ -47,15 +47,25 @@ export function formatSgtStamp(ms: number): string {
 }
 
 /**
- * Format Quote API YYYYMMDDHHMMSS → SGT label aligned with 最近扫描.
- * Digits are interpreted via {@link priceTimeToMs} (UTC vs SGT wall-clock).
+ * Format Quote API YYYYMMDDHHMMSS → convert to SGT wall clock, then append ` SGT`.
+ * Digits are UTC from the feed ({@link priceTimeToMs}); never slap SGT on raw digits.
  */
 export function formatPriceTime(raw: number | string, scanAt = Date.now()): string {
   const ms = priceTimeToMs(raw, scanAt)
   if (ms != null) return formatSgtStamp(ms)
   const s = String(raw).replace(/\D/g, '')
   if (s.length < 14) return String(raw)
-  return `${s.slice(0, 4)}-${s.slice(4, 6)}-${s.slice(6, 8)} ${s.slice(8, 10)}:${s.slice(10, 12)}:${s.slice(12, 14)}`
+  // Last-resort: still treat digits as UTC and convert before labeling
+  const fallback = Date.UTC(
+    Number(s.slice(0, 4)),
+    Number(s.slice(4, 6)) - 1,
+    Number(s.slice(6, 8)),
+    Number(s.slice(8, 10)),
+    Number(s.slice(10, 12)),
+    Number(s.slice(12, 14)),
+  )
+  if (Number.isFinite(fallback)) return formatSgtStamp(fallback)
+  return String(raw)
 }
 
 export function parsePriceTimeKey(raw: number | string): string {
@@ -67,8 +77,9 @@ export const QUOTE_STALE_VS_SCAN_MS = 15 * 60 * 1000
 
 /**
  * Parse YYYYMMDDHHMMSS priceTime to epoch ms.
- * Desk runs in SGT: prefer wall-clock as Asia/Singapore. If that is >2h in the
- * future vs `scanAt`, fall back to UTC digits (some feeds emit UTC).
+ * Quote API digits are UTC → convert for SGT display via {@link formatSgtStamp}.
+ * If UTC reading is >2h ahead of `scanAt`, treat digits as SGT wall clock instead
+ * (feeds that already emit Singapore local).
  */
 export function priceTimeToMs(
   raw: number | string | null | undefined,
@@ -85,10 +96,10 @@ export function priceTimeToMs(
   const sec = Number(s.slice(12, 14))
   if (![y, mo, d, h, mi, sec].every((n) => Number.isFinite(n))) return null
   const asUtc = Date.UTC(y, mo - 1, d, h, mi, sec)
-  const asSgt = asUtc - SGT_OFFSET_MS
-  // Prefer SGT wall clock (matches 最近扫描). UTC only if SGT is absurdly ahead.
-  if (asSgt - scanAt > FUTURE_SLACK_MS) return asUtc
-  return asSgt
+  const asSgtWall = asUtc - SGT_OFFSET_MS
+  // Default: UTC digits. Only if that lands far in the future, assume SGT wall clock.
+  if (asUtc - scanAt > FUTURE_SLACK_MS) return asSgtWall
+  return asUtc
 }
 
 /** Milliseconds scanAt is ahead of priceTime; null if priceTime unparseable. */
