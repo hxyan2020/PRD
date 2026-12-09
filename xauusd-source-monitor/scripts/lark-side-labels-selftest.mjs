@@ -60,6 +60,20 @@ assert.match(title, /我方价格未更新/)
 assert.match(title, /市场价格未更新/)
 assert.match(title, /我方无报价/)
 assert.match(title, /市场无报价/)
+assert.match(title, / · 4$/) // mixed reasons → append total once
+
+const single = buildImmediateBreachCard(
+  Array.from({ length: 24 }, (_, i) => ({
+    ...base,
+    symbol: `S${i}`,
+    alertReason: 'stale_price',
+    note: 'stale_priceTime_vs_scan',
+  })),
+  'zh-Hans',
+)
+const singleTitle = single.header?.title?.content || ''
+assert.equal(singleTitle, '我方价格未更新 24')
+assert.doesNotMatch(singleTitle, /24 · 24/)
 
 console.log('lark-side-labels-selftest: ok')
-console.log('title=', title)
+console.log({ title, singleTitle })
