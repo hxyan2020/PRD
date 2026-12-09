@@ -4804,6 +4804,33 @@ button.pa-chip-api:focus-visible {
   gap: 0.35rem;
   font-size: 0.9rem;
 }
+.pa-live-status {
+  margin: 0 0 0.65rem;
+  padding: 0.55rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: rgba(15, 118, 110, 0.06);
+}
+.pa-live-status-text {
+  font-size: 0.85rem;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.pa-live-status-bar {
+  margin-top: 0.45rem;
+  height: 0.35rem;
+  border-radius: 999px;
+  background: rgba(28, 25, 20, 0.08);
+  overflow: hidden;
+}
+.pa-live-status-bar::after {
+  content: '';
+  display: block;
+  height: 100%;
+  width: var(--pa-live-pct, 0%);
+  background: #0f766e;
+  transition: width 0.15s ease-out;
+}
 .pa-table-wrap {
   overflow-x: auto;
   margin: 0 0 1.25rem;
