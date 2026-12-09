@@ -74,9 +74,12 @@ import { SourceLogo } from '../components/SourceLogo'
 import { usePaTip } from '../components/PaTip'
 import {
   exportLogsJson,
+  makeOpLog,
   makeScanLog,
   makeSpreadBreachLog,
   makeSpreadRunLog,
+  opLogsForStream,
+  prependOpLogs,
   prependScanLog,
   prependSpreadLogs,
 } from '../engine/priceAlarm/logs'
@@ -99,6 +102,8 @@ import {
 } from '../engine/priceAlarm/store'
 import type {
   AssetClass,
+  OpLogEntry,
+  OpLogStream,
   PriceAlarmState,
   QuoteRow,
   ScanLogSource,
@@ -522,7 +527,9 @@ export function PriceAlarmPage() {
   const [monitorSort, setMonitorSort] = useState<MonitorSort | null>(null)
   const [candidateQuery, setCandidateQuery] = useState('')
   const [candidateErr, setCandidateErr] = useState<string | null>(null)
-  const [logTab, setLogTab] = useState<'scan' | 'spread' | 'archive'>('scan')
+  const [logTab, setLogTab] = useState<
+    OpLogStream | 'scan' | 'spread' | 'archive'
+  >('pull')
   const [ingestSettingsOpen, setIngestSettingsOpen] = useState(false)
   const [batchThrAll, setBatchThrAll] = useState(String(DEFAULT_THRESHOLD_PCT))
   const [batchThrClass, setBatchThrClass] = useState<AssetClass | 'all'>('forex')
@@ -771,6 +778,22 @@ export function PriceAlarmPage() {
                 summary,
               }),
             ),
+            opLogs: prependOpLogs(next.opLogs, [
+              makeOpLog({
+                at: now,
+                stream: 'pull',
+                action: 'desk_pull_rejected',
+                detail: `我方拉取拒绝 · priceTime 未变 · ${maxPt || '—'}`,
+                meta: { reason: 'stale_priceTime', maxPriceTime: maxPt || null, source: logSource },
+              }),
+              makeOpLog({
+                at: now,
+                stream: 'alert',
+                action: 'stale_priceTime',
+                detail: '告警 · 我方 priceTime 相对上次未更新（整批未采纳）',
+                meta: { maxPriceTime: maxPt || null },
+              }),
+            ]),
             staleAlarm: true,
             staleAlarmDismissed: false,
           }
@@ -828,6 +851,40 @@ export function PriceAlarmPage() {
           }),
           ...internalBreaches,
         ]
+        const deskOp: OpLogEntry[] = [
+          makeOpLog({
+            at: now,
+            stream: 'pull',
+            action: `desk_pull_${logSource}`,
+            detail: `我方拉取 · ${logSource} · ${parsed.length} 行 · servers ${
+              results?.length ?? '—'
+            } · max priceTime ${maxPt || '—'}`,
+            meta: {
+              source: logSource,
+              rows: parsed.length,
+              servers: results?.length ?? null,
+              maxPriceTime: maxPt || null,
+            },
+          }),
+          ...internalBreaches.map((b) =>
+            makeOpLog({
+              at: now,
+              stream: 'alert',
+              action: 'internal_width',
+              detail: `${b.symbol} 告警 · 我方买卖宽度超阈 · ${formatSpreadPct(
+                b.internalSpreadPct,
+              )}`,
+              symbol: b.symbol,
+              key: b.key,
+              serverUno: b.serverUno,
+              serverName: b.serverName,
+              meta: {
+                internalSpreadPct: b.internalSpreadPct ?? null,
+                thresholdPct: b.thresholdPct ?? null,
+              },
+            }),
+          ),
+        ]
         return {
           ...next,
           configs,
@@ -847,6 +904,7 @@ export function PriceAlarmPage() {
             }),
           ),
           spreadLogs: prependSpreadLogs(next.spreadLogs, spreadBatch),
+          opLogs: prependOpLogs(next.opLogs, deskOp),
         }
       })
     },
@@ -1005,11 +1063,22 @@ export function PriceAlarmPage() {
       setLiveBusy(true)
       const map: LiveMap = {}
       const breaches: SpreadLogEntry[] = []
+      /** Independent streams for this cycle — all share `at`. */
+      const opBatch: OpLogEntry[] = []
       const at = Date.now()
       const total = targetRows.length
       let done = 0
       setLiveProgress({ done: 0, total, symbol: '…' })
       setLive({})
+      opBatch.push(
+        makeOpLog({
+          at,
+          stream: 'pull',
+          action: 'live_cycle_start',
+          detail: `开始友商拉取与比对 · ${total} 商品`,
+          meta: { total },
+        }),
+      )
       try {
       // Same bare symbol on a server shares 我方 mid; market fetch deduped by bare+source.
       const canonByGroup = canonicalRowsByBareGroup(targetRows)
@@ -1151,6 +1220,85 @@ export function PriceAlarmPage() {
                 ? res.priceTimeMs
                 : Date.now()
               : null
+          const triedN = res.comparedSources?.length ?? 0
+          const okN =
+            res.comparedSources?.filter((c) => c.mid != null && Number.isFinite(c.mid)).length ?? 0
+          opBatch.push(
+            makeOpLog({
+              at,
+              stream: 'pull',
+              action: peerClosed ? 'peer_closed' : res.error ? 'peer_pull_error' : 'peer_pull',
+              detail: peerClosed
+                ? `${r.symbol} 报价源休市 · 跳过拉取`
+                : res.error
+                  ? `${r.symbol} 拉取失败 · ${res.error}`
+                  : `${r.symbol} 拉取友商 · 试 ${triedN} · 有价 ${okN}${
+                      usedSourceId ? ` · 用 ${usedSourceId}` : ''
+                    }`,
+              symbol: r.symbol,
+              key,
+              serverUno: r.serverUno,
+              serverName: r.serverName,
+              sourceId: usedSourceId,
+              meta: {
+                tried: triedN,
+                priced: okN,
+                error: res.error || null,
+                closed: peerClosed,
+              },
+            }),
+          )
+          if (!peerClosed) {
+            opBatch.push(
+              makeOpLog({
+                at,
+                stream: 'compare',
+                action: 'mid_compare',
+                detail:
+                  res.mid != null && Number.isFinite(res.mid)
+                    ? `${r.symbol} 比对 · 我方 ${formatMid(apiMid)} · 市场 ${formatMid(res.mid)} · 价差 ${
+                        spreadPct != null ? formatSpreadPct(spreadPct) : '—'
+                      } · 阈 ${thr.toFixed(2)}%`
+                    : `${r.symbol} 比对 · 我方 ${formatMid(apiMid)} · 市场 —`,
+                symbol: r.symbol,
+                key,
+                serverUno: r.serverUno,
+                serverName: r.serverName,
+                sourceId: usedSourceId,
+                meta: {
+                  apiMid,
+                  marketMid: res.mid ?? null,
+                  spreadPct: spreadPct ?? null,
+                  thresholdPct: thr,
+                },
+              }),
+            )
+          }
+          if (
+            usedSourceId &&
+            srcId &&
+            usedSourceId !== srcId &&
+            !peerClosed
+          ) {
+            opBatch.push(
+              makeOpLog({
+                at,
+                stream: 'source_switch',
+                action: 'failover_use',
+                detail: `${r.symbol} 价格源切换 · ${srcId} → ${usedSourceId}${
+                  res.underThreshold ? '（低于阈值）' : ''
+                }`,
+                symbol: r.symbol,
+                key,
+                serverUno: r.serverUno,
+                serverName: r.serverName,
+                fromSourceId: srcId,
+                toSourceId: usedSourceId,
+                sourceId: usedSourceId,
+                meta: { underThreshold: Boolean(res.underThreshold) },
+              }),
+            )
+          }
           map[key] = {
             mid: peerClosed ? null : res.mid,
             apiMid,
@@ -1315,12 +1463,58 @@ export function PriceAlarmPage() {
       await Promise.all(workers)
       setLive({ ...map })
       setLiveProgress({ done: total, total, symbol: '' })
+      for (const b of breaches) {
+        opBatch.push(
+          makeOpLog({
+            at,
+            stream: 'alert',
+            action: b.note || 'anomaly',
+            detail: `${b.symbol || b.key} 告警 · ${b.note || b.trigger || 'breach'}${
+              b.vsSourceSpreadPct != null
+                ? ` · 价差 ${formatSpreadPct(b.vsSourceSpreadPct)}`
+                : ''
+            }`,
+            symbol: b.symbol,
+            key: b.key,
+            serverUno: b.serverUno,
+            serverName: b.serverName,
+            sourceId: b.sourceId,
+            meta: {
+              trigger: b.trigger || null,
+              note: b.note || null,
+              spreadPct: b.vsSourceSpreadPct ?? null,
+              thresholdPct: b.thresholdPct ?? null,
+            },
+          }),
+        )
+      }
       const peerStats = computePeerScanStats({
         rows: targetRows,
         live: map,
         scannedAt: at,
         marketStaleLagMs,
       })
+      // Promote logs before setState (avoid StrictMode double-append into opBatch).
+      for (const [key, L] of Object.entries(map)) {
+        if (!L.promoteSourceId) continue
+        const c = configs[key]
+        const fromId = c?.sourceId
+        if (fromId !== L.promoteSourceId) {
+          opBatch.push(
+            makeOpLog({
+              at,
+              stream: 'source_switch',
+              action: 'promote_persist',
+              detail: `${key} 持久化价格源 · ${fromId || '—'} → ${L.promoteSourceId}`,
+              key,
+              symbol: key,
+              fromSourceId: fromId,
+              toSourceId: L.promoteSourceId,
+              sourceId: L.promoteSourceId,
+            }),
+          )
+        }
+      }
       setState((prev) => {
         let configsNext = prev.configs
         for (const [key, L] of Object.entries(map)) {
@@ -1389,6 +1583,20 @@ export function PriceAlarmPage() {
               }
             : entry,
         )
+        opBatch.push(
+          makeOpLog({
+            at,
+            stream: 'pull',
+            action: 'live_cycle_end',
+            detail: `友商周期结束 · 比对 ${targetRows.length} · 告警 ${breaches.length}`,
+            meta: {
+              checked: targetRows.length,
+              breaches: breaches.length,
+              peerNoPrice: peerStats.peerNoPriceCount,
+              peerNotUpdated: peerStats.peerNotUpdatedCount,
+            },
+          }),
+        )
         return {
           ...prev,
           configs: configsNext,
@@ -1403,6 +1611,7 @@ export function PriceAlarmPage() {
             }),
             ...breaches,
           ]),
+          opLogs: prependOpLogs(prev.opLogs, opBatch),
         }
       })
       if (breaches.length) {
@@ -1413,6 +1622,18 @@ export function PriceAlarmPage() {
           return !configs[b.key]?.alarmDismissed
         })
         notifyYanImmediate(undismissed, labels)
+        setState((prev) => ({
+          ...prev,
+          opLogs: prependOpLogs(prev.opLogs, [
+            makeOpLog({
+              at,
+              stream: 'alert',
+              action: 'lark_immediate',
+              detail: `即时 Lark 推送 · ${undismissed.length} 条异常`,
+              meta: { count: undismissed.length },
+            }),
+          ]),
+        }))
       }
       } finally {
         setLiveBusy(false)
@@ -1441,10 +1662,58 @@ export function PriceAlarmPage() {
   }, [state.lastLiveAt])
 
   const updateConfig = (key: string, patch: Partial<SymbolConfig>) => {
+    const at = Date.now()
+    const patchKeys = Object.keys(patch).join(',')
     setState((prev) => {
+      const before = prev.configs[key]
       let configs: Record<string, SymbolConfig> = {
         ...prev.configs,
         [key]: { ...prev.configs[key], symbol: key, ...patch } as SymbolConfig,
+      }
+      const manualLogs: OpLogEntry[] = [
+        makeOpLog({
+          at,
+          stream: 'manual',
+          action: 'config_patch',
+          detail: `${key} 人工操作 · ${patchKeys}${
+            'sourceId' in patch
+              ? ` · 源 ${before?.sourceId || '—'} → ${patch.sourceId ?? '—'}`
+              : ''
+          }${
+            'alarmDismissed' in patch && patch.alarmDismissed
+              ? ' · 忽略告警'
+              : ''
+          }${
+            'needsReview' in patch
+              ? patch.needsReview
+                ? ' · 标待复核'
+                : ' · 清除待复核'
+              : ''
+          }`,
+          key,
+          symbol: key,
+          fromSourceId: before?.sourceId,
+          toSourceId: 'sourceId' in patch ? patch.sourceId ?? null : undefined,
+          sourceId: 'sourceId' in patch ? patch.sourceId ?? null : before?.sourceId,
+          meta: { fields: patchKeys },
+        }),
+      ]
+      if ('sourceId' in patch && (before?.sourceId ?? null) !== (patch.sourceId ?? null)) {
+        manualLogs.push(
+          makeOpLog({
+            at,
+            stream: 'source_switch',
+            action: 'manual_assign',
+            detail: `${key} 人工切换价格源 · ${before?.sourceId || '—'} → ${
+              patch.sourceId || '—'
+            }`,
+            key,
+            symbol: key,
+            fromSourceId: before?.sourceId,
+            toSourceId: patch.sourceId ?? null,
+            sourceId: patch.sourceId ?? null,
+          }),
+        )
       }
       // Source / class / per-symbol limits apply to every suffix variant of the same bare symbol.
       const syncKeys =
@@ -1498,7 +1767,7 @@ export function PriceAlarmPage() {
           }
         }
       }
-      return { ...prev, configs }
+      return { ...prev, configs, opLogs: prependOpLogs(prev.opLogs, manualLogs) }
     })
   }
 
@@ -1596,6 +1865,17 @@ export function PriceAlarmPage() {
         })
       }
       if (!breaches.length) {
+        setState((prev) => ({
+          ...prev,
+          opLogs: prependOpLogs(prev.opLogs, [
+            makeOpLog({
+              at: now,
+              stream: 'manual',
+              action: mode === 'dry' ? 'lark_dry_skip' : 'lark_send_skip',
+              detail: `人工 · Lark ${mode === 'dry' ? '预览' : '推送'} · 无异常可发`,
+            }),
+          ]),
+        }))
         setLarkOut(
           JSON.stringify(
             {
@@ -1615,6 +1895,25 @@ export function PriceAlarmPage() {
         lang: 'zh-Hans',
         dry: mode === 'dry',
       })
+      setState((prev) => ({
+        ...prev,
+        opLogs: prependOpLogs(prev.opLogs, [
+          makeOpLog({
+            at: now,
+            stream: 'manual',
+            action: mode === 'dry' ? 'lark_dry' : 'lark_send',
+            detail: `人工 · Lark ${mode === 'dry' ? '预览' : '推送'} · ${breaches.length} 条`,
+            meta: { count: breaches.length, dry: mode === 'dry' },
+          }),
+          makeOpLog({
+            at: now,
+            stream: 'alert',
+            action: mode === 'dry' ? 'lark_dry_card' : 'lark_push',
+            detail: `告警卡 · ${mode === 'dry' ? '预览' : '已推送'} · ${breaches.length} 异常`,
+            meta: { count: breaches.length, dry: mode === 'dry' },
+          }),
+        ]),
+      }))
       setLarkOut(JSON.stringify(r.raw ?? r, null, 2))
     } catch (e) {
       setLarkOut(e instanceof Error ? e.message : String(e))
@@ -3005,6 +3304,7 @@ export function PriceAlarmPage() {
                   exportLogsJson(
                     {
                       exportedAt: new Date().toISOString(),
+                      opLogs: state.opLogs || [],
                       scanLogs: state.scanLogs || [],
                       spreadLogs: state.spreadLogs || [],
                     },
@@ -3020,42 +3320,51 @@ export function PriceAlarmPage() {
               {...tip.bind('btn-logs-clear', t('paTipBtnLogsClear'), {
                 className: 'archive-btn',
                 onClick: () =>
-                  setState((s) =>
-                    logTab === 'scan'
-                      ? { ...s, scanLogs: [] }
-                      : logTab === 'spread'
-                        ? { ...s, spreadLogs: [] }
-                        : s,
-                  ),
+                  setState((s) => {
+                    if (
+                      logTab === 'pull' ||
+                      logTab === 'compare' ||
+                      logTab === 'alert' ||
+                      logTab === 'source_switch' ||
+                      logTab === 'manual'
+                    ) {
+                      return {
+                        ...s,
+                        opLogs: (s.opLogs || []).filter((e) => e.stream !== logTab),
+                      }
+                    }
+                    if (logTab === 'scan') return { ...s, scanLogs: [] }
+                    if (logTab === 'spread') return { ...s, spreadLogs: [] }
+                    return s
+                  }),
               })}
             >
               {t('paLogsClear')}
             </button>
           </div>
         </div>
+        <p className="muted pa-hint">{t('paLogsSharedAt')}</p>
         <div className="pa-logs-tabs" role="tablist">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={logTab === 'scan'}
-            {...tip.bind('btn-logs-scan', t('paTipBtnLogsScan'), {
-              className: `archive-btn${logTab === 'scan' ? ' primary-archive' : ''}`,
-              onClick: () => setLogTab('scan'),
-            })}
-          >
-            {t('paLogsScan')} ({(state.scanLogs || []).length})
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={logTab === 'spread'}
-            {...tip.bind('btn-logs-spread', t('paTipBtnLogsSpread'), {
-              className: `archive-btn${logTab === 'spread' ? ' primary-archive' : ''}`,
-              onClick: () => setLogTab('spread'),
-            })}
-          >
-            {t('paLogsSpread')} ({(state.spreadLogs || []).length})
-          </button>
+          {(
+            [
+              ['pull', 'paLogsPull'],
+              ['compare', 'paLogsCompare'],
+              ['alert', 'paLogsAlert'],
+              ['source_switch', 'paLogsSourceSwitch'],
+              ['manual', 'paLogsManual'],
+            ] as const
+          ).map(([id, labelKey]) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={logTab === id}
+              className={`archive-btn${logTab === id ? ' primary-archive' : ''}`}
+              onClick={() => setLogTab(id)}
+            >
+              {t(labelKey)} ({opLogsForStream(state.opLogs, id).length})
+            </button>
+          ))}
           <button
             type="button"
             role="tab"
@@ -3067,7 +3376,62 @@ export function PriceAlarmPage() {
           >
             {t('paArchiveTitle')}
           </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={logTab === 'scan'}
+            className={`archive-btn${logTab === 'scan' ? ' primary-archive' : ''}`}
+            onClick={() => setLogTab('scan')}
+          >
+            {t('paLogsScan')} ({(state.scanLogs || []).length})
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={logTab === 'spread'}
+            className={`archive-btn${logTab === 'spread' ? ' primary-archive' : ''}`}
+            onClick={() => setLogTab('spread')}
+          >
+            {t('paLogsSpread')} ({(state.spreadLogs || []).length})
+          </button>
         </div>
+
+        {(logTab === 'pull' ||
+          logTab === 'compare' ||
+          logTab === 'alert' ||
+          logTab === 'source_switch' ||
+          logTab === 'manual') && (
+          <ul className="pa-log-list">
+            {opLogsForStream(state.opLogs, logTab)
+              .slice(0, 80)
+              .map((e) => (
+                <li key={e.id} className={`pa-log-op pa-log-op-${e.stream}`}>
+                  <div className="pa-log-line">
+                    <code title={t('paLogsSharedAt')}>
+                      {new Date(e.at).toLocaleString(zh ? 'zh-HK' : 'en-SG', {
+                        timeZone: 'Asia/Singapore',
+                        hour12: false,
+                      })}{' '}
+                      SGT
+                    </code>
+                    <span className="pa-log-tag">{e.action}</span>
+                    {e.symbol ? <code>{e.symbol}</code> : null}
+                  </div>
+                  <div className="pa-log-meta muted">{e.detail}</div>
+                  {(e.fromSourceId || e.toSourceId || e.sourceId) && (
+                    <div className="pa-log-meta muted">
+                      {e.fromSourceId || e.toSourceId
+                        ? `${e.fromSourceId || '—'} → ${e.toSourceId || '—'}`
+                        : e.sourceId}
+                    </div>
+                  )}
+                </li>
+              ))}
+            {!opLogsForStream(state.opLogs, logTab).length && (
+              <li className="muted">{t('paLogsOpEmpty')}</li>
+            )}
+          </ul>
+        )}
 
         {logTab === 'scan' && (
           <ul className="pa-log-list">
@@ -3091,23 +3455,6 @@ export function PriceAlarmPage() {
                   <span className="pa-chip-inline pa-chip-symbols">
                     {t('paScanSymbols')} {e.summary.symbolCount}
                   </span>
-                  <span className="pa-chip-inline pa-chip-noprice">
-                    {t('paScanOurNoQuote')} {e.summary.noPriceCount} · {t('paScanMarketNoQuote')}{' '}
-                    {e.summary.peerNoPriceCount ?? 0}
-                  </span>
-                  <span className="pa-chip-inline pa-chip-stale">
-                    {t('paScanOurNotUpdated')} {e.summary.notUpdatedCount} ·{' '}
-                    {t('paScanMarketNotUpdated')} {e.summary.peerNotUpdatedCount ?? 0}
-                  </span>
-                  <span className="pa-chip-inline pa-chip-servers">
-                    {e.summary.healthyServerCount}/{e.summary.serverCount}{' '}
-                    {t('paServerShort')}
-                  </span>
-                  {e.summary.unhealthyServerCount > 0 && (
-                    <span className="pa-chip-inline pa-chip-health is-bad">
-                      {t('paScanUnhealthy').replace('{n}', String(e.summary.unhealthyServerCount))}
-                    </span>
-                  )}
                   · priceTime <code>{e.summary.maxPriceTime || '—'}</code>
                 </div>
               </li>
@@ -3135,8 +3482,6 @@ export function PriceAlarmPage() {
                   <strong className={e.breachCount ? 'pa-chip-inline pa-chip-noprice' : ''}>
                     {e.breachCount ?? 0}
                   </strong>
-                  {' · thr '}
-                  <code>{(e.thresholdPct ?? state.globalThresholdPct).toFixed(2)}%</code>
                 </li>
               ) : (
                 <li key={e.id} className="pa-log-breach">
@@ -3149,17 +3494,10 @@ export function PriceAlarmPage() {
                       SGT
                     </code>
                     <span className="pa-log-tag">{e.trigger}</span>
-                    <code>
-                      {e.serverUno != null ? `${e.serverUno} · ${e.serverName || ''} · ` : ''}
-                      {e.symbol}
-                    </code>
+                    <code>{e.symbol}</code>
                   </div>
                   <div className="pa-log-meta muted">
-                    {e.bid}/{e.ask} · int {formatSpreadPct(e.internalSpreadPct)} · vs{' '}
-                    {formatSpreadPct(e.vsSourceSpreadPct)} · thr{' '}
-                    {(e.thresholdPct ?? 0).toFixed(2)}%
-                    {e.sourceId ? ` · src ${e.sourceId}` : ''}
-                    {e.note ? ` · ${e.note}` : ''}
+                    {e.note || ''} · vs {formatSpreadPct(e.vsSourceSpreadPct)}
                   </div>
                 </li>
               ),

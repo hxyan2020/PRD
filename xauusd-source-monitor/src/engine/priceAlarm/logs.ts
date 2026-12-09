@@ -1,4 +1,6 @@
 import type {
+  OpLogEntry,
+  OpLogStream,
   ScanLogEntry,
   ScanLogSource,
   ScanSummary,
@@ -7,6 +9,16 @@ import type {
 
 export const SCAN_LOG_MAX = 120
 export const SPREAD_LOG_MAX = 400
+export const OP_LOG_MAX = 800
+export const OP_LOG_STREAM_MAX = 250
+
+export const OP_LOG_STREAMS: OpLogStream[] = [
+  'pull',
+  'compare',
+  'alert',
+  'source_switch',
+  'manual',
+]
 
 function rid(prefix: string): string {
   return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
@@ -100,6 +112,57 @@ export function prependSpreadLogs(
 ): SpreadLogEntry[] {
   if (!entries.length) return logs || []
   return [...entries, ...(logs || [])].slice(0, SPREAD_LOG_MAX)
+}
+
+export function makeOpLog(
+  opts: Omit<OpLogEntry, 'id'> & { id?: string },
+): OpLogEntry {
+  return {
+    id: opts.id || rid(`op-${opts.stream}`),
+    at: opts.at,
+    stream: opts.stream,
+    action: opts.action,
+    detail: opts.detail,
+    symbol: opts.symbol,
+    key: opts.key,
+    serverUno: opts.serverUno,
+    serverName: opts.serverName,
+    sourceId: opts.sourceId,
+    fromSourceId: opts.fromSourceId,
+    toSourceId: opts.toSourceId,
+    meta: opts.meta,
+  }
+}
+
+/** Prepend events; cap global + per-stream so one hot stream cannot fill quota alone. */
+export function prependOpLogs(
+  logs: OpLogEntry[] | undefined,
+  entries: OpLogEntry[],
+): OpLogEntry[] {
+  if (!entries.length) return logs || []
+  const merged = [...entries, ...(logs || [])]
+  const perStream: Record<OpLogStream, number> = {
+    pull: 0,
+    compare: 0,
+    alert: 0,
+    source_switch: 0,
+    manual: 0,
+  }
+  const out: OpLogEntry[] = []
+  for (const e of merged) {
+    if (perStream[e.stream] >= OP_LOG_STREAM_MAX) continue
+    perStream[e.stream] += 1
+    out.push(e)
+    if (out.length >= OP_LOG_MAX) break
+  }
+  return out
+}
+
+export function opLogsForStream(
+  logs: OpLogEntry[] | undefined,
+  stream: OpLogStream,
+): OpLogEntry[] {
+  return (logs || []).filter((e) => e.stream === stream)
 }
 
 export function exportLogsJson(payload: unknown, filename: string): void {

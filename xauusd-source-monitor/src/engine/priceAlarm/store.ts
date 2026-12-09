@@ -69,6 +69,7 @@ export function defaultState(): PriceAlarmState {
     lastScanSummary: null,
     scanLogs: [],
     spreadLogs: [],
+    opLogs: [],
   }
 }
 
@@ -100,6 +101,7 @@ export function loadState(): PriceAlarmState {
       configs: parsed.configs || {},
       scanLogs: parsed.scanLogs || [],
       spreadLogs: parsed.spreadLogs || [],
+      opLogs: parsed.opLogs || [],
     }
   } catch {
     return defaultState()
@@ -121,6 +123,7 @@ export function saveState(state: PriceAlarmState): void {
       ),
       scanLogs: (state.scanLogs || []).slice(0, 120),
       spreadLogs: (state.spreadLogs || []).slice(0, 400),
+      opLogs: (state.opLogs || []).slice(0, 800),
     }
     localStorage.setItem(KEY, JSON.stringify(slim))
   } catch {
@@ -131,6 +134,7 @@ export function saveState(state: PriceAlarmState): void {
         archive: state.archive.slice(0, 8).map((a) => ({ ...a, rows: a.rows.slice(0, 20) })),
         scanLogs: (state.scanLogs || []).slice(0, 60),
         spreadLogs: (state.spreadLogs || []).slice(0, 200),
+        opLogs: (state.opLogs || []).slice(0, 400),
         lastLive: state.lastLive,
       }
       localStorage.setItem(KEY, JSON.stringify(slim))
