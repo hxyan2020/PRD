@@ -1477,7 +1477,10 @@ export function PriceAlarmPage() {
   const reviewSources = reviewCfg ? sourcesForClass(reviewCfg.assetClass) : []
   const reviewSymParts = reviewSym ? parseRowKey(reviewSym) : null
   const reviewRawSymbol = reviewSymParts?.symbol || reviewSym || ''
-  const reviewMatchSymbol = bareSymbol(reviewRawSymbol) || reviewRawSymbol
+  const reviewMatchSymbol = matchSymbol({
+    symbol: reviewRawSymbol,
+    baseSymbol: bareSymbol(reviewRawSymbol) || reviewRawSymbol,
+  })
 
   const rowViews: RowView[] = useMemo(() => {
     const views = filtered.map((r) => {
@@ -3106,7 +3109,12 @@ export function PriceAlarmPage() {
                           {(() => {
                             const resolved = resolveSourceApiForSymbol(reviewMatchSymbol, s)
                             return resolved.url ? (
-                              <code className="pa-api-url">{resolved.url}</code>
+                              <>
+                                <code className="pa-api-url">{resolved.url}</code>
+                                {resolved.note ? (
+                                  <span className="muted"> · {resolved.note}</span>
+                                ) : null}
+                              </>
                             ) : (
                               t('paSrcNoSymbolApi')
                             )

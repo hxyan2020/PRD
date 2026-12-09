@@ -156,9 +156,254 @@ export function cryptoOkxInstId(symbol: string): string | null {
   return null
 }
 
+function yahooChartUrl(hint: string): string {
+  return `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(hint)}?interval=1m&range=1d`
+}
+
+function isGenericDocsUrl(url: string): boolean {
+  const u = url.toLowerCase()
+  if (!u) return true
+  if (/\{symbol\}|\{ticker\}|\{pair\}|\{id\}|\{sym\}/i.test(url)) return false
+  return (
+    u.includes('/docs') ||
+    u.includes('referencedocs') ||
+    u.includes('pricing-ep') ||
+    u.includes('labs.ig.com') ||
+    /(^|\/)(api|openapi|developer)\/?$/i.test(u.replace(/https?:\/\//, '')) ||
+    u.endsWith('/api/') ||
+    u.endsWith('/api')
+  )
+}
+
+function fillPublicApiTemplate(tpl: string, parts: Record<string, string>): string {
+  return tpl
+    .replace(/\{symbol\}/gi, parts.symbol)
+    .replace(/\{sym\}/gi, parts.symbol)
+    .replace(/\{ticker\}/gi, parts.ticker)
+    .replace(/\{pair\}/gi, parts.pair)
+    .replace(/\{id\}/gi, parts.id)
+}
+
 /**
- * Product-specific live API URL for the review modal.
- * Catalog/generic templates (`meta.publicApi`) stay on the 友商源 tab only.
+ * Vendor-shaped URL with this product embedded (review modal).
+ * Prefer real public endpoints; otherwise documented path patterns with ?symbol=.
+ */
+export function catalogSymbolApiUrl(
+  sourceId: string,
+  symbol: string,
+  meta?: QuoteSourceMeta | null,
+): { url: string; note?: string } | null {
+  const raw = normalizeSymbol(symbol) || symbol.trim().toUpperCase()
+  if (!raw) return null
+  const hint = yahooSymbolHint(raw, meta)
+  const enc = encodeURIComponent(hint)
+  const fx = fxPair(raw)
+  const binance = cryptoBinanceSymbol(raw)
+  const okx = cryptoOkxInstId(raw)
+  const metal = parseMetalFiat(raw)
+  let coinbaseId = `${raw}-USD`
+  if (binance?.endsWith('USDT')) coinbaseId = `${binance.slice(0, -4)}-USD`
+  else if (binance?.endsWith('USDC')) coinbaseId = `${binance.slice(0, -4)}-USDC`
+  else if (binance?.endsWith('BTC')) coinbaseId = `${binance.slice(0, -3)}-BTC`
+  else if (binance?.endsWith('ETH')) coinbaseId = `${binance.slice(0, -3)}-ETH`
+  const bitstampPair = binance
+    ? binance.replace(/USDT$/i, 'usd').replace(/USDC$/i, 'usdc').toLowerCase()
+    : raw.toLowerCase()
+
+  const byId: Record<string, () => { url: string; note?: string } | null> = {
+    // —— Forex ——
+    'fx-yahoo': () => ({ url: yahooChartUrl(fx ? `${fx.base}${fx.quote}=X` : hint) }),
+    'fx-ecb': () => {
+      if (!fx) return { url: `https://api.frankfurter.app/latest?from=USD&to=EUR&symbol=${enc}`, note: 'not-fx-pair' }
+      const from = fx.base === 'CNH' ? 'CNY' : fx.base
+      const to = fx.quote === 'CNH' ? 'CNY' : fx.quote
+      return { url: `https://api.frankfurter.app/latest?from=${from}&to=${to}` }
+    },
+    'fx-oanda': () => {
+      const instrument = fx ? `${fx.base}_${fx.quote}` : raw
+      return {
+        url: `https://api-fxpractice.oanda.com/v3/accounts/{ACCOUNT_ID}/pricing?instruments=${encodeURIComponent(instrument)}`,
+        note: 'needs-account',
+      }
+    },
+    'fx-saxo': () => ({
+      url: `https://gateway.saxobank.com/openapi/trade/v1/prices/subscriptions?Symbol=${enc}`,
+      note: 'openapi-auth',
+    }),
+    'fx-lmax': () => ({
+      url: `https://api.lmax.com/v1/marketdata/symbols/${enc}/book`,
+      note: 'member-api',
+    }),
+    'fx-refinitiv': () => ({
+      url: `https://api.refinitiv.com/data/pricing/snapshots/v1/?universe=${enc}`,
+      note: 'terminal-api',
+    }),
+    'fx-bloomberg': () => ({
+      url: `https://api.bloomberg.com/eap/catalogs/bbg/fields/PX_LAST?ticker=${enc}%20Curncy`,
+      note: 'terminal-api',
+    }),
+    'fx-ebs': () => ({
+      url: `https://www.cmegroup.com/markets/fx.html?search=${enc}`,
+      note: 'venue-page',
+    }),
+    'fx-reuters-matching': () => ({
+      url: `https://api.refinitiv.com/data/pricing/snapshots/v1/?universe=${enc}&source=Matching`,
+      note: 'terminal-api',
+    }),
+    'fx-currenex': () => ({
+      url: `https://api.currenex.com/v1/quotes?symbol=${enc}`,
+      note: 'member-api',
+    }),
+    'fx-hotspot': () => ({
+      url: `https://www.cboe.com/fx/?symbol=${enc}`,
+      note: 'venue-page',
+    }),
+    'fx-360t': () => ({
+      url: `https://api.360t.com/v1/rfq?symbol=${enc}`,
+      note: 'platform-api',
+    }),
+
+    // —— Crypto ——
+    'cr-binance': () =>
+      binance
+        ? { url: `https://api.binance.com/api/v3/ticker/bookTicker?symbol=${binance}` }
+        : { url: `https://api.binance.com/api/v3/ticker/bookTicker?symbol=${enc}`, note: 'no-binance-mapping' },
+    'cr-okx': () =>
+      okx
+        ? { url: `https://www.okx.com/api/v5/market/ticker?instId=${encodeURIComponent(okx)}` }
+        : { url: `https://www.okx.com/api/v5/market/ticker?instId=${enc}`, note: 'no-okx-mapping' },
+    'cr-bybit': () => ({
+      url: `https://api.bybit.com/v5/market/tickers?category=spot&symbol=${binance || enc}`,
+    }),
+    'cr-coinbase': () => ({
+      url: `https://api.exchange.coinbase.com/products/${encodeURIComponent(coinbaseId || `${raw}-USD`)}/ticker`,
+    }),
+    'cr-kraken': () => ({
+      url: `https://api.kraken.com/0/public/Ticker?pair=${encodeURIComponent(binance || raw)}`,
+    }),
+    'cr-bitstamp': () => ({
+      url: `https://www.bitstamp.net/api/v2/ticker/${encodeURIComponent(bitstampPair)}/`,
+    }),
+    'cr-gate': () => ({
+      url: `https://api.gateio.ws/api/v4/spot/tickers?currency_pair=${encodeURIComponent(
+        (binance || raw).replace(/USDT$/, '_USDT').replace(/([A-Z]+)(USDT|USDC|BTC)$/, '$1_$2'),
+      )}`,
+    }),
+    'cr-kucoin': () => ({
+      url: `https://api.kucoin.com/api/v1/market/orderbook/level1?symbol=${encodeURIComponent(
+        okx || `${raw}-USDT`,
+      )}`,
+    }),
+    'cr-bitfinex': () => ({
+      url: `https://api-pub.bitfinex.com/v2/ticker/t${encodeURIComponent(binance || raw)}`,
+    }),
+    'cr-mexc': () => ({
+      url: `https://api.mexc.com/api/v3/ticker/bookTicker?symbol=${binance || enc}`,
+    }),
+    'cr-coingecko': () => ({
+      url: `https://api.coingecko.com/api/v3/simple/price?ids=${encodeURIComponent(raw.toLowerCase())}&vs_currencies=usd`,
+      note: 'id-approx',
+    }),
+
+    // —— Commodity ——
+    'cm-kitco-yahoo': () => {
+      if (metal && metal.quote !== 'USD') {
+        return {
+          url: yahooChartUrl(metal.futuresHint),
+          note: `${metal.metal}${metal.quote} = ${metal.futuresHint} / ${metal.quote}USD FX`,
+        }
+      }
+      return { url: yahooChartUrl(hint) }
+    },
+    'cm-kitco': () => ({
+      url: `https://www.kitco.com/charts/live${metal?.metal === 'XAG' ? 'silver' : 'gold'}.html?symbol=${enc}`,
+    }),
+    'cm-comex': () => ({ url: yahooChartUrl(metal?.futuresHint || hint), note: 'yahoo-futures-proxy' }),
+    'cm-nymex': () => ({ url: yahooChartUrl(COMMODITY_YAHOO[raw] || hint), note: 'yahoo-futures-proxy' }),
+    'cm-ice-brent': () => ({ url: yahooChartUrl('BZ=F'), note: 'yahoo-futures-proxy' }),
+    'cm-lbma': () => ({
+      url: `https://www.lbma.org.uk/prices-and-data/precious-metal-prices#/${encodeURIComponent(metal?.metal || raw)}`,
+    }),
+    'cm-reuters-cmdty': () => ({
+      url: `https://api.refinitiv.com/data/pricing/snapshots/v1/?universe=${enc}`,
+      note: 'terminal-api',
+    }),
+    'cm-bloomberg-cmdty': () => ({
+      url: `https://api.bloomberg.com/eap/catalogs/bbg/fields/PX_LAST?ticker=${enc}%20Comdty`,
+      note: 'terminal-api',
+    }),
+    'cm-saxo-cmdty': () => ({
+      url: `https://gateway.saxobank.com/openapi/trade/v1/prices/subscriptions?Symbol=${enc}`,
+      note: 'openapi-auth',
+    }),
+    'cm-ig': () => ({
+      url: `https://api.ig.com/gateway/deal/markets?searchTerm=${enc}`,
+      note: 'api-key',
+    }),
+
+    // —— Equity ——
+    'eq-yahoo': () => ({ url: yahooChartUrl(hint) }),
+    'eq-polygon': () => ({
+      url: `https://api.polygon.io/v2/aggs/ticker/${enc}/prev`,
+    }),
+    'eq-iex': () => ({
+      url: `https://api.iex.cloud/v1/data/core/quote/${enc}`,
+    }),
+    'eq-ibkr': () => ({
+      url: `https://localhost:5000/v1/api/iserver/marketdata/snapshot?symbols=${enc}`,
+      note: 'client-portal',
+    }),
+    'eq-schwab': () => ({
+      url: `https://api.schwabapi.com/marketdata/v1/quotes?symbols=${enc}`,
+      note: 'oauth',
+    }),
+    'eq-nasdaq': () => ({
+      url: `https://api.nasdaq.com/api/quote/${enc}/info?assetclass=stocks`,
+    }),
+    'eq-nyse': () => ({
+      url: `https://www.nyse.com/quote/XNYS:${enc}`,
+      note: 'venue-page',
+    }),
+    'eq-cta-utp': () => ({
+      url: `https://api.polygon.io/v2/last/nbbo/${enc}`,
+      note: 'sip-via-vendor',
+    }),
+    'eq-bloomberg': () => ({
+      url: `https://api.bloomberg.com/eap/catalogs/bbg/fields/PX_LAST?ticker=${enc}%20Equity`,
+      note: 'terminal-api',
+    }),
+    'eq-refinitiv': () => ({
+      url: `https://api.refinitiv.com/data/pricing/snapshots/v1/?universe=${enc}`,
+      note: 'terminal-api',
+    }),
+
+    // —— Index ——
+    'ix-yahoo': () => ({ url: yahooChartUrl(hint) }),
+    'ix-cme-es': () => ({ url: yahooChartUrl('ES=F'), note: 'yahoo-futures-proxy' }),
+    'ix-cme-nq': () => ({ url: yahooChartUrl('NQ=F'), note: 'yahoo-futures-proxy' }),
+    'ix-cboe-vix': () => ({ url: yahooChartUrl('^VIX') }),
+    'ix-eurex-dax': () => ({ url: yahooChartUrl('^GDAXI'), note: 'yahoo-cash-proxy' }),
+    'ix-ice-ftse': () => ({ url: yahooChartUrl('^FTSE'), note: 'yahoo-cash-proxy' }),
+    'ix-ose-nk': () => ({ url: yahooChartUrl('^N225'), note: 'yahoo-cash-proxy' }),
+    'ix-hkex-hsi': () => ({ url: yahooChartUrl('^HSI'), note: 'yahoo-cash-proxy' }),
+    'ix-investing': () => ({
+      url: `https://api.investing.com/api/financialdata/${enc}/historical/chart/?symbol=${enc}`,
+      note: 'unofficial',
+    }),
+    'ix-ig': () => ({
+      url: `https://api.ig.com/gateway/deal/markets?searchTerm=${enc}`,
+      note: 'api-key',
+    }),
+  }
+
+  const build = byId[sourceId]
+  if (build) return build()
+  return { url: yahooChartUrl(hint), note: 'yahoo-fallback' }
+}
+
+/**
+ * Product-specific API URL for the review modal — always embeds this symbol
+ * (never bare docs roots like iexcloud.io/docs/api/).
  */
 export function resolveSourceApiForSymbol(
   symbol: string,
@@ -166,29 +411,33 @@ export function resolveSourceApiForSymbol(
 ): { url: string | null; note?: string } {
   if (!meta) return { url: null }
   const live = meta.liveFetch || 'none'
-  if (live === 'none') {
-    return {
-      url: meta.publicApi || null,
-      note: meta.publicApi ? undefined : 'catalog-only',
-    }
-  }
+
   if (live === 'binance') {
     const pair = cryptoBinanceSymbol(symbol)
-    if (!pair) return { url: null, note: 'no-binance-mapping' }
+    if (!pair) {
+      const fallback = catalogSymbolApiUrl(meta.id, symbol, meta)
+      return fallback || { url: null, note: 'no-binance-mapping' }
+    }
     return {
       url: `https://api.binance.com/api/v3/ticker/bookTicker?symbol=${pair}`,
     }
   }
   if (live === 'okx') {
     const inst = cryptoOkxInstId(symbol)
-    if (!inst) return { url: null, note: 'no-okx-mapping' }
+    if (!inst) {
+      const fallback = catalogSymbolApiUrl(meta.id, symbol, meta)
+      return fallback || { url: null, note: 'no-okx-mapping' }
+    }
     return {
       url: `https://www.okx.com/api/v5/market/ticker?instId=${encodeURIComponent(inst)}`,
     }
   }
   if (live === 'frankfurter') {
     const pair = fxPair(symbol)
-    if (!pair) return { url: null, note: 'not-fx-pair' }
+    if (!pair) {
+      const fallback = catalogSymbolApiUrl(meta.id, symbol, meta)
+      return fallback || { url: null, note: 'not-fx-pair' }
+    }
     const from = pair.base === 'CNH' ? 'CNY' : pair.base
     const to = pair.quote === 'CNH' ? 'CNY' : pair.quote
     return {
@@ -198,19 +447,39 @@ export function resolveSourceApiForSymbol(
   if (live === 'yahoo') {
     const metal = parseMetalFiat(symbol)
     if (metal && metal.quote !== 'USD') {
-      // Non-USD bullion: USD futures + FX (same path as live fetch).
-      const q = metal.quote
       return {
-        url: `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(metal.futuresHint)}?interval=1m&range=1d`,
-        note: `${metal.metal}${q} = ${metal.futuresHint} / ${q}USD FX`,
+        url: yahooChartUrl(metal.futuresHint),
+        note: `${metal.metal}${metal.quote} = ${metal.futuresHint} / ${metal.quote}USD FX`,
       }
     }
-    const hint = yahooSymbolHint(symbol, meta)
-    return {
-      url: `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(hint)}?interval=1m&range=1d`,
+    return { url: yahooChartUrl(yahooSymbolHint(symbol, meta)) }
+  }
+
+  // Catalog / non-live: never return generic docs — always symbolize.
+  const hint = yahooSymbolHint(symbol, meta)
+  const parts = {
+    symbol: encodeURIComponent(hint),
+    ticker: encodeURIComponent(hint),
+    pair: encodeURIComponent(cryptoBinanceSymbol(symbol) || hint),
+    id: encodeURIComponent(hint),
+  }
+  const listed = (meta.publicApi || '').trim()
+  if (listed && !isGenericDocsUrl(listed)) {
+    if (/\{symbol\}|\{ticker\}|\{pair\}|\{id\}|\{sym\}/i.test(listed)) {
+      return { url: fillPublicApiTemplate(listed, parts) }
+    }
+    // Already a concrete endpoint — append symbol if missing
+    if (listed.includes(hint) || listed.includes(encodeURIComponent(hint))) {
+      return { url: listed }
+    }
+    if (listed.includes('?')) {
+      return { url: `${listed}&symbol=${parts.symbol}` }
     }
   }
-  return { url: meta.publicApi || null }
+
+  const built = catalogSymbolApiUrl(meta.id, symbol, meta)
+  if (built) return built
+  return { url: yahooChartUrl(hint), note: 'yahoo-fallback' }
 }
 
 async function fetchBinanceMid(symbol: string): Promise<LiveQuoteResult> {
