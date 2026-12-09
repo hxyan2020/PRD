@@ -1,5 +1,5 @@
 import { loadSettings } from '../../copilot/storage'
-import { isQuoteStaleVsScan } from './parseQuoteApi'
+import { isOurPriceNotUpdated } from './parseQuoteApi'
 
 export const PA_LARK_URL = 'https://quote-ai-troubleshooting-bot.vercel.app/api/lark/price-alarm-alert'
 
@@ -8,7 +8,7 @@ const DEDUPE_KEY = 'cfd-desk-price-alarm-lark-dedupe-v1'
 const COOLDOWN_MS = 10 * 60 * 1000
 const SPREAD_DELTA_PCT = 1
 
-export type ImmediateAlertReason = 'spread' | 'stale_price' | 'no_market'
+export type ImmediateAlertReason = 'no_price' | 'stale_price' | 'no_market' | 'spread'
 
 export type ImmediateDeskBreach = {
   key: string
@@ -69,12 +69,17 @@ function hasLivePeerMid(b: Pick<ImmediateDeskBreach, 'marketMid'>): boolean {
   return b.marketMid != null && Number.isFinite(b.marketMid) && b.marketMid > 0
 }
 
+function hasOurPrice(b: Pick<ImmediateDeskBreach, 'bid' | 'ask' | 'apiMid'>): boolean {
+  if (b.apiMid != null && Number.isFinite(b.apiMid) && b.apiMid > 0) return true
+  return Number.isFinite(b.bid) && Number.isFinite(b.ask) && b.bid > 0 && b.ask > 0
+}
+
 /**
- * Classify desk anomaly for Lark:
- * 1) no usable market mid → no_market
- * 2) priceTime far behind scan → stale_price
- * 3) mid spread ≥ threshold → spread
- * otherwise not an alert.
+ * Classify desk anomaly for Lark (priority):
+ * 1) our Quote API missing bid/ask → no_price
+ * 2) our priceTime missing / lagging scan → stale_price
+ * 3) no usable market mid → no_market
+ * 4) mid spread ≥ threshold → spread
  */
 export function resolveAlertReason(
   b: Pick<
@@ -86,17 +91,22 @@ export function resolveAlertReason(
     | 'marketMid'
     | 'spreadPct'
     | 'thresholdPct'
+    | 'bid'
+    | 'ask'
+    | 'apiMid'
   >,
 ): ImmediateAlertReason | null {
   if (
+    b.alertReason === 'no_price' ||
     b.alertReason === 'stale_price' ||
     b.alertReason === 'spread' ||
     b.alertReason === 'no_market'
   ) {
     return b.alertReason
   }
+  if (!hasOurPrice(b)) return 'no_price'
+  if (isOurPriceNotUpdated(b.priceTime || b.priceTimeLabel, b.detectedAt)) return 'stale_price'
   if (!hasLivePeerMid(b)) return 'no_market'
-  if (isQuoteStaleVsScan(b.priceTime || b.priceTimeLabel, b.detectedAt)) return 'stale_price'
   if (Number.isFinite(b.spreadPct) && Number.isFinite(b.thresholdPct) && b.spreadPct >= b.thresholdPct) {
     return 'spread'
   }
@@ -116,7 +126,12 @@ export function filterBreachesForLark(
     const withReason: ImmediateDeskBreach = {
       ...b,
       alertReason: reason,
-      trigger: reason === 'no_market' ? 'internal' : b.trigger === 'internal' ? 'vs_source' : b.trigger,
+      trigger:
+        reason === 'no_market' || reason === 'no_price'
+          ? 'internal'
+          : b.trigger === 'internal'
+            ? 'vs_source'
+            : b.trigger,
     }
     const id = dedupeId(withReason)
     const prev = map[id]
