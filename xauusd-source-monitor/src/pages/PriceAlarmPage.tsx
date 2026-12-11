@@ -90,6 +90,12 @@ import {
   prependSpreadLogs,
 } from '../engine/priceAlarm/logs'
 import {
+  downloadCsv,
+  monitorCsvFilename,
+  rowsToCsv,
+  type MonitorCsvRow,
+} from '../engine/priceAlarm/monitorCsv'
+import {
   computeOurNotUpdatedCount,
   computePeerScanStats,
   computeScanSummary,
@@ -2254,6 +2260,86 @@ export function PriceAlarmPage() {
     globalMarketStaleMin,
   ])
 
+  const downloadMonitorCsv = useCallback(() => {
+    const yn = (v: boolean) => (v ? t('paCsvYes') : t('paCsvNo'))
+    const statusOf = (v: RowView) => {
+      if (v.marketClosed) return t('paCsvStatusClosed')
+      if (v.rowRed) return t('paCsvStatusRed')
+      if (v.rowYellow) return t('paCsvStatusYellow')
+      return t('paCsvStatusOk')
+    }
+    const scanAt = state.lastLiveAt ?? state.lastScanSummary?.scannedAt ?? Date.now()
+    const rows: MonitorCsvRow[] = rowViews.map((v) => {
+      const our = effectiveOurQuote(v.r, v.L)
+      const typeLabel = v.typeName
+        ? assetTypeLabel(v.typeName, zh ? 'zh' : 'en')
+        : ''
+      const classLabel = assetClassLabel(v.ac, zh ? 'zh' : 'en')
+      const srcLabel = v.srcName
+        ? `${v.srcName}${v.srcKind ? ` · ${v.srcKind}` : ''}`
+        : v.srcId || ''
+      const mktMid =
+        v.marketClosed || v.L?.mid == null
+          ? ''
+          : formatMid(v.L.mid)
+      const spread =
+        v.marketClosed || v.L?.spreadPct == null
+          ? ''
+          : formatSpreadPct(v.L.spreadPct)
+      return {
+        server:
+          v.r.serverUno != null ? formatServerLabel(v.r.serverUno, v.r.serverName) : '',
+        symbol: displaySymbol(v.r),
+        bareSymbol: displayBaseSymbol(v.r),
+        assetType: typeLabel || classLabel,
+        assetClass: classLabel,
+        bid: Number.isFinite(our.bid) ? String(our.bid) : '',
+        ask: Number.isFinite(our.ask) ? String(our.ask) : '',
+        ourPriceTime: formatPriceTime(our.priceTime, scanAt),
+        marketPriceTime:
+          v.L?.marketPriceTimeMs != null
+            ? formatMarketPriceTime(v.L.marketPriceTimeMs)
+            : v.L?.marketPriceTimeLabel || '',
+        source: srcLabel,
+        ourSpreadPct: formatSpreadPct(v.L?.internalPct),
+        ourMid: formatMid(v.L?.apiMid ?? midPrice(v.r.bid, v.r.ask)),
+        marketMid: mktMid,
+        midSpreadPct: spread,
+        thresholdPct: v.thr.toFixed(2),
+        rowStatus: statusOf(v),
+        ourStale: yn(v.staleQuote),
+        marketStale: yn(v.marketStale),
+        marketClosed: yn(v.marketClosed),
+        peerMidMissing: yn(v.peerMidMissing),
+        sourceMissing: yn(v.sourceMissing),
+      }
+    })
+    const headers = {
+      server: t('paCsvColServer'),
+      symbol: t('paCsvColSymbol'),
+      bareSymbol: t('paCsvColBare'),
+      assetType: t('paCsvColAssetType'),
+      assetClass: t('paCsvColAssetClass'),
+      bid: t('paCsvColBid'),
+      ask: t('paCsvColAsk'),
+      ourPriceTime: t('paCsvColOurPriceTime'),
+      marketPriceTime: t('paCsvColMarketPriceTime'),
+      source: t('paCsvColSource'),
+      ourSpreadPct: t('paCsvColOurSpread'),
+      ourMid: t('paCsvColOurMid'),
+      marketMid: t('paCsvColMarketMid'),
+      midSpreadPct: t('paCsvColMidSpread'),
+      thresholdPct: t('paCsvColThr'),
+      rowStatus: t('paCsvColStatus'),
+      ourStale: t('paCsvColOurStale'),
+      marketStale: t('paCsvColMarketStale'),
+      marketClosed: t('paCsvColMarketClosed'),
+      peerMidMissing: t('paCsvColPeerMissing'),
+      sourceMissing: t('paCsvColSourceMissing'),
+    } as const
+    downloadCsv(rowsToCsv(rows, headers), monitorCsvFilename())
+  }, [rowViews, state.lastLiveAt, state.lastScanSummary?.scannedAt, t, zh])
+
   const onMonitorHeaderDblClick = (key: MonitorSortKey) => {
     setMonitorSort((prev) => {
       if (prev?.key === key) {
@@ -2643,6 +2729,16 @@ export function PriceAlarmPage() {
           })}
         >
           {liveBusy ? t('paComparing') : t('paRefreshSpreads')}
+        </button>
+        <button
+          type="button"
+          disabled={!rowViews.length}
+          {...tip.bind('btn-download-csv', t('paTipBtnDownloadCsv'), {
+            className: 'archive-btn',
+            onClick: () => downloadMonitorCsv(),
+          })}
+        >
+          {t('paDownloadCsv')}
         </button>
       </section>
 
