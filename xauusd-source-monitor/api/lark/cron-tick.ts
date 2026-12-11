@@ -38,6 +38,7 @@ const OTHER_PATHS = [
   '/api/lark/daily-market-report',
   '/api/lark/weekly-report',
   '/api/lark/token-usage-report',
+  '/api/lark/price-alarm-daily-summary',
   '/api/lark/price-alarm-alert',
 ] as const
 
@@ -53,6 +54,7 @@ const STALE_MS: Record<string, number> = {
   '/api/lark/daily-market-report': 25 * 60_000,
   '/api/lark/weekly-report': 25 * 60_000,
   '/api/lark/token-usage-report': 25 * 60_000,
+  '/api/lark/price-alarm-daily-summary': 25 * 60_000,
   '/api/lark/price-alarm-alert': 70 * 60_000,
 }
 

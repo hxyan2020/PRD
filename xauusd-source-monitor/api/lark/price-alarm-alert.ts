@@ -30,10 +30,82 @@ import {
   resolveQuoteUrl,
   resolveThresholdPct,
   shouldPush,
+  type ImmediateBreach,
   type PaEvalResult,
   type PaQuoteRow,
 } from './_lib/priceAlarmAlert.js'
+import {
+  appendPriceAlarmHistory,
+  normalizeAlarmType,
+  regionFromAssetType,
+  type PaHistoryEvent,
+} from './_lib/priceAlarmHistory.js'
 import type { Lang } from './_lib/types.js'
+
+function historyFromImmediate(breaches: ImmediateBreach[], at = Date.now()): PaHistoryEvent[] {
+  return breaches.map((b, i) => {
+    const assetType =
+      (b as ImmediateBreach & { assetType?: string }).assetType ||
+      (b as ImmediateBreach & { assetTypeName?: string }).assetTypeName ||
+      undefined
+    const assetClass =
+      (b as ImmediateBreach & { assetClass?: string }).assetClass || undefined
+    const region =
+      (b as ImmediateBreach & { region?: string }).region ||
+      regionFromAssetType(assetType, assetClass)
+    const brand =
+      (b as ImmediateBreach & { brand?: string }).brand ||
+      b.serverName ||
+      (b.serverUno != null ? String(b.serverUno) : undefined)
+    const lp =
+      (b as ImmediateBreach & { lp?: string }).lp ||
+      b.marketSourceName ||
+      b.marketSourceId ||
+      undefined
+    return {
+      kind: 'alarm' as const,
+      at: b.detectedAt || at,
+      id: `imm-${at}-${i}-${b.symbol}-${b.alertReason || 'spread'}`,
+      symbol: b.symbol,
+      alarmType: normalizeAlarmType(b.alertReason || 'spread'),
+      region,
+      lp,
+      server:
+        b.serverUno != null
+          ? `${b.serverUno}${b.serverName ? ` · ${b.serverName}` : ''}`
+          : b.serverName || undefined,
+      serverUno: b.serverUno,
+      brand,
+      assetType,
+      assetClass,
+      spreadPct: b.spreadPct,
+      thresholdPct: b.thresholdPct,
+    }
+  })
+}
+
+function historyFromCronBreaches(
+  evalResult: PaEvalResult,
+  at = Date.now(),
+): PaHistoryEvent[] {
+  return (evalResult.breaches || []).map((b, i) => ({
+    kind: 'alarm' as const,
+    at,
+    id: `cron-${at}-${i}-${b.symbol}`,
+    symbol: b.symbol,
+    alarmType: normalizeAlarmType(evalResult.stale ? 'stale_price' : 'internal'),
+    region: b.assetHint || undefined,
+    server:
+      b.serverUno != null
+        ? `${b.serverUno}${b.serverName ? ` · ${b.serverName}` : ''}`
+        : b.serverName || undefined,
+    serverUno: b.serverUno,
+    brand: b.serverName || (b.serverUno != null ? String(b.serverUno) : undefined),
+    assetType: b.assetHint || undefined,
+    spreadPct: b.spreadPct ?? b.internalSpreadPct,
+    thresholdPct: b.thresholdPct ?? evalResult.thresholdPct,
+  }))
+}
 
 export const config = {
   maxDuration: 60,
@@ -233,6 +305,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         lastSentKey: key,
         lastSentAt: Date.now(),
       })
+      void appendPriceAlarmHistory(historyFromImmediate(breaches))
       return res.status(persisted ? 200 : 502).json({
         ok: persisted,
         sent: true,
@@ -390,6 +463,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         ? state.lastMaxPriceTime
         : evalResult.maxPriceTime || state.lastMaxPriceTime,
     })
+    if (evalResult.breaches.length) {
+      void appendPriceAlarmHistory(historyFromCronBreaches(evalResult))
+    }
     await touchCronHeartbeat('/api/lark/price-alarm-alert', {
       status: persisted ? 200 : 502,
       outcome: 'sent',

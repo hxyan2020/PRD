@@ -76,6 +76,12 @@ import {
   resolveAlertReason,
   type ImmediateDeskBreach,
 } from '../engine/priceAlarm/larkImmediate'
+import {
+  alarmEventsFromBreaches,
+  feedbackHistoryEvent,
+  ingestPriceAlarmHistory,
+  previewPriceAlarmDailySummary,
+} from '../engine/priceAlarm/larkHistoryIngest'
 import { SourceLogo } from '../components/SourceLogo'
 import { usePaTip } from '../components/PaTip'
 import {
@@ -860,6 +866,8 @@ export function PriceAlarmPage() {
         )
         .filter((x): x is ImmediateDeskBreach => Boolean(x))
       if (!mapped.length) return
+      // Always record for the 18:00 SGT daily digest (even if Lark dedupes the DM).
+      void ingestPriceAlarmHistory(alarmEventsFromBreaches(mapped, state.configs))
       void pushImmediateBreachesToYan({
         breaches: mapped,
         lang: 'zh-Hans',
@@ -885,7 +893,7 @@ export function PriceAlarmPage() {
           setLarkOut(e instanceof Error ? e.message : String(e))
         })
     },
-    [],
+    [state.configs],
   )
 
   const commitRows = useCallback(
@@ -2003,6 +2011,18 @@ export function PriceAlarmPage() {
             },
           }),
         )
+        const nextFb = patch.alarmFeedback as AlarmFeedback | null | undefined
+        if (nextFb === 'correct' || nextFb === 'suspect' || nextFb === 'wrong') {
+          void ingestPriceAlarmHistory([
+            feedbackHistoryEvent({
+              key,
+              symbol: before?.symbol || key,
+              feedback: nextFb,
+              at,
+              cfg: { ...(before || {}), ...patch } as SymbolConfig,
+            }),
+          ])
+        }
       }
       if ('sourceId' in patch && (before?.sourceId ?? null) !== (patch.sourceId ?? null)) {
         manualLogs.push(
@@ -4278,6 +4298,72 @@ export function PriceAlarmPage() {
             })}
           >
             {t('paLarkSend')}
+          </button>
+          <button
+            type="button"
+            disabled={larkBusy}
+            {...tip.bind('btn-lark-daily-dry', t('paTipBtnLarkDailyDry'), {
+              className: 'archive-btn',
+              onClick: () => {
+                setLarkBusy(true)
+                void previewPriceAlarmDailySummary()
+                  .then((r) => {
+                    setLarkOut(
+                      JSON.stringify(
+                        {
+                          mode: 'daily_summary_dry',
+                          at:
+                            new Date().toLocaleString('en-SG', {
+                              timeZone: 'Asia/Singapore',
+                              hour12: false,
+                            }) + ' SGT',
+                          markdown: r.markdown,
+                          summary: r.summary,
+                          error: r.error,
+                        },
+                        null,
+                        2,
+                      ),
+                    )
+                  })
+                  .finally(() => setLarkBusy(false))
+              },
+            })}
+          >
+            {t('paLarkDailyDry')}
+          </button>
+          <button
+            type="button"
+            disabled={larkBusy}
+            {...tip.bind('btn-lark-daily-sample', t('paTipBtnLarkDailySample'), {
+              className: 'archive-btn',
+              onClick: () => {
+                setLarkBusy(true)
+                void previewPriceAlarmDailySummary({ sample: true })
+                  .then((r) => {
+                    setLarkOut(
+                      JSON.stringify(
+                        {
+                          mode: 'daily_summary_sample',
+                          at:
+                            new Date().toLocaleString('en-SG', {
+                              timeZone: 'Asia/Singapore',
+                              hour12: false,
+                            }) + ' SGT',
+                          markdown: r.markdown,
+                          summary: r.summary,
+                          error: r.error,
+                        },
+                        null,
+                        2,
+                      ),
+                    )
+                  })
+                  .finally(() => setLarkBusy(false))
+              },
+            })}
+          >
+            {t('paLarkDailySample')}
           </button>
         </div>
         {larkOut && <pre className="pa-lark-out">{larkOut}</pre>}
