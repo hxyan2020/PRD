@@ -5164,13 +5164,28 @@ a.pa-chip-closed-src:hover {
   align-items: center;
   margin: 0 0 0.75rem;
 }
+.pa-filter-labeled {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  min-width: 0;
+}
+.pa-filter-label {
+  font-size: 0.72rem;
+  color: var(--muted);
+  white-space: nowrap;
+  line-height: 1.2;
+}
 .pa-filter-fields {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 0.5rem;
-  flex: 1 1 36rem;
-  min-width: min(100%, 36rem);
+  flex: 1 1 42rem;
+  min-width: min(100%, 42rem);
   align-items: stretch;
+}
+.pa-filter-fields .pa-filter-labeled .ao-select {
+  width: 100%;
 }
 .pa-filters .pa-search,
 .pa-filters .pa-class-select {
