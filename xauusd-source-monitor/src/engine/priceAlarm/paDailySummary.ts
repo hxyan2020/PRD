@@ -1,8 +1,10 @@
 /**
- * Past-24h price-alarm digest for Yan DM (18:00 SGT).
+ * Past-24h price-alarm digest for Yan DM (18:00 SGT) — Summary Report.
  * Dimensions: symbol / region / LP / server / asset type / brand / alarm type,
  * HITL feedback rates, clustered symbol+type counts, peak-hour chart.
  */
+import { serverBrandOf, serverRegionOf } from './quoteServers'
+
 export type Lang = 'en' | 'zh-Hans' | 'zh-Hant'
 
 export type PaHistoryFeedback = 'correct' | 'suspect' | 'wrong'
@@ -140,6 +142,47 @@ function pct(part: number, total: number): number {
   return Math.round((part / total) * 1000) / 10
 }
 
+/** Asset-class labels wrongly stored as "region" in older history rows. */
+const ASSETISH_REGION = new Set([
+  'crypto',
+  'fx',
+  'forex',
+  'commodity',
+  'other',
+  'us',
+  'equity',
+  'index',
+  'metal',
+  'stock',
+  '—',
+  '-',
+])
+
+function serverNameHint(server?: string, brand?: string): string | null {
+  if (server?.trim()) {
+    const parts = server.split('·').map((s) => s.trim()).filter(Boolean)
+    return parts[parts.length - 1] || server
+  }
+  return brand?.trim() || null
+}
+
+function enrichDims(e: {
+  serverUno?: number
+  server?: string
+  brand?: string
+  region?: string
+}): { brand: string; region: string } {
+  const hint = serverNameHint(e.server, e.brand)
+  const brand = serverBrandOf(e.serverUno, hint) || ''
+  const geo = serverRegionOf(e.serverUno, hint) || ''
+  const rawRegion = (e.region || '').trim()
+  const region =
+    geo ||
+    (rawRegion && !ASSETISH_REGION.has(rawRegion.toLowerCase()) ? rawRegion : '') ||
+    ''
+  return { brand: brand || hint || '', region }
+}
+
 export function buildPriceAlarmDailySummary(
   events: PaHistoryEvent[],
   now = Date.now(),
@@ -165,13 +208,14 @@ export function buildPriceAlarmDailySummary(
   const clusterMap = new Map<string, PaClusterRow>()
 
   for (const a of alarms) {
+    const dims = enrichDims(a)
     tally(byAlarmType, a.alarmType)
     tally(bySymbol, a.symbol)
-    tally(byRegion, a.region || '')
+    tally(byRegion, dims.region)
     tally(byLp, a.lp || '')
     tally(byServer, a.server || (a.serverUno != null ? String(a.serverUno) : ''))
     tally(byAssetType, a.assetType || a.assetClass || '')
-    tally(byBrand, a.brand || a.server || '')
+    tally(byBrand, dims.brand)
     const { hour } = sgtParts(a.at)
     byHour[hour].count += 1
 
@@ -184,8 +228,8 @@ export function buildPriceAlarmDailySummary(
         symbol: a.symbol,
         alarmType: a.alarmType,
         count: 1,
-        region: a.region,
-        brand: a.brand || a.server,
+        region: dims.region || undefined,
+        brand: dims.brand || undefined,
         lp: a.lp,
       })
     }
@@ -326,48 +370,100 @@ export function buildPriceAlarmDailySummaryCard(
   summary: PaDailySummary,
   lang: Lang = 'zh-Hans',
 ): Record<string, unknown> {
+  void lang
   const title = summary.empty
-    ? `价差告警日报 · 近 24h 无告警`
-    : `价差告警日报 · ${summary.totalAlarms} 次 · ${summary.dayKey}`
-  const md = formatPriceAlarmDailyMarkdown(summary, lang)
+    ? `Summary Report · 价差告警日报 · 近 24h 无告警`
+    : `Summary Report · 价差告警日报 · ${summary.totalAlarms} 次 · ${summary.dayKey}`
+  const fb = summary.feedback
+  const peak = [...summary.byHour].sort((a, b) => b.count - a.count)[0]
+  const peakLine =
+    peak && peak.count > 0
+      ? `高发时段（SGT）：**${String(peak.hour).padStart(2, '0')}:00–${String(peak.hour).padStart(2, '0')}:59** · ${peak.count} 次`
+      : '高发时段：无告警'
+  const clusterLines = summary.clusters.length
+    ? summary.clusters
+        .map((c, i) => {
+          const extra = [c.region, c.brand, c.lp].filter(Boolean).join(' · ')
+          return `${i + 1}. **${c.symbol}** / ${alarmTypeLabel(c.alarmType)} · **${c.count}** 次${
+            extra ? ` · _${extra}_` : ''
+          }`
+        })
+        .join('\n')
+    : '_无聚类_'
+  // Split into several short divs — Feishu truncates a single long markdown block.
+  const blocks: string[] = [
+    [
+      `窗口：**${summary.label}**`,
+      `告警合计：**${summary.totalAlarms}** · ${peakLine}`,
+    ].join('\n'),
+    dimLines('按告警类型', summary.byAlarmType, alarmTypeLabel),
+    dimLines('按商品 Top', summary.bySymbol),
+    dimLines('按 Region（服务器地区）', summary.byRegion),
+    dimLines('按 LP / 报价源', summary.byLp),
+    dimLines('按 Server', summary.byServer),
+    dimLines('按 Asset type', summary.byAssetType),
+    dimLines('按 Brand', summary.byBrand),
+    [
+      '**人工反馈（近 24h）**',
+      fb.total
+        ? [
+            `合计 **${fb.total}** 次`,
+            `· 正确 ${fb.correct}（${fb.correctPct}%）`,
+            `· 疑似 ${fb.suspect}（${fb.suspectPct}%）`,
+            `· 错误 ${fb.wrong}（${fb.wrongPct}%）`,
+          ].join('\n')
+        : '_暂无反馈标注_',
+    ].join('\n'),
+    ['**相同告警聚类（商品 + 类型，按次数）**', clusterLines].join('\n'),
+  ]
+  const elements: Record<string, unknown>[] = [
+    {
+      tag: 'div',
+      text: {
+        tag: 'lark_md',
+        content:
+          '**Summary Report** · 每日 **18:00 SGT** 推送 · 过去 24 小时告警汇总（仅 @Yan Haixiang 私聊）',
+      },
+    },
+    priceAlarmPeakHoursChartElement(summary.byHour),
+  ]
+  for (const block of blocks) {
+    elements.push({ tag: 'hr' })
+    elements.push({ tag: 'div', text: { tag: 'lark_md', content: block } })
+  }
+  elements.push({
+    tag: 'action',
+    actions: [
+      {
+        tag: 'button',
+        text: { tag: 'plain_text', content: '打开日志 / 筛选导出' },
+        type: 'primary',
+        multi_url: {
+          url: DESK_URL,
+          pc_url: DESK_URL,
+          android_url: DESK_URL,
+          ios_url: DESK_URL,
+        },
+      },
+    ],
+  })
+  elements.push({
+    tag: 'note',
+    elements: [
+      {
+        tag: 'plain_text',
+        content:
+          'Summary Report 维度：商品 · Region · LP · Server · Asset type · Brand · 告警类型 · 反馈占比 · 聚类',
+      },
+    ],
+  })
   return {
     config: { wide_screen_mode: true },
     header: {
       template: summary.empty ? 'green' : 'orange',
-      title: { tag: 'plain_text', content: title },
+      title: { tag: 'plain_text', content: title.slice(0, 50) },
     },
-    elements: [
-      {
-        tag: 'div',
-        text: {
-          tag: 'lark_md',
-          content: '每日 **18:00 SGT** 推送 · 过去 24 小时告警汇总（Yan 私聊）',
-        },
-      },
-      priceAlarmPeakHoursChartElement(summary.byHour),
-      { tag: 'hr' },
-      { tag: 'div', text: { tag: 'lark_md', content: md } },
-      {
-        tag: 'action',
-        actions: [
-          {
-            tag: 'button',
-            text: { tag: 'plain_text', content: '打开日志 / 筛选导出' },
-            type: 'primary',
-            url: DESK_URL,
-          },
-        ],
-      },
-      {
-        tag: 'note',
-        elements: [
-          {
-            tag: 'plain_text',
-            content: '维度：商品 · Region · LP · Server · Asset type · Brand · 告警类型 · 反馈占比 · 聚类',
-          },
-        ],
-      },
-    ],
+    elements,
   }
 }
 
@@ -381,11 +477,12 @@ export function samplePriceAlarmHistory(now = Date.now()): PaHistoryEvent[] {
       symbol: 'XAUUSD',
       key: '2::XAUUSD',
       alarmType: 'spread',
-      region: 'Commodity',
+      region: 'Hong Kong',
       lp: 'Kitco',
       server: '2 · AU',
-      brand: 'AU',
+      brand: 'Vantage',
       assetType: 'Gold Spot',
+      assetClass: 'commodity',
       spreadPct: 1.2,
       thresholdPct: 0.5,
     },
@@ -395,11 +492,12 @@ export function samplePriceAlarmHistory(now = Date.now()): PaHistoryEvent[] {
       symbol: 'XAUUSD',
       key: '2::XAUUSD',
       alarmType: 'spread',
-      region: 'Commodity',
+      region: 'Hong Kong',
       lp: 'Kitco',
       server: '2 · AU',
-      brand: 'AU',
+      brand: 'Vantage',
       assetType: 'Gold Spot',
+      assetClass: 'commodity',
       spreadPct: 1.4,
       thresholdPct: 0.5,
     },
@@ -409,11 +507,12 @@ export function samplePriceAlarmHistory(now = Date.now()): PaHistoryEvent[] {
       symbol: 'AAPLUSD',
       key: '2::AAPLUSD',
       alarmType: 'stale_price',
-      region: 'US',
+      region: 'New York',
       lp: 'Nasdaq',
       server: '2 · AU',
-      brand: 'AU',
+      brand: 'Vantage',
       assetType: '245 US Stock',
+      assetClass: 'equity',
     },
     {
       kind: 'alarm',
@@ -421,11 +520,12 @@ export function samplePriceAlarmHistory(now = Date.now()): PaHistoryEvent[] {
       symbol: 'AAPLUSD',
       key: '2::AAPLUSD',
       alarmType: 'stale_price',
-      region: 'US',
+      region: 'New York',
       lp: 'Nasdaq',
       server: '2 · AU',
-      brand: 'AU',
+      brand: 'Vantage',
       assetType: '245 US Stock',
+      assetClass: 'equity',
     },
     {
       kind: 'alarm',
@@ -433,11 +533,12 @@ export function samplePriceAlarmHistory(now = Date.now()): PaHistoryEvent[] {
       symbol: 'AAPLUSD',
       key: '2::AAPLUSD',
       alarmType: 'stale_price',
-      region: 'US',
+      region: 'New York',
       lp: 'Nasdaq',
       server: '2 · AU',
-      brand: 'AU',
+      brand: 'Vantage',
       assetType: '245 US Stock',
+      assetClass: 'equity',
     },
     {
       kind: 'alarm',
@@ -445,11 +546,12 @@ export function samplePriceAlarmHistory(now = Date.now()): PaHistoryEvent[] {
       symbol: 'BTCUSD',
       key: '1::BTCUSD',
       alarmType: 'no_market',
-      region: 'Crypto',
+      region: 'Singapore',
       lp: 'Binance',
       server: '1 · VT',
-      brand: 'VT',
+      brand: 'Bybit',
       assetType: 'Crypto',
+      assetClass: 'crypto',
     },
     {
       kind: 'feedback',
@@ -458,8 +560,8 @@ export function samplePriceAlarmHistory(now = Date.now()): PaHistoryEvent[] {
       key: '2::XAUUSD',
       alarmType: 'spread',
       feedback: 'correct',
-      region: 'Commodity',
-      brand: 'AU',
+      region: 'Hong Kong',
+      brand: 'Vantage',
     },
     {
       kind: 'feedback',
@@ -468,8 +570,8 @@ export function samplePriceAlarmHistory(now = Date.now()): PaHistoryEvent[] {
       key: '2::AAPLUSD',
       alarmType: 'stale_price',
       feedback: 'wrong',
-      region: 'US',
-      brand: 'AU',
+      region: 'New York',
+      brand: 'Vantage',
     },
     {
       kind: 'feedback',
@@ -478,8 +580,8 @@ export function samplePriceAlarmHistory(now = Date.now()): PaHistoryEvent[] {
       key: '2::AAPLUSD',
       alarmType: 'stale_price',
       feedback: 'suspect',
-      region: 'US',
-      brand: 'AU',
+      region: 'New York',
+      brand: 'Vantage',
     },
   ]
 }
