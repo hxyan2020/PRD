@@ -5436,7 +5436,7 @@ a.pa-chip-closed-src:hover {
 .pa-guide {
   margin: 0 0 1.25rem;
   padding: 1rem 1.1rem 1.25rem;
-  max-width: 46rem;
+  max-width: 54rem;
 }
 .pa-guide h3 {
   margin: 0 0 0.45rem;
@@ -5478,6 +5478,73 @@ a.pa-chip-closed-src:hover {
   font-weight: 600;
   text-decoration: underline;
   text-underline-offset: 2px;
+}
+.pa-guide-order {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0.55rem 0 0;
+}
+.pa-guide-order-class {
+  padding: 0.55rem 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: rgba(255, 252, 247, 0.75);
+  font-size: 0.88rem;
+  line-height: 1.4;
+}
+.pa-guide-order-class > strong {
+  display: block;
+  margin-bottom: 0.35rem;
+}
+.pa-guide-order-list {
+  margin: 0;
+  padding-left: 0;
+  list-style: none;
+  display: grid;
+  gap: 0.2rem;
+}
+.pa-guide-order-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.35rem 0.5rem;
+}
+.pa-guide-order-rank {
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  min-width: 1.6rem;
+}
+.pa-guide-order-name {
+  flex: 1 1 auto;
+  min-width: 8rem;
+}
+.pa-guide-order-badges {
+  display: inline-flex;
+  gap: 0.3rem;
+  flex-wrap: wrap;
+}
+.pa-guide-badge {
+  font-size: 0.72rem;
+  letter-spacing: 0.02em;
+  padding: 0.08rem 0.35rem;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  color: var(--muted);
+}
+.pa-guide-badge.live {
+  color: #1a5f3a;
+  border-color: #9bc9ae;
+  background: rgba(46, 125, 80, 0.08);
+}
+.pa-guide-badge.api {
+  color: #1e4d7b;
+  border-color: #9bb8d4;
+  background: rgba(40, 100, 160, 0.08);
+}
+.pa-guide-badge.blocked {
+  color: #7a4a2a;
+  border-color: #d4b49b;
+  background: rgba(160, 90, 40, 0.08);
 }
 .pa-logs {
   margin: 0 0 1.25rem;
