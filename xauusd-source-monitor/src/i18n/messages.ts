@@ -235,8 +235,11 @@ const en: Dict = {
   paSourceCollapse: 'Hide quote source list',
   paSourceOrder: 'Available quote sources (failover order)',
   paSourceOrderRank: 'Current #{n}',
+  paSourceScore: 'Score {n}',
+  paSourceScoreTip:
+    'Default failover score (higher = better): live mid wire → public API → fee barrier → venue kind → session text → popularity tie-break. Drag order overrides try sequence; score stays the catalog ranking signal.',
   paSourceOrderHint:
-    'Drag ⋮⋮ or use ↑↓ to reorder. #1 is primary and tried first; radio also sets #1.',
+    'Drag ⋮⋮ or use ↑↓ to reorder. #1 is primary and tried first; radio also sets #1. Each peer shows its catalog score from the Guide ranking dimensions.',
   paSourceDragHandle: 'Drag handle to reorder',
   paSourceMoveUp: 'Move up',
   paSourceMoveDown: 'Move down',
@@ -1228,7 +1231,11 @@ const zhHant: Dict = {
   paSourceCollapse: '收起報價源列表',
   paSourceOrder: '可用報價源（切換順位）',
   paSourceOrderRank: '當前排序 #{n}',
-  paSourceOrderHint: '按住 ⋮⋮ 拖拽或用 ↑↓ 調整切源順位。#1 為主源並優先嘗試；單選也會設為 #1。',
+  paSourceScore: '得分 {n}',
+  paSourceScoreTip:
+    '目錄預設切換得分（越高越優先）：即時 mid 線路 → 公開 API → 費用門檻 → 場地類型 → 時段文案 → popularity 同分。拖拽只改嘗試順序；得分仍反映排序維度。',
+  paSourceOrderHint:
+    '按住 ⋮⋮ 拖拽或用 ↑↓ 調整切源順位。#1 為主源並優先嘗試；單選也會設為 #1。每個備選源旁標註使用說明中的排序得分。',
   paSourceDragHandle: '拖拽手柄排序',
   paSourceMoveUp: '上移',
   paSourceMoveDown: '下移',
@@ -2089,7 +2096,11 @@ const zhHans: Dict = {
   paSourceCollapse: '收起报价源列表',
   paSourceOrder: '可用报价源（切换顺位）',
   paSourceOrderRank: '当前排序 #{n}',
-  paSourceOrderHint: '按住 ⋮⋮ 拖拽或用 ↑↓ 调整切源顺位。#1 为主源并优先尝试；单选也会设为 #1。',
+  paSourceScore: '得分 {n}',
+  paSourceScoreTip:
+    '目录默认切换得分（越高越优先）：即时 mid 线路 → 公开 API → 费用门槛 → 场地类型 → 时段文案 → popularity 同分。拖拽只改尝试顺序；得分仍反映排序维度。',
+  paSourceOrderHint:
+    '按住 ⋮⋮ 拖拽或用 ↑↓ 调整切源顺位。#1 为主源并优先尝试；单选也会设为 #1。每个备选源旁标注使用说明中的排序得分。',
   paSourceDragHandle: '拖拽手柄排序',
   paSourceMoveUp: '上移',
   paSourceMoveDown: '下移',

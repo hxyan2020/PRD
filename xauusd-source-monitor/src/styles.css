@@ -5902,6 +5902,35 @@ a.pa-chip-closed-src:hover {
 .pa-source-list li.on .pa-src-order-badge {
   background: rgba(161, 98, 7, 0.18);
 }
+.pa-src-score-badge {
+  display: inline-block;
+  margin-right: 0.1rem;
+  padding: 0.05rem 0.4rem;
+  border-radius: 4px;
+  border: 1px solid var(--line);
+  font-size: 0.7rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.01em;
+  vertical-align: middle;
+  color: var(--muted);
+  background: rgba(255, 255, 255, 0.65);
+}
+.pa-src-score-badge.is-live {
+  color: #1a5f3a;
+  border-color: #9bc9ae;
+  background: rgba(46, 125, 80, 0.1);
+}
+.pa-src-score-badge.is-api {
+  color: #1e4d7b;
+  border-color: #9bb8d4;
+  background: rgba(40, 100, 160, 0.08);
+}
+.pa-src-score-badge.is-blocked {
+  color: #7a4a2a;
+  border-color: #d4b49b;
+  background: rgba(160, 90, 40, 0.08);
+}
 .pa-source-list label {
   display: flex;
   flex: 1;
