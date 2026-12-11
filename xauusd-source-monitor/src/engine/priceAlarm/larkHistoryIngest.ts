@@ -2,9 +2,9 @@
  * Desk → server history ingest for the daily 18:00 SGT Lark summary.
  */
 import { loadSettings } from '../../copilot/storage'
-import { regionFromAssetType } from './logsExport'
 import type { AlarmFeedback, SymbolConfig } from './types'
 import type { ImmediateDeskBreach } from './larkImmediate'
+import { serverBrandOf, serverRegionOf } from './quoteServers'
 
 export const PA_DAILY_SUMMARY_URL =
   'https://quote-ai-troubleshooting-bot.vercel.app/api/lark/price-alarm-daily-summary'
@@ -79,8 +79,8 @@ export function alarmEventsFromBreaches(
       Object.values(configs || {}).find((c) => c.symbol === b.symbol)
     const assetType = cfg?.assetTypeName || undefined
     const assetClass = cfg?.assetClass || undefined
-    const region = regionFromAssetType(assetType, assetClass)
-    const brand = b.serverName || (b.serverUno != null ? String(b.serverUno) : undefined)
+    const region = serverRegionOf(b.serverUno, b.serverName) || undefined
+    const brand = serverBrandOf(b.serverUno, b.serverName) || undefined
     const lp = b.marketSourceName || b.marketSourceId || undefined
     return {
       kind: 'alarm' as const,
@@ -113,7 +113,8 @@ export function feedbackHistoryEvent(args: {
   cfg?: SymbolConfig | null
 }): DeskHistoryEvent {
   const assetType = args.cfg?.assetTypeName || undefined
-  const assetClass = args.cfg?.assetClass || undefined
+  const serverUno = args.cfg?.serverUno
+  const serverName = args.cfg?.serverName
   return {
     kind: 'feedback',
     at: args.at || Date.now(),
@@ -121,13 +122,40 @@ export function feedbackHistoryEvent(args: {
     symbol: args.symbol || args.key.split('::').pop() || args.key,
     key: args.key,
     feedback: args.feedback,
-    region: regionFromAssetType(assetType, assetClass),
-    brand: args.cfg?.serverName || (args.cfg?.serverUno != null ? String(args.cfg.serverUno) : undefined),
+    region: serverRegionOf(serverUno, serverName) || undefined,
+    brand: serverBrandOf(serverUno, serverName) || undefined,
     assetType,
     server:
-      args.cfg?.serverUno != null
-        ? `${args.cfg.serverUno}${args.cfg.serverName ? ` · ${args.cfg.serverName}` : ''}`
-        : args.cfg?.serverName,
+      serverUno != null
+        ? `${serverUno}${serverName ? ` · ${serverName}` : ''}`
+        : serverName,
+  }
+}
+
+/** Force-send today's Summary Report to Yan DM (desk token). */
+export async function sendPriceAlarmDailySummary(opts?: {
+  force?: boolean
+  sample?: boolean
+}): Promise<{ ok: boolean; sent?: boolean; error?: string; raw?: unknown }> {
+  try {
+    const url = new URL(PA_DAILY_SUMMARY_URL)
+    url.searchParams.set('send', '1')
+    if (opts?.force !== false) url.searchParams.set('force', '1')
+    if (opts?.sample) url.searchParams.set('sample', '1')
+    const r = await fetch(url.toString(), {
+      method: 'GET',
+      headers: deskHeaders(),
+    })
+    const j = (await r.json().catch(() => ({}))) as Record<string, unknown>
+    if (!r.ok) return { ok: false, error: String(j.error || `HTTP ${r.status}`), raw: j }
+    return {
+      ok: Boolean(j.ok),
+      sent: Boolean(j.sent),
+      error: j.error != null ? String(j.error) : undefined,
+      raw: j,
+    }
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : String(e) }
   }
 }
 

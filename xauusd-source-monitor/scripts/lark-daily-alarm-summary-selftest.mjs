@@ -38,9 +38,9 @@ assert.equal(summary.totalAlarms, 6)
 assert.ok(summary.byAlarmType.some((r) => r.key === 'spread' && r.count === 2))
 assert.ok(summary.byAlarmType.some((r) => r.key === 'stale_price' && r.count === 3))
 assert.ok(summary.bySymbol.some((r) => r.key === 'AAPLUSD' && r.count === 3))
-assert.ok(summary.byRegion.some((r) => r.key === 'US'))
+assert.ok(summary.byRegion.some((r) => r.key === 'New York' || r.key === 'Hong Kong'))
 assert.ok(summary.byLp.some((r) => r.key === 'Nasdaq'))
-assert.ok(summary.byBrand.some((r) => r.key === 'AU'))
+assert.ok(summary.byBrand.some((r) => r.key === 'Vantage' || r.key === 'Bybit' || r.key === 'AU'))
 assert.ok(summary.byAssetType.some((r) => r.key === '245 US Stock'))
 
 assert.equal(summary.feedback.total, 3)
@@ -71,8 +71,12 @@ assert.ok(card.header)
 assert.ok(Array.isArray(card.elements))
 assert.ok(card.elements.some((e) => e.tag === 'chart'))
 assert.ok(
-  JSON.stringify(card).includes('价差告警日报') ||
-    JSON.stringify(card.header).includes('价差告警日报'),
+  JSON.stringify(card).includes('Summary Report') ||
+    JSON.stringify(card).includes('价差告警日报'),
+)
+assert.ok(
+  (card.elements || []).filter((e) => e.tag === 'div').length >= 5,
+  'Summary Report card should split markdown into multiple divs',
 )
 
 console.log(

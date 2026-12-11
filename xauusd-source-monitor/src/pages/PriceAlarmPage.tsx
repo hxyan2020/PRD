@@ -89,6 +89,7 @@ import {
   feedbackHistoryEvent,
   ingestPriceAlarmHistory,
   previewPriceAlarmDailySummary,
+  sendPriceAlarmDailySummary,
 } from '../engine/priceAlarm/larkHistoryIngest'
 import { SourceLogo } from '../components/SourceLogo'
 import { usePaTip } from '../components/PaTip'
@@ -4539,6 +4540,40 @@ export function PriceAlarmPage() {
             })}
           >
             {t('paLarkDailySample')}
+          </button>
+          <button
+            type="button"
+            disabled={larkBusy}
+            {...tip.bind('btn-lark-daily-send', t('paTipBtnLarkDailySend'), {
+              className: 'archive-btn primary-archive',
+              onClick: () => {
+                setLarkBusy(true)
+                void sendPriceAlarmDailySummary({ force: true })
+                  .then((r) => {
+                    setLarkOut(
+                      JSON.stringify(
+                        {
+                          mode: 'daily_summary_send',
+                          at:
+                            new Date().toLocaleString('en-SG', {
+                              timeZone: 'Asia/Singapore',
+                              hour12: false,
+                            }) + ' SGT',
+                          ok: r.ok,
+                          sent: r.sent,
+                          error: r.error,
+                          raw: r.raw,
+                        },
+                        null,
+                        2,
+                      ),
+                    )
+                  })
+                  .finally(() => setLarkBusy(false))
+              },
+            })}
+          >
+            {t('paLarkDailySend')}
           </button>
         </div>
         {larkOut && <pre className="pa-lark-out">{larkOut}</pre>}
