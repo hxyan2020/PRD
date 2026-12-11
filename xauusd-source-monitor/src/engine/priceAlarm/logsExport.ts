@@ -44,6 +44,8 @@ export type LogsExportFilters = {
   region: string
   /** Book type name substring or exact class */
   assetType: string
+  /** Trading brand / serverName (AU, VT, …) or empty */
+  brand: string
   /** Limit streams when exporting op logs; empty = all streams */
   streams: OpLogStream[] | 'all'
 }
@@ -63,6 +65,7 @@ export type FlatLogRow = {
   assetType: string
   assetClass: string
   region: string
+  brand: string
   feedback: string
   sourceId: string
   server: string
@@ -80,7 +83,21 @@ export const DEFAULT_LOGS_EXPORT_FILTERS: LogsExportFilters = {
   alarmType: 'all',
   region: '',
   assetType: '',
+  brand: '',
   streams: 'all',
+}
+
+/** Brand label from serverName (AU / VT / …). */
+export function brandOf(
+  serverName?: string | null,
+  serverUno?: number | null,
+  serverLabel?: string | null,
+): string {
+  const n = (serverName || '').trim()
+  if (n) return n
+  const fromLabel = (serverLabel || '').split('·').pop()?.trim() || ''
+  if (fromLabel && !/^\d+$/.test(fromLabel)) return fromLabel
+  return serverUno != null && Number.isFinite(serverUno) ? String(serverUno) : ''
 }
 
 const SGT = 'Asia/Singapore'
@@ -126,9 +143,26 @@ export function regionFromAssetType(typeName: string | null | undefined, ac?: As
 function enrichSymbol(
   symbolOrKey: string | undefined,
   configs: Record<string, SymbolConfig>,
-): { assetType: string; assetClass: string; region: string; feedback: string } {
+): {
+  assetType: string
+  assetClass: string
+  region: string
+  feedback: string
+  brand: string
+  serverName: string
+  serverUno?: number
+} {
   const raw = (symbolOrKey || '').trim()
-  if (!raw) return { assetType: '', assetClass: '', region: '', feedback: '' }
+  if (!raw) {
+    return {
+      assetType: '',
+      assetClass: '',
+      region: '',
+      feedback: '',
+      brand: '',
+      serverName: '',
+    }
+  }
   const cfg =
     configs[raw] ||
     Object.values(configs).find((c) => c.symbol === raw || raw.endsWith(`::${c.symbol}`))
@@ -137,11 +171,16 @@ function enrichSymbol(
   const typeName = cfg?.assetTypeName || catalog?.typeName || ''
   const ac = (cfg?.assetClass || catalog?.assetClass || '') as AssetClass | ''
   const feedback = (cfg?.alarmFeedback as AlarmFeedback | null | undefined) || null
+  const serverName = cfg?.serverName || ''
+  const serverUno = cfg?.serverUno
   return {
     assetType: typeName || (ac && ac !== 'unmatched' ? ac : ''),
     assetClass: ac || '',
     region: regionFromAssetType(typeName, ac || undefined),
     feedback: feedback || '',
+    brand: brandOf(serverName, serverUno),
+    serverName,
+    serverUno,
   }
 }
 
@@ -154,6 +193,11 @@ export function flattenLogs(args: {
   const rows: FlatLogRow[] = []
   for (const e of args.opLogs || []) {
     const en = enrichSymbol(e.key || e.symbol, args.configs)
+    const serverLabel =
+      e.serverUno != null
+        ? `${e.serverUno}${e.serverName ? ` · ${e.serverName}` : ''}`
+        : e.serverName || ''
+    const brand = brandOf(e.serverName || en.serverName, e.serverUno ?? en.serverUno, serverLabel)
     rows.push({
       id: e.id,
       at: e.at,
@@ -174,20 +218,23 @@ export function flattenLogs(args: {
       assetType: en.assetType,
       assetClass: en.assetClass,
       region: en.region,
+      brand,
       feedback:
         typeof e.meta?.alarmFeedback === 'string'
           ? e.meta.alarmFeedback
           : en.feedback,
       sourceId: e.sourceId || e.toSourceId || '',
-      server:
-        e.serverUno != null
-          ? `${e.serverUno}${e.serverName ? ` · ${e.serverName}` : ''}`
-          : '',
+      server: serverLabel,
       accepted: '',
     })
   }
   for (const e of args.spreadLogs || []) {
     const en = enrichSymbol(e.key || e.symbol, args.configs)
+    const serverLabel =
+      e.serverUno != null
+        ? `${e.serverUno}${e.serverName ? ` · ${e.serverName}` : ''}`
+        : e.serverName || ''
+    const brand = brandOf(e.serverName || en.serverName, e.serverUno ?? en.serverUno, serverLabel)
     rows.push({
       id: e.id,
       at: e.at,
@@ -206,12 +253,10 @@ export function flattenLogs(args: {
       assetType: en.assetType,
       assetClass: en.assetClass,
       region: en.region,
+      brand,
       feedback: en.feedback,
       sourceId: e.sourceId || '',
-      server:
-        e.serverUno != null
-          ? `${e.serverUno}${e.serverName ? ` · ${e.serverName}` : ''}`
-          : '',
+      server: serverLabel,
       accepted: '',
     })
   }
@@ -231,6 +276,7 @@ export function flattenLogs(args: {
       assetType: '',
       assetClass: '',
       region: '',
+      brand: '',
       feedback: '',
       sourceId: '',
       server: '',
@@ -267,6 +313,7 @@ export function filterFlatLogs(rows: FlatLogRow[], f: LogsExportFilters): FlatLo
   const symQ = f.symbol.trim().toUpperCase()
   const regionQ = f.region.trim().toUpperCase()
   const typeQ = f.assetType.trim().toUpperCase()
+  const brandQ = f.brand.trim().toUpperCase()
   const spreadMin = parseNum(f.spreadMin)
   const spreadMax = parseNum(f.spreadMax)
   const timeFrom = f.timeFrom.trim()
@@ -305,6 +352,11 @@ export function filterFlatLogs(rows: FlatLogRow[], f: LogsExportFilters): FlatLo
       if (!hay.includes(typeQ)) return false
     }
 
+    if (brandQ) {
+      const hay = `${row.brand} ${row.server}`.toUpperCase()
+      if (row.brand.toUpperCase() !== brandQ && !hay.includes(brandQ)) return false
+    }
+
     return true
   })
 }
@@ -324,6 +376,7 @@ const FLAT_CSV_KEYS: (keyof FlatLogRow)[] = [
   'assetType',
   'assetClass',
   'region',
+  'brand',
   'feedback',
   'sourceId',
   'server',
@@ -347,6 +400,7 @@ export function flatLogsToCsv(rows: FlatLogRow[]): string {
     'asset_type',
     'asset_class',
     'region',
+    'brand',
     'feedback',
     'source_id',
     'server',
@@ -370,6 +424,7 @@ export function flatLogsToCsv(rows: FlatLogRow[]): string {
       r.assetType,
       r.assetClass,
       r.region,
+      r.brand,
       r.feedback,
       r.sourceId,
       r.server,
@@ -410,6 +465,10 @@ export function uniqueRegions(rows: FlatLogRow[]): string[] {
 
 export function uniqueAssetTypes(rows: FlatLogRow[]): string[] {
   return [...new Set(rows.map((r) => r.assetType).filter(Boolean))].sort()
+}
+
+export function uniqueBrands(rows: FlatLogRow[]): string[] {
+  return [...new Set(rows.map((r) => r.brand).filter(Boolean))].sort()
 }
 
 /** Exported for tests — keep FLAT_CSV_KEYS referenced. */
