@@ -5423,25 +5423,31 @@ a.pa-chip-closed-src:hover {
 .pa-actions-cell {
   display: flex;
   flex-direction: column;
-  gap: 0.2rem;
-  align-items: flex-start;
+  gap: 0.35rem;
+  align-items: stretch;
+  min-width: 4.75rem;
 }
-.pa-feedback {
-  display: flex;
-  flex-direction: column;
-  gap: 0.15rem;
-  align-items: flex-start;
+.pa-action-btn {
+  min-height: 1.85rem;
+  padding: 0.2rem 0.55rem;
   font-size: 0.78rem;
-  color: var(--muted, #6b6458);
-}
-.pa-feedback-label {
+  font-weight: 600;
   line-height: 1.2;
+  border-radius: 8px;
+  width: 100%;
+  box-sizing: border-box;
+  text-align: center;
 }
-.pa-feedback-select {
-  min-width: 5.5rem;
-  max-width: 7.5rem;
-  padding: 0.15rem 0.35rem;
-  font-size: 0.78rem;
+select.pa-action-btn.pa-feedback-select {
+  appearance: auto;
+  cursor: pointer;
+  min-width: 0;
+  max-width: none;
+  color: var(--ink);
+  background: #fffdf8;
+}
+select.pa-action-btn.pa-feedback-select.is-set {
+  border-color: color-mix(in srgb, var(--gold-deep, #a16207) 45%, var(--line));
 }
 .pa-closed-tip {
   cursor: help;
@@ -6199,10 +6205,8 @@ a.pa-chip-closed-src:hover {
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .pa-actions-cell .text-link {
+  .pa-actions-cell .pa-action-btn {
     min-height: 36px;
-    display: inline-flex;
-    align-items: center;
   }
   .pa-sym-meta {
     margin-top: 0.15rem;

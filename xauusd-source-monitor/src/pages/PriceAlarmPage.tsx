@@ -2519,40 +2519,36 @@ export function PriceAlarmPage() {
         <button
           type="button"
           {...tip.bind(`review-${v.key}`, t('paTipBtnReview'), {
-            className: 'text-link',
+            className: 'btn pa-action-btn',
             onClick: () => setReviewSym(v.key),
           })}
         >
           {t('paReview')}
         </button>
         {showFeedback && (
-          <label
+          <select
             {...tip.bind(`feedback-${v.key}`, t('paTipBtnFeedback'), {
-              className: 'pa-feedback',
+              className: `btn pa-action-btn pa-feedback-select${feedback ? ' is-set' : ''}`,
             })}
+            value={feedback || ''}
+            aria-label={t('paFeedback')}
+            onChange={(e) => {
+              const raw = e.target.value
+              setAlarmFeedback(v.key, isAlarmFeedback(raw) ? raw : null)
+            }}
           >
-            <span className="pa-feedback-label">{t('paFeedback')}</span>
-            <select
-              className="ao-select pa-feedback-select"
-              value={feedback || ''}
-              aria-label={t('paFeedback')}
-              onChange={(e) => {
-                const raw = e.target.value
-                setAlarmFeedback(v.key, isAlarmFeedback(raw) ? raw : null)
-              }}
-            >
-              <option value="">{t('paFeedbackPlaceholder')}</option>
-              {ALARM_FEEDBACK_VALUES.map((f) => (
-                <option key={f} value={f}>
-                  {f === 'correct'
-                    ? t('paFeedbackCorrect')
-                    : f === 'suspect'
-                      ? t('paFeedbackSuspect')
-                      : t('paFeedbackWrong')}
-                </option>
-              ))}
-            </select>
-          </label>
+            {/* Single「反馈」control — no separate label above (was duplicated). */}
+            <option value="">{t('paFeedback')}</option>
+            {ALARM_FEEDBACK_VALUES.map((f) => (
+              <option key={f} value={f}>
+                {f === 'correct'
+                  ? t('paFeedbackCorrect')
+                  : f === 'suspect'
+                    ? t('paFeedbackSuspect')
+                    : t('paFeedbackWrong')}
+              </option>
+            ))}
+          </select>
         )}
       </div>
     )
