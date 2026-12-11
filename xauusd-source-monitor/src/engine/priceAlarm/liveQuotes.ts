@@ -740,6 +740,32 @@ async function fetchYahooMid(hint: string): Promise<LiveQuoteResult> {
   }
 }
 
+/**
+ * True when the wire `via` label belongs to this catalog source's liveFetch.
+ * Used so Monitor 「使用中」 and 市场中间价 never disagree (e.g. Binance + "OKX …").
+ */
+export function viaMatchesSource(
+  sourceId: string | null | undefined,
+  via: string | null | undefined,
+): boolean {
+  const meta = findSource(sourceId ?? null)
+  if (!meta?.liveFetch || meta.liveFetch === 'none') return true
+  const v = (via || '').trim().toLowerCase()
+  if (!v) return true
+  switch (meta.liveFetch) {
+    case 'binance':
+      return v.startsWith('binance')
+    case 'okx':
+      return v.startsWith('okx')
+    case 'yahoo':
+      return v.includes('yahoo')
+    case 'frankfurter':
+      return v.includes('frankfurter') || v.includes('ecb')
+    default:
+      return true
+  }
+}
+
 export async function fetchSourceMid(
   symbol: string,
   sourceId: string | null,
@@ -754,22 +780,14 @@ export async function fetchSourceMid(
     }
   }
   try {
+    // Never silently return another venue's mid under this catalog sourceId.
+    // Cross-venue recovery belongs in fetchBestSourceMid so usedSourceId and
+    // via stay aligned (Monitor 「使用中」 must match 市场中间价 label).
     if (meta.liveFetch === 'binance') {
-      const binance = await fetchBinanceMid(symbol)
-      if (binance.mid != null) return binance
-      // Fallback OKX then Yahoo for awkward quote currencies / geo blocks
-      const okx = await fetchOkxMid(symbol)
-      if (okx.mid != null) return okx
-      const y = await fetchYahooMid(yahooSymbolHint(symbol, meta))
-      if (y.mid != null) return y
-      return binance
+      return await fetchBinanceMid(symbol)
     }
     if (meta.liveFetch === 'okx') {
-      const okx = await fetchOkxMid(symbol)
-      if (okx.mid != null) return okx
-      const binance = await fetchBinanceMid(symbol)
-      if (binance.mid != null) return binance
-      return okx
+      return await fetchOkxMid(symbol)
     }
     if (meta.liveFetch === 'frankfurter') return await fetchFrankfurterMid(symbol)
     if (meta.liveFetch === 'yahoo') {
@@ -904,7 +922,16 @@ export async function fetchBestSourceMid(
       continue
     }
     openTried += 1
-    const res = await fetchSourceMid(symbol, id)
+    let res = await fetchSourceMid(symbol, id)
+    // Reject cross-venue attribution if a caller still returns a foreign via.
+    if (res.mid != null && !viaMatchesSource(id, res.via)) {
+      res = {
+        mid: null,
+        error: res.error || 'via_mismatch',
+        via: res.via,
+        priceTimeMs: res.priceTimeMs,
+      }
+    }
     byId.set(id, res)
     last = res
     if (primaryId && id === primaryId) primaryFail = res
