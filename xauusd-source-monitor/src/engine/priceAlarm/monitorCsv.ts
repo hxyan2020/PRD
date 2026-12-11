@@ -27,6 +27,7 @@ export type MonitorCsvRow = {
   peerMidMissing: string
   sourceMissing: string
   feedback: string
+  feedbackNote: string
 }
 
 export const MONITOR_CSV_KEYS: (keyof MonitorCsvRow)[] = [
@@ -54,6 +55,7 @@ export const MONITOR_CSV_KEYS: (keyof MonitorCsvRow)[] = [
   'peerMidMissing',
   'sourceMissing',
   'feedback',
+  'feedbackNote',
 ]
 
 /** RFC4180-ish cell escape. */

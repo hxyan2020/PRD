@@ -35,6 +35,8 @@ export type DeskHistoryEvent =
       key?: string
       alarmType?: string
       feedback: AlarmFeedback
+      /** Free-text reason from the Monitor 备注 box */
+      note?: string
       region?: string
       lp?: string
       server?: string
@@ -109,12 +111,17 @@ export function feedbackHistoryEvent(args: {
   key: string
   symbol?: string
   feedback: AlarmFeedback
+  note?: string | null
   at?: number
   cfg?: SymbolConfig | null
 }): DeskHistoryEvent {
   const assetType = args.cfg?.assetTypeName || undefined
   const serverUno = args.cfg?.serverUno
   const serverName = args.cfg?.serverName
+  const note =
+    (args.note != null ? String(args.note).trim() : '') ||
+    (args.cfg?.alarmFeedbackNote != null ? String(args.cfg.alarmFeedbackNote).trim() : '') ||
+    undefined
   return {
     kind: 'feedback',
     at: args.at || Date.now(),
@@ -122,6 +129,7 @@ export function feedbackHistoryEvent(args: {
     symbol: args.symbol || args.key.split('::').pop() || args.key,
     key: args.key,
     feedback: args.feedback,
+    note: note || undefined,
     region: serverRegionOf(serverUno, serverName) || undefined,
     brand: serverBrandOf(serverUno, serverName) || undefined,
     assetType,

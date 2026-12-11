@@ -4,6 +4,7 @@
  */
 import assert from 'node:assert/strict'
 import {
+  alarmFeedbackNotePatch,
   alarmFeedbackPatch,
   feedbackLogLabel,
   isAlarmFeedback,
@@ -15,18 +16,24 @@ assert.equal(isAlarmFeedback('wrong'), true)
 assert.equal(isAlarmFeedback(''), false)
 
 const at = 1_700_000_000_000
-const wrong = alarmFeedbackPatch('wrong', at)
+const wrong = alarmFeedbackPatch('wrong', at, '假阳：休市')
 assert.equal(wrong.alarmFeedback, 'wrong')
 assert.equal(wrong.alarmFeedbackAt, at)
+assert.equal(wrong.alarmFeedbackNote, '假阳：休市')
 assert.equal(wrong.alarmDismissed, true)
 assert.equal(wrong.needsReview, false)
 
-const correct = alarmFeedbackPatch('correct', at + 1)
+const correct = alarmFeedbackPatch('correct', at + 1, '源延迟')
 assert.equal(correct.alarmFeedback, 'correct')
+assert.equal(correct.alarmFeedbackNote, '源延迟')
 assert.equal(correct.alarmDismissed, false)
+
+const noteOnly = alarmFeedbackNotePatch('补充原因', at + 1.5)
+assert.equal(noteOnly.alarmFeedbackNote, '补充原因')
 
 const cleared = alarmFeedbackPatch(null, at + 2)
 assert.equal(cleared.alarmFeedback, null)
+assert.equal(cleared.alarmFeedbackNote, null)
 assert.equal(cleared.alarmDismissed, false)
 
 // Latest wins: re-edit wrong → correct un-dismisses
