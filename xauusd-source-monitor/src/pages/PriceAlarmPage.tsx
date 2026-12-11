@@ -79,7 +79,6 @@ import {
 import { SourceLogo } from '../components/SourceLogo'
 import { usePaTip } from '../components/PaTip'
 import {
-  exportLogsJson,
   makeOpLog,
   makeScanLog,
   makeSpreadBreachLog,
@@ -89,6 +88,17 @@ import {
   prependScanLog,
   prependSpreadLogs,
 } from '../engine/priceAlarm/logs'
+import {
+  DEFAULT_LOGS_EXPORT_FILTERS,
+  exportFilteredLogsCsv,
+  exportFilteredLogsJson,
+  filterFlatLogs,
+  flattenLogs,
+  uniqueAssetTypes,
+  uniqueRegions,
+  type LogsAlarmTypeFilter,
+  type LogsExportFilters,
+} from '../engine/priceAlarm/logsExport'
 import {
   downloadCsv,
   monitorCsvFilename,
@@ -630,6 +640,9 @@ export function PriceAlarmPage() {
   const [logTab, setLogTab] = useState<
     OpLogStream | 'scan' | 'spread' | 'archive'
   >('pull')
+  const [logsFilters, setLogsFilters] = useState<LogsExportFilters>(() => ({
+    ...DEFAULT_LOGS_EXPORT_FILTERS,
+  }))
   const [ingestSettingsOpen, setIngestSettingsOpen] = useState(false)
   const [batchThrAll, setBatchThrAll] = useState(String(DEFAULT_THRESHOLD_PCT))
   const [thrClassRows, setThrClassRows] = useState<
@@ -2510,6 +2523,57 @@ export function PriceAlarmPage() {
   const tipTabLogs = tip.bind('tab-logs', t('paTipTabLogs'))
   const tipTabGuide = tip.bind('tab-guide', t('paTipTabGuide'))
 
+  const flatLogsAll = useMemo(
+    () =>
+      flattenLogs({
+        opLogs: state.opLogs || [],
+        spreadLogs: state.spreadLogs || [],
+        scanLogs: state.scanLogs || [],
+        configs: state.configs,
+      }),
+    [state.opLogs, state.spreadLogs, state.scanLogs, state.configs],
+  )
+  const flatLogsFiltered = useMemo(
+    () => filterFlatLogs(flatLogsAll, logsFilters),
+    [flatLogsAll, logsFilters],
+  )
+  const filteredLogIds = useMemo(
+    () => new Set(flatLogsFiltered.map((r) => r.id)),
+    [flatLogsFiltered],
+  )
+  const logRegionOptions = useMemo(() => uniqueRegions(flatLogsAll), [flatLogsAll])
+  const logAssetTypeOptions = useMemo(
+    () => uniqueAssetTypes(flatLogsAll),
+    [flatLogsAll],
+  )
+
+  const patchLogsFilter = <K extends keyof LogsExportFilters>(
+    key: K,
+    value: LogsExportFilters[K],
+  ) => {
+    setLogsFilters((prev) => ({ ...prev, [key]: value }))
+  }
+
+  const exportLogsNow = (format: 'csv' | 'json') => {
+    const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')
+    if (format === 'csv') {
+      exportFilteredLogsCsv(flatLogsFiltered, `price-alarm-logs-${stamp}.csv`)
+      return
+    }
+    const ids = filteredLogIds
+    exportFilteredLogsJson(
+      {
+        exportedAt: new Date().toISOString(),
+        filters: logsFilters,
+        rows: flatLogsFiltered,
+        opLogs: (state.opLogs || []).filter((e) => ids.has(e.id)),
+        spreadLogs: (state.spreadLogs || []).filter((e) => ids.has(e.id)),
+        scanLogs: (state.scanLogs || []).filter((e) => ids.has(e.id)),
+      },
+      `price-alarm-logs-${stamp}.json`,
+    )
+  }
+
   return (
     <div className="panel price-alarm-page">
       {tip.layer}
@@ -4225,21 +4289,23 @@ export function PriceAlarmPage() {
           <div className="pa-row-actions pa-logs-actions">
             <button
               type="button"
-              {...tip.bind('btn-logs-export', t('paTipBtnLogsExport'), {
+              disabled={!flatLogsFiltered.length}
+              {...tip.bind('btn-logs-export-csv', t('paTipBtnLogsExportCsv'), {
                 className: 'archive-btn',
-                onClick: () =>
-                  exportLogsJson(
-                    {
-                      exportedAt: new Date().toISOString(),
-                      opLogs: state.opLogs || [],
-                      scanLogs: state.scanLogs || [],
-                      spreadLogs: state.spreadLogs || [],
-                    },
-                    `price-alarm-logs-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.json`,
-                  ),
+                onClick: () => exportLogsNow('csv'),
               })}
             >
-              {t('paLogsExport')}
+              {t('paLogsExportCsv')}
+            </button>
+            <button
+              type="button"
+              disabled={!flatLogsFiltered.length}
+              {...tip.bind('btn-logs-export', t('paTipBtnLogsExport'), {
+                className: 'archive-btn',
+                onClick: () => exportLogsNow('json'),
+              })}
+            >
+              {t('paLogsExportFiltered')}
             </button>
             <button
               type="button"
@@ -4271,6 +4337,142 @@ export function PriceAlarmPage() {
           </div>
         </div>
         <p className="muted pa-hint">{t('paLogsSharedAt')}</p>
+
+        <div className="pa-logs-filters">
+          <div className="pa-logs-filters-head">
+            <strong>{t('paLogsFilterTitle')}</strong>
+            <span className="muted">
+              {t('paLogsFilterMatch').replace('{n}', String(flatLogsFiltered.length))}
+            </span>
+            <button
+              type="button"
+              className="archive-btn"
+              onClick={() => setLogsFilters({ ...DEFAULT_LOGS_EXPORT_FILTERS })}
+            >
+              {t('paLogsFilterReset')}
+            </button>
+          </div>
+          <p className="muted pa-hint">{t('paLogsFilterHint')}</p>
+          <div className="pa-logs-filter-grid">
+            <label className="pa-logs-filter-field">
+              <span>{t('paLogsDateFrom')}</span>
+              <input
+                type="date"
+                className="pa-search"
+                value={logsFilters.dateFrom}
+                onChange={(e) => patchLogsFilter('dateFrom', e.target.value)}
+              />
+            </label>
+            <label className="pa-logs-filter-field">
+              <span>{t('paLogsDateTo')}</span>
+              <input
+                type="date"
+                className="pa-search"
+                value={logsFilters.dateTo}
+                onChange={(e) => patchLogsFilter('dateTo', e.target.value)}
+              />
+            </label>
+            <label className="pa-logs-filter-field">
+              <span>{t('paLogsTimeFrom')}</span>
+              <input
+                type="time"
+                className="pa-search"
+                value={logsFilters.timeFrom}
+                onChange={(e) => patchLogsFilter('timeFrom', e.target.value)}
+              />
+            </label>
+            <label className="pa-logs-filter-field">
+              <span>{t('paLogsTimeTo')}</span>
+              <input
+                type="time"
+                className="pa-search"
+                value={logsFilters.timeTo}
+                onChange={(e) => patchLogsFilter('timeTo', e.target.value)}
+              />
+            </label>
+            <label className="pa-logs-filter-field">
+              <span>{t('paLogsSymbol')}</span>
+              <input
+                className="pa-search"
+                value={logsFilters.symbol}
+                onChange={(e) => patchLogsFilter('symbol', e.target.value)}
+                placeholder="XAUUSD / AAPL"
+              />
+            </label>
+            <label className="pa-logs-filter-field">
+              <span>{t('paLogsSpreadMin')}</span>
+              <input
+                className="pa-search"
+                inputMode="decimal"
+                value={logsFilters.spreadMin}
+                onChange={(e) => patchLogsFilter('spreadMin', e.target.value)}
+                placeholder="0"
+              />
+            </label>
+            <label className="pa-logs-filter-field">
+              <span>{t('paLogsSpreadMax')}</span>
+              <input
+                className="pa-search"
+                inputMode="decimal"
+                value={logsFilters.spreadMax}
+                onChange={(e) => patchLogsFilter('spreadMax', e.target.value)}
+                placeholder="10"
+              />
+            </label>
+            <label className="pa-logs-filter-field">
+              <span>{t('paLogsAlarmType')}</span>
+              <select
+                className="ao-select pa-class-select"
+                value={logsFilters.alarmType}
+                onChange={(e) =>
+                  patchLogsFilter('alarmType', e.target.value as LogsAlarmTypeFilter)
+                }
+              >
+                <option value="all">{t('paLogsFilterAll')}</option>
+                <option value="alert">{t('paLogsAlert')}</option>
+                <option value="compare">{t('paLogsCompare')}</option>
+                <option value="pull">{t('paLogsPull')}</option>
+                <option value="source_switch">{t('paLogsSourceSwitch')}</option>
+                <option value="manual">{t('paLogsManual')}</option>
+                <option value="feedback">{t('paLogsFilterFeedback')}</option>
+                <option value="spread_breach">{t('paLogsFilterSpreadBreach')}</option>
+                <option value="spread_run">{t('paLogsFilterSpreadRun')}</option>
+                <option value="scan">{t('paLogsFilterScan')}</option>
+              </select>
+            </label>
+            <label className="pa-logs-filter-field">
+              <span>{t('paLogsRegion')}</span>
+              <select
+                className="ao-select pa-class-select"
+                value={logsFilters.region}
+                onChange={(e) => patchLogsFilter('region', e.target.value)}
+              >
+                <option value="">{t('paLogsFilterAll')}</option>
+                {logRegionOptions.map((r) => (
+                  <option key={r} value={r}>
+                    {r}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="pa-logs-filter-field">
+              <span>{t('paLogsAssetType')}</span>
+              <select
+                className="ao-select pa-class-select"
+                value={logsFilters.assetType}
+                onChange={(e) => patchLogsFilter('assetType', e.target.value)}
+              >
+                <option value="">{t('paLogsFilterAll')}</option>
+                {logAssetTypeOptions.map((a) => (
+                  <option key={a} value={a}>
+                    {a}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+        </div>
+
         <div className="pa-logs-tabs" role="tablist">
           {(
             [
@@ -4330,6 +4532,7 @@ export function PriceAlarmPage() {
           logTab === 'manual') && (
           <ul className="pa-log-list">
             {opLogsForStream(state.opLogs, logTab)
+              .filter((e) => filteredLogIds.has(e.id))
               .slice(0, 80)
               .map((e) => (
                 <li key={e.id} className={`pa-log-op pa-log-op-${e.stream}`}>
@@ -4354,15 +4557,18 @@ export function PriceAlarmPage() {
                   )}
                 </li>
               ))}
-            {!opLogsForStream(state.opLogs, logTab).length && (
-              <li className="muted">{t('paLogsOpEmpty')}</li>
-            )}
+            {!opLogsForStream(state.opLogs, logTab).filter((e) =>
+              filteredLogIds.has(e.id),
+            ).length && <li className="muted">{t('paLogsOpEmpty')}</li>}
           </ul>
         )}
 
         {logTab === 'scan' && (
           <ul className="pa-log-list">
-            {(state.scanLogs || []).slice(0, 40).map((e) => (
+            {(state.scanLogs || [])
+              .filter((e) => filteredLogIds.has(e.id))
+              .slice(0, 40)
+              .map((e) => (
               <li key={e.id} className={e.accepted ? 'pa-log-ok' : 'pa-log-bad'}>
                 <div className="pa-log-line">
                   <code>
@@ -4386,13 +4592,18 @@ export function PriceAlarmPage() {
                 </div>
               </li>
             ))}
-            {!(state.scanLogs || []).length && <li className="muted">{t('paLogsScanEmpty')}</li>}
+            {!(state.scanLogs || []).filter((e) => filteredLogIds.has(e.id)).length && (
+              <li className="muted">{t('paLogsScanEmpty')}</li>
+            )}
           </ul>
         )}
 
         {logTab === 'spread' && (
           <ul className="pa-log-list">
-            {(state.spreadLogs || []).slice(0, 60).map((e) =>
+            {(state.spreadLogs || [])
+              .filter((e) => filteredLogIds.has(e.id))
+              .slice(0, 60)
+              .map((e) =>
               e.kind === 'run' ? (
                 <li key={e.id} className="pa-log-run">
                   <code>
@@ -4429,7 +4640,9 @@ export function PriceAlarmPage() {
                 </li>
               ),
             )}
-            {!(state.spreadLogs || []).length && <li className="muted">{t('paLogsSpreadEmpty')}</li>}
+            {!(state.spreadLogs || []).filter((e) => filteredLogIds.has(e.id)).length && (
+              <li className="muted">{t('paLogsSpreadEmpty')}</li>
+            )}
           </ul>
         )}
 
