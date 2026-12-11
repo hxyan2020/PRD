@@ -14,6 +14,7 @@ import type {
 import { lookupSymbolAssetType } from './symbolAssetTypes'
 import { downloadCsv, csvEscape } from './monitorCsv'
 import { exportLogsJson } from './logs'
+import { serverBrandOf, serverRegionOf } from './quoteServers'
 
 export type LogsAlarmTypeFilter =
   | 'all'
@@ -40,12 +41,14 @@ export type LogsExportFilters = {
   spreadMin: string
   spreadMax: string
   alarmType: LogsAlarmTypeFilter
-  /** US / HK / EU / … or empty */
+  /** Asset/book region (US / HK / FX / …) or empty */
   region: string
   /** Book type name substring or exact class */
   assetType: string
-  /** Trading brand / serverName (AU, VT, …) or empty */
+  /** Trading brand from Server↔Brand map (Vantage / Infinox / …) or empty */
   brand: string
+  /** Server geography (New York / Hong Kong / London / …) or empty */
+  serverRegion: string
   /** Limit streams when exporting op logs; empty = all streams */
   streams: OpLogStream[] | 'all'
 }
@@ -66,6 +69,7 @@ export type FlatLogRow = {
   assetClass: string
   region: string
   brand: string
+  serverRegion: string
   feedback: string
   sourceId: string
   server: string
@@ -84,20 +88,43 @@ export const DEFAULT_LOGS_EXPORT_FILTERS: LogsExportFilters = {
   region: '',
   assetType: '',
   brand: '',
+  serverRegion: '',
   streams: 'all',
 }
 
-/** Brand label from serverName (AU / VT / …). */
+/**
+ * Trading brand for a server.
+ * Prefer ops Server↔Brand map (Vantage / Infinox / …); fall back to serverName.
+ */
 export function brandOf(
   serverName?: string | null,
   serverUno?: number | null,
   serverLabel?: string | null,
 ): string {
+  const mapped = serverBrandOf(serverUno, serverName)
+  if (mapped) return mapped
   const n = (serverName || '').trim()
   if (n) return n
   const fromLabel = (serverLabel || '').split('·').pop()?.trim() || ''
-  if (fromLabel && !/^\d+$/.test(fromLabel)) return fromLabel
+  if (fromLabel && !/^\d+$/.test(fromLabel)) {
+    const fromMapped = serverBrandOf(null, fromLabel)
+    if (fromMapped) return fromMapped
+    return fromLabel
+  }
   return serverUno != null && Number.isFinite(serverUno) ? String(serverUno) : ''
+}
+
+/** Server geography from ops map (New York / Hong Kong / …). */
+export function serverRegionLabelOf(
+  serverName?: string | null,
+  serverUno?: number | null,
+  serverLabel?: string | null,
+): string {
+  const mapped = serverRegionOf(serverUno, serverName)
+  if (mapped) return mapped
+  const fromLabel = (serverLabel || '').split('·').pop()?.trim() || ''
+  if (fromLabel) return serverRegionOf(null, fromLabel)
+  return ''
 }
 
 const SGT = 'Asia/Singapore'
@@ -149,6 +176,7 @@ function enrichSymbol(
   region: string
   feedback: string
   brand: string
+  serverRegion: string
   serverName: string
   serverUno?: number
 } {
@@ -160,6 +188,7 @@ function enrichSymbol(
       region: '',
       feedback: '',
       brand: '',
+      serverRegion: '',
       serverName: '',
     }
   }
@@ -179,6 +208,7 @@ function enrichSymbol(
     region: regionFromAssetType(typeName, ac || undefined),
     feedback: feedback || '',
     brand: brandOf(serverName, serverUno),
+    serverRegion: serverRegionLabelOf(serverName, serverUno),
     serverName,
     serverUno,
   }
@@ -198,6 +228,11 @@ export function flattenLogs(args: {
         ? `${e.serverUno}${e.serverName ? ` · ${e.serverName}` : ''}`
         : e.serverName || ''
     const brand = brandOf(e.serverName || en.serverName, e.serverUno ?? en.serverUno, serverLabel)
+    const serverRegion = serverRegionLabelOf(
+      e.serverName || en.serverName,
+      e.serverUno ?? en.serverUno,
+      serverLabel,
+    )
     rows.push({
       id: e.id,
       at: e.at,
@@ -219,6 +254,7 @@ export function flattenLogs(args: {
       assetClass: en.assetClass,
       region: en.region,
       brand,
+      serverRegion,
       feedback:
         typeof e.meta?.alarmFeedback === 'string'
           ? e.meta.alarmFeedback
@@ -235,6 +271,11 @@ export function flattenLogs(args: {
         ? `${e.serverUno}${e.serverName ? ` · ${e.serverName}` : ''}`
         : e.serverName || ''
     const brand = brandOf(e.serverName || en.serverName, e.serverUno ?? en.serverUno, serverLabel)
+    const serverRegion = serverRegionLabelOf(
+      e.serverName || en.serverName,
+      e.serverUno ?? en.serverUno,
+      serverLabel,
+    )
     rows.push({
       id: e.id,
       at: e.at,
@@ -254,6 +295,7 @@ export function flattenLogs(args: {
       assetClass: en.assetClass,
       region: en.region,
       brand,
+      serverRegion,
       feedback: en.feedback,
       sourceId: e.sourceId || '',
       server: serverLabel,
@@ -277,6 +319,7 @@ export function flattenLogs(args: {
       assetClass: '',
       region: '',
       brand: '',
+      serverRegion: '',
       feedback: '',
       sourceId: '',
       server: '',
@@ -314,6 +357,7 @@ export function filterFlatLogs(rows: FlatLogRow[], f: LogsExportFilters): FlatLo
   const regionQ = f.region.trim().toUpperCase()
   const typeQ = f.assetType.trim().toUpperCase()
   const brandQ = f.brand.trim().toUpperCase()
+  const serverRegionQ = f.serverRegion.trim().toUpperCase()
   const spreadMin = parseNum(f.spreadMin)
   const spreadMax = parseNum(f.spreadMax)
   const timeFrom = f.timeFrom.trim()
@@ -357,6 +401,11 @@ export function filterFlatLogs(rows: FlatLogRow[], f: LogsExportFilters): FlatLo
       if (row.brand.toUpperCase() !== brandQ && !hay.includes(brandQ)) return false
     }
 
+    if (serverRegionQ) {
+      const hay = row.serverRegion.toUpperCase()
+      if (hay !== serverRegionQ && !hay.includes(serverRegionQ)) return false
+    }
+
     return true
   })
 }
@@ -377,6 +426,7 @@ const FLAT_CSV_KEYS: (keyof FlatLogRow)[] = [
   'assetClass',
   'region',
   'brand',
+  'serverRegion',
   'feedback',
   'sourceId',
   'server',
@@ -401,6 +451,7 @@ export function flatLogsToCsv(rows: FlatLogRow[]): string {
     'asset_class',
     'region',
     'brand',
+    'server_region',
     'feedback',
     'source_id',
     'server',
@@ -425,6 +476,7 @@ export function flatLogsToCsv(rows: FlatLogRow[]): string {
       r.assetClass,
       r.region,
       r.brand,
+      r.serverRegion,
       r.feedback,
       r.sourceId,
       r.server,
@@ -469,6 +521,10 @@ export function uniqueAssetTypes(rows: FlatLogRow[]): string[] {
 
 export function uniqueBrands(rows: FlatLogRow[]): string[] {
   return [...new Set(rows.map((r) => r.brand).filter(Boolean))].sort()
+}
+
+export function uniqueServerRegions(rows: FlatLogRow[]): string[] {
+  return [...new Set(rows.map((r) => r.serverRegion).filter(Boolean))].sort()
 }
 
 /** Exported for tests — keep FLAT_CSV_KEYS referenced. */

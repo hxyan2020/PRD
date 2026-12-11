@@ -4,6 +4,8 @@
 
 export type MonitorCsvRow = {
   server: string
+  region: string
+  brand: string
   symbol: string
   bareSymbol: string
   assetType: string
@@ -29,6 +31,8 @@ export type MonitorCsvRow = {
 
 export const MONITOR_CSV_KEYS: (keyof MonitorCsvRow)[] = [
   'server',
+  'region',
+  'brand',
   'symbol',
   'bareSymbol',
   'assetType',

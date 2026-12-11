@@ -1,8 +1,13 @@
 import catalog from './quoteServers.json'
+import brandRegionMap from './serverBrandRegion.json'
 
 export type QuoteServer = {
   serverUno: number
   serverName: string
+  /** Trading brand from ops Server↔Brand↔Region map (Vantage / Infinox / …). */
+  brand?: string | null
+  /** Server geography from the same map (New York / Hong Kong / London / …). */
+  region?: string | null
 }
 
 export type QuoteServerCatalog = {
@@ -13,11 +18,58 @@ export type QuoteServerCatalog = {
   servers: QuoteServer[]
 }
 
+export type ServerBrandRegionRow = {
+  serverId: number | null
+  serverName: string
+  matchNames: string[]
+  schemaName?: string
+  sourceServer?: string
+  loki?: string
+  brand: string
+  region: string
+}
+
+type BrandRegionFile = {
+  updatedAt: string
+  source: string
+  rows: ServerBrandRegionRow[]
+}
+
+const BRAND_REGION = brandRegionMap as BrandRegionFile
+
+/** Lowercased matchName → mapping row (first wins). */
+const brandRegionByMatch = new Map<string, ServerBrandRegionRow>()
+for (const row of BRAND_REGION.rows || []) {
+  const names = row.matchNames?.length ? row.matchNames : [row.serverName]
+  for (const n of names) {
+    const key = n.trim().toLowerCase()
+    if (!key || brandRegionByMatch.has(key)) continue
+    brandRegionByMatch.set(key, row)
+  }
+}
+
+export function lookupServerBrandRegion(
+  serverName?: string | null,
+): ServerBrandRegionRow | null {
+  const key = (serverName || '').trim().toLowerCase()
+  if (!key) return null
+  return brandRegionByMatch.get(key) || null
+}
+
+function enrichServer(s: { serverUno: number; serverName: string }): QuoteServer {
+  const hit = lookupServerBrandRegion(s.serverName)
+  return {
+    ...s,
+    brand: hit?.brand?.trim() || null,
+    region: hit?.region?.trim() || null,
+  }
+}
+
 export const QUOTE_SERVER_CATALOG = catalog as QuoteServerCatalog
 
-export const QUOTE_SERVERS: QuoteServer[] = [...QUOTE_SERVER_CATALOG.servers].sort(
-  (a, b) => a.serverUno - b.serverUno,
-)
+export const QUOTE_SERVERS: QuoteServer[] = [...QUOTE_SERVER_CATALOG.servers]
+  .map(enrichServer)
+  .sort((a, b) => a.serverUno - b.serverUno)
 
 export const DEFAULT_QUOTE_BASE =
   'http://192.168.1.48:57021/Quote/getSummary?ServerUno={serverUno}'
@@ -29,6 +81,58 @@ export function serverByUno(uno: number): QuoteServer | undefined {
 /** Catalog is source of truth — never invent names like defaulting 137→IV. */
 export function serverNameOf(uno: number): string {
   return serverByUno(uno)?.serverName || `ServerUno=${uno}`
+}
+
+/** Ops brand for a ServerUno / name (empty when unmapped). */
+export function serverBrandOf(
+  serverUno?: number | null,
+  serverName?: string | null,
+): string {
+  if (serverUno != null && Number.isFinite(serverUno)) {
+    const hit = serverByUno(serverUno)
+    if (hit?.brand) return hit.brand
+    if (hit?.serverName) {
+      const mapped = lookupServerBrandRegion(hit.serverName)
+      if (mapped?.brand) return mapped.brand
+    }
+  }
+  const mapped = lookupServerBrandRegion(serverName)
+  return mapped?.brand?.trim() || ''
+}
+
+/** Ops geography region for a ServerUno / name (empty when unmapped). */
+export function serverRegionOf(
+  serverUno?: number | null,
+  serverName?: string | null,
+): string {
+  if (serverUno != null && Number.isFinite(serverUno)) {
+    const hit = serverByUno(serverUno)
+    if (hit?.region) return hit.region
+    if (hit?.serverName) {
+      const mapped = lookupServerBrandRegion(hit.serverName)
+      if (mapped?.region) return mapped.region
+    }
+  }
+  const mapped = lookupServerBrandRegion(serverName)
+  return mapped?.region?.trim() || ''
+}
+
+/** Unique brands present on the enriched catalog (sorted). */
+export function catalogServerBrands(): string[] {
+  const set = new Set<string>()
+  for (const s of QUOTE_SERVERS) {
+    if (s.brand) set.add(s.brand)
+  }
+  return [...set].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }))
+}
+
+/** Unique server regions on the enriched catalog (sorted). */
+export function catalogServerRegions(): string[] {
+  const set = new Set<string>()
+  for (const s of QUOTE_SERVERS) {
+    if (s.region) set.add(s.region)
+  }
+  return [...set].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }))
 }
 
 /** Parse concrete ServerUno from a Quote API URL (templates with {serverUno} → null). */
@@ -134,16 +238,19 @@ export function parseRowKey(key: string): { serverUno: number; symbol: string } 
 /** Markdown body for knowledge base (full catalog). */
 export function quoteServersKbBody(): string {
   const lines = [
-    'Quote API Server 列表（server_uno → server_name）。价差告警按 ServerUno 依次替换 URL 参数爬取。',
+    'Quote API Server 列表（server_uno → server_name → brand → region）。价差告警按 ServerUno 依次替换 URL 参数爬取。',
     '',
     `来源：${QUOTE_SERVER_CATALOG.source}`,
+    `Brand/Region 映射：${BRAND_REGION.source}（${BRAND_REGION.updatedAt}）`,
     `更新：${QUOTE_SERVER_CATALOG.updatedAt}`,
     `合计：${QUOTE_SERVER_CATALOG.count} 台`,
     `URL 模板：\`${QUOTE_SERVER_CATALOG.baseUrlTemplate}\``,
     '',
-    '| ServerUno | server_name |',
-    '| ---: | --- |',
-    ...QUOTE_SERVERS.map((s) => `| ${s.serverUno} | ${s.serverName} |`),
+    '| ServerUno | server_name | brand | region |',
+    '| ---: | --- | --- | --- |',
+    ...QUOTE_SERVERS.map(
+      (s) => `| ${s.serverUno} | ${s.serverName} | ${s.brand || '—'} | ${s.region || '—'} |`,
+    ),
     '',
     'Ignore surrounding quote/double-quote characters when pasting from exports.',
   ]
