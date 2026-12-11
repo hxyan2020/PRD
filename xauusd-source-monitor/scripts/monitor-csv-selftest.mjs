@@ -38,6 +38,7 @@ const csv = rowsToCsv(
       marketClosed: 'N',
       peerMidMissing: 'Y',
       sourceMissing: 'N',
+      feedback: '疑似',
     },
   ],
   {
@@ -62,6 +63,7 @@ const csv = rowsToCsv(
     marketClosed: '休市',
     peerMidMissing: '市场无报价',
     sourceMissing: '无报价源',
+    feedback: '反馈',
   },
 )
 
