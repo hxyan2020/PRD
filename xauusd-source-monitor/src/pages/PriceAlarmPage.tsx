@@ -63,6 +63,7 @@ import {
   kindLabel,
   moveSourceIdInOrder,
   sourceApiStatus,
+  sourceFailoverScore,
   sourceUnavailableCode,
   sourcesForClass,
   suggestSourceId,
@@ -5055,6 +5056,9 @@ export function PriceAlarmPage() {
                 </li>
                 {reviewSources.map((s, idx) => {
                   const orderLabel = tf('paSourceOrderRank', { n: String(idx + 1) })
+                  const score = sourceFailoverScore(s)
+                  const scoreLabel = tf('paSourceScore', { n: String(score) })
+                  const st = sourceApiStatus(s)
                   const isPrimary = reviewCfg.sourceId === s.id
                   return (
                     <li
@@ -5186,6 +5190,12 @@ export function PriceAlarmPage() {
                           <strong className="pa-review-src-title">
                             <span className="pa-src-order-badge" title={t('paSourceOrder')}>
                               {orderLabel}
+                            </span>{' '}
+                            <span
+                              className={`pa-src-score-badge${st.live ? ' is-live' : st.available ? ' is-api' : ' is-blocked'}`}
+                              title={t('paSourceScoreTip')}
+                            >
+                              {scoreLabel}
                             </span>{' '}
                             <SourceLogo
                               sourceId={s.id}
