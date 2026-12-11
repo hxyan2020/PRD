@@ -3,7 +3,7 @@
  * Dimensions: symbol / region / LP / server / asset type / brand / alarm type,
  * HITL feedback rates, clustered symbol+type counts, peak-hour chart.
  */
-import { serverBrandOf, serverRegionOf } from './quoteServers'
+import { serverBrandOf, serverRegionOf } from './quoteServers.js'
 
 export type Lang = 'en' | 'zh-Hans' | 'zh-Hant'
 
