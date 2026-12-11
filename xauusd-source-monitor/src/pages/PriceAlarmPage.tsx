@@ -1945,8 +1945,10 @@ export function PriceAlarmPage() {
     ],
   )
 
+  // After Pull API / JSON paste / sample (`commitRows` bumps lastLiveAt), auto-compare peers.
+  // Reload starts with lastLiveAt=null (not restored) so this does not fetch on mount.
   useEffect(() => {
-    if (!rows.length) return
+    if (!state.lastLiveAt || !rows.length) return
     void refreshLiveSpreads(rows, state.configs)
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only when snapshot identity changes
   }, [state.lastLiveAt])
