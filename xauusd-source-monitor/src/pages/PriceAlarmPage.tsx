@@ -20,6 +20,7 @@ import {
   fetchBestSourceMid,
   type ComparedSourceAttempt,
   resolveSourceApiForSymbol,
+  viaMatchesSource,
 } from '../engine/priceAlarm/liveQuotes'
 import {
   formatClosedWindowTip,
@@ -3281,7 +3282,17 @@ export function PriceAlarmPage() {
                   ) : v.L?.mid != null ? (
                     <>
                       {formatMid(v.L.mid)}
-                      {v.L.via ? <div className="pa-kind">{v.L.via}</div> : null}
+                      {(() => {
+                        const used = v.L?.usedSourceId || v.srcId
+                        const via = v.L?.via?.trim() || ''
+                        // Prefer wire via only when it matches the active catalog source
+                        // (avoids 「使用中」Binance + mid label OKX from a stale/cross via).
+                        const label =
+                          via && viaMatchesSource(used, via)
+                            ? via
+                            : marketSourceLabel(used, via, zh) || via
+                        return label ? <div className="pa-kind">{label}</div> : null
+                      })()}
                     </>
                   ) : v.peerMidMissing ? (
                     <span className="pa-live-err">{t('paScanMarketNoQuote')}</span>
