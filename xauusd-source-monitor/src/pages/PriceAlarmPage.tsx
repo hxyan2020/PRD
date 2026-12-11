@@ -47,7 +47,9 @@ import {
   DEFAULT_QUOTE_BASE,
   QUOTE_SERVERS,
   buildServerUrl,
+  catalogServerBrands,
   catalogServerNames,
+  catalogServerRegions,
   formatServerLabel,
   parseRowKey,
   parseServerUnoFromUrl,
@@ -782,13 +784,14 @@ export function PriceAlarmPage() {
       }
       if (serverFilter !== 'all' && String(r.serverUno ?? '') !== serverFilter) return false
       const name = r.serverName || (r.serverUno != null ? serverNameOf(r.serverUno) : '')
-      const rowBrand = brandOf(name, r.serverUno)
+      const rowBrand = serverBrandOf(r.serverUno, name) || brandOf(name, r.serverUno)
       const rowRegion = serverRegionOf(r.serverUno, name)
-      if (brandFilter !== 'all' && rowBrand.toUpperCase() !== brandFilter.toUpperCase()) {
-        return false
+      if (brandFilter !== 'all') {
+        const mapped = serverBrandOf(r.serverUno, name)
+        if (!mapped || mapped.toUpperCase() !== brandFilter.toUpperCase()) return false
       }
-      if (regionFilter !== 'all' && rowRegion.toUpperCase() !== regionFilter.toUpperCase()) {
-        return false
+      if (regionFilter !== 'all') {
+        if (!rowRegion || rowRegion.toUpperCase() !== regionFilter.toUpperCase()) return false
       }
       if (
         q &&
@@ -2562,20 +2565,21 @@ export function PriceAlarmPage() {
     return [...map.entries()].sort((a, b) => a[0] - b[0])
   }, [rows])
 
+  /** Always expose ops-map brands/regions for检索 — not only values present in current rows. */
   const brandOptions = useMemo(() => {
-    const set = new Set<string>()
+    const set = new Set<string>(catalogServerBrands())
     for (const r of rows) {
-      const b = brandOf(
-        r.serverName || (r.serverUno != null ? serverNameOf(r.serverUno) : ''),
+      const mapped = serverBrandOf(
         r.serverUno,
+        r.serverName || (r.serverUno != null ? serverNameOf(r.serverUno) : ''),
       )
-      if (b) set.add(b)
+      if (mapped) set.add(mapped)
     }
-    return [...set].sort((a, b) => a.localeCompare(b))
+    return [...set].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }))
   }, [rows])
 
   const regionOptions = useMemo(() => {
-    const set = new Set<string>()
+    const set = new Set<string>(catalogServerRegions())
     for (const r of rows) {
       const reg = serverRegionOf(
         r.serverUno,
@@ -2583,7 +2587,7 @@ export function PriceAlarmPage() {
       )
       if (reg) set.add(reg)
     }
-    return [...set].sort((a, b) => a.localeCompare(b))
+    return [...set].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }))
   }, [rows])
 
   const sourceCoverage = useMemo(
@@ -2627,11 +2631,17 @@ export function PriceAlarmPage() {
     () => uniqueAssetTypes(flatLogsAll),
     [flatLogsAll],
   )
-  const logBrandOptions = useMemo(() => uniqueBrands(flatLogsAll), [flatLogsAll])
-  const logServerRegionOptions = useMemo(
-    () => uniqueServerRegions(flatLogsAll),
-    [flatLogsAll],
-  )
+  const logBrandOptions = useMemo(() => {
+    const set = new Set<string>([...catalogServerBrands(), ...uniqueBrands(flatLogsAll)])
+    return [...set].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }))
+  }, [flatLogsAll])
+  const logServerRegionOptions = useMemo(() => {
+    const set = new Set<string>([
+      ...catalogServerRegions(),
+      ...uniqueServerRegions(flatLogsAll),
+    ])
+    return [...set].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }))
+  }, [flatLogsAll])
 
   const patchLogsFilter = <K extends keyof LogsExportFilters>(
     key: K,
@@ -2940,32 +2950,38 @@ export function PriceAlarmPage() {
               </option>
             ))}
           </select>
-          <select
-            className="ao-select pa-class-select"
-            value={regionFilter}
-            onChange={(e) => setRegionFilter(e.target.value)}
-            aria-label={t('paFilterRegion')}
-          >
-            <option value="all">{t('paFilterAllRegions')}</option>
-            {regionOptions.map((r) => (
-              <option key={r} value={r}>
-                {r}
-              </option>
-            ))}
-          </select>
-          <select
-            className="ao-select pa-class-select"
-            value={brandFilter}
-            onChange={(e) => setBrandFilter(e.target.value)}
-            aria-label={t('paFilterBrand')}
-          >
-            <option value="all">{t('paFilterAllBrands')}</option>
-            {brandOptions.map((b) => (
-              <option key={b} value={b}>
-                {b}
-              </option>
-            ))}
-          </select>
+          <label className="pa-filter-labeled">
+            <span className="pa-filter-label">{t('paFilterRegion')}</span>
+            <select
+              className="ao-select pa-class-select"
+              value={regionFilter}
+              onChange={(e) => setRegionFilter(e.target.value)}
+              aria-label={t('paFilterRegion')}
+            >
+              <option value="all">{t('paFilterAllRegions')}</option>
+              {regionOptions.map((r) => (
+                <option key={r} value={r}>
+                  {r}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="pa-filter-labeled">
+            <span className="pa-filter-label">{t('paFilterBrand')}</span>
+            <select
+              className="ao-select pa-class-select"
+              value={brandFilter}
+              onChange={(e) => setBrandFilter(e.target.value)}
+              aria-label={t('paFilterBrand')}
+            >
+              <option value="all">{t('paFilterAllBrands')}</option>
+              {brandOptions.map((b) => (
+                <option key={b} value={b}>
+                  {b}
+                </option>
+              ))}
+            </select>
+          </label>
         </div>
         <label className="pa-check" title={t('paTipHideClosed')}>
           <input
