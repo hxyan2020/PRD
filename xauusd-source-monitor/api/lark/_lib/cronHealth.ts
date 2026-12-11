@@ -20,6 +20,10 @@ import {
   TOKEN_USAGE_START_HM,
   isTokenUsageSlot,
 } from '../token-usage-report.js'
+import {
+  PA_DAILY_START_HM,
+  isPriceAlarmDailySlot,
+} from '../price-alarm-daily-summary.js'
 import { WEEKLY_DEMO_DAY, WEEKLY_DEMO_START_HM, isWeeklyDemoSlot } from '../weekly-demo.js'
 
 export type CronJobHealth = {
@@ -98,6 +102,7 @@ export async function buildCronHealthReport(args?: {
   const halfSent = await readSentMap('market-halfhour-sent.json')
   const dailySent = await readSentMap('market-daily-sent.json')
   const tokenUsageSent = await readSentMap('token-usage-daily-sent.json')
+  const paDailySent = await readSentMap('price-alarm-daily-sent.json')
   const weeklySent = await readSentMap('weekly-sent.json')
   const weeklyDemo = (await readDurableJson<{ day?: string; at?: number }>('weekly-demo-sent.json')) || {}
   const oscState =
@@ -229,6 +234,28 @@ export async function buildCronHealthReport(args?: {
           ? `今日 ${day} Token 日报未推送（应 ≥${TOKEN_USAGE_START_HM} SGT）`
           : hm < TOKEN_USAGE_START_HM
             ? `未到 ${TOKEN_USAGE_START_HM} SGT 窗口`
+            : `窗口内宽限中`,
+      lastAt: sentAt,
+    })
+  }
+
+  // —— price-alarm daily summary (18:00 SGT → Yan) ——
+  {
+    const expected = isPriceAlarmDailySlot(now) && hm >= addHmGrace(PA_DAILY_START_HM, 5)
+    const sentAt = paDailySent[day]
+    const ok = !expected || Boolean(sentAt)
+    jobs.push({
+      id: 'price-alarm-daily-summary',
+      label: '价差告警日报',
+      schedule: `每天 ${PA_DAILY_START_HM} SGT → Yan DM`,
+      expected,
+      ok,
+      detail: sentAt
+        ? `今日 ${day} 已推送（${formatEast8(sentAt)}）`
+        : expected
+          ? `今日 ${day} 价差日报未推送（应 ≥${PA_DAILY_START_HM} SGT）`
+          : hm < PA_DAILY_START_HM
+            ? `未到 ${PA_DAILY_START_HM} SGT 窗口`
             : `窗口内宽限中`,
       lastAt: sentAt,
     })
