@@ -275,6 +275,8 @@ const en: Dict = {
   paFeedbackCorrect: 'Correct',
   paFeedbackSuspect: 'Suspect',
   paFeedbackWrong: 'Wrong',
+  paFeedbackNote: 'Remark',
+  paFeedbackNotePlaceholder: 'Why? e.g. holiday / source lag / false positive…',
 
   paTipBtnPullRetry: 'Force accept despite stale priceTime',
   paTipBtnLang: 'Switch UI language',
@@ -1282,6 +1284,8 @@ const zhHant: Dict = {
   paFeedbackCorrect: '正確',
   paFeedbackSuspect: '疑似',
   paFeedbackWrong: '錯誤',
+  paFeedbackNote: '備註',
+  paFeedbackNotePlaceholder: '具體原因，例如休市／源延遲／誤報…',
 
   paTipBtnPullRetry: '忽略 priceTime 未更新，強制採納',
   paTipBtnLang: '切換介面語言',
@@ -2158,6 +2162,8 @@ const zhHans: Dict = {
   paFeedbackCorrect: '正确',
   paFeedbackSuspect: '疑似',
   paFeedbackWrong: '错误',
+  paFeedbackNote: '备注',
+  paFeedbackNotePlaceholder: '具体原因，例如休市／源延迟／误报…',
 
   paTipBtnPullRetry: '忽略 priceTime 未更新，强制采纳',
   paTipBtnLang: '切换界面语言',

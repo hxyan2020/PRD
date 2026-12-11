@@ -88,6 +88,8 @@ export interface SymbolConfig {
   alarmFeedback?: AlarmFeedback | null
   /** ms epoch of the latest alarmFeedback edit */
   alarmFeedbackAt?: number | null
+  /** Free-text reason under the 正确/疑似/错误 buttons */
+  alarmFeedbackNote?: string | null
   serverUno?: number
   serverName?: string
 }

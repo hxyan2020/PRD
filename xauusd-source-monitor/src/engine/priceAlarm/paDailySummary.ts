@@ -36,6 +36,8 @@ export type PaHistoryFeedbackEvent = {
   key?: string
   alarmType?: string
   feedback: PaHistoryFeedback
+  /** Free-text reason from Monitor 备注 */
+  note?: string
   region?: string
   lp?: string
   server?: string

@@ -125,9 +125,9 @@ import {
 } from '../engine/priceAlarm/monitorCsv'
 import {
   ALARM_FEEDBACK_VALUES,
+  alarmFeedbackNotePatch,
   alarmFeedbackPatch,
   feedbackLogLabel,
-  isAlarmFeedback,
 } from '../engine/priceAlarm/alarmFeedback'
 import type { AlarmFeedback } from '../engine/priceAlarm/types'
 import {
@@ -639,6 +639,10 @@ export function PriceAlarmPage() {
   const [reviewSym, setReviewSym] = useState<string | null>(null)
   /** Monitor 报价源 column: which rows show the available-source order list */
   const [expandedSourceKeys, setExpandedSourceKeys] = useState<Record<string, boolean>>({})
+  /** Which row's feedback panel (三按钮 + 备注) is open */
+  const [feedbackOpenKey, setFeedbackOpenKey] = useState<string | null>(null)
+  /** Draft remark text while the panel is open (keyed by config key) */
+  const [feedbackNoteDraft, setFeedbackNoteDraft] = useState<Record<string, string>>({})
   const [live, setLive] = useState<LiveMap>({})
   const [liveBusy, setLiveBusy] = useState(false)
   const [liveProgress, setLiveProgress] = useState<{
@@ -2046,6 +2050,8 @@ export function PriceAlarmPage() {
               alarmFeedback: patch.alarmFeedback ?? null,
               prevAlarmFeedback: before?.alarmFeedback ?? null,
               alarmFeedbackAt: patch.alarmFeedbackAt ?? at,
+              alarmFeedbackNote:
+                patch.alarmFeedbackNote ?? before?.alarmFeedbackNote ?? null,
             },
           }),
         )
@@ -2056,6 +2062,10 @@ export function PriceAlarmPage() {
               key,
               symbol: before?.symbol || key,
               feedback: nextFb,
+              note:
+                (patch.alarmFeedbackNote as string | null | undefined) ??
+                before?.alarmFeedbackNote ??
+                null,
               at,
               cfg: { ...(before || {}), ...patch } as SymbolConfig,
             }),
@@ -2440,6 +2450,7 @@ export function PriceAlarmPage() {
         peerMidMissing: yn(v.peerMidMissing),
         sourceMissing: yn(v.sourceMissing),
         feedback: feedbackLabel(state.configs[v.key]?.alarmFeedback),
+        feedbackNote: state.configs[v.key]?.alarmFeedbackNote || '',
       }
     })
     const headers = {
@@ -2467,6 +2478,7 @@ export function PriceAlarmPage() {
       peerMidMissing: t('paCsvColPeerMissing'),
       sourceMissing: t('paCsvColSourceMissing'),
       feedback: t('paCsvColFeedback'),
+      feedbackNote: t('paFeedbackNote'),
     } as const
     downloadCsv(rowsToCsv(rows, headers), monitorCsvFilename())
   }, [rowViews, state.configs, state.lastLiveAt, state.lastScanSummary?.scannedAt, t, zh])
@@ -2507,14 +2519,36 @@ export function PriceAlarmPage() {
     <th {...tip.bind(id, t(tipKey), { className })}>{label}</th>
   )
 
-  const setAlarmFeedback = (key: string, feedback: AlarmFeedback | null) => {
-    updateConfig(key, alarmFeedbackPatch(feedback))
+  const feedbackLabelOf = (f: AlarmFeedback | null | undefined) => {
+    if (f === 'correct') return t('paFeedbackCorrect')
+    if (f === 'suspect') return t('paFeedbackSuspect')
+    if (f === 'wrong') return t('paFeedbackWrong')
+    return t('paFeedback')
+  }
+
+  const setAlarmFeedback = (
+    key: string,
+    feedback: AlarmFeedback | null,
+    note?: string | null,
+  ) => {
+    updateConfig(key, alarmFeedbackPatch(feedback, Date.now(), note))
+  }
+
+  const saveFeedbackNote = (key: string, note: string, feedback: AlarmFeedback | null) => {
+    if (feedback) {
+      updateConfig(key, alarmFeedbackPatch(feedback, Date.now(), note))
+    } else {
+      updateConfig(key, alarmFeedbackNotePatch(note))
+    }
   }
 
   const renderActions = (v: RowView) => {
     const cfg = state.configs[v.key]
     const feedback = cfg?.alarmFeedback ?? null
     const showFeedback = v.alarmHit || Boolean(feedback)
+    const open = feedbackOpenKey === v.key
+    const noteValue =
+      feedbackNoteDraft[v.key] ?? cfg?.alarmFeedbackNote ?? ''
     return (
       <div className="pa-actions-cell">
         <button
@@ -2527,29 +2561,63 @@ export function PriceAlarmPage() {
           {t('paReview')}
         </button>
         {showFeedback && (
-          <select
-            {...tip.bind(`feedback-${v.key}`, t('paTipBtnFeedback'), {
-              className: `btn pa-action-btn pa-feedback-select${feedback ? ' is-set' : ''}`,
-            })}
-            value={feedback || ''}
-            aria-label={t('paFeedback')}
-            onChange={(e) => {
-              const raw = e.target.value
-              setAlarmFeedback(v.key, isAlarmFeedback(raw) ? raw : null)
-            }}
-          >
-            {/* Single「反馈」control — no separate label above (was duplicated). */}
-            <option value="">{t('paFeedback')}</option>
-            {ALARM_FEEDBACK_VALUES.map((f) => (
-              <option key={f} value={f}>
-                {f === 'correct'
-                  ? t('paFeedbackCorrect')
-                  : f === 'suspect'
-                    ? t('paFeedbackSuspect')
-                    : t('paFeedbackWrong')}
-              </option>
-            ))}
-          </select>
+          <div className={`pa-feedback-wrap${open ? ' is-open' : ''}`}>
+            <button
+              type="button"
+              {...tip.bind(`feedback-${v.key}`, t('paTipBtnFeedback'), {
+                className: `btn pa-action-btn pa-feedback-toggle${feedback ? ' is-set' : ''}`,
+                onClick: () => {
+                  setFeedbackOpenKey((cur) => (cur === v.key ? null : v.key))
+                  setFeedbackNoteDraft((d) => ({
+                    ...d,
+                    [v.key]: d[v.key] ?? cfg?.alarmFeedbackNote ?? '',
+                  }))
+                },
+              })}
+            >
+              {feedbackLabelOf(feedback)}
+            </button>
+            {open && (
+              <div className="pa-feedback-panel" role="group" aria-label={t('paFeedback')}>
+                <div className="pa-feedback-btns">
+                  {ALARM_FEEDBACK_VALUES.map((f) => (
+                    <button
+                      key={f}
+                      type="button"
+                      className={`btn pa-feedback-choice${feedback === f ? ' is-active' : ''}`}
+                      onClick={() => {
+                        const note = feedbackNoteDraft[v.key] ?? cfg?.alarmFeedbackNote ?? ''
+                        setAlarmFeedback(v.key, f, note)
+                      }}
+                    >
+                      {feedbackLabelOf(f)}
+                    </button>
+                  ))}
+                </div>
+                <label className="pa-feedback-note">
+                  <span className="pa-feedback-note-label">{t('paFeedbackNote')}</span>
+                  <textarea
+                    className="pa-feedback-note-input"
+                    rows={2}
+                    maxLength={500}
+                    placeholder={t('paFeedbackNotePlaceholder')}
+                    value={noteValue}
+                    onChange={(e) => {
+                      const val = e.target.value
+                      setFeedbackNoteDraft((d) => ({ ...d, [v.key]: val }))
+                    }}
+                    onBlur={() => {
+                      const draft = feedbackNoteDraft[v.key]
+                      if (draft === undefined) return
+                      const prev = cfg?.alarmFeedbackNote ?? ''
+                      if (draft.trim() === prev.trim()) return
+                      saveFeedbackNote(v.key, draft, feedback)
+                    }}
+                  />
+                </label>
+              </div>
+            )}
+          </div>
         )}
       </div>
     )
