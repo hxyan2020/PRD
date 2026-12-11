@@ -5420,12 +5420,16 @@ a.pa-chip-closed-src:hover {
 .pa-live-err {
   color: var(--alert);
 }
+.pa-col-actions {
+  min-width: 6.5rem;
+  width: 6.5rem;
+}
 .pa-actions-cell {
   display: flex;
   flex-direction: column;
   gap: 0.35rem;
   align-items: stretch;
-  min-width: 4.75rem;
+  min-width: 6.25rem;
 }
 .pa-action-btn {
   min-height: 1.85rem;
@@ -5437,6 +5441,7 @@ a.pa-chip-closed-src:hover {
   width: 100%;
   box-sizing: border-box;
   text-align: center;
+  white-space: nowrap;
 }
 select.pa-action-btn.pa-feedback-select {
   appearance: auto;
@@ -6165,13 +6170,15 @@ select.pa-action-btn.pa-feedback-select.is-set {
   .pa-col-apimid { width: 18%; }
   .pa-col-mktmid { width: 22%; }
   .pa-col-spread { width: 20%; }
-  .pa-col-actions { width: 14%; }
+  .pa-col-actions { width: 18%; min-width: 5.5rem; }
   .pa-col-apimid,
   .pa-col-mktmid,
-  .pa-col-spread,
-  .pa-col-actions {
+  .pa-col-spread {
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+  .pa-col-actions {
+    overflow: visible;
   }
   .pa-table th,
   .pa-table td {
