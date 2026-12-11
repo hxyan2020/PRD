@@ -5502,6 +5502,52 @@ a.pa-chip-closed-src:hover {
   gap: 0.4rem;
   margin: 0.65rem 0 0.5rem;
 }
+.pa-logs-filters {
+  margin: 0.65rem 0 0.35rem;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--panel, #fff) 94%, #f4f4f5);
+}
+.pa-logs-filters-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  margin-bottom: 0.25rem;
+}
+.pa-logs-filters-head strong {
+  font-size: 0.92rem;
+}
+.pa-logs-filter-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
+  gap: 0.5rem 0.65rem;
+  margin-top: 0.45rem;
+}
+.pa-logs-filter-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  min-width: 0;
+  font-size: 0.78rem;
+  color: var(--muted, #64748b);
+}
+.pa-logs-filter-field .pa-search,
+.pa-logs-filter-field .pa-class-select {
+  width: 100%;
+  min-width: 0;
+  max-width: none;
+  box-sizing: border-box;
+  height: 2.35rem;
+  padding: 0.4rem 0.55rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font: inherit;
+  font-size: 0.88rem;
+  color: inherit;
+  background: color-mix(in srgb, var(--panel, #fff) 92%, #fafaf9);
+}
 .pa-log-list {
   margin: 0;
   padding: 0;
