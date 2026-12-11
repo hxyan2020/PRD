@@ -23,6 +23,7 @@ import {
   isVercelNotebookHost,
   loadCachedAccountUser,
   pullAccountBackup,
+  pullAccountMeta,
   pushAccountBackup,
   saveAccountSyncEnabled,
   saveCachedAccountUser,
@@ -544,45 +545,238 @@ function anyCloudBackendReady(): boolean {
   return isAccountSyncReady() || isVercelSyncReady() || isCloudSyncReady()
 }
 
-async function pullAndMergeCloudQuiet(): Promise<{ merged: boolean; etag: string | null }> {
+/**
+ * True when this device has notes/edits the cloud snapshot is missing.
+ * Used to avoid idle phones re-uploading an incomplete notebook over a richer cloud.
+ */
+function localIsAheadOfCloud(cloudJson: string): boolean {
+  let parsed: {
+    entries?: Array<{ id?: string; updatedAt?: string; createdAt?: string }>
+    trash?: Array<{ id?: string; deletedAt?: string }>
+    categories?: Array<{ id?: string }>
+  }
+  try {
+    parsed = JSON.parse(cloudJson) as typeof parsed
+  } catch {
+    return true
+  }
+  const cloudEntries = new Map<string, number>()
+  for (const entry of Array.isArray(parsed.entries) ? parsed.entries : []) {
+    if (!entry?.id) continue
+    cloudEntries.set(entry.id, new Date(entry.updatedAt || entry.createdAt || 0).getTime())
+  }
+  const cloudTrash = new Map<string, number>()
+  for (const entry of Array.isArray(parsed.trash) ? parsed.trash : []) {
+    if (!entry?.id) continue
+    cloudTrash.set(entry.id, new Date(entry.deletedAt || 0).getTime())
+  }
+  const cloudCategories = new Set(
+    (Array.isArray(parsed.categories) ? parsed.categories : [])
+      .map((c) => c?.id)
+      .filter((id): id is string => Boolean(id)),
+  )
+  for (const entry of cache.entries) {
+    const cloudTime = cloudEntries.get(entry.id)
+    if (cloudTime == null) return true
+    if (entryTime(entry) > cloudTime) return true
+  }
+  for (const entry of cache.trash) {
+    const cloudTime = cloudTrash.get(entry.id)
+    if (cloudTime == null) return true
+    if (new Date(entry.deletedAt).getTime() > cloudTime) return true
+  }
+  for (const category of cache.categories) {
+    if (!cloudCategories.has(category.id)) return true
+  }
+  if (cache.entries.length > cloudEntries.size) return true
+  if (cache.trash.length > cloudTrash.size) return true
+  if (cache.categories.length > cloudCategories.size) return true
+  return false
+}
+
+function localNotebookCount(): number {
+  return cache.entries.length + cache.trash.length
+}
+
+async function pullAndMergeCloudQuiet(): Promise<{
+  merged: boolean
+  etag: string | null
+  missing: boolean
+  cloudNoteCount: number
+  cloudContent: string | null
+  uploadedAt: string | null
+}> {
   if (isAccountSyncReady()) {
     const pulled = await pullAccountBackup()
-    if (!pulled) return { merged: false, etag: cloudEtag }
+    if (!pulled) {
+      return {
+        merged: false,
+        etag: cloudEtag,
+        missing: true,
+        cloudNoteCount: 0,
+        cloudContent: null,
+        uploadedAt: null,
+      }
+    }
     cloudEtag = pulled.etag
     await notebookStore.importBackup(pulled.content, { syncCloud: false })
     setLastAccountSyncAt()
-    return { merged: true, etag: pulled.etag }
+    return {
+      merged: true,
+      etag: pulled.etag,
+      missing: false,
+      cloudNoteCount: pulled.noteCount,
+      cloudContent: pulled.content,
+      uploadedAt: pulled.uploadedAt,
+    }
   }
   if (isVercelSyncReady()) {
     const { cloudKey } = loadVercelSyncSettings()
     const pulled = await pullVercelBackup(cloudKey)
-    if (!pulled) return { merged: false, etag: cloudEtag }
+    if (!pulled) {
+      return {
+        merged: false,
+        etag: cloudEtag,
+        missing: true,
+        cloudNoteCount: 0,
+        cloudContent: null,
+        uploadedAt: null,
+      }
+    }
     cloudEtag = pulled.etag
     await notebookStore.importBackup(pulled.content, { syncCloud: false })
     setLastVercelSyncAt()
-    return { merged: true, etag: pulled.etag }
+    return {
+      merged: true,
+      etag: pulled.etag,
+      missing: false,
+      cloudNoteCount: pulled.noteCount,
+      cloudContent: pulled.content,
+      uploadedAt: null,
+    }
   }
-  if (!isCloudSyncReady()) return { merged: false, etag: null }
+  if (!isCloudSyncReady()) {
+    return {
+      merged: false,
+      etag: null,
+      missing: false,
+      cloudNoteCount: 0,
+      cloudContent: null,
+      uploadedAt: null,
+    }
+  }
   const settings = loadGistSettings()
-  if (!settings.token || !settings.gistId) return { merged: false, etag: cloudEtag }
+  if (!settings.token || !settings.gistId) {
+    return {
+      merged: false,
+      etag: cloudEtag,
+      missing: false,
+      cloudNoteCount: 0,
+      cloudContent: null,
+      uploadedAt: null,
+    }
+  }
   const meta = await pullGistBackupMeta(settings)
-  if (!meta) return { merged: false, etag: cloudEtag }
+  if (!meta) {
+    return {
+      merged: false,
+      etag: cloudEtag,
+      missing: true,
+      cloudNoteCount: 0,
+      cloudContent: null,
+      uploadedAt: null,
+    }
+  }
   cloudEtag = meta.etag
   await notebookStore.importBackup(meta.content, { syncCloud: false })
   setLastCloudSyncAt()
-  return { merged: true, etag: meta.etag }
+  let gistNoteCount = 0
+  try {
+    const parsed = JSON.parse(meta.content) as { entries?: unknown; trash?: unknown }
+    const entries = Array.isArray(parsed.entries) ? parsed.entries : []
+    const trash = Array.isArray(parsed.trash) ? parsed.trash : []
+    gistNoteCount = entries.length + trash.length
+  } catch {
+    gistNoteCount = 0
+  }
+  return {
+    merged: true,
+    etag: meta.etag,
+    missing: false,
+    cloudNoteCount: gistNoteCount,
+    cloudContent: meta.content,
+    uploadedAt: null,
+  }
 }
 
 /** Pull cloud notes when the tab becomes visible again (other-device edits). */
 async function pullCloudIfConfigured() {
   if (!anyCloudBackendReady()) return
-  // flushCloudSync already pull-merges before each push — one serialized path.
+  // Never share the push lock for idle pulls — a thinner device must not
+  // re-upload and wipe a richer cloud notebook while "Uploading…" is stuck.
+  if (cloudPushInFlight) return cloudPushInFlight
   if (cloudPullInFlight) return cloudPullInFlight
   cloudPullInFlight = (async () => {
     try {
-      await flushCloudSync()
-    } catch {
-      /* ignore offline / auth errors */
+      if (!isAccountSyncReady()) {
+        await flushCloudSync()
+        return
+      }
+      setCloudRuntime({ state: 'pulling', error: null, detail: 'Checking cloud…' })
+      const meta = await pullAccountMeta()
+      if (!meta) {
+        if (localNotebookCount() > 0) {
+          await flushCloudSync({ cloudMissing: true })
+        } else {
+          setCloudRuntime({
+            state: 'synced',
+            lastSyncedAt: new Date().toISOString(),
+            error: null,
+            detail: null,
+            gistId: unifiedCloudSyncStatus().gistId,
+          })
+        }
+        return
+      }
+      setCloudRuntime({
+        state: 'pulling',
+        error: null,
+        detail:
+          meta.size && meta.size > 1_000_000
+            ? `Downloading ~${Math.max(1, Math.round(meta.size / (1024 * 1024)))}MB…`
+            : 'Downloading notebook…',
+      })
+      const pulled = await pullAndMergeCloudQuiet()
+      const ahead =
+        Boolean(pulled.cloudContent) && localIsAheadOfCloud(pulled.cloudContent!)
+      if (ahead || pulled.missing) {
+        await flushCloudSync({
+          reusePull: pulled.cloudContent
+            ? {
+                content: pulled.cloudContent,
+                etag: pulled.etag,
+                noteCount: pulled.cloudNoteCount,
+                uploadedAt: pulled.uploadedAt,
+              }
+            : null,
+          cloudMissing: pulled.missing,
+          skipAheadCheck: ahead,
+        })
+        return
+      }
+      setCloudRuntime({
+        state: 'synced',
+        lastSyncedAt: new Date().toISOString(),
+        error: null,
+        detail: null,
+        gistId: unifiedCloudSyncStatus().gistId,
+      })
+    } catch (err) {
+      setCloudRuntime({
+        state: 'error',
+        error: err instanceof Error ? err.message : 'Cloud sync failed',
+        detail: null,
+      })
     } finally {
       cloudPullInFlight = null
     }
@@ -633,7 +827,7 @@ let cloudPushInFlight: Promise<void> | null = null
 /** Set when a write happens while a cloud push is in flight — flush must run again. */
 let cloudPushDirty = false
 
-export type CloudRuntimeState = 'off' | 'syncing' | 'synced' | 'error'
+export type CloudRuntimeState = 'off' | 'pulling' | 'syncing' | 'synced' | 'error'
 
 type CloudRuntime = {
   state: CloudRuntimeState
@@ -715,13 +909,31 @@ function scheduleFolderBackup() {
   }, 1200)
 }
 
+type ReusedAccountPull = {
+  content: string
+  etag: string | null
+  noteCount: number
+  uploadedAt: string | null
+}
+
+type FlushCloudOptions = {
+  /** Skip a second full download when the caller already pulled+merged. */
+  reusePull?: ReusedAccountPull | null
+  cloudMissing?: boolean
+  /** When true, treat dirty local as ahead without parsing cloud JSON. */
+  skipAheadCheck?: boolean
+}
+
 /**
  * Push notebook to cloud when sync is enabled.
  * Coalesces overlapping writes: if notes change mid-upload, run another push with
  * the latest cache (previously those notes were dropped and never uploaded).
  * Retries on Gist ETag conflicts so two devices adding notes don't clobber each other.
+ *
+ * Critical: never push an incomplete local notebook over a richer cloud snapshot.
+ * Idle phones used to "push local anyway" after a failed pull and wipe the 200th note.
  */
-async function flushCloudSync() {
+async function flushCloudSync(options?: FlushCloudOptions) {
   if (!anyCloudBackendReady()) {
     setCloudRuntime({ state: 'off', error: null, detail: null })
     return
@@ -729,41 +941,103 @@ async function flushCloudSync() {
   cloudPushDirty = true
   if (cloudPushInFlight) return cloudPushInFlight
   setCloudRuntime({ state: 'syncing', error: null, detail: 'Preparing…' })
+  let reusedPullOnce = Boolean(options?.reusePull) || options?.cloudMissing === true
+  const skipAheadOnce = Boolean(options?.skipAheadCheck)
   cloudPushInFlight = (async () => {
     try {
       while (cloudPushDirty) {
         cloudPushDirty = false
         let etag: string | null = cloudEtag
-        // Merge remote first so a slower device doesn't clobber notes from another.
-        try {
-          const pulled = await pullAndMergeCloudQuiet()
-          etag = pulled.etag
-        } catch {
-          /* push local anyway if pull fails (offline / rate limit) */
+        let pullFailed = false
+        let cloudMissing = false
+        let cloudNoteCount = 0
+        let cloudContent: string | null = null
+        let forceUpload = skipAheadOnce
+
+        if (reusedPullOnce && options?.cloudMissing) {
+          reusedPullOnce = false
+          cloudMissing = true
+        } else if (reusedPullOnce && options?.reusePull) {
+          reusedPullOnce = false
+          etag = options.reusePull.etag
+          cloudNoteCount = options.reusePull.noteCount
+          cloudContent = options.reusePull.content || null
+          cloudMissing = false
+        } else {
+          // Merge remote first so a slower device doesn't clobber notes from another.
+          setCloudRuntime({
+            state: 'pulling',
+            error: null,
+            detail: isAccountSyncReady() ? 'Checking cloud…' : null,
+          })
+          try {
+            const pulled = await pullAndMergeCloudQuiet()
+            etag = pulled.etag
+            cloudMissing = pulled.missing
+            cloudNoteCount = pulled.cloudNoteCount
+            cloudContent = pulled.cloudContent
+          } catch (err) {
+            pullFailed = true
+            // Account sync: never push blind after a failed pull — that is how a
+            // 199-note phone wiped a 200-note cloud notebook.
+            if (isAccountSyncReady()) {
+              throw new Error(
+                err instanceof Error
+                  ? `Could not refresh cloud notebook before save: ${err.message}`
+                  : 'Could not refresh cloud notebook before save',
+              )
+            }
+          }
+          setCloudRuntime({ state: 'syncing', error: null, detail: 'Preparing…' })
         }
         if (cloudPushDirty) continue
 
         let pushed = false
         if (isAccountSyncReady()) {
-          const payload = buildBackupJson()
-          const bytes = new TextEncoder().encode(payload).length
-          const exactMb = Math.max(1, Math.round((bytes / (1024 * 1024)) * 10) / 10)
-          const localCount = cache.entries.length
-          setCloudRuntime({
-            state: 'syncing',
-            error: null,
-            detail: `Uploading ~${exactMb}MB (${localCount} notes)…`,
-          })
-          const result = await pushAccountBackup(payload)
-          cloudEtag = result.etag
-          setCloudRuntime({
-            state: 'synced',
-            lastSyncedAt: new Date().toISOString(),
-            error: null,
-            detail: null,
-            gistId: `account:${loadCachedAccountUser()}`,
-          })
-          pushed = true
+          const localCount = localNotebookCount()
+          const activeCount = cache.entries.length
+          if (!cloudMissing && !pullFailed && cloudNoteCount > localCount) {
+            throw new Error(
+              `Local notebook looks incomplete (${localCount}) vs cloud (${cloudNoteCount}) — retry sync`,
+            )
+          }
+
+          const shouldUpload =
+            forceUpload ||
+            cloudMissing ||
+            !cloudContent ||
+            localCount > cloudNoteCount ||
+            (cloudContent ? localIsAheadOfCloud(cloudContent) : false)
+
+          if (!shouldUpload) {
+            setCloudRuntime({
+              state: 'synced',
+              lastSyncedAt: new Date().toISOString(),
+              error: null,
+              detail: null,
+              gistId: `account:${loadCachedAccountUser()}`,
+            })
+            pushed = true
+          } else {
+            const payload = buildBackupJson()
+            const bytes = new TextEncoder().encode(payload).length
+            const exactMb = Math.max(1, Math.round((bytes / (1024 * 1024)) * 10) / 10)
+            setCloudRuntime({
+              state: 'syncing',
+              error: null,
+              detail: `Uploading ~${exactMb}MB (${activeCount} notes)…`,
+            })
+            const result = await pushAccountBackup(payload)
+            cloudEtag = result.etag
+            setCloudRuntime({
+              state: 'synced',
+              lastSyncedAt: new Date().toISOString(),
+              error: null,
+              detail: null,
+              gistId: `account:${loadCachedAccountUser()}`,
+            })
+            pushed = true
+          }
         } else if (isVercelSyncReady()) {
           const { cloudKey } = loadVercelSyncSettings()
           const payload = buildBackupJson()
