@@ -5411,6 +5411,23 @@ a.pa-chip-closed-src:hover {
   gap: 0.2rem;
   align-items: flex-start;
 }
+.pa-feedback {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  align-items: flex-start;
+  font-size: 0.78rem;
+  color: var(--muted, #6b6458);
+}
+.pa-feedback-label {
+  line-height: 1.2;
+}
+.pa-feedback-select {
+  min-width: 5.5rem;
+  max-width: 7.5rem;
+  padding: 0.15rem 0.35rem;
+  font-size: 0.78rem;
+}
 .pa-closed-tip {
   cursor: help;
   text-decoration: underline dotted color-mix(in srgb, var(--muted, #6b6458) 70%, transparent);

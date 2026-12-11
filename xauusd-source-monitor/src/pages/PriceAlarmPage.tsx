@@ -96,6 +96,13 @@ import {
   type MonitorCsvRow,
 } from '../engine/priceAlarm/monitorCsv'
 import {
+  ALARM_FEEDBACK_VALUES,
+  alarmFeedbackPatch,
+  feedbackLogLabel,
+  isAlarmFeedback,
+} from '../engine/priceAlarm/alarmFeedback'
+import type { AlarmFeedback } from '../engine/priceAlarm/types'
+import {
   computeOurNotUpdatedCount,
   computePeerScanStats,
   computeScanSummary,
@@ -213,6 +220,8 @@ type RowView = {
   priced: boolean
   /** Live peer mid missing while our quote exists */
   peerMidMissing: boolean
+  /** Red / yellow / sticky needsReview — drives feedback control */
+  alarmHit: boolean
 }
 
 type LiveCell = LiveMap[string] | undefined
@@ -1926,11 +1935,19 @@ export function PriceAlarmPage() {
               ? ` · 源 ${before?.sourceId || '—'} → ${patch.sourceId ?? '—'}`
               : ''
           }${
-            'alarmDismissed' in patch && patch.alarmDismissed
+            'alarmFeedback' in patch
+              ? ` · 告警反馈 ${feedbackLogLabel(
+                  (before?.alarmFeedback as AlarmFeedback | null | undefined) ?? null,
+                )} → ${feedbackLogLabel(
+                  (patch.alarmFeedback as AlarmFeedback | null | undefined) ?? null,
+                )}`
+              : ''
+          }${
+            'alarmDismissed' in patch && patch.alarmDismissed && !('alarmFeedback' in patch)
               ? ' · 忽略告警'
               : ''
           }${
-            'needsReview' in patch
+            'needsReview' in patch && !('alarmFeedback' in patch)
               ? patch.needsReview
                 ? ' · 标待复核'
                 : ' · 清除待复核'
@@ -1941,9 +1958,39 @@ export function PriceAlarmPage() {
           fromSourceId: before?.sourceId,
           toSourceId: 'sourceId' in patch ? patch.sourceId ?? null : undefined,
           sourceId: 'sourceId' in patch ? patch.sourceId ?? null : before?.sourceId,
-          meta: { fields: patchKeys },
+          meta: {
+            fields: patchKeys,
+            ...('alarmFeedback' in patch
+              ? {
+                  alarmFeedback: patch.alarmFeedback ?? null,
+                  prevAlarmFeedback: before?.alarmFeedback ?? null,
+                }
+              : {}),
+          },
         }),
       ]
+      if ('alarmFeedback' in patch) {
+        manualLogs.push(
+          makeOpLog({
+            at,
+            stream: 'manual',
+            action: 'alarm_feedback',
+            detail: `${key} 人工标注告警 · ${feedbackLogLabel(
+              (before?.alarmFeedback as AlarmFeedback | null | undefined) ?? null,
+            )} → ${feedbackLogLabel(
+              (patch.alarmFeedback as AlarmFeedback | null | undefined) ?? null,
+            )}`,
+            key,
+            symbol: key,
+            sourceId: before?.sourceId,
+            meta: {
+              alarmFeedback: patch.alarmFeedback ?? null,
+              prevAlarmFeedback: before?.alarmFeedback ?? null,
+              alarmFeedbackAt: patch.alarmFeedbackAt ?? at,
+            },
+          }),
+        )
+      }
       if ('sourceId' in patch && (before?.sourceId ?? null) !== (patch.sourceId ?? null)) {
         manualLogs.push(
           makeOpLog({
@@ -2235,6 +2282,7 @@ export function PriceAlarmPage() {
         sourceMissing: flags.sourceMissing,
         priced: flags.priced,
         peerMidMissing: flags.peerMidMissing,
+        alarmHit: flags.alarmHit,
       }
     })
     if (alarmsOnly) {
@@ -2269,6 +2317,12 @@ export function PriceAlarmPage() {
       return t('paCsvStatusOk')
     }
     const scanAt = state.lastLiveAt ?? state.lastScanSummary?.scannedAt ?? Date.now()
+    const feedbackLabel = (f: AlarmFeedback | null | undefined) => {
+      if (f === 'correct') return t('paFeedbackCorrect')
+      if (f === 'suspect') return t('paFeedbackSuspect')
+      if (f === 'wrong') return t('paFeedbackWrong')
+      return ''
+    }
     const rows: MonitorCsvRow[] = rowViews.map((v) => {
       const our = effectiveOurQuote(v.r, v.L)
       const typeLabel = v.typeName
@@ -2312,6 +2366,7 @@ export function PriceAlarmPage() {
         marketClosed: yn(v.marketClosed),
         peerMidMissing: yn(v.peerMidMissing),
         sourceMissing: yn(v.sourceMissing),
+        feedback: feedbackLabel(state.configs[v.key]?.alarmFeedback),
       }
     })
     const headers = {
@@ -2336,9 +2391,10 @@ export function PriceAlarmPage() {
       marketClosed: t('paCsvColMarketClosed'),
       peerMidMissing: t('paCsvColPeerMissing'),
       sourceMissing: t('paCsvColSourceMissing'),
+      feedback: t('paCsvColFeedback'),
     } as const
     downloadCsv(rowsToCsv(rows, headers), monitorCsvFilename())
-  }, [rowViews, state.lastLiveAt, state.lastScanSummary?.scannedAt, t, zh])
+  }, [rowViews, state.configs, state.lastLiveAt, state.lastScanSummary?.scannedAt, t, zh])
 
   const onMonitorHeaderDblClick = (key: MonitorSortKey) => {
     setMonitorSort((prev) => {
@@ -2376,30 +2432,57 @@ export function PriceAlarmPage() {
     <th {...tip.bind(id, t(tipKey), { className })}>{label}</th>
   )
 
-  const renderActions = (v: RowView) => (
-    <div className="pa-actions-cell">
-      <button
-        type="button"
-        {...tip.bind(`review-${v.key}`, t('paTipBtnReview'), {
-          className: 'text-link',
-          onClick: () => setReviewSym(v.key),
-        })}
-      >
-        {t('paReview')}
-      </button>
-      {v.over && (
+  const setAlarmFeedback = (key: string, feedback: AlarmFeedback | null) => {
+    updateConfig(key, alarmFeedbackPatch(feedback))
+  }
+
+  const renderActions = (v: RowView) => {
+    const cfg = state.configs[v.key]
+    const feedback = cfg?.alarmFeedback ?? null
+    const showFeedback = v.alarmHit || Boolean(feedback)
+    return (
+      <div className="pa-actions-cell">
         <button
           type="button"
-          {...tip.bind(`dismiss-${v.key}`, t('paTipBtnDismiss'), {
+          {...tip.bind(`review-${v.key}`, t('paTipBtnReview'), {
             className: 'text-link',
-            onClick: () => updateConfig(v.key, { alarmDismissed: true }),
+            onClick: () => setReviewSym(v.key),
           })}
         >
-          {t('paDismiss')}
+          {t('paReview')}
         </button>
-      )}
-    </div>
-  )
+        {showFeedback && (
+          <label
+            {...tip.bind(`feedback-${v.key}`, t('paTipBtnFeedback'), {
+              className: 'pa-feedback',
+            })}
+          >
+            <span className="pa-feedback-label">{t('paFeedback')}</span>
+            <select
+              className="ao-select pa-feedback-select"
+              value={feedback || ''}
+              aria-label={t('paFeedback')}
+              onChange={(e) => {
+                const raw = e.target.value
+                setAlarmFeedback(v.key, isAlarmFeedback(raw) ? raw : null)
+              }}
+            >
+              <option value="">{t('paFeedbackPlaceholder')}</option>
+              {ALARM_FEEDBACK_VALUES.map((f) => (
+                <option key={f} value={f}>
+                  {f === 'correct'
+                    ? t('paFeedbackCorrect')
+                    : f === 'suspect'
+                      ? t('paFeedbackSuspect')
+                      : t('paFeedbackWrong')}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+      </div>
+    )
+  }
 
   const serverOptions = useMemo(() => {
     const map = new Map<number, string>()

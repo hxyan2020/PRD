@@ -48,6 +48,9 @@ export interface QuoteSourceMeta {
   symbolHint?: string
 }
 
+/** Human-in-the-loop label for an active alarm (latest wins). */
+export type AlarmFeedback = 'correct' | 'suspect' | 'wrong'
+
 export interface SymbolConfig {
   /** `${serverUno}::${symbol}` when multi-server; else symbol */
   symbol: string
@@ -71,10 +74,20 @@ export interface SymbolConfig {
   /** null = use global marketStaleLagMinutes */
   marketStaleLagMinutes?: number | null
   notes: string
-  /** User dismissed active spread alarm */
+  /**
+   * User dismissed active spread alarm.
+   * Also set when latest feedback is `wrong` (false positive).
+   */
   alarmDismissed: boolean
   /** Yellow review flag from initial large spread */
   needsReview: boolean
+  /**
+   * Latest human alarm label (正确 / 疑似 / 错误). Re-edits overwrite;
+   * every change is also appended to op logs.
+   */
+  alarmFeedback?: AlarmFeedback | null
+  /** ms epoch of the latest alarmFeedback edit */
+  alarmFeedbackAt?: number | null
   serverUno?: number
   serverName?: string
 }
