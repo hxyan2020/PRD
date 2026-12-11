@@ -2564,16 +2564,17 @@ export function PriceAlarmPage() {
           <div className={`pa-feedback-wrap${open ? ' is-open' : ''}`}>
             <button
               type="button"
-              {...tip.bind(`feedback-${v.key}`, t('paTipBtnFeedback'), {
-                className: `btn pa-action-btn pa-feedback-toggle${feedback ? ' is-set' : ''}`,
-                onClick: () => {
-                  setFeedbackOpenKey((cur) => (cur === v.key ? null : v.key))
-                  setFeedbackNoteDraft((d) => ({
-                    ...d,
-                    [v.key]: d[v.key] ?? cfg?.alarmFeedbackNote ?? '',
-                  }))
-                },
-              })}
+              className={`btn pa-action-btn pa-feedback-toggle${feedback ? ' is-set' : ''}`}
+              title={t('paTipBtnFeedback')}
+              aria-expanded={open}
+              aria-label={t('paFeedback')}
+              onClick={() => {
+                setFeedbackOpenKey((cur) => (cur === v.key ? null : v.key))
+                setFeedbackNoteDraft((d) => ({
+                  ...d,
+                  [v.key]: d[v.key] ?? cfg?.alarmFeedbackNote ?? '',
+                }))
+              }}
             >
               {feedbackLabelOf(feedback)}
             </button>
