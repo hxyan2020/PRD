@@ -5,6 +5,9 @@ import { addDays, sgtDateString } from "./time";
 import type { Task } from "./types";
 import type { WorkTimeJournalEntry } from "./work-time";
 
+/** Progress chart ranges on Home (Day tab removed). */
+export type ProgressRange = "7d" | "30d" | "all";
+
 export type CategoryCount = {
   slug: string;
   count: number;
@@ -90,14 +93,10 @@ export function buildWeekSummaryPoints(
   today = sgtDateString(),
 ): SummaryDayPoint[] {
   const { start, end } = weekRangeEndingFriday(today);
-  const points: SummaryDayPoint[] = [];
-  for (let cursor = start; cursor <= end; cursor = addDays(cursor, 1)) {
-    points.push(buildSummaryDayPoint(cursor, finished, scores, works));
-  }
-  return points;
+  return buildSummaryPointsBetween(start, end, finished, scores, works);
 }
 
-/** Single-day point for the Day tab. */
+/** Single-day point (kept for tests / helpers). */
 export function buildDaySummaryPoint(
   finished: Task[],
   scores: ScoreJournalEntry[],
@@ -105,6 +104,81 @@ export function buildDaySummaryPoint(
   today = sgtDateString(),
 ): SummaryDayPoint {
   return buildSummaryDayPoint(today, finished, scores, works);
+}
+
+function earliestDataDate(
+  finished: Task[],
+  scores: ScoreJournalEntry[],
+  works: WorkTimeJournalEntry[],
+  today: string,
+): string {
+  let earliest = today;
+  for (const task of finished) {
+    const day = finishedSgtDate(task);
+    if (day && day < earliest) earliest = day;
+  }
+  for (const entry of scores) {
+    if (entry.score_date && entry.score_date < earliest) earliest = entry.score_date;
+  }
+  for (const entry of works) {
+    if (entry.work_date && entry.work_date < earliest) earliest = entry.work_date;
+  }
+  return earliest;
+}
+
+/** Inclusive start/end for progress chart ranges. */
+export function progressRangeBounds(
+  range: ProgressRange,
+  finished: Task[],
+  scores: ScoreJournalEntry[],
+  works: WorkTimeJournalEntry[],
+  today = sgtDateString(),
+): { start: string; end: string } {
+  if (range === "7d") return { start: addDays(today, -6), end: today };
+  if (range === "30d") return { start: addDays(today, -29), end: today };
+  return { start: earliestDataDate(finished, scores, works, today), end: today };
+}
+
+export function buildSummaryPointsBetween(
+  start: string,
+  end: string,
+  finished: Task[],
+  scores: ScoreJournalEntry[],
+  works: WorkTimeJournalEntry[],
+): SummaryDayPoint[] {
+  if (start > end) return [];
+  const points: SummaryDayPoint[] = [];
+  for (let cursor = start; cursor <= end; cursor = addDays(cursor, 1)) {
+    points.push(buildSummaryDayPoint(cursor, finished, scores, works));
+  }
+  return points;
+}
+
+/** Continuous day points for the Home progress line chart. */
+export function buildProgressSummaryPoints(
+  range: ProgressRange,
+  finished: Task[],
+  scores: ScoreJournalEntry[],
+  works: WorkTimeJournalEntry[],
+  today = sgtDateString(),
+): SummaryDayPoint[] {
+  const { start, end } = progressRangeBounds(range, finished, scores, works, today);
+  return buildSummaryPointsBetween(start, end, finished, scores, works);
+}
+
+export function filterFinishedByProgressRange(
+  finished: Task[],
+  range: ProgressRange,
+  scores: ScoreJournalEntry[] = [],
+  works: WorkTimeJournalEntry[] = [],
+  today = sgtDateString(),
+): Task[] {
+  const { start, end } = progressRangeBounds(range, finished, scores, works, today);
+  return finished.filter((task) => {
+    const day = finishedSgtDate(task);
+    if (!day) return false;
+    return day >= start && day <= end;
+  });
 }
 
 /** Metric bars for a single day (score / tasks / work hours). */

@@ -5,14 +5,11 @@ import Link from "next/link";
 import { dateLabel, severityClass } from "./duskline-ui";
 import { HomeSummaryCharts } from "./HomeSummaryCharts";
 import { plainTextFromHtml } from "@/lib/rich-text";
+import { finishedGroupsByDate } from "@/lib/home-tasks";
 import {
-  filterFinishedByRange,
-  finishedGroupsByDate,
-  type FinishedRange,
-} from "@/lib/home-tasks";
-import {
-  buildDaySummaryPoint,
-  buildWeekSummaryPoints,
+  buildProgressSummaryPoints,
+  filterFinishedByProgressRange,
+  type ProgressRange,
 } from "@/lib/home-summary";
 import type { ScoreJournalEntry } from "@/lib/score-history";
 import { sgtDateString } from "@/lib/time";
@@ -35,6 +32,18 @@ type Props = {
   categoryLabels?: Record<string, string>;
 };
 
+const RANGE_TABS: { id: ProgressRange; label: string }[] = [
+  { id: "7d", label: "7 days" },
+  { id: "30d", label: "1 month" },
+  { id: "all", label: "All" },
+];
+
+const EMPTY_COPY: Record<ProgressRange, string> = {
+  "7d": "No tasks finished in the past 7 days yet.",
+  "30d": "No tasks finished in the past month yet.",
+  all: "No tasks finished yet.",
+};
+
 export function HomeWeeklyReport({
   finished = [],
   today: todayProp,
@@ -44,7 +53,7 @@ export function HomeWeeklyReport({
   const today = todayProp || sgtDateString();
   const [report, setReport] = useState<HomeWeeklyPayload | null>(null);
   const [workHistory, setWorkHistory] = useState<WorkTimeJournalEntry[]>([]);
-  const [range, setRange] = useState<FinishedRange>("week");
+  const [range, setRange] = useState<ProgressRange>("7d");
 
   useEffect(() => {
     let cancelled = false;
@@ -71,20 +80,17 @@ export function HomeWeeklyReport({
     };
   }, [finished.length, today, scoreHistory.length]);
 
+  const points = useMemo(
+    () => buildProgressSummaryPoints(range, finished, scoreHistory, workHistory, today),
+    [range, finished, scoreHistory, workHistory, today],
+  );
+
   const filtered = useMemo(
-    () => filterFinishedByRange(finished, range, today),
-    [finished, range, today],
+    () =>
+      filterFinishedByProgressRange(finished, range, scoreHistory, workHistory, today),
+    [finished, range, scoreHistory, workHistory, today],
   );
   const groups = useMemo(() => finishedGroupsByDate(filtered), [filtered]);
-
-  const dayPoint = useMemo(
-    () => buildDaySummaryPoint(finished, scoreHistory, workHistory, today),
-    [finished, scoreHistory, workHistory, today],
-  );
-  const weekPoints = useMemo(
-    () => buildWeekSummaryPoints(finished, scoreHistory, workHistory, today),
-    [finished, scoreHistory, workHistory, today],
-  );
 
   const gratitudePreviews = (report?.gratitudes ?? [])
     .map((g: WeeklyGratitude) => ({
@@ -93,60 +99,49 @@ export function HomeWeeklyReport({
     }))
     .filter((g) => g.preview);
 
-  const weekLabel =
-    report != null
-      ? `${dateLabel(report.start)} – ${dateLabel(report.end)}`
-      : weekPoints.length > 0
-        ? `${dateLabel(weekPoints[0].date)} – ${dateLabel(weekPoints[weekPoints.length - 1].date)}`
-        : "This week";
+  const rangeLabel =
+    points.length > 0
+      ? `${dateLabel(points[0].date)} – ${dateLabel(points[points.length - 1].date)}`
+      : range === "7d"
+        ? "Past 7 days"
+        : range === "30d"
+          ? "Past month"
+          : "All history";
 
   return (
     <aside className="home-weekly-report" aria-label="Progress summary">
       <div className="home-weekly-report-head">
         <div>
           <p className="home-weekly-kicker">Progress · live</p>
-          <h4>{range === "day" ? dateLabel(today) : weekLabel}</h4>
+          <h4>{rangeLabel}</h4>
         </div>
         <div className="range-tabs" role="tablist" aria-label="Home summary range">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={range === "day"}
-            className={range === "day" ? "range-tab active" : "range-tab"}
-            onClick={() => setRange("day")}
-          >
-            Day
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={range === "week"}
-            className={range === "week" ? "range-tab active" : "range-tab"}
-            onClick={() => setRange("week")}
-          >
-            Week
-          </button>
+          {RANGE_TABS.map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={range === tab.id}
+              className={range === tab.id ? "range-tab active" : "range-tab"}
+              onClick={() => setRange(tab.id)}
+            >
+              {tab.label}
+            </button>
+          ))}
         </div>
       </div>
 
-      <HomeSummaryCharts
-        range={range === "day" ? "day" : "week"}
-        dayPoint={dayPoint}
-        weekPoints={weekPoints}
-        categoryLabels={categoryLabels}
-      />
+      <HomeSummaryCharts points={points} categoryLabels={categoryLabels} />
 
       <p className="home-weekly-tasks">
         {filtered.length === 0
-          ? range === "day"
-            ? "No tasks finished today yet."
-            : "No tasks finished this week yet."
+          ? EMPTY_COPY[range]
           : filtered.length === 1
             ? "1 task finished."
             : `${filtered.length} tasks finished.`}
       </p>
 
-      {groups.length > 0 && range === "week" ? (
+      {groups.length > 0 ? (
         <div className="home-finished-groups">
           {groups.map((group) => (
             <div key={group.date} className="home-finished-group">
@@ -166,7 +161,7 @@ export function HomeWeeklyReport({
         </div>
       ) : null}
 
-      {range === "week" ? (
+      {range === "7d" ? (
         <>
           <p className="home-weekly-gratitude-label">
             {gratitudePreviews.length === 0

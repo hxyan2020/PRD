@@ -2,11 +2,14 @@ import { describe, expect, it } from "vitest";
 import {
   aggregateCategories,
   buildDaySummaryPoint,
+  buildProgressSummaryPoints,
   buildSummaryDayPoint,
   buildWeekSummaryPoints,
   dayMetricBars,
+  filterFinishedByProgressRange,
   maxFinishedCount,
   maxScore,
+  progressRangeBounds,
 } from "./home-summary";
 import type { ScoreJournalEntry } from "./score-history";
 import type { Task } from "./types";
@@ -214,5 +217,70 @@ describe("home-summary", () => {
     ];
     expect(maxScore(points)).toBe(120);
     expect(maxFinishedCount(points)).toBe(2);
+  });
+
+  it("builds past-7-day and past-month continuous points ending today", () => {
+    const finished = [
+      task({
+        id: "old",
+        due_date: "2026-11-01",
+        status: "done",
+        finished_at: "2026-11-01T04:00:00.000Z",
+      }),
+      task({
+        id: "recent",
+        due_date: "2026-12-08",
+        status: "done",
+        finished_at: "2026-12-08T04:00:00.000Z",
+      }),
+    ];
+    const seven = buildProgressSummaryPoints("7d", finished, [], [], "2026-12-11");
+    expect(seven).toHaveLength(7);
+    expect(seven[0].date).toBe("2026-12-05");
+    expect(seven[6].date).toBe("2026-12-11");
+    expect(seven.find((p) => p.date === "2026-12-08")?.finishedCount).toBe(1);
+
+    const month = buildProgressSummaryPoints("30d", finished, [], [], "2026-12-11");
+    expect(month).toHaveLength(30);
+    expect(month[0].date).toBe("2026-11-12");
+    expect(month[29].date).toBe("2026-12-11");
+  });
+
+  it("builds all-history from earliest data through today", () => {
+    const finished = [
+      task({
+        id: "old",
+        due_date: "2026-11-28",
+        status: "done",
+        finished_at: "2026-11-28T04:00:00.000Z",
+      }),
+    ];
+    const scores = [score({ score_date: "2026-11-25", score: 50 })];
+    const bounds = progressRangeBounds("all", finished, scores, [], "2026-12-02");
+    expect(bounds).toEqual({ start: "2026-11-25", end: "2026-12-02" });
+
+    const points = buildProgressSummaryPoints("all", finished, scores, [], "2026-12-02");
+    expect(points[0].date).toBe("2026-11-25");
+    expect(points[points.length - 1].date).toBe("2026-12-02");
+    expect(points[0].score).toBe(50);
+  });
+
+  it("filters finished tasks by progress range", () => {
+    const finished = [
+      task({
+        id: "in-window",
+        due_date: "2026-12-09",
+        status: "done",
+        finished_at: "2026-12-09T04:00:00.000Z",
+      }),
+      task({
+        id: "too-old",
+        due_date: "2026-11-01",
+        status: "done",
+        finished_at: "2026-11-01T04:00:00.000Z",
+      }),
+    ];
+    const filtered = filterFinishedByProgressRange(finished, "7d", [], [], "2026-12-11");
+    expect(filtered.map((t) => t.id)).toEqual(["in-window"]);
   });
 });

@@ -666,11 +666,11 @@ a.home-gratitude-link:focus-visible {
   background: transparent;
   color: var(--slate);
   font: inherit;
-  font-size: 0.78rem;
+  font-size: 0.72rem;
   font-weight: 700;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.03em;
   text-transform: uppercase;
-  padding: 0.35rem 0.7rem;
+  padding: 0.32rem 0.55rem;
   border-radius: 999px;
   cursor: pointer;
   min-height: 1.9rem;
@@ -901,6 +901,85 @@ a.home-gratitude-link:focus-visible {
   font-size: 0.82rem;
   color: var(--slate);
   font-style: italic;
+}
+
+.summary-chart.line-chart {
+  gap: 0.45rem;
+}
+
+.summary-line-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  min-height: 9rem;
+  overflow: visible;
+  background: color-mix(in srgb, var(--sea) 6%, #fff);
+  border: 1px solid color-mix(in srgb, var(--sea) 14%, var(--line));
+  border-radius: 14px;
+}
+
+.summary-line-baseline {
+  stroke: color-mix(in srgb, var(--sea) 18%, var(--line));
+  stroke-width: 1;
+}
+
+.summary-line-path {
+  stroke-width: 2.25;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.summary-line-path.tasks {
+  stroke: #a86b2d;
+}
+
+.summary-line-path.score {
+  stroke: #2f6f8f;
+  stroke-dasharray: 0;
+  opacity: 0.88;
+}
+
+.summary-line-dot {
+  transition: r 0.15s ease;
+}
+
+.summary-line-dot.tasks {
+  fill: #a86b2d;
+  stroke: #fff;
+  stroke-width: 1.25;
+}
+
+.summary-line-dot.score {
+  fill: #2f6f8f;
+  stroke: #fff;
+  stroke-width: 1.25;
+}
+
+.summary-line-dot.active {
+  stroke-width: 1.75;
+}
+
+.summary-line-axis {
+  fill: var(--slate);
+  font-size: 9px;
+  font-weight: 650;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.summary-line-axis.active {
+  fill: var(--ink);
+  font-weight: 750;
+}
+
+.summary-line-hit {
+  fill: transparent;
+  cursor: pointer;
+  outline: none;
+}
+
+.summary-line-hit:focus-visible {
+  fill: color-mix(in srgb, #c9844a 12%, transparent);
 }
 
 .summary-breakdown {
