@@ -899,57 +899,51 @@ export function sourceLogoUrl(
 }
 
 /**
- * Desk default rank score — higher sorts first in Configure / failover defaults.
+ * Desk default rank score on a **100-point scale** — higher sorts first in
+ * Configure / failover defaults (shown as 得分 n/100 on 备选 LP 源).
  *
- * Backed by catalog facts the runtime already uses (`liveFetch`, `publicApi` /
- * `sourceApiStatus`, `feeTier`, `kind`, session text), not editorial popularity alone.
+ * Rubric (max 100):
+ * - Live mid wire ……… 50 (+4 exchange / +2 LP label when live)
+ * - Public API ……… 25
+ * - Fee barrier ……… 8 (free when not live) / 2 (account)
+ * - Venue kind ……… 8 (exchange 8 → broker 3)
+ * - Session text ……… 2
+ * - Popularity tie ……… 3 (lower editorial rank → slightly higher)
  *
- * Priority stack (real data → product goal = get a comparable mid):
- * 1. Live-wired mid fetch — desk can actually compare in this build
- * 2. Public API URL available — pullable now or ready to wire
- * 3. Free / low barrier fee tier — paid terminals cannot feed the desk today
- * 4. Venue kind when capability ties (exchange > lp > aggregator > data_vendor > broker)
- * 5. Editorial `popularity` (lower = hotter brand) as fine tie-break
- *
- * Review: popularity-only put COMEX / CME ahead of the only live Yahoo peer for
- * commodity & index, so default lists lied about failover usefulness. Score-first
- * aligns catalog order with `suggestSourceId` + `liveSourceFailoverOrder`.
+ * Aligns catalog order with `suggestSourceId` + `liveSourceFailoverOrder`.
  */
 export function sourceFailoverScore(meta: QuoteSourceMeta): number {
   const st = sourceApiStatus(meta)
   let score = 0
+
   if (st.live) {
-    score += 10_000
-    // Same wire can back several labels — prefer exchange / LP names for desk UX.
-    if (meta.kind === 'exchange') score += 300
-    else if (meta.kind === 'lp') score += 150
+    score += 50
+    if (meta.kind === 'exchange') score += 4
+    else if (meta.kind === 'lp') score += 2
   }
-  if (st.available) score += 2_000
-  else if (st.unavailableCode === 'paid_subscription') score -= 500
-  else if (st.unavailableCode === 'membership') score -= 400
-  else if (st.unavailableCode === 'private_venue') score -= 300
-  else score -= 200
+
+  if (st.available) score += 25
 
   const fee = `${meta.feeTier || ''}`.toLowerCase()
-  // Free tier matters most when the peer is not already live-wired.
-  if (!st.live && /\bfree\b/.test(fee)) score += 400
-  else if (/\baccount\b/.test(fee)) score += 50
+  if (!st.live && /\bfree\b/.test(fee)) score += 8
+  else if (/\baccount\b/.test(fee)) score += 2
 
   const kindBonus: Record<QuoteSourceMeta['kind'], number> = {
-    exchange: 80,
-    lp: 70,
-    aggregator: 60,
-    data_vendor: 40,
-    broker: 30,
+    exchange: 8,
+    lp: 7,
+    aggregator: 6,
+    data_vendor: 4,
+    broker: 3,
   }
   score += kindBonus[meta.kind] ?? 0
 
-  if ((meta.sessionHours || '').trim()) score += 10
-  if ((meta.closedWhen || '').trim()) score += 5
+  if ((meta.sessionHours || '').trim()) score += 1
+  if ((meta.closedWhen || '').trim()) score += 1
 
-  // Lower popularity = hotter editorial brand → small bonus.
-  score += Math.max(0, 100 - (meta.popularity || 99))
-  return score
+  const pop = meta.popularity || 99
+  score += Math.max(0, Math.min(3, ((12 - pop) / 11) * 3))
+
+  return Math.round(Math.max(0, Math.min(100, score)))
 }
 
 /** Compare for default catalog / available / live lists (higher score first). */
