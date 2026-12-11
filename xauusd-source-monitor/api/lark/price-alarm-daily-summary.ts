@@ -29,6 +29,7 @@ import {
   formatPriceAlarmDailyMarkdown,
   samplePriceAlarmHistory,
 } from './_lib/priceAlarmDailySummary.js'
+import { enrichHistoryEventDims } from './_lib/serverBrandRegion.js'
 import type { Lang } from './_lib/types.js'
 
 export const config = {
@@ -141,7 +142,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const store = sample
     ? { updatedAt: now, events: samplePriceAlarmHistory(now) }
     : await readPriceAlarmHistory()
-  const summary = buildPriceAlarmDailySummary(store.events, now)
+  const events = (store.events || []).map((e) => enrichHistoryEventDims(e))
+  const summary = buildPriceAlarmDailySummary(events, now)
   const markdown = formatPriceAlarmDailyMarkdown(summary, lang)
   const card = buildPriceAlarmDailySummaryCard(summary, lang)
 

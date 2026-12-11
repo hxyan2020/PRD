@@ -40,7 +40,7 @@ import {
   type PaHistoryEvent,
 } from './_lib/priceAlarmHistory.js'
 import type { Lang } from './_lib/types.js'
-import { serverBrandOf, serverRegionOf } from '../../src/engine/priceAlarm/quoteServers.js'
+import { apiServerBrandOf, apiServerRegionOf } from './_lib/serverBrandRegion.js'
 
 function historyFromImmediate(breaches: ImmediateBreach[], at = Date.now()): PaHistoryEvent[] {
   return breaches.map((b, i) => {
@@ -52,11 +52,11 @@ function historyFromImmediate(breaches: ImmediateBreach[], at = Date.now()): PaH
       (b as ImmediateBreach & { assetClass?: string }).assetClass || undefined
     const region =
       (b as ImmediateBreach & { region?: string }).region ||
-      serverRegionOf(b.serverUno, b.serverName) ||
+      apiServerRegionOf(b.serverUno, b.serverName) ||
       undefined
     const brand =
       (b as ImmediateBreach & { brand?: string }).brand ||
-      serverBrandOf(b.serverUno, b.serverName) ||
+      apiServerBrandOf(b.serverUno, b.serverName) ||
       undefined
     const lp =
       (b as ImmediateBreach & { lp?: string }).lp ||
@@ -95,13 +95,13 @@ function historyFromCronBreaches(
     id: `cron-${at}-${i}-${b.symbol}`,
     symbol: b.symbol,
     alarmType: normalizeAlarmType(evalResult.stale ? 'stale_price' : 'internal'),
-    region: serverRegionOf(b.serverUno, b.serverName) || undefined,
+    region: apiServerRegionOf(b.serverUno, b.serverName) || undefined,
     server:
       b.serverUno != null
         ? `${b.serverUno}${b.serverName ? ` · ${b.serverName}` : ''}`
         : b.serverName || undefined,
     serverUno: b.serverUno,
-    brand: serverBrandOf(b.serverUno, b.serverName) || undefined,
+    brand: apiServerBrandOf(b.serverUno, b.serverName) || undefined,
     assetType: b.assetHint || undefined,
     spreadPct: b.spreadPct ?? b.internalSpreadPct,
     thresholdPct: b.thresholdPct ?? evalResult.thresholdPct,

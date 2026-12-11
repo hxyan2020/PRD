@@ -2,9 +2,10 @@
  * Past-24h price-alarm digest for Yan DM (18:00 SGT) — Summary Report.
  * Dimensions: symbol / region / LP / server / asset type / brand / alarm type,
  * HITL feedback rates, clustered symbol+type counts, peak-hour chart.
+ *
+ * Brand/region enrichment for ServerUno lives in the API / desk ingest path
+ * (Node ESM cannot import quoteServers.json without import attributes).
  */
-import { serverBrandOf, serverRegionOf } from './quoteServers.js'
-
 export type Lang = 'en' | 'zh-Hans' | 'zh-Hant'
 
 export type PaHistoryFeedback = 'correct' | 'suspect' | 'wrong'
@@ -158,29 +159,10 @@ const ASSETISH_REGION = new Set([
   '-',
 ])
 
-function serverNameHint(server?: string, brand?: string): string | null {
-  if (server?.trim()) {
-    const parts = server.split('·').map((s) => s.trim()).filter(Boolean)
-    return parts[parts.length - 1] || server
-  }
-  return brand?.trim() || null
-}
-
-function enrichDims(e: {
-  serverUno?: number
-  server?: string
-  brand?: string
-  region?: string
-}): { brand: string; region: string } {
-  const hint = serverNameHint(e.server, e.brand)
-  const brand = serverBrandOf(e.serverUno, hint) || ''
-  const geo = serverRegionOf(e.serverUno, hint) || ''
-  const rawRegion = (e.region || '').trim()
-  const region =
-    geo ||
-    (rawRegion && !ASSETISH_REGION.has(rawRegion.toLowerCase()) ? rawRegion : '') ||
-    ''
-  return { brand: brand || hint || '', region }
+function displayRegion(region?: string): string {
+  const raw = (region || '').trim()
+  if (!raw || ASSETISH_REGION.has(raw.toLowerCase())) return ''
+  return raw
 }
 
 export function buildPriceAlarmDailySummary(
@@ -208,14 +190,15 @@ export function buildPriceAlarmDailySummary(
   const clusterMap = new Map<string, PaClusterRow>()
 
   for (const a of alarms) {
-    const dims = enrichDims(a)
+    const region = displayRegion(a.region)
+    const brand = (a.brand || '').trim()
     tally(byAlarmType, a.alarmType)
     tally(bySymbol, a.symbol)
-    tally(byRegion, dims.region)
+    tally(byRegion, region)
     tally(byLp, a.lp || '')
     tally(byServer, a.server || (a.serverUno != null ? String(a.serverUno) : ''))
     tally(byAssetType, a.assetType || a.assetClass || '')
-    tally(byBrand, dims.brand)
+    tally(byBrand, brand)
     const { hour } = sgtParts(a.at)
     byHour[hour].count += 1
 
@@ -228,8 +211,8 @@ export function buildPriceAlarmDailySummary(
         symbol: a.symbol,
         alarmType: a.alarmType,
         count: 1,
-        region: dims.region || undefined,
-        brand: dims.brand || undefined,
+        region: region || undefined,
+        brand: brand || undefined,
         lp: a.lp,
       })
     }
