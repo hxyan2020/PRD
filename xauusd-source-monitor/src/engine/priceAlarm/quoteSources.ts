@@ -6,7 +6,11 @@ function src(
   return { liveFetch: 'none', ...partial }
 }
 
-/** ≥10 ranked quote sources per asset class (popularity asc = hotter first) */
+/**
+ * ≥10 quote sources per asset class.
+ * `popularity` = editorial brand heat (lower = hotter) — fine tie-break only.
+ * Default desk order uses `sourceFailoverScore` / `sourcesForClass` (live + API first).
+ */
 export const SOURCES_BY_CLASS: Record<Exclude<AssetClass, 'unmatched'>, QuoteSourceMeta[]> = {
   forex: [
     src({
@@ -894,9 +898,71 @@ export function sourceLogoUrl(
   return `https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=${size}`
 }
 
+/**
+ * Desk default rank score — higher sorts first in Configure / failover defaults.
+ *
+ * Backed by catalog facts the runtime already uses (`liveFetch`, `publicApi` /
+ * `sourceApiStatus`, `feeTier`, `kind`, session text), not editorial popularity alone.
+ *
+ * Priority stack (real data → product goal = get a comparable mid):
+ * 1. Live-wired mid fetch — desk can actually compare in this build
+ * 2. Public API URL available — pullable now or ready to wire
+ * 3. Free / low barrier fee tier — paid terminals cannot feed the desk today
+ * 4. Venue kind when capability ties (exchange > lp > aggregator > data_vendor > broker)
+ * 5. Editorial `popularity` (lower = hotter brand) as fine tie-break
+ *
+ * Review: popularity-only put COMEX / CME ahead of the only live Yahoo peer for
+ * commodity & index, so default lists lied about failover usefulness. Score-first
+ * aligns catalog order with `suggestSourceId` + `liveSourceFailoverOrder`.
+ */
+export function sourceFailoverScore(meta: QuoteSourceMeta): number {
+  const st = sourceApiStatus(meta)
+  let score = 0
+  if (st.live) {
+    score += 10_000
+    // Same wire can back several labels — prefer exchange / LP names for desk UX.
+    if (meta.kind === 'exchange') score += 300
+    else if (meta.kind === 'lp') score += 150
+  }
+  if (st.available) score += 2_000
+  else if (st.unavailableCode === 'paid_subscription') score -= 500
+  else if (st.unavailableCode === 'membership') score -= 400
+  else if (st.unavailableCode === 'private_venue') score -= 300
+  else score -= 200
+
+  const fee = `${meta.feeTier || ''}`.toLowerCase()
+  // Free tier matters most when the peer is not already live-wired.
+  if (!st.live && /\bfree\b/.test(fee)) score += 400
+  else if (/\baccount\b/.test(fee)) score += 50
+
+  const kindBonus: Record<QuoteSourceMeta['kind'], number> = {
+    exchange: 80,
+    lp: 70,
+    aggregator: 60,
+    data_vendor: 40,
+    broker: 30,
+  }
+  score += kindBonus[meta.kind] ?? 0
+
+  if ((meta.sessionHours || '').trim()) score += 10
+  if ((meta.closedWhen || '').trim()) score += 5
+
+  // Lower popularity = hotter editorial brand → small bonus.
+  score += Math.max(0, 100 - (meta.popularity || 99))
+  return score
+}
+
+/** Compare for default catalog / available / live lists (higher score first). */
+export function compareSourceCatalogOrder(a: QuoteSourceMeta, b: QuoteSourceMeta): number {
+  const d = sourceFailoverScore(b) - sourceFailoverScore(a)
+  if (d !== 0) return d
+  if (a.popularity !== b.popularity) return a.popularity - b.popularity
+  return a.id.localeCompare(b.id)
+}
+
 export function sourcesForClass(assetClass: AssetClass): QuoteSourceMeta[] {
   if (assetClass === 'unmatched') return []
-  return [...SOURCES_BY_CLASS[assetClass]].sort((a, b) => a.popularity - b.popularity)
+  return [...SOURCES_BY_CLASS[assetClass]].sort(compareSourceCatalogOrder)
 }
 
 export function findSource(id: string | null | undefined): QuoteSourceMeta | null {

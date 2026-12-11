@@ -302,6 +302,34 @@ const en: Dict = {
   paGuideSettingsTitle: 'Thresholds',
   paGuideSettingsBody:
     'Global and per-symbol spread % plus our/market stale minutes live under Monitor settings and Review. Blank per-symbol = use global.',
+  paGuideOrderTitle: 'Quote source order — dimensions',
+  paGuideOrderIntro:
+    'Default Configure / failover order is scored from catalog facts the desk already stores (live wire, public API, fee barrier, venue kind, session text). Editorial popularity is only a tie-break. Drag ⋮⋮ or ↑↓ still overrides; #1 is primary and tried first among live peers.',
+  paGuideOrderDim1:
+    'Live mid wire — source has liveFetch ≠ none. Only these enter automatic failover (Yahoo / Binance / OKX / Frankfurter paths).',
+  paGuideOrderDim2:
+    'Public API available — sourceApiStatus.available (listed or synthesized URL). Pullable peers rank above paid/private “无法获取”.',
+  paGuideOrderDim3:
+    'Fee / access barrier — terminal / membership / private venue demoted; the desk cannot pull those mids today.',
+  paGuideOrderDim4:
+    'Venue kind when capability ties — exchange > LP > aggregator > data vendor > broker. Live exchange labels (e.g. Nasdaq) outrank a pure Yahoo aggregator on the same wire.',
+  paGuideOrderDim5:
+    'Session calendar text — known sessionHours / closedWhen help closed detection; small bonus only.',
+  paGuideOrderDim6:
+    'Editorial popularity — hand-tuned brand heat (lower = hotter). Used last so institutional names still sort sensibly inside the same capability bucket.',
+  paGuideOrderStackTitle: 'Priority stack (high → low)',
+  paGuideOrderStackBody:
+    '1) Live-wired → 2) Public API → 3) Free / low barrier → 4) Venue kind → 5) Session text → 6) Popularity. Live failover then walks that list, skips closed peers, and picks the first under-threshold mid (else lowest spread among returned mids).',
+  paGuideOrderReviewTitle: 'Review vs old popularity-only order',
+  paGuideOrderReviewBody:
+    'Popularity-only was not optimal for desk failover: commodity ranked COMEX #1 and index ranked CME E-mini #1 while only Yahoo peers were live-wired — Configure looked authoritative but Refresh could not use #1. Score-first now puts live peers first (commodity → Yahoo commodities; index → Yahoo indices; equity → Nasdaq / NYSE / Yahoo; forex → Yahoo then ECB; crypto → Binance then OKX). Paid exchanges stay listed for reference below pullable peers.',
+  paGuideOrderProbeTitle: 'Live mid probe (this environment)',
+  paGuideOrderProbeBody:
+    'Spot checks against public endpoints (SGT): OKX BTC mid≈46923 (199ms); Yahoo EURUSD≈1.0769, GC=F≈3667, ^GSPC≈7047, AAPL≈341 (6–69ms). Binance returned HTTP 451 from this host (geo) — live wire still ranks first; runtime failover continues to the next peer on empty/error. Scores use capability facts, not one host’s geo result.',
+  paGuideOrderDefaultTitle: 'Current default order by asset class',
+  paGuideOrderLive: 'live',
+  paGuideOrderApi: 'API',
+  paGuideOrderBlocked: 'blocked',
   paTipBtnAddCandidate: 'Add this server name to the pull list',
   paTipBtnClearCandidates: 'Clear list and pull all catalog servers',
   paTipBtnRemoveCandidate: 'Remove this server from the pull list',
@@ -1266,6 +1294,34 @@ const zhHant: Dict = {
   paGuideSettingsTitle: '閾值',
   paGuideSettingsBody:
     '全局與單商品價差％、我方／市場未更新分鐘在監控設置與複核中配置；單商品空白＝用全局。',
+  paGuideOrderTitle: '報價源排序 — 考量維度',
+  paGuideOrderIntro:
+    '設定／故障切換的預設順序依目錄真實欄位打分（即時拉取、公開 API、費用門檻、場地類型、時段文案）；人工熱度 popularity 只做同分決勝。仍可用 ⋮⋮ 或 ↑↓ 覆寫；#1 為主源，在可即時拉取的源中優先嘗試。',
+  paGuideOrderDim1:
+    '即時中間價線路 — liveFetch ≠ none。只有這些會進入自動切換（Yahoo／Binance／OKX／Frankfurter）。',
+  paGuideOrderDim2:
+    '公開 API 可用 — sourceApiStatus.available（已列或可合成 URL）。可拉取的源排在付費／私有「無法獲取」之前。',
+  paGuideOrderDim3:
+    '費用／准入門檻 — 終端訂閱／會員／私有場地降權；本桌面目前拉不到這些 mid。',
+  paGuideOrderDim4:
+    '場地類型（能力相同時）— 交易所 > LP > 聚合商 > 數據商 > 券商。同一線路下交易所標籤（如 Nasdaq）優於純 Yahoo 聚合標籤。',
+  paGuideOrderDim5:
+    '時段日曆文案 — 有 sessionHours／closedWhen 有助休市判斷；僅小幅加分。',
+  paGuideOrderDim6:
+    '人工熱度 popularity — 品牌熱度（數字越小越熱）。只在同分時使用，讓機構名在同能力桶內仍合理。',
+  paGuideOrderStackTitle: '優先級棧（高 → 低）',
+  paGuideOrderStackBody:
+    '1）可即時拉取 → 2）公開 API → 3）免費／低門檻 → 4）場地類型 → 5）時段文案 → 6）popularity。隨後按此序嘗試、跳過休市源，取第一個低於閾值的 mid（否則取已返回 mid 中價差最小者）。',
+  paGuideOrderReviewTitle: '相對舊「只按 popularity」的複核',
+  paGuideOrderReviewBody:
+    '只按熱度並非故障切換最優：商品把 COMEX 排 #1、指數把 CME E-mini 排 #1，但實際可即時拉取的只有 Yahoo — 設定頁看起來權威，「刷新價差」卻用不上 #1。現改為分數優先（商品→Yahoo 商品；指數→Yahoo 指數；股票→Nasdaq／NYSE／Yahoo；外匯→Yahoo 再 ECB；加密→Binance 再 OKX）。付費交易所仍列在可拉取源之後作參考。',
+  paGuideOrderProbeTitle: '即時 mid 探測（本環境）',
+  paGuideOrderProbeBody:
+    '公開端點抽樣（SGT）：OKX BTC mid≈46923（199ms）；Yahoo EURUSD≈1.0769、GC=F≈3667、^GSPC≈7047、AAPL≈341（6–69ms）。本機 Binance 回 HTTP 451（地區限制）— 仍因已接線排前；執行時無價／錯誤會繼續下一個源。分數依能力欄位，不依單一主機的地區結果。',
+  paGuideOrderDefaultTitle: '各資產類別目前預設順序',
+  paGuideOrderLive: '即時',
+  paGuideOrderApi: 'API',
+  paGuideOrderBlocked: '不可拉',
   paTipBtnAddCandidate: '把此 server name 加入拉取清單',
   paTipBtnClearCandidates: '清空清單，改拉目錄全部 Server',
   paTipBtnRemoveCandidate: '從拉取清單移除此 Server',
@@ -2099,6 +2155,34 @@ const zhHans: Dict = {
   paGuideSettingsTitle: '阈值',
   paGuideSettingsBody:
     '全局与单商品价差％、我方／市场未更新分钟在监控设置与复核中配置；单商品空白＝用全局。',
+  paGuideOrderTitle: '报价源排序 — 考量维度',
+  paGuideOrderIntro:
+    '配置／故障切换的默认顺序按目录真实字段打分（即时拉取、公开 API、费用门槛、场地类型、时段文案）；人工热度 popularity 只做同分决胜。仍可用 ⋮⋮ 或 ↑↓ 覆盖；#1 为主源，在可即时拉取的源中优先尝试。',
+  paGuideOrderDim1:
+    '即时中间价线路 — liveFetch ≠ none。只有这些会进入自动切换（Yahoo／Binance／OKX／Frankfurter）。',
+  paGuideOrderDim2:
+    '公开 API 可用 — sourceApiStatus.available（已列或可合成 URL）。可拉取的源排在付费／私有「无法获取」之前。',
+  paGuideOrderDim3:
+    '费用／准入门槛 — 终端订阅／会员／私有场地降权；本桌面目前拉不到这些 mid。',
+  paGuideOrderDim4:
+    '场地类型（能力相同时）— 交易所 > LP > 聚合商 > 数据商 > 券商。同一线路下交易所标签（如 Nasdaq）优于纯 Yahoo 聚合标签。',
+  paGuideOrderDim5:
+    '时段日历文案 — 有 sessionHours／closedWhen 有助休市判断；仅小幅加分。',
+  paGuideOrderDim6:
+    '人工热度 popularity — 品牌热度（数字越小越热）。只在同分时使用，让机构名在同能力桶内仍合理。',
+  paGuideOrderStackTitle: '优先级栈（高 → 低）',
+  paGuideOrderStackBody:
+    '1）可即时拉取 → 2）公开 API → 3）免费／低门槛 → 4）场地类型 → 5）时段文案 → 6）popularity。随后按此序尝试、跳过休市源，取第一个低于阈值的 mid（否则取已返回 mid 中价差最小者）。',
+  paGuideOrderReviewTitle: '相对旧「只按 popularity」的复核',
+  paGuideOrderReviewBody:
+    '只按热度并非故障切换最优：商品把 COMEX 排 #1、指数把 CME E-mini 排 #1，但实际可即时拉取的只有 Yahoo — 配置页看起来权威，「刷新价差」却用不上 #1。现改为分数优先（商品→Yahoo 商品；指数→Yahoo 指数；股票→Nasdaq／NYSE／Yahoo；外汇→Yahoo 再 ECB；加密→Binance 再 OKX）。付费交易所仍列在可拉取源之后作参考。',
+  paGuideOrderProbeTitle: '即时 mid 探测（本环境）',
+  paGuideOrderProbeBody:
+    '公开端点抽样（SGT）：OKX BTC mid≈46923（199ms）；Yahoo EURUSD≈1.0769、GC=F≈3667、^GSPC≈7047、AAPL≈341（6–69ms）。本机 Binance 回 HTTP 451（地区限制）— 仍因已接线排前；执行时无价／错误会继续下一个源。分数依能力字段，不依单一主机的地区结果。',
+  paGuideOrderDefaultTitle: '各资产类别目前默认顺序',
+  paGuideOrderLive: '即时',
+  paGuideOrderApi: 'API',
+  paGuideOrderBlocked: '不可拉',
   paTipBtnAddCandidate: '把此 server name 加入拉取清单',
   paTipBtnClearCandidates: '清空清单，改拉目录全部 Server',
   paTipBtnRemoveCandidate: '从拉取清单移除该 Server',

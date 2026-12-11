@@ -64,6 +64,7 @@ import {
   moveSourceIdInOrder,
   sourceApiStatus,
   sourceUnavailableCode,
+  sourcesForClass,
   suggestSourceId,
   type SourceUnavailableCode,
 } from '../engine/priceAlarm/quoteSources'
@@ -4309,6 +4310,60 @@ export function PriceAlarmPage() {
 
           <h4>{t('paGuideSettingsTitle')}</h4>
           <p>{t('paGuideSettingsBody')}</p>
+
+          <h4>{t('paGuideOrderTitle')}</h4>
+          <p>{t('paGuideOrderIntro')}</p>
+          <ol className="pa-guide-list">
+            <li>{t('paGuideOrderDim1')}</li>
+            <li>{t('paGuideOrderDim2')}</li>
+            <li>{t('paGuideOrderDim3')}</li>
+            <li>{t('paGuideOrderDim4')}</li>
+            <li>{t('paGuideOrderDim5')}</li>
+            <li>{t('paGuideOrderDim6')}</li>
+          </ol>
+          <h4>{t('paGuideOrderStackTitle')}</h4>
+          <p>{t('paGuideOrderStackBody')}</p>
+          <h4>{t('paGuideOrderReviewTitle')}</h4>
+          <p>{t('paGuideOrderReviewBody')}</p>
+          <h4>{t('paGuideOrderProbeTitle')}</h4>
+          <p>{t('paGuideOrderProbeBody')}</p>
+          <h4>{t('paGuideOrderDefaultTitle')}</h4>
+          <div className="pa-guide-order">
+            {(
+              ['forex', 'crypto', 'commodity', 'equity', 'index'] as const
+            ).map((ac) => {
+              const list = sourcesForClass(ac)
+              return (
+                <div key={ac} className="pa-guide-order-class">
+                  <strong>{assetClassLabel(ac, zh ? 'zh' : 'en')}</strong>
+                  <ol className="pa-guide-order-list">
+                    {list.map((s, i) => {
+                      const st = sourceApiStatus(s)
+                      const name = zh ? s.nameZh || s.name : s.name
+                      return (
+                        <li key={s.id}>
+                          <span className="pa-guide-order-rank">#{i + 1}</span>{' '}
+                          <span className="pa-guide-order-name">{name}</span>
+                          <span className="pa-guide-order-badges">
+                            {st.live ? (
+                              <span className="pa-guide-badge live">{t('paGuideOrderLive')}</span>
+                            ) : null}
+                            {st.available ? (
+                              <span className="pa-guide-badge api">{t('paGuideOrderApi')}</span>
+                            ) : (
+                              <span className="pa-guide-badge blocked">
+                                {t('paGuideOrderBlocked')}
+                              </span>
+                            )}
+                          </span>
+                        </li>
+                      )
+                    })}
+                  </ol>
+                </div>
+              )
+            })}
+          </div>
         </section>
       )}
 
