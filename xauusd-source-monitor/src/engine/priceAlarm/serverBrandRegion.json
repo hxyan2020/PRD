@@ -1,0 +1,396 @@
+{
+  "updatedAt": "2026-12-11",
+  "source": "server <> Region <> Brand Mapping (ops)",
+  "rows": [
+    {
+      "serverId": 3,
+      "serverName": "AU1",
+      "matchNames": ["AU1"],
+      "schemaName": "enfau",
+      "sourceServer": "report",
+      "loki": "mt4_au1",
+      "brand": "Vantage",
+      "region": "New York"
+    },
+    {
+      "serverId": 10,
+      "serverName": "AU2",
+      "matchNames": ["AU2"],
+      "schemaName": "enfau2",
+      "sourceServer": "report",
+      "loki": "mt4_au2",
+      "brand": "Vantage",
+      "region": "New York"
+    },
+    {
+      "serverId": 14,
+      "serverName": "AU3",
+      "matchNames": ["AU3"],
+      "schemaName": "enfau3",
+      "sourceServer": "report",
+      "loki": "mt4_au3",
+      "brand": "Vantage",
+      "region": "Hong Kong"
+    },
+    {
+      "serverId": 21,
+      "serverName": "AU4",
+      "matchNames": ["AU4"],
+      "schemaName": "enfau4",
+      "sourceServer": "report",
+      "loki": "mt4_au4",
+      "brand": "Vantage",
+      "region": "Hong Kong"
+    },
+    {
+      "serverId": 35,
+      "serverName": "AU5",
+      "matchNames": ["AU5"],
+      "schemaName": "enfau5",
+      "sourceServer": "report",
+      "loki": "mt4_au5",
+      "brand": "Vantage",
+      "region": "Hong Kong"
+    },
+    {
+      "serverId": 40,
+      "serverName": "AU6",
+      "matchNames": ["AU6"],
+      "schemaName": "enfau6",
+      "sourceServer": "report",
+      "loki": "mt4_au6",
+      "brand": "Vantage",
+      "region": "Hong Kong"
+    },
+    {
+      "serverId": 8,
+      "serverName": "BHS1",
+      "matchNames": ["BHS1", "BHS"],
+      "schemaName": "bhs1",
+      "sourceServer": "report",
+      "loki": "mt4_inf03",
+      "brand": "Infinox",
+      "region": "London"
+    },
+    {
+      "serverId": 12,
+      "serverName": "BHS2",
+      "matchNames": ["BHS2"],
+      "schemaName": "bhs2",
+      "sourceServer": "report",
+      "loki": "mt4_inf05",
+      "brand": "Infinox",
+      "region": "London"
+    },
+    {
+      "serverId": 23,
+      "serverName": "BHS3",
+      "matchNames": ["BHS3"],
+      "schemaName": "bhs3",
+      "sourceServer": "report",
+      "loki": "mt4_inf04",
+      "brand": "Infinox",
+      "region": "London"
+    },
+    {
+      "serverId": 26,
+      "serverName": "INF06",
+      "matchNames": ["INF06"],
+      "schemaName": "inf06",
+      "sourceServer": "report",
+      "loki": "mt4_inf06",
+      "brand": "Infinox",
+      "region": "London"
+    },
+    {
+      "serverId": 5,
+      "serverName": "IUK1",
+      "matchNames": ["IUK1", "IUK"],
+      "schemaName": "gomarket",
+      "sourceServer": "report",
+      "loki": "mt4_inf02",
+      "brand": "Infinox",
+      "region": "London"
+    },
+    {
+      "serverId": 229,
+      "serverName": "MAU1",
+      "matchNames": ["MAU1", "MAU"],
+      "schemaName": "mau",
+      "sourceServer": "report",
+      "loki": "mt4_mau",
+      "brand": "Vantage",
+      "region": "London"
+    },
+    {
+      "serverId": 207,
+      "serverName": "MT5-AIFO",
+      "matchNames": ["MT5-AIFO"],
+      "schemaName": "mt5_aifo_live",
+      "sourceServer": "mt5_aifo",
+      "loki": "",
+      "brand": "AIFO",
+      "region": "London"
+    },
+    {
+      "serverId": 145,
+      "serverName": "MT5-ASIC",
+      "matchNames": ["MT5-ASIC"],
+      "schemaName": "mt5_asic_live",
+      "sourceServer": "mt5_asic",
+      "loki": "mt5_asic",
+      "brand": "ASIC",
+      "region": "New York"
+    },
+    {
+      "serverId": 6,
+      "serverName": "MT5-AU",
+      "matchNames": ["MT5-AU"],
+      "schemaName": "mt5_vfx_live",
+      "sourceServer": "mt5_au",
+      "loki": "mt5_au",
+      "brand": "Vantage",
+      "region": "New York"
+    },
+    {
+      "serverId": 203,
+      "serverName": "MT5-AU10",
+      "matchNames": ["MT5-AU10"],
+      "schemaName": "mt5_vfx_live19",
+      "sourceServer": "mt5_au10",
+      "loki": "mt5_au10",
+      "brand": "Vantage",
+      "region": "Hong Kong"
+    },
+    {
+      "serverId": 204,
+      "serverName": "MT5-AU11",
+      "matchNames": ["MT5-AU11"],
+      "schemaName": "mt5_vfx_live21",
+      "sourceServer": "mt5_au11",
+      "loki": "mt5_au11",
+      "brand": "Vantage",
+      "region": "Hong Kong"
+    },
+    {
+      "serverId": 80,
+      "serverName": "MT5-AU2",
+      "matchNames": ["MT5-AU2"],
+      "schemaName": "mt5_vfx_live3",
+      "sourceServer": "mt5_au2",
+      "loki": "mt5_au2",
+      "brand": "Vantage",
+      "region": "Hong Kong"
+    },
+    {
+      "serverId": 112,
+      "serverName": "MT5-AU3",
+      "matchNames": ["MT5-AU3"],
+      "schemaName": "mt5_vfx_live5",
+      "sourceServer": "mt5_au3",
+      "loki": "mt5_au3",
+      "brand": "Vantage",
+      "region": "New York"
+    },
+    {
+      "serverId": 114,
+      "serverName": "MT5-AU4",
+      "matchNames": ["MT5-AU4"],
+      "schemaName": "mt5_vfx_live7",
+      "sourceServer": "mt5_au4",
+      "loki": "mt5_au4",
+      "brand": "Vantage",
+      "region": "Hong Kong"
+    },
+    {
+      "serverId": 127,
+      "serverName": "MT5-AU5",
+      "matchNames": ["MT5-AU5"],
+      "schemaName": "mt5_vfx_live9",
+      "sourceServer": "mt5_au5",
+      "loki": "mt5_au5",
+      "brand": "Vantage",
+      "region": "New York"
+    },
+    {
+      "serverId": 129,
+      "serverName": "MT5-AU6",
+      "matchNames": ["MT5-AU6"],
+      "schemaName": "mt5_vfx_live11",
+      "sourceServer": "mt5_au6",
+      "loki": "mt5_au6",
+      "brand": "Vantage",
+      "region": "Hong Kong"
+    },
+    {
+      "serverId": 143,
+      "serverName": "MT5-AU7",
+      "matchNames": ["MT5-AU7"],
+      "schemaName": "mt5_vfx_live13",
+      "sourceServer": "mt5_au7",
+      "loki": "mt5_au7",
+      "brand": "Vantage",
+      "region": "Hong Kong"
+    },
+    {
+      "serverId": 144,
+      "serverName": "MT5-AU8",
+      "matchNames": ["MT5-AU8"],
+      "schemaName": "mt5_vfx_live15",
+      "sourceServer": "mt5_au8",
+      "loki": "mt5_au8",
+      "brand": "Vantage",
+      "region": "Hong Kong"
+    },
+    {
+      "serverId": 152,
+      "serverName": "MT5-AU9",
+      "matchNames": ["MT5-AU9"],
+      "schemaName": "mt5_vfx_live17",
+      "sourceServer": "mt5_au9",
+      "loki": "mt5_au9",
+      "brand": "Vantage",
+      "region": "New York"
+    },
+    {
+      "serverId": 64,
+      "serverName": "MT5-BYBIT",
+      "matchNames": ["MT5-BYBIT"],
+      "schemaName": "mt5_bybit_live",
+      "sourceServer": "mt5_bybit",
+      "loki": "mt5_bybit",
+      "brand": "Bybit",
+      "region": "Tokyo"
+    },
+    {
+      "serverId": 108,
+      "serverName": "MT5-BYBIT2",
+      "matchNames": ["MT5-BYBIT2"],
+      "schemaName": "mt5_bybit_live2",
+      "sourceServer": "mt5_bybit2",
+      "loki": "mt5_bybit2",
+      "brand": "Bybit",
+      "region": "Tokyo"
+    },
+    {
+      "serverId": 134,
+      "serverName": "MT5-BYBIT3",
+      "matchNames": ["MT5-BYBIT3"],
+      "schemaName": "mt5_bybit_live3",
+      "sourceServer": "mt5_bybit3",
+      "loki": "mt5_bybit3",
+      "brand": "Bybit",
+      "region": "Tokyo"
+    },
+    {
+      "serverId": 135,
+      "serverName": "MT5-BYBIT4",
+      "matchNames": ["MT5-BYBIT4"],
+      "schemaName": "mt5_bybit_live4",
+      "sourceServer": "mt5_bybit4",
+      "loki": "mt5_bybit4",
+      "brand": "Bybit",
+      "region": "Tokyo"
+    },
+    {
+      "serverId": 136,
+      "serverName": "MT5-BYBIT5",
+      "matchNames": ["MT5-BYBIT5"],
+      "schemaName": "mt5_bybit_live5",
+      "sourceServer": "mt5_bybit5",
+      "loki": "mt5_bybit5",
+      "brand": "Bybit",
+      "region": "Tokyo"
+    },
+    {
+      "serverId": 137,
+      "serverName": "MT5-BYBIT6",
+      "matchNames": ["MT5-BYBIT6"],
+      "schemaName": "mt5_bybit_live6",
+      "sourceServer": "mt5_bybit6",
+      "loki": "mt5_bybit6",
+      "brand": "Bybit",
+      "region": "Tokyo"
+    },
+    {
+      "serverId": 138,
+      "serverName": "MT5-BYBIT7",
+      "matchNames": ["MT5-BYBIT7"],
+      "schemaName": "mt5_bybit_live7",
+      "sourceServer": "mt5_bybit7",
+      "loki": "mt5_bybit7",
+      "brand": "Bybit",
+      "region": "Tokyo"
+    },
+    {
+      "serverId": 126,
+      "serverName": "MT5-FCA",
+      "matchNames": ["MT5-FCA"],
+      "schemaName": "mt5_fca_live",
+      "sourceServer": "mt5_fca",
+      "loki": "mt5_fca",
+      "brand": "FCA",
+      "region": "London"
+    },
+    {
+      "serverId": 142,
+      "serverName": "MT5-FCA2",
+      "matchNames": ["MT5-FCA2"],
+      "schemaName": "mt5_fca_live2",
+      "sourceServer": "mt5_fca2",
+      "loki": "mt5_fca2",
+      "brand": "FCA",
+      "region": "London"
+    },
+    {
+      "serverId": null,
+      "serverName": "MT5-FPJ1",
+      "matchNames": ["MT5-FPJ1"],
+      "schemaName": "mt5_ns_live",
+      "sourceServer": "mt5_ns",
+      "loki": "mt5_ns",
+      "brand": "FinPrime",
+      "region": ""
+    },
+    {
+      "serverId": 148,
+      "serverName": "MT5-FinPrime",
+      "matchNames": ["MT5-FinPrime", "MT5-Finprime"],
+      "schemaName": "mt5_finprime_live",
+      "sourceServer": "mt5_finprime",
+      "loki": "",
+      "brand": "FinPrime",
+      "region": "London"
+    },
+    {
+      "serverId": 245,
+      "serverName": "MT5-FinPrime-Add1",
+      "matchNames": ["MT5-FinPrime-Add1", "MT5-Finprime-ADD1"],
+      "schemaName": "mt5_finprime_live_add1",
+      "sourceServer": "mt5_finprimeadd1",
+      "loki": "",
+      "brand": "FinPrime",
+      "region": "London"
+    },
+    {
+      "serverId": 233,
+      "serverName": "MT5-IDN",
+      "matchNames": ["MT5-IDN"],
+      "schemaName": "mt5_idn_live",
+      "sourceServer": "",
+      "loki": "",
+      "brand": "Vantage",
+      "region": "Jakarta"
+    },
+    {
+      "serverId": 231,
+      "serverName": "MT5-MAU1",
+      "matchNames": ["MT5-MAU1", "MT5-MAU"],
+      "schemaName": "mt5_mau_live",
+      "sourceServer": "mt5_mau",
+      "loki": "mt5_mau",
+      "brand": "Vantage",
+      "region": "London"
+    }
+  ]
+}

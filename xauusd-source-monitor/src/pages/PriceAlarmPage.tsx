@@ -52,7 +52,9 @@ import {
   parseRowKey,
   parseServerUnoFromUrl,
   resolveServersByCandidates,
+  serverBrandOf,
   serverNameOf,
+  serverRegionOf,
   withServerUnoInUrl,
 } from '../engine/priceAlarm/quoteServers'
 import {
@@ -107,6 +109,7 @@ import {
   uniqueAssetTypes,
   uniqueBrands,
   uniqueRegions,
+  uniqueServerRegions,
   type LogsAlarmTypeFilter,
   type LogsExportFilters,
 } from '../engine/priceAlarm/logsExport'
@@ -261,6 +264,8 @@ function effectiveOurQuote(r: QuoteRow, L: LiveCell): QuoteRow {
 
 type MonitorSortKey =
   | 'server'
+  | 'region'
+  | 'brand'
   | 'symbol'
   | 'base'
   | 'class'
@@ -293,6 +298,14 @@ function monitorSortValue(v: RowView, key: MonitorSortKey, classLabel: string): 
   switch (key) {
     case 'server':
       return v.r.serverUno ?? null
+    case 'region':
+      return serverRegionOf(v.r.serverUno, v.r.serverName) || ''
+    case 'brand':
+      return (
+        serverBrandOf(v.r.serverUno, v.r.serverName) ||
+        brandOf(v.r.serverName, v.r.serverUno) ||
+        ''
+      )
     case 'symbol':
       return displaySymbol(v.r)
     case 'base':
@@ -646,6 +659,7 @@ export function PriceAlarmPage() {
   } | null>(null)
   const [serverFilter, setServerFilter] = useState<string>('all')
   const [brandFilter, setBrandFilter] = useState<string>('all')
+  const [regionFilter, setRegionFilter] = useState<string>('all')
   const [monitorSort, setMonitorSort] = useState<MonitorSort | null>(null)
   const [candidateQuery, setCandidateQuery] = useState('')
   const [candidateErr, setCandidateErr] = useState<string | null>(null)
@@ -767,21 +781,22 @@ export function PriceAlarmPage() {
         return false
       }
       if (serverFilter !== 'all' && String(r.serverUno ?? '') !== serverFilter) return false
-      const rowBrand = brandOf(
-        r.serverName || (r.serverUno != null ? serverNameOf(r.serverUno) : ''),
-        r.serverUno,
-      )
+      const name = r.serverName || (r.serverUno != null ? serverNameOf(r.serverUno) : '')
+      const rowBrand = brandOf(name, r.serverUno)
+      const rowRegion = serverRegionOf(r.serverUno, name)
       if (brandFilter !== 'all' && rowBrand.toUpperCase() !== brandFilter.toUpperCase()) {
+        return false
+      }
+      if (regionFilter !== 'all' && rowRegion.toUpperCase() !== regionFilter.toUpperCase()) {
         return false
       }
       if (
         q &&
         !r.symbol.toUpperCase().includes(q) &&
         !displayBaseSymbol(r).toUpperCase().includes(q) &&
-        !(r.serverUno != null ? serverNameOf(r.serverUno) : r.serverName || '')
-          .toUpperCase()
-          .includes(q) &&
-        !rowBrand.toUpperCase().includes(q)
+        !name.toUpperCase().includes(q) &&
+        !rowBrand.toUpperCase().includes(q) &&
+        !rowRegion.toUpperCase().includes(q)
       ) {
         return false
       }
@@ -808,6 +823,7 @@ export function PriceAlarmPage() {
     classFilter,
     serverFilter,
     brandFilter,
+    regionFilter,
     alarmsOnly,
     hideClosed,
     state.configs,
@@ -2393,6 +2409,8 @@ export function PriceAlarmPage() {
       return {
         server:
           v.r.serverUno != null ? formatServerLabel(v.r.serverUno, v.r.serverName) : '',
+        region: serverRegionOf(v.r.serverUno, v.r.serverName) || '',
+        brand: brandOf(v.r.serverName, v.r.serverUno) || '',
         symbol: displaySymbol(v.r),
         bareSymbol: displayBaseSymbol(v.r),
         assetType: typeLabel || classLabel,
@@ -2421,6 +2439,8 @@ export function PriceAlarmPage() {
     })
     const headers = {
       server: t('paCsvColServer'),
+      region: t('paCsvColRegion'),
+      brand: t('paCsvColBrand'),
       symbol: t('paCsvColSymbol'),
       bareSymbol: t('paCsvColBare'),
       assetType: t('paCsvColAssetType'),
@@ -2554,6 +2574,18 @@ export function PriceAlarmPage() {
     return [...set].sort((a, b) => a.localeCompare(b))
   }, [rows])
 
+  const regionOptions = useMemo(() => {
+    const set = new Set<string>()
+    for (const r of rows) {
+      const reg = serverRegionOf(
+        r.serverUno,
+        r.serverName || (r.serverUno != null ? serverNameOf(r.serverUno) : ''),
+      )
+      if (reg) set.add(reg)
+    }
+    return [...set].sort((a, b) => a.localeCompare(b))
+  }, [rows])
+
   const sourceCoverage = useMemo(
     () => buildSourceCoverage(rows, state.configs),
     [rows, state.configs],
@@ -2596,6 +2628,10 @@ export function PriceAlarmPage() {
     [flatLogsAll],
   )
   const logBrandOptions = useMemo(() => uniqueBrands(flatLogsAll), [flatLogsAll])
+  const logServerRegionOptions = useMemo(
+    () => uniqueServerRegions(flatLogsAll),
+    [flatLogsAll],
+  )
 
   const patchLogsFilter = <K extends keyof LogsExportFilters>(
     key: K,
@@ -2906,6 +2942,19 @@ export function PriceAlarmPage() {
           </select>
           <select
             className="ao-select pa-class-select"
+            value={regionFilter}
+            onChange={(e) => setRegionFilter(e.target.value)}
+            aria-label={t('paFilterRegion')}
+          >
+            <option value="all">{t('paFilterAllRegions')}</option>
+            {regionOptions.map((r) => (
+              <option key={r} value={r}>
+                {r}
+              </option>
+            ))}
+          </select>
+          <select
+            className="ao-select pa-class-select"
             value={brandFilter}
             onChange={(e) => setBrandFilter(e.target.value)}
             aria-label={t('paFilterBrand')}
@@ -2983,6 +3032,8 @@ export function PriceAlarmPage() {
           <thead>
             <tr>
               {sortableTh('server', 'pa-col-server', t('paColServer'), 'paTipColServer')}
+              {sortableTh('region', 'pa-col-region', t('paColRegion'), 'paTipColRegion')}
+              {sortableTh('brand', 'pa-col-brand', t('paColBrand'), 'paTipColBrand')}
               {sortableTh('symbol', 'pa-col-symbol', t('paColSymbol'), 'paTipColSymbol')}
               {sortableTh('base', 'pa-col-base', t('paColBaseSymbol'), 'paTipColBase')}
               {sortableTh('class', 'pa-col-class', t('paColClass'), 'paTipColClass')}
@@ -3006,7 +3057,7 @@ export function PriceAlarmPage() {
           <tbody>
             {!rowViews.length && (
               <tr>
-                <td colSpan={14} className="muted">
+                <td colSpan={16} className="muted">
                   {t('paEmpty')}
                 </td>
               </tr>
@@ -3022,6 +3073,8 @@ export function PriceAlarmPage() {
                   )
                 : null
               const closedTip = formatClosedWindowTip(closedSt, closedAt, zh)
+              const rowBrand = brandOf(v.r.serverName, v.r.serverUno)
+              const rowRegion = serverRegionOf(v.r.serverUno, v.r.serverName)
               return (
               <tr
                 key={v.key}
@@ -3035,6 +3088,8 @@ export function PriceAlarmPage() {
                 <td className="mono pa-col-server">
                   {v.r.serverUno != null ? formatServerLabel(v.r.serverUno, v.r.serverName) : '—'}
                 </td>
+                <td className="pa-col-region">{rowRegion || '—'}</td>
+                <td className="pa-col-brand">{rowBrand || '—'}</td>
                 <td className="mono pa-col-symbol">
                   <span className="pa-sym-main">
                     {!v.sourceMissing && (
@@ -4664,6 +4719,21 @@ export function PriceAlarmPage() {
                 {logBrandOptions.map((b) => (
                   <option key={b} value={b}>
                     {b}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="pa-logs-filter-field">
+              <span>{t('paLogsServerRegion')}</span>
+              <select
+                className="ao-select pa-class-select"
+                value={logsFilters.serverRegion}
+                onChange={(e) => patchLogsFilter('serverRegion', e.target.value)}
+              >
+                <option value="">{t('paLogsFilterAll')}</option>
+                {logServerRegionOptions.map((r) => (
+                  <option key={r} value={r}>
+                    {r}
                   </option>
                 ))}
               </select>
