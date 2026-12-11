@@ -239,11 +239,11 @@ const en: Dict = {
   paSourceCollapse: 'Hide quote source list',
   paSourceOrder: 'Available quote sources (failover order)',
   paSourceOrderRank: 'Current #{n}',
-  paSourceScore: 'Score {n}',
+  paSourceScore: 'Score {n}/100',
   paSourceScoreTip:
-    'Default failover score (higher = better): live mid wire → public API → fee barrier → venue kind → session text → popularity tie-break. Drag order overrides try sequence; score stays the catalog ranking signal.',
+    '100-point failover score (higher = better): live mid 50 → public API 25 → fee 8 → venue kind 8 → session 2 → popularity 3 (+live exchange/LP label). Drag order overrides try sequence; score stays the catalog ranking signal.',
   paSourceOrderHint:
-    'Drag ⋮⋮ or use ↑↓ to reorder. #1 is primary and tried first; radio also sets #1. Each peer shows its catalog score from the Guide ranking dimensions.',
+    'Drag ⋮⋮ or use ↑↓ to reorder. #1 is primary and tried first; radio also sets #1. Each peer shows a 100-point catalog score from the Guide ranking dimensions.',
   paSourceDragHandle: 'Drag handle to reorder',
   paSourceMoveUp: 'Move up',
   paSourceMoveDown: 'Move down',
@@ -326,7 +326,7 @@ const en: Dict = {
     'Editorial popularity — hand-tuned brand heat (lower = hotter). Used last so institutional names still sort sensibly inside the same capability bucket.',
   paGuideOrderStackTitle: 'Priority stack (high → low)',
   paGuideOrderStackBody:
-    '1) Live-wired → 2) Public API → 3) Free / low barrier → 4) Venue kind → 5) Session text → 6) Popularity. Live failover then walks that list, skips closed peers, and picks the first under-threshold mid (else lowest spread among returned mids).',
+    '100-point score: live 50 → API 25 → fee 8 → kind 8 → session 2 → popularity 3 (+live exchange/LP). Sort by score, then walk live peers, skip closed, pick first under-threshold mid (else lowest spread among returned mids).',
   paGuideOrderReviewTitle: 'Review vs old popularity-only order',
   paGuideOrderReviewBody:
     'Popularity-only was not optimal for desk failover: commodity ranked COMEX #1 and index ranked CME E-mini #1 while only Yahoo peers were live-wired — Configure looked authoritative but Refresh could not use #1. Score-first now puts live peers first (commodity → Yahoo commodities; index → Yahoo indices; equity → Nasdaq / NYSE / Yahoo; forex → Yahoo then ECB; crypto → Binance then OKX). Paid exchanges stay listed for reference below pullable peers.',
@@ -1244,11 +1244,11 @@ const zhHant: Dict = {
   paSourceCollapse: '收起報價源列表',
   paSourceOrder: '可用報價源（切換順位）',
   paSourceOrderRank: '當前排序 #{n}',
-  paSourceScore: '得分 {n}',
+  paSourceScore: '得分 {n}/100',
   paSourceScoreTip:
-    '目錄預設切換得分（越高越優先）：即時 mid 線路 → 公開 API → 費用門檻 → 場地類型 → 時段文案 → popularity 同分。拖拽只改嘗試順序；得分仍反映排序維度。',
+    '百分制切換得分（越高越優先）：即時 mid 50 → 公開 API 25 → 費用 8 → 場地類型 8 → 時段 2 → popularity 3（即時交易所／LP 標籤另加分）。拖拽只改嘗試順序；得分仍反映排序維度。',
   paSourceOrderHint:
-    '按住 ⋮⋮ 拖拽或用 ↑↓ 調整切源順位。#1 為主源並優先嘗試；單選也會設為 #1。每個備選源旁標註使用說明中的排序得分。',
+    '按住 ⋮⋮ 拖拽或用 ↑↓ 調整切源順位。#1 為主源並優先嘗試；單選也會設為 #1。每個備選源旁標註百分制排序得分。',
   paSourceDragHandle: '拖拽手柄排序',
   paSourceMoveUp: '上移',
   paSourceMoveDown: '下移',
@@ -1331,7 +1331,7 @@ const zhHant: Dict = {
     '人工熱度 popularity — 品牌熱度（數字越小越熱）。只在同分時使用，讓機構名在同能力桶內仍合理。',
   paGuideOrderStackTitle: '優先級棧（高 → 低）',
   paGuideOrderStackBody:
-    '1）可即時拉取 → 2）公開 API → 3）免費／低門檻 → 4）場地類型 → 5）時段文案 → 6）popularity。隨後按此序嘗試、跳過休市源，取第一個低於閾值的 mid（否則取已返回 mid 中價差最小者）。',
+    '百分制得分：即時 50 → API 25 → 費用 8 → 類型 8 → 時段 2 → popularity 3（即時交易所／LP 另加）。按得分排序後嘗試可即時源、跳過休市，取第一個低於閾值的 mid（否則取已返回 mid 中價差最小者）。',
   paGuideOrderReviewTitle: '相對舊「只按 popularity」的複核',
   paGuideOrderReviewBody:
     '只按熱度並非故障切換最優：商品把 COMEX 排 #1、指數把 CME E-mini 排 #1，但實際可即時拉取的只有 Yahoo — 設定頁看起來權威，「刷新價差」卻用不上 #1。現改為分數優先（商品→Yahoo 商品；指數→Yahoo 指數；股票→Nasdaq／NYSE／Yahoo；外匯→Yahoo 再 ECB；加密→Binance 再 OKX）。付費交易所仍列在可拉取源之後作參考。',
@@ -2118,11 +2118,11 @@ const zhHans: Dict = {
   paSourceCollapse: '收起报价源列表',
   paSourceOrder: '可用报价源（切换顺位）',
   paSourceOrderRank: '当前排序 #{n}',
-  paSourceScore: '得分 {n}',
+  paSourceScore: '得分 {n}/100',
   paSourceScoreTip:
-    '目录默认切换得分（越高越优先）：即时 mid 线路 → 公开 API → 费用门槛 → 场地类型 → 时段文案 → popularity 同分。拖拽只改尝试顺序；得分仍反映排序维度。',
+    '百分制切换得分（越高越优先）：即时 mid 50 → 公开 API 25 → 费用 8 → 场地类型 8 → 时段 2 → popularity 3（即时交易所／LP 标签另加分）。拖拽只改尝试顺序；得分仍反映排序维度。',
   paSourceOrderHint:
-    '按住 ⋮⋮ 拖拽或用 ↑↓ 调整切源顺位。#1 为主源并优先尝试；单选也会设为 #1。每个备选源旁标注使用说明中的排序得分。',
+    '按住 ⋮⋮ 拖拽或用 ↑↓ 调整切源顺位。#1 为主源并优先尝试；单选也会设为 #1。每个备选源旁标注百分制排序得分。',
   paSourceDragHandle: '拖拽手柄排序',
   paSourceMoveUp: '上移',
   paSourceMoveDown: '下移',
@@ -2205,7 +2205,7 @@ const zhHans: Dict = {
     '人工热度 popularity — 品牌热度（数字越小越热）。只在同分时使用，让机构名在同能力桶内仍合理。',
   paGuideOrderStackTitle: '优先级栈（高 → 低）',
   paGuideOrderStackBody:
-    '1）可即时拉取 → 2）公开 API → 3）免费／低门槛 → 4）场地类型 → 5）时段文案 → 6）popularity。随后按此序尝试、跳过休市源，取第一个低于阈值的 mid（否则取已返回 mid 中价差最小者）。',
+    '百分制得分：即时 50 → API 25 → 费用 8 → 类型 8 → 时段 2 → popularity 3（即时交易所／LP 另加）。按得分排序后尝试可即时源、跳过休市，取第一个低于阈值的 mid（否则取已返回 mid 中价差最小者）。',
   paGuideOrderReviewTitle: '相对旧「只按 popularity」的复核',
   paGuideOrderReviewBody:
     '只按热度并非故障切换最优：商品把 COMEX 排 #1、指数把 CME E-mini 排 #1，但实际可即时拉取的只有 Yahoo — 配置页看起来权威，「刷新价差」却用不上 #1。现改为分数优先（商品→Yahoo 商品；指数→Yahoo 指数；股票→Nasdaq／NYSE／Yahoo；外汇→Yahoo 再 ECB；加密→Binance 再 OKX）。付费交易所仍列在可拉取源之后作参考。',

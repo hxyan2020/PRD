@@ -22,6 +22,11 @@ for (const ac of ['forex', 'crypto', 'commodity', 'equity', 'index']) {
     else assert.equal(sawNonLive, false, ac + ' live after non-live: ' + s.id)
   }
 
+  for (const s of list) {
+    const sc = sourceFailoverScore(s)
+    assert.ok(sc >= 0 && sc <= 100, s.id + ' score in 0..100, got ' + sc)
+  }
+
   for (let i = 1; i < list.length; i++) {
     assert.ok(
       sourceFailoverScore(list[i - 1]) >= sourceFailoverScore(list[i]),
