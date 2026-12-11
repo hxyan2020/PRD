@@ -1048,6 +1048,36 @@ export function reorderSourceIds(
   return next
 }
 
+/**
+ * Configure-modal drag result: new failover order with primary locked to #1
+ * so `applySourceOrder(..., primaryId, …)` does not snap the list back.
+ */
+export function applyConfigureSourceDrag(
+  ids: string[],
+  fromId: string,
+  toId: string,
+): { sourceOrder: string[]; sourceId: string | null } {
+  const sourceOrder = reorderSourceIds(ids, fromId, toId)
+  return { sourceOrder, sourceId: sourceOrder[0] || null }
+}
+
+/** Move one id up (-1) or down (+1) in the failover list; primary stays #1. */
+export function moveSourceIdInOrder(
+  ids: string[],
+  fromId: string,
+  direction: -1 | 1,
+): { sourceOrder: string[]; sourceId: string | null } {
+  const i = ids.indexOf(fromId)
+  const j = i + direction
+  if (i < 0 || j < 0 || j >= ids.length) {
+    return { sourceOrder: ids, sourceId: ids[0] || null }
+  }
+  const sourceOrder = ids.slice()
+  sourceOrder.splice(i, 1)
+  sourceOrder.splice(j, 0, fromId)
+  return { sourceOrder, sourceId: sourceOrder[0] || null }
+}
+
 function firstLive(list: QuoteSourceMeta[]): QuoteSourceMeta | undefined {
   return list.find((s) => s.liveFetch && s.liveFetch !== 'none')
 }

@@ -4,8 +4,10 @@
  */
 import assert from 'node:assert/strict'
 import {
+  applyConfigureSourceDrag,
   availableSourcesOrdered,
   catalogSourcesOrdered,
+  moveSourceIdInOrder,
   reorderSourceIds,
   sourceApiStatus,
   sourcesForClass,
@@ -48,6 +50,38 @@ assert.deepEqual(
   reorderSourceIds(['a', 'b', 'c'], 'c', 'a'),
   ['c', 'a', 'b'],
 )
+
+// Drag primary (a) onto c → insert a before c → [b,a,c]; primary becomes b (#1).
+assert.deepEqual(applyConfigureSourceDrag(['a', 'b', 'c'], 'a', 'c'), {
+  sourceOrder: ['b', 'a', 'c'],
+  sourceId: 'b',
+})
+// Drag c to top (onto a) → c becomes primary.
+assert.deepEqual(applyConfigureSourceDrag(['a', 'b', 'c'], 'c', 'a'), {
+  sourceOrder: ['c', 'a', 'b'],
+  sourceId: 'c',
+})
+// After drag, catalog with primary=#1 must not snap the visible order.
+{
+  const { sourceOrder, sourceId } = applyConfigureSourceDrag(
+    [eq[0].id, eq[1].id, eq[2].id],
+    eq[0].id,
+    eq[2].id,
+  )
+  const shown = catalogSourcesOrdered('equity', sourceId, sourceOrder).map((s) => s.id)
+  assert.deepEqual(shown.slice(0, 3), sourceOrder.slice(0, 3))
+  assert.equal(shown[0], sourceId)
+}
+
+assert.deepEqual(moveSourceIdInOrder(['a', 'b', 'c'], 'a', 1), {
+  sourceOrder: ['b', 'a', 'c'],
+  sourceId: 'b',
+})
+assert.deepEqual(moveSourceIdInOrder(['a', 'b', 'c'], 'c', -1), {
+  sourceOrder: ['a', 'c', 'b'],
+  sourceId: 'a',
+})
+
 
 assert.deepEqual(availableSourcesOrdered('unmatched', null), [])
 console.log('available-sources-order-selftest: ok')
