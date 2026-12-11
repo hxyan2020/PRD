@@ -74,19 +74,35 @@ export function defaultState(): PriceAlarmState {
   }
 }
 
+/**
+ * Session live snapshot fields — filled only after Pull API / JSON paste / sample
+ * in this page lifetime. Never restore on reload (no auto-fill / auto peer fetch).
+ */
+const SESSION_LIVE_RESET: Pick<
+  PriceAlarmState,
+  | 'lastLive'
+  | 'lastLiveAt'
+  | 'lastServerResults'
+  | 'lastScanSummary'
+  | 'staleAlarm'
+  | 'staleAlarmDismissed'
+> = {
+  lastLive: null,
+  lastLiveAt: null,
+  lastServerResults: [],
+  lastScanSummary: null,
+  staleAlarm: false,
+  staleAlarmDismissed: false,
+}
+
 export function loadState(): PriceAlarmState {
   try {
     const raw = localStorage.getItem(KEY)
     if (!raw) return defaultState()
     const parsed = JSON.parse(raw) as PriceAlarmState
-    const lastLive = parsed.lastLive?.map(hydrateQuoteRow) ?? null
     const archive = (parsed.archive || []).map((a) => ({
       ...a,
       rows: (a.rows || []).map(hydrateQuoteRow),
-    }))
-    const lastServerResults = (parsed.lastServerResults || []).map((s) => ({
-      ...s,
-      serverName: serverNameOf(s.serverUno) || s.serverName,
     }))
     return {
       ...defaultState(),
@@ -96,13 +112,13 @@ export function loadState(): PriceAlarmState {
         : [],
       ourStaleLagMinutes: clampStaleMinutes(parsed.ourStaleLagMinutes),
       marketStaleLagMinutes: clampStaleMinutes(parsed.marketStaleLagMinutes),
-      lastLive,
       archive,
-      lastServerResults,
       configs: parsed.configs || {},
       scanLogs: parsed.scanLogs || [],
       spreadLogs: parsed.spreadLogs || [],
       opLogs: parsed.opLogs || [],
+      // Always start Monitor empty — do not hydrate prior lastLive / scan.
+      ...SESSION_LIVE_RESET,
     }
   } catch {
     return defaultState()
@@ -113,6 +129,8 @@ export function saveState(state: PriceAlarmState): void {
   try {
     const slim: PriceAlarmState = {
       ...state,
+      // Do not persist live monitor rows — reload must not auto-fill or auto-pull peers.
+      ...SESSION_LIVE_RESET,
       // Keep archive metadata; drop heavy quote payloads after a few snaps to leave room for logs
       archive: state.archive.slice(0, ARCHIVE_MAX).map((a, i) =>
         i < 8
@@ -132,11 +150,11 @@ export function saveState(state: PriceAlarmState): void {
     try {
       const slim: PriceAlarmState = {
         ...state,
+        ...SESSION_LIVE_RESET,
         archive: state.archive.slice(0, 8).map((a) => ({ ...a, rows: a.rows.slice(0, 20) })),
         scanLogs: (state.scanLogs || []).slice(0, 60),
         spreadLogs: (state.spreadLogs || []).slice(0, 200),
         opLogs: (state.opLogs || []).slice(0, 400),
-        lastLive: state.lastLive,
       }
       localStorage.setItem(KEY, JSON.stringify(slim))
     } catch {
