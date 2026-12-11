@@ -100,7 +100,9 @@ import {
   exportFilteredLogsJson,
   filterFlatLogs,
   flattenLogs,
+  brandOf,
   uniqueAssetTypes,
+  uniqueBrands,
   uniqueRegions,
   type LogsAlarmTypeFilter,
   type LogsExportFilters,
@@ -640,6 +642,7 @@ export function PriceAlarmPage() {
     rows?: number
   } | null>(null)
   const [serverFilter, setServerFilter] = useState<string>('all')
+  const [brandFilter, setBrandFilter] = useState<string>('all')
   const [monitorSort, setMonitorSort] = useState<MonitorSort | null>(null)
   const [candidateQuery, setCandidateQuery] = useState('')
   const [candidateErr, setCandidateErr] = useState<string | null>(null)
@@ -761,13 +764,21 @@ export function PriceAlarmPage() {
         return false
       }
       if (serverFilter !== 'all' && String(r.serverUno ?? '') !== serverFilter) return false
+      const rowBrand = brandOf(
+        r.serverName || (r.serverUno != null ? serverNameOf(r.serverUno) : ''),
+        r.serverUno,
+      )
+      if (brandFilter !== 'all' && rowBrand.toUpperCase() !== brandFilter.toUpperCase()) {
+        return false
+      }
       if (
         q &&
         !r.symbol.toUpperCase().includes(q) &&
         !displayBaseSymbol(r).toUpperCase().includes(q) &&
         !(r.serverUno != null ? serverNameOf(r.serverUno) : r.serverName || '')
           .toUpperCase()
-          .includes(q)
+          .includes(q) &&
+        !rowBrand.toUpperCase().includes(q)
       ) {
         return false
       }
@@ -793,6 +804,7 @@ export function PriceAlarmPage() {
     filter,
     classFilter,
     serverFilter,
+    brandFilter,
     alarmsOnly,
     hideClosed,
     state.configs,
@@ -2525,6 +2537,18 @@ export function PriceAlarmPage() {
     return [...map.entries()].sort((a, b) => a[0] - b[0])
   }, [rows])
 
+  const brandOptions = useMemo(() => {
+    const set = new Set<string>()
+    for (const r of rows) {
+      const b = brandOf(
+        r.serverName || (r.serverUno != null ? serverNameOf(r.serverUno) : ''),
+        r.serverUno,
+      )
+      if (b) set.add(b)
+    }
+    return [...set].sort((a, b) => a.localeCompare(b))
+  }, [rows])
+
   const sourceCoverage = useMemo(
     () => buildSourceCoverage(rows, state.configs),
     [rows, state.configs],
@@ -2566,6 +2590,7 @@ export function PriceAlarmPage() {
     () => uniqueAssetTypes(flatLogsAll),
     [flatLogsAll],
   )
+  const logBrandOptions = useMemo(() => uniqueBrands(flatLogsAll), [flatLogsAll])
 
   const patchLogsFilter = <K extends keyof LogsExportFilters>(
     key: K,
@@ -2871,6 +2896,19 @@ export function PriceAlarmPage() {
             {serverOptions.map(([uno, name]) => (
               <option key={uno} value={String(uno)}>
                 {uno} · {name}
+              </option>
+            ))}
+          </select>
+          <select
+            className="ao-select pa-class-select"
+            value={brandFilter}
+            onChange={(e) => setBrandFilter(e.target.value)}
+            aria-label={t('paFilterBrand')}
+          >
+            <option value="all">{t('paFilterAllBrands')}</option>
+            {brandOptions.map((b) => (
+              <option key={b} value={b}>
+                {b}
               </option>
             ))}
           </select>
@@ -4552,6 +4590,21 @@ export function PriceAlarmPage() {
                 {logAssetTypeOptions.map((a) => (
                   <option key={a} value={a}>
                     {a}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="pa-logs-filter-field">
+              <span>{t('paLogsBrand')}</span>
+              <select
+                className="ao-select pa-class-select"
+                value={logsFilters.brand}
+                onChange={(e) => patchLogsFilter('brand', e.target.value)}
+              >
+                <option value="">{t('paLogsFilterAll')}</option>
+                {logBrandOptions.map((b) => (
+                  <option key={b} value={b}>
+                    {b}
                   </option>
                 ))}
               </select>

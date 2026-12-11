@@ -11,6 +11,7 @@ import {
   flattenLogs,
   regionFromAssetType,
   uniqueAssetTypes,
+  uniqueBrands,
   uniqueRegions,
 } from '../src/engine/priceAlarm/logsExport.ts'
 
@@ -24,6 +25,7 @@ const configs = {
     key: '1::XAUUSD',
     symbol: 'XAUUSD',
     serverUno: 1,
+    serverName: 'AU',
     assetClass: 'commodity',
     assetTypeName: 'Gold Spot',
     enabled: true,
@@ -33,11 +35,22 @@ const configs = {
     key: '1::AAPLUSD',
     symbol: 'AAPLUSD',
     serverUno: 1,
+    serverName: 'AU',
     assetClass: 'equity',
     assetTypeName: '245 US Stock',
     enabled: true,
     thresholdPct: 5,
     alarmFeedback: 'suspect',
+  },
+  '2::BTCUSD': {
+    key: '2::BTCUSD',
+    symbol: 'BTCUSD',
+    serverUno: 2,
+    serverName: 'VT',
+    assetClass: 'crypto',
+    assetTypeName: 'Crypto',
+    enabled: true,
+    thresholdPct: 5,
   },
 }
 
@@ -76,6 +89,18 @@ const flat = flattenLogs({
       detail: 'old',
       meta: { spreadPct: 9 },
     },
+    {
+      id: 'op-vt',
+      at: sgtNoon,
+      stream: 'alert',
+      action: 'spread_breach',
+      symbol: 'BTCUSD',
+      key: '2::BTCUSD',
+      serverUno: 2,
+      serverName: 'VT',
+      detail: 'vt alert',
+      meta: { spreadPct: 3 },
+    },
   ],
   spreadLogs: [
     {
@@ -109,18 +134,21 @@ const flat = flattenLogs({
   configs,
 })
 
-assert.equal(flat.length, 6)
+assert.equal(flat.length, 7)
 assert.ok(flat.some((r) => r.id === 'op-alert' && r.region === 'Commodity'))
 assert.ok(flat.some((r) => r.id === 'op-pull' && r.region === 'US'))
+assert.ok(flat.some((r) => r.id === 'op-vt' && r.brand === 'VT'))
 assert.ok(uniqueRegions(flat).includes('US'))
 assert.ok(uniqueAssetTypes(flat).includes('245 US Stock'))
+assert.ok(uniqueBrands(flat).includes('AU'))
+assert.ok(uniqueBrands(flat).includes('VT'))
 
 const byDate = filterFlatLogs(flat, {
   ...DEFAULT_LOGS_EXPORT_FILTERS,
   dateFrom: '2026-12-11',
   dateTo: '2026-12-11',
 })
-assert.equal(byDate.length, 5)
+assert.equal(byDate.length, 6)
 assert.ok(!byDate.some((r) => r.id === 'op-old'))
 
 const byTime = filterFlatLogs(flat, {
@@ -168,12 +196,20 @@ const byAsset = filterFlatLogs(flat, {
 })
 assert.ok(byAsset.every((r) => /gold/i.test(r.assetType)))
 
+const byBrand = filterFlatLogs(flat, {
+  ...DEFAULT_LOGS_EXPORT_FILTERS,
+  brand: 'VT',
+})
+assert.ok(byBrand.length >= 1)
+assert.ok(byBrand.every((r) => r.brand === 'VT' || /VT/i.test(r.server)))
+
 const csv = flatLogsToCsv(byDate)
 assert.ok(csv.startsWith('\uFEFF'), 'UTF-8 BOM')
 assert.ok(csv.includes('at_sgt'))
+assert.ok(csv.includes('brand'))
 assert.ok(csv.includes('XAUUSD'))
 assert.ok(csv.includes('SGT'))
-assert.equal(flatLogFieldCount(), 18)
+assert.equal(flatLogFieldCount(), 19)
 
 console.log(
   JSON.stringify(
@@ -185,8 +221,10 @@ console.log(
       bySymbol: bySymbol.length,
       bySpread: bySpread.length,
       byAlarm: byAlarm.length,
+      byBrand: byBrand.length,
       csvLines: csv.trim().split(/\r?\n/).length,
       regions: uniqueRegions(flat),
+      brands: uniqueBrands(flat),
     },
     null,
     2,
