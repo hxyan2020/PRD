@@ -56,11 +56,12 @@ import {
   withServerUnoInUrl,
 } from '../engine/priceAlarm/quoteServers'
 import {
+  applyConfigureSourceDrag,
   availableSourcesOrdered,
   catalogSourcesOrdered,
   findSource,
   kindLabel,
-  reorderSourceIds,
+  moveSourceIdInOrder,
   sourceApiStatus,
   sourceUnavailableCode,
   suggestSourceId,
@@ -5004,13 +5005,6 @@ export function PriceAlarmPage() {
                       className={`${isPrimary ? 'on' : ''}${
                         dragSourceId === s.id ? ' is-dragging' : ''
                       }`.trim()}
-                      draggable
-                      onDragStart={(e) => {
-                        dragSourceIdRef.current = s.id
-                        setDragSourceId(s.id)
-                        e.dataTransfer.effectAllowed = 'move'
-                        e.dataTransfer.setData('text/plain', s.id)
-                      }}
                       onDragOver={(e) => {
                         e.preventDefault()
                         e.dataTransfer.dropEffect = 'move'
@@ -5026,35 +5020,92 @@ export function PriceAlarmPage() {
                         setDragSourceId(null)
                         if (!fromId || fromId === s.id) return
                         const ids = reviewSources.map((x) => x.id)
-                        const nextOrder = reorderSourceIds(ids, fromId, s.id)
-                        // Dropped item becomes primary (#1) when moved to top; else keep radio.
-                        const nextPrimary =
-                          nextOrder[0] === fromId && fromId !== reviewCfg.sourceId
-                            ? fromId
-                            : reviewCfg.sourceId
+                        const { sourceOrder, sourceId } = applyConfigureSourceDrag(
+                          ids,
+                          fromId,
+                          s.id,
+                        )
                         updateConfig(reviewSym, {
-                          sourceOrder: nextOrder,
-                          ...(nextPrimary !== reviewCfg.sourceId
-                            ? {
-                                sourceId: nextPrimary,
-                                needsReview: false,
-                                alarmDismissed: false,
-                              }
-                            : {}),
+                          sourceOrder,
+                          sourceId,
+                          needsReview: false,
+                          alarmDismissed: false,
                         })
                       }}
-                      onDragEnd={() => {
-                        dragSourceIdRef.current = null
-                        setDragSourceId(null)
-                      }}
                     >
-                      <span
-                        className="pa-src-drag"
-                        title={t('paSourceDragHandle')}
-                        aria-hidden
-                      >
-                        ⋮⋮
-                      </span>
+                      <div className="pa-src-reorder">
+                        <span
+                          className="pa-src-drag"
+                          title={t('paSourceDragHandle')}
+                          aria-label={t('paSourceDragHandle')}
+                          role="button"
+                          tabIndex={0}
+                          draggable
+                          onDragStart={(e) => {
+                            e.stopPropagation()
+                            dragSourceIdRef.current = s.id
+                            setDragSourceId(s.id)
+                            e.dataTransfer.effectAllowed = 'move'
+                            e.dataTransfer.setData('text/plain', s.id)
+                            const row = (e.currentTarget as HTMLElement).closest('li')
+                            if (row && e.dataTransfer.setDragImage) {
+                              e.dataTransfer.setDragImage(row, 24, 16)
+                            }
+                          }}
+                          onDragEnd={() => {
+                            dragSourceIdRef.current = null
+                            setDragSourceId(null)
+                          }}
+                        >
+                          ⋮⋮
+                        </span>
+                        <button
+                          type="button"
+                          className="pa-src-move"
+                          disabled={idx === 0}
+                          title={t('paSourceMoveUp')}
+                          aria-label={t('paSourceMoveUp')}
+                          onClick={() => {
+                            const ids = reviewSources.map((x) => x.id)
+                            const { sourceOrder, sourceId } = moveSourceIdInOrder(
+                              ids,
+                              s.id,
+                              -1,
+                            )
+                            updateConfig(reviewSym, {
+                              sourceOrder,
+                              sourceId,
+                              needsReview: false,
+                              alarmDismissed: false,
+                            })
+                          }}
+                        >
+                          ↑
+                        </button>
+                        <button
+                          type="button"
+                          className="pa-src-move"
+                          disabled={idx >= reviewSources.length - 1}
+                          title={t('paSourceMoveDown')}
+                          aria-label={t('paSourceMoveDown')}
+                          onClick={() => {
+                            const ids = reviewSources.map((x) => x.id)
+                            const { sourceOrder, sourceId } = moveSourceIdInOrder(
+                              ids,
+                              s.id,
+                              1,
+                            )
+                            updateConfig(reviewSym, {
+                              sourceOrder,
+                              sourceId,
+                              needsReview: false,
+                              alarmDismissed: false,
+                            })
+                          }}
+                        >
+                          ↓
+                        </button>
+                      </div>
                       <label>
                         <input
                           type="radio"
