@@ -24,9 +24,15 @@ export function Flashcards() {
             total: field.targetCount,
           })
 
+          const themeClass = `theme-${field.theme}`
+
           if (!field.available) {
             return (
-              <div key={field.id} className="flashcard-field-card is-locked" aria-disabled="true">
+              <div
+                key={field.id}
+                className={`flashcard-field-card is-locked ${themeClass}`}
+                aria-disabled="true"
+              >
                 <p className="flashcard-field-kicker">{t('flashcardsComingSoon')}</p>
                 <h2>{title}</h2>
                 <p>{blurb}</p>
@@ -39,7 +45,7 @@ export function Flashcards() {
             <Link
               key={field.id}
               to={`/flashcards/${field.id}`}
-              className="flashcard-field-card is-available"
+              className={`flashcard-field-card is-available ${themeClass}`}
             >
               <p className="flashcard-field-kicker">{t('flashcardsReady')}</p>
               <h2>{title}</h2>

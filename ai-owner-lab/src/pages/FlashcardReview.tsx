@@ -53,7 +53,7 @@ export function FlashcardReview() {
   }
 
   return (
-    <div className="page flashcard-review-page">
+    <div className={`page flashcard-review-page theme-${field.theme}`}>
       <header className="page-header">
         <p className="eyebrow">
           <Link to="/flashcards" className="flashcard-back-link">

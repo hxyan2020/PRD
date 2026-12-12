@@ -4,6 +4,7 @@ import type { FlashcardField } from './types'
 export const flashcardFields: FlashcardField[] = [
   {
     id: 'devops',
+    theme: 'teal',
     available: true,
     targetCount: 100,
     titleEn: 'DevOps',
@@ -14,6 +15,7 @@ export const flashcardFields: FlashcardField[] = [
   },
   {
     id: 'ai-architecture',
+    theme: 'amber',
     available: false,
     targetCount: 100,
     titleEn: 'AI architecture',
@@ -24,6 +26,7 @@ export const flashcardFields: FlashcardField[] = [
   },
   {
     id: 'product-ownership',
+    theme: 'ocean',
     available: false,
     targetCount: 100,
     titleEn: 'Product ownership',
@@ -34,6 +37,7 @@ export const flashcardFields: FlashcardField[] = [
   },
   {
     id: 'rag-agents',
+    theme: 'rose',
     available: false,
     targetCount: 100,
     titleEn: 'RAG & agents',

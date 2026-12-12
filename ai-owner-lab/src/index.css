@@ -4893,15 +4893,57 @@ button.notebook-category-badge.on {
   }
 }
 
+.flashcard-field-card,
+.flashcard-review-page {
+  --flash-accent: #0f766e;
+  --flash-accent-soft: #0d9488;
+  --flash-wash: rgba(13, 148, 136, 0.14);
+  --flash-wash-strong: rgba(15, 118, 110, 0.22);
+}
+
+.flashcard-field-card.theme-teal,
+.flashcard-review-page.theme-teal {
+  --flash-accent: #0f766e;
+  --flash-accent-soft: #0d9488;
+  --flash-wash: rgba(13, 148, 136, 0.16);
+  --flash-wash-strong: rgba(15, 118, 110, 0.24);
+}
+
+.flashcard-field-card.theme-amber,
+.flashcard-review-page.theme-amber {
+  --flash-accent: #b45309;
+  --flash-accent-soft: #d97706;
+  --flash-wash: rgba(217, 119, 6, 0.16);
+  --flash-wash-strong: rgba(180, 83, 9, 0.24);
+}
+
+.flashcard-field-card.theme-ocean,
+.flashcard-review-page.theme-ocean {
+  --flash-accent: #1d4e89;
+  --flash-accent-soft: #2563a8;
+  --flash-wash: rgba(37, 99, 168, 0.14);
+  --flash-wash-strong: rgba(29, 78, 137, 0.22);
+}
+
+.flashcard-field-card.theme-rose,
+.flashcard-review-page.theme-rose {
+  --flash-accent: #9f1239;
+  --flash-accent-soft: #be123c;
+  --flash-wash: rgba(190, 18, 60, 0.12);
+  --flash-wash-strong: rgba(159, 18, 57, 0.2);
+}
+
 .flashcard-field-card {
   display: flex;
   flex-direction: column;
   gap: 0.55rem;
   padding: 1.15rem 1.2rem 1.25rem;
   border-radius: 1rem;
-  border: 1px solid color-mix(in srgb, var(--teal) 18%, transparent);
+  border: 1px solid color-mix(in srgb, var(--flash-accent) 28%, transparent);
+  border-top: 4px solid var(--flash-accent);
   background:
-    linear-gradient(165deg, rgba(255, 255, 255, 0.92), rgba(232, 244, 246, 0.78));
+    linear-gradient(165deg, rgba(255, 255, 255, 0.96), color-mix(in srgb, var(--flash-wash) 70%, #fff)),
+    linear-gradient(180deg, #fff, #f5f8fa);
   box-shadow: 0 10px 28px rgba(11, 31, 42, 0.06);
   text-decoration: none;
   color: inherit;
@@ -4911,15 +4953,15 @@ button.notebook-category-badge.on {
 
 .flashcard-field-card.is-available:hover {
   transform: translateY(-2px);
-  border-color: color-mix(in srgb, var(--teal) 42%, transparent);
-  box-shadow: 0 14px 32px rgba(11, 31, 42, 0.1);
+  border-color: color-mix(in srgb, var(--flash-accent) 55%, transparent);
+  box-shadow: 0 14px 32px color-mix(in srgb, var(--flash-accent) 18%, rgba(11, 31, 42, 0.08));
 }
 
 .flashcard-field-card.is-locked {
-  opacity: 0.72;
-  background: rgba(245, 248, 250, 0.7);
-  border-style: dashed;
+  opacity: 0.78;
+  border-style: solid dashed dashed dashed;
   cursor: not-allowed;
+  filter: saturate(0.85);
 }
 
 .flashcard-field-kicker {
@@ -4928,7 +4970,7 @@ button.notebook-category-badge.on {
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--teal-deep);
+  color: var(--flash-accent);
 }
 
 .flashcard-field-card h2 {
@@ -4955,11 +4997,15 @@ button.notebook-category-badge.on {
 .flashcard-field-cta {
   font-size: 0.92rem;
   font-weight: 700;
-  color: var(--teal-deep);
+  color: var(--flash-accent);
+}
+
+.flashcard-review-page .page-title::after {
+  background: linear-gradient(90deg, var(--flash-accent), transparent);
 }
 
 .flashcard-back-link {
-  color: var(--teal-deep);
+  color: var(--flash-accent);
   text-decoration: none;
   font-weight: 700;
 }
@@ -4982,10 +5028,10 @@ button.notebook-category-badge.on {
   min-height: 16rem;
   margin: 0 auto 1.25rem;
   padding: 1.4rem 1.35rem 1.2rem;
-  border: 1px solid color-mix(in srgb, var(--teal) 22%, transparent);
+  border: 1px solid color-mix(in srgb, var(--flash-accent) 28%, transparent);
   border-radius: 1.15rem;
   background:
-    radial-gradient(circle at top right, rgba(13, 148, 136, 0.12), transparent 42%),
+    radial-gradient(circle at top right, var(--flash-wash), transparent 42%),
     linear-gradient(180deg, #fff, #f3f8fa);
   box-shadow: 0 16px 40px rgba(11, 31, 42, 0.08);
   display: flex;
@@ -4998,7 +5044,7 @@ button.notebook-category-badge.on {
 
 .flashcard-face.is-flipped {
   background:
-    radial-gradient(circle at top left, rgba(217, 119, 6, 0.12), transparent 40%),
+    radial-gradient(circle at top left, var(--flash-wash-strong), transparent 40%),
     linear-gradient(180deg, #fff, #f7f3ea);
 }
 
@@ -5007,11 +5053,11 @@ button.notebook-category-badge.on {
   font-weight: 800;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--teal-deep);
+  color: var(--flash-accent);
 }
 
 .flashcard-face.is-flipped .flashcard-face-label {
-  color: var(--amber);
+  color: var(--flash-accent-soft);
 }
 
 .flashcard-face-body {
