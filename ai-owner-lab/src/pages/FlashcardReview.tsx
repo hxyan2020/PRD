@@ -579,31 +579,35 @@ export function FlashcardReview() {
                   className="flashcard-face flashcard-face-front"
                   aria-hidden={flipped}
                 >
-                  <span className="flashcard-face-label">
-                    {t('flashcardsQuestion')}
-                  </span>
-                  <FlashcardRichBody
-                    content={current?.question ?? ''}
-                    className="flashcard-face-body"
-                  />
-                  <span className="flashcard-face-hint">
-                    {t('flashcardsTapFlip')}
-                  </span>
+                  <div className="flashcard-face-inner">
+                    <span className="flashcard-face-label">
+                      {t('flashcardsQuestion')}
+                    </span>
+                    <FlashcardRichBody
+                      content={current?.question ?? ''}
+                      className="flashcard-face-body"
+                    />
+                    <span className="flashcard-face-hint">
+                      {t('flashcardsTapFlip')}
+                    </span>
+                  </div>
                 </div>
                 <div
                   className="flashcard-face flashcard-face-back"
                   aria-hidden={!flipped}
                 >
-                  <span className="flashcard-face-label">
-                    {t('flashcardsAnswer')}
-                  </span>
-                  <FlashcardRichBody
-                    content={current?.answer ?? ''}
-                    className="flashcard-face-body"
-                  />
-                  <span className="flashcard-face-hint">
-                    {t('flashcardsTapFlipBack')}
-                  </span>
+                  <div className="flashcard-face-inner">
+                    <span className="flashcard-face-label">
+                      {t('flashcardsAnswer')}
+                    </span>
+                    <FlashcardRichBody
+                      content={current?.answer ?? ''}
+                      className="flashcard-face-body"
+                    />
+                    <span className="flashcard-face-hint">
+                      {t('flashcardsTapFlipBack')}
+                    </span>
+                  </div>
                 </div>
               </div>
             </div>
