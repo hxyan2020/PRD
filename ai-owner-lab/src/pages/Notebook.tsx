@@ -237,6 +237,8 @@ export function Notebook() {
   const [newCategoryIds, setNewCategoryIds] = useState<string[]>([])
   const [newAttachments, setNewAttachments] = useState<NotebookAttachment[]>([])
   const [composerError, setComposerError] = useState<string | null>(null)
+  const [editError, setEditError] = useState<string | null>(null)
+  const [editSaving, setEditSaving] = useState(false)
   const [sort, setSort] = useState<NotebookSort>(() => readSort())
   const [query, setQuery] = useState('')
   const [categoryFilter, setCategoryFilter] = useState<CategoryFilterSelection>([])
@@ -387,6 +389,8 @@ export function Notebook() {
     setDraftExplanation(entry.explanation ?? '')
     setDraftCategoryIds([...(entry.categoryIds ?? [])])
     setDraftAttachments([...(entry.attachments ?? [])])
+    setEditError(null)
+    setEditSaving(false)
   }
 
   function cancelEdit() {
@@ -396,16 +400,29 @@ export function Notebook() {
     setDraftExplanation('')
     setDraftCategoryIds([])
     setDraftAttachments([])
+    setEditError(null)
+    setEditSaving(false)
   }
 
   async function saveEdit(entry: NotebookEntry) {
+    if (editSaving) return
+    setEditError(null)
+    setEditSaving(true)
     try {
       const selectedText =
         entry.type === 'note'
           ? (editEditorRef.current?.getSanitizedHtml() ?? sanitizeHtml(draftText)).trim()
           : draftText.trim()
       const hasFiles = draftAttachments.length > 0
-      if (entry.type === 'note' ? isBlankHtml(selectedText) && !hasFiles : !selectedText) return
+      const hasTitle = Boolean(draftTitle.trim())
+      const blankBody =
+        entry.type === 'note' ? isBlankHtml(selectedText) && !hasFiles : !selectedText
+      // Title-only notes (Capture an idea) are valid; require at least title, body, or files.
+      if (blankBody && !hasTitle) {
+        setEditError(t('noteEmptySave'))
+        editEditorRef.current?.focus()
+        return
+      }
       const patch =
         entry.type === 'explanation'
           ? {
@@ -417,18 +434,24 @@ export function Notebook() {
             }
           : {
               title: draftTitle,
-              selectedText: selectedText || '<p></p>',
+              selectedText: blankBody ? '<p></p>' : selectedText,
               categoryIds: draftCategoryIds,
               attachments: draftAttachments,
             }
       const updated = await updateEntry(entry.id, patch)
-      if (updated) cancelEdit()
+      if (updated) {
+        cancelEdit()
+        return
+      }
+      setEditError(t('noteSaveFailed'))
     } catch (err) {
       const message =
         err instanceof NotebookStorageError && err.code === 'quota'
           ? t('notebookStorageFull')
           : t('noteSaveFailed')
-      window.alert(message)
+      setEditError(message)
+    } finally {
+      setEditSaving(false)
     }
   }
 
@@ -1320,10 +1343,6 @@ export function Notebook() {
         <ol className="notebook-timeline">
           {listEntries.map((entry) => {
             const editing = editingId === entry.id
-            const editBlank =
-              entry.type === 'note'
-                ? isBlankHtml(draftText) && draftAttachments.length === 0
-                : !draftText.trim()
             const entryCategories = (entry.categoryIds ?? [])
               .map((id) => categoryMap.get(id))
               .filter((c): c is NotebookCategory => Boolean(c))
@@ -1385,7 +1404,10 @@ export function Notebook() {
                         className="notebook-title-input"
                         type="text"
                         value={draftTitle}
-                        onChange={(e) => setDraftTitle(e.target.value)}
+                        onChange={(e) => {
+                          setDraftTitle(e.target.value)
+                          if (editError) setEditError(null)
+                        }}
                         placeholder={t('noteTitlePlaceholder')}
                         maxLength={120}
                         autoFocus
@@ -1396,7 +1418,10 @@ export function Notebook() {
                       <CategoryPicker
                         categories={categories}
                         selectedIds={draftCategoryIds}
-                        onChange={setDraftCategoryIds}
+                        onChange={(ids) => {
+                          setDraftCategoryIds(ids)
+                          if (editError) setEditError(null)
+                        }}
                         t={t}
                       />
                     </div>
@@ -1406,7 +1431,10 @@ export function Notebook() {
                         <RichTextEditor
                           ref={editEditorRef}
                           value={draftText}
-                          onChange={setDraftText}
+                          onChange={(html) => {
+                            setDraftText(html)
+                            if (editError) setEditError(null)
+                          }}
                           placeholder={t('newNotePlaceholder')}
                           minHeight="10rem"
                           ariaLabel={t('noteBodyLabel')}
@@ -1435,18 +1463,31 @@ export function Notebook() {
                     <NoteAttachments
                       attachments={draftAttachments}
                       canUpload={Boolean(authUser)}
-                      onChange={setDraftAttachments}
+                      onChange={(next) => {
+                        setDraftAttachments(next)
+                        if (editError) setEditError(null)
+                      }}
                     />
+                    {editError ? (
+                      <p className="notebook-composer-error" role="alert">
+                        {editError}
+                      </p>
+                    ) : null}
                     <div className="notebook-actions">
                       <button
                         type="button"
                         className="btn primary"
-                        disabled={editBlank}
-                        onClick={() => saveEdit(entry)}
+                        disabled={editSaving}
+                        onClick={() => void saveEdit(entry)}
                       >
-                        {t('saveEdits')}
+                        {editSaving ? t('noteSaving') : t('saveEdits')}
                       </button>
-                      <button type="button" className="btn ghost" onClick={cancelEdit}>
+                      <button
+                        type="button"
+                        className="btn ghost"
+                        disabled={editSaving}
+                        onClick={cancelEdit}
+                      >
                         {t('cancelEdit')}
                       </button>
                     </div>

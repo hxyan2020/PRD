@@ -336,6 +336,8 @@ const en = {
   newNotePlaceholder: 'Write a note, or add a picture — no text selection needed…',
   createNote: 'Add note',
   noteEmptyBody: 'Write something in the note before adding it.',
+  noteEmptySave: 'Add a title, note text, or a file before saving.',
+  noteSaving: 'Saving…',
   noteSaveFailed: 'Could not save this note. Try again.',
   notebookStorageFull:
     'Browser storage is full. Delete older notes or large pictures (dustbin helps), then try again.',
@@ -996,6 +998,8 @@ const zh: Record<UiKey, string> = {
   newNotePlaceholder: '直接写笔记或添加图片——无需选中网页文字…',
   createNote: '添加笔记',
   noteEmptyBody: '请先填写笔记内容再添加。',
+  noteEmptySave: '请先填写标题、正文或添加文件再保存。',
+  noteSaving: '保存中…',
   noteSaveFailed: '无法保存这条笔记，请重试。',
   notebookStorageFull: '浏览器存储已满。请删除一些旧笔记或大图片（可先移入废纸篓）后再试。',
   notebookStorageUpgraded: '笔记已升级到更大的浏览器存储（IndexedDB），现有笔记已自动迁移。',

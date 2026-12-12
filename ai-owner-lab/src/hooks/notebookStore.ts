@@ -2255,7 +2255,6 @@ export const notebookStore = {
       const nextAttachments =
         patch.attachments !== undefined ? parseAttachments(patch.attachments) : current.attachments
       const hasFiles = (nextAttachments?.length ?? 0) > 0
-      if (!selectedText && !hasFiles) return entries
 
       let explanation = current.explanation
       if (patch.explanation !== undefined) {
@@ -2268,6 +2267,9 @@ export const notebookStore = {
         const next = patch.title.trim()
         title = next || undefined
       }
+
+      // Allow title/category-only notes (e.g. Capture an idea) with an empty body.
+      if (!selectedText && !hasFiles && !title) return entries
 
       const categoryIds =
         patch.categoryIds !== undefined
