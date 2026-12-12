@@ -8,6 +8,7 @@ export type FlashcardFieldId =
   | 'perps-risk'
   | 'cfd-pricing'
   | 'equity-trading'
+  | 'tokenized-assets'
   | 'rag-agents'
 
 export type Flashcard = {
