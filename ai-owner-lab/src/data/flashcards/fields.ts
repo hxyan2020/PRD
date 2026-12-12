@@ -3,6 +3,7 @@ import { dataArchitectureCards } from './dataArchitecture'
 import { devopsCards } from './devops'
 import { exchangeInfraCards } from './exchangeInfra'
 import { legalComplianceCards } from './legalCompliance'
+import { cfdPricingCards } from './cfdPricing'
 import { perpsRiskCards } from './perpsRisk'
 import { productOwnershipCards } from './productOwnership'
 import type { FlashcardField } from './types'
@@ -90,6 +91,18 @@ export const flashcardFields: FlashcardField[] = [
       'Perpetual futures product, margin, mark/funding, liquidation, insurance/ADL, surveillance and risk systems — 100 Q&A.',
     blurbZh: '永续合约产品、保证金、Mark/Funding、强平、保险基金/ADL、监察与风控体系 —— 100 问。',
     cards: perpsRiskCards,
+  },
+  {
+    id: 'cfd-pricing',
+    theme: 'teal',
+    available: true,
+    targetCount: 100,
+    titleEn: 'CFD pricing & dealing',
+    titleZh: 'CFD 报价与交易',
+    blurbEn:
+      'CFD broker economics, LPs, pricing engines, MT/bridge, OZ/MAHI, routing, hedging and dealing risk — 100 Q&A.',
+    blurbZh: 'CFD 商业模式、LP、定价引擎、MT/Bridge、OZ/MAHI、路由、对冲与交易风险 —— 100 问。',
+    cards: cfdPricingCards,
   },
   {
     id: 'rag-agents',
