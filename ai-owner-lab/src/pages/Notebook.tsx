@@ -331,6 +331,15 @@ export function Notebook() {
     return sortEntries(filtered, sort, lang)
   }, [activeEntries, query, categoryFilter, categories, sort, lang])
 
+  /** While editing, focus only that note — hide the rest of the feed. */
+  const listEntries = useMemo(() => {
+    if (!editingId) return visibleEntries
+    const editing =
+      nonTrashEntries.find((e) => e.id === editingId) ??
+      visibleEntries.find((e) => e.id === editingId)
+    return editing ? [editing] : visibleEntries
+  }, [editingId, nonTrashEntries, visibleEntries])
+
   const openedNote = useMemo(
     () => (openedNoteId ? nonTrashEntries.find((e) => e.id === openedNoteId) ?? null : null),
     [openedNoteId, nonTrashEntries],
@@ -1222,7 +1231,7 @@ export function Notebook() {
         </section>
       ) : (
         <>
-      {notesCount > 0 || categories.length > 0 ? (
+      {!editingId && (notesCount > 0 || categories.length > 0) ? (
         <section className="notebook-filter-bar" aria-label={t('filterByCategory')}>
           <div className="notebook-filter-bar-head">
             <h2>{t('filterByCategory')}</h2>
@@ -1278,7 +1287,7 @@ export function Notebook() {
         </section>
       ) : null}
 
-      {notesCount === 0 ? (
+      {notesCount === 0 && !editingId ? (
         <div className="callout">
           <h2>{t('emptyNotebook')}</h2>
           <p>
@@ -1297,7 +1306,7 @@ export function Notebook() {
             </button>
           </div>
         </div>
-      ) : visibleEntries.length === 0 ? (
+      ) : !editingId && visibleEntries.length === 0 ? (
         <div className="callout">
           <h2>{t('searchNoResults')}</h2>
           <p>{categoryFiltering ? t('filterNoResults') : t('searchNotesPlaceholder')}</p>
@@ -1309,7 +1318,7 @@ export function Notebook() {
         </div>
       ) : (
         <ol className="notebook-timeline">
-          {visibleEntries.map((entry) => {
+          {listEntries.map((entry) => {
             const editing = editingId === entry.id
             const editBlank =
               entry.type === 'note'
