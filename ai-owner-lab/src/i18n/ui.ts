@@ -578,6 +578,11 @@ const en = {
   flashcardsInNotes: 'Saved to notes',
   flashcardsNotedOk: 'Saved to Notebook for long-term keep.',
   flashcardsNotedFail: 'Could not save to Notebook.',
+  flashcardsEdit: 'Edit',
+  flashcardsSaveEdit: 'Save',
+  flashcardsCancelEdit: 'Cancel',
+  flashcardsResetEdit: 'Reset to original',
+  flashcardsEdited: 'Edited',
 } as const
 
 type UiKey = keyof typeof en
@@ -628,6 +633,11 @@ const zh: Record<UiKey, string> = {
   flashcardsInNotes: '已记入笔记',
   flashcardsNotedOk: '已保存到笔记，便于长期保留。',
   flashcardsNotedFail: '无法保存到笔记。',
+  flashcardsEdit: '编辑',
+  flashcardsSaveEdit: '保存',
+  flashcardsCancelEdit: '取消',
+  flashcardsResetEdit: '恢复原文',
+  flashcardsEdited: '已编辑',
   footer: 'OWNLAB · 选中文字可保存或问 AI · 登录后可在各设备间同步笔记',
   langEn: 'EN',
   langZh: '中文',

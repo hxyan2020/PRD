@@ -5133,6 +5133,58 @@ button.notebook-category-badge.on {
   font-weight: 600;
 }
 
+.flashcard-progress-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  align-items: center;
+}
+
+.flashcard-edit-panel {
+  width: min(100%, 40rem);
+  margin: 0 auto 1.25rem;
+  padding: 1.25rem 1.2rem 1.1rem;
+  border: 1px solid color-mix(in srgb, var(--flash-accent) 28%, transparent);
+  border-radius: 1.15rem;
+  background:
+    radial-gradient(circle at top right, var(--flash-wash), transparent 42%),
+    linear-gradient(180deg, #fff, #f3f8fa);
+  box-shadow: 0 16px 40px rgba(11, 31, 42, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.flashcard-edit-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.flashcard-edit-input {
+  width: 100%;
+  resize: vertical;
+  min-height: 5.5rem;
+  padding: 0.75rem 0.85rem;
+  border-radius: 0.75rem;
+  border: 1px solid color-mix(in srgb, var(--flash-accent) 22%, #c9d4da);
+  background: rgba(255, 255, 255, 0.92);
+  font: inherit;
+  line-height: 1.4;
+  color: var(--ink);
+}
+
+.flashcard-edit-input:focus {
+  outline: 2px solid color-mix(in srgb, var(--flash-accent) 45%, transparent);
+  outline-offset: 1px;
+}
+
+.flashcard-edit-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+}
+
 .flashcard-face {
   width: min(100%, 40rem);
   min-height: 16rem;

@@ -5,6 +5,12 @@ import { useFlashcardStudyTimer } from '../hooks/useFlashcardStudyTimer'
 import { notebookStore } from '../hooks/notebookStore'
 import { useLanguage } from '../i18n/LanguageContext'
 import {
+  clearCardEdit,
+  getCardEdit,
+  resolveCards,
+  setCardEdit,
+} from '../lib/flashcardEdits'
+import {
   countFieldProgress,
   getCardMark,
   isCardNoted,
@@ -29,7 +35,12 @@ export function FlashcardReview() {
   const field = getFlashcardField(fieldId)
   useFlashcardStudyTimer(field?.available ? field.id : null)
 
-  const cards = field?.cards ?? []
+  const seedCards = field?.cards ?? []
+  const [editsTick, setEditsTick] = useState(0)
+  const cards = useMemo(
+    () => (field ? resolveCards(field.id, seedCards) : []),
+    [field, seedCards, editsTick],
+  )
   const [order, setOrder] = useState<string[]>(() =>
     field
       ? orderIdsForReview(
@@ -40,6 +51,9 @@ export function FlashcardReview() {
   )
   const [index, setIndex] = useState(0)
   const [flipped, setFlipped] = useState(false)
+  const [editing, setEditing] = useState(false)
+  const [draftQuestion, setDraftQuestion] = useState('')
+  const [draftAnswer, setDraftAnswer] = useState('')
   const [counts, setCounts] = useState<FlashcardCounts>(() =>
     field
       ? countFieldProgress(
@@ -58,24 +72,30 @@ export function FlashcardReview() {
       setOrder([])
       setIndex(0)
       setFlipped(false)
+      setEditing(false)
       setNoteMsg(null)
       return
     }
     // Fresh session: due cards (Repeat + unreviewed) before Passed.
-    setOrder(orderIdsForReview(field.id, cards.map((c) => c.id)))
+    setOrder(orderIdsForReview(field.id, seedCards.map((c) => c.id)))
     setIndex(0)
     setFlipped(false)
+    setEditing(false)
     setNoteMsg(null)
-  }, [fieldId, field, cards])
+  }, [fieldId, field, seedCards])
 
   const byId = useMemo(() => new Map(cards.map((c) => [c.id, c])), [cards])
   const current = byId.get(order[index] ?? '')
+  const seedCurrent = seedCards.find((c) => c.id === current?.id)
+  const hasLocalEdit = Boolean(
+    field && current && getCardEdit(field.id, current.id),
+  )
 
   useEffect(() => {
     if (!field) return
-    const ids = cards.map((c) => c.id)
+    const ids = seedCards.map((c) => c.id)
     setCounts(countFieldProgress(field.id, ids))
-  }, [field, cards])
+  }, [field, seedCards])
 
   useEffect(() => {
     if (!field || !current) {
@@ -86,6 +106,7 @@ export function FlashcardReview() {
     setCurrentMark(getCardMark(field.id, current.id))
     setCurrentNoted(isCardNoted(field.id, current.id))
     setNoteMsg(null)
+    setEditing(false)
   }, [field, current?.id])
 
   if (!field || !field.available) {
@@ -101,13 +122,14 @@ export function FlashcardReview() {
     setCounts(
       countFieldProgress(
         field.id,
-        cards.map((c) => c.id),
+        seedCards.map((c) => c.id),
       ),
     )
   }
 
   function go(delta: number) {
     if (total === 0) return
+    setEditing(false)
     setFlipped(false)
     setIndex((prev) => {
       const next = prev + delta
@@ -118,7 +140,7 @@ export function FlashcardReview() {
   }
 
   function mark(mark: FlashcardMark) {
-    if (!field || !current) return
+    if (!field || !current || editing) return
     const nextMark = currentMark === mark ? null : mark
     setCardMark(field.id, current.id, nextMark)
     setCurrentMark(nextMark)
@@ -129,8 +151,44 @@ export function FlashcardReview() {
     }
   }
 
+  function startEdit() {
+    if (!current) return
+    setDraftQuestion(current.question)
+    setDraftAnswer(current.answer)
+    setEditing(true)
+    setNoteMsg(null)
+  }
+
+  function cancelEdit() {
+    setEditing(false)
+  }
+
+  function saveEdit() {
+    if (!field || !current) return
+    const question = draftQuestion.trim()
+    const answer = draftAnswer.trim()
+    if (!question || !answer) return
+    const baseQ = seedCurrent?.question ?? ''
+    const baseA = seedCurrent?.answer ?? ''
+    if (question === baseQ && answer === baseA) {
+      clearCardEdit(field.id, current.id)
+    } else {
+      setCardEdit(field.id, current.id, { question, answer })
+    }
+    setEditsTick((n) => n + 1)
+    setEditing(false)
+  }
+
+  function resetEdit() {
+    if (!field || !current || !seedCurrent) return
+    clearCardEdit(field.id, current.id)
+    setDraftQuestion(seedCurrent.question)
+    setDraftAnswer(seedCurrent.answer)
+    setEditsTick((n) => n + 1)
+  }
+
   async function addCurrentToNotes() {
-    if (!field || !current || noteBusy) return
+    if (!field || !current || noteBusy || editing) return
     setNoteBusy(true)
     setNoteMsg(null)
     try {
@@ -205,48 +263,117 @@ export function FlashcardReview() {
                   ? ` · ${t('flashcardsMarkRepeat')}`
                   : ''}
               {currentNoted ? ` · ${t('flashcardsInNotes')}` : ''}
+              {hasLocalEdit ? ` · ${t('flashcardsEdited')}` : ''}
             </span>
-            <button
-              type="button"
-              className="btn ghost flashcard-shuffle"
-              onClick={() => {
-                if (!field) return
-                setOrder(
-                  orderIdsForReview(
-                    field.id,
-                    cards.map((c) => c.id),
-                    { shuffle: true },
-                  ),
-                )
-                setIndex(0)
-                setFlipped(false)
-              }}
-            >
-              {t('flashcardsShuffle')}
-            </button>
+            <div className="flashcard-progress-actions">
+              {!editing ? (
+                <button
+                  type="button"
+                  className="btn ghost flashcard-edit-btn"
+                  onClick={startEdit}
+                >
+                  {t('flashcardsEdit')}
+                </button>
+              ) : null}
+              <button
+                type="button"
+                className="btn ghost flashcard-shuffle"
+                onClick={() => {
+                  if (!field || editing) return
+                  setOrder(
+                    orderIdsForReview(
+                      field.id,
+                      seedCards.map((c) => c.id),
+                      { shuffle: true },
+                    ),
+                  )
+                  setIndex(0)
+                  setFlipped(false)
+                }}
+                disabled={editing}
+              >
+                {t('flashcardsShuffle')}
+              </button>
+            </div>
           </div>
 
-          <button
-            type="button"
-            className={`flashcard-face${flipped ? ' is-flipped' : ''}`}
-            onClick={() => setFlipped((v) => !v)}
-            aria-pressed={flipped}
-            aria-label={
-              flipped ? t('flashcardsShowQuestion') : t('flashcardsShowAnswer')
-            }
-          >
-            <span className="flashcard-face-label">
-              {flipped ? t('flashcardsAnswer') : t('flashcardsQuestion')}
-            </span>
-            <span className="flashcard-face-body">
-              {flipped ? current?.answer : current?.question}
-            </span>
-            <span className="flashcard-face-hint">
-              {flipped ? t('flashcardsTapFlipBack') : t('flashcardsTapFlip')}
-            </span>
-          </button>
+          {editing ? (
+            <div className="flashcard-edit-panel">
+              <label className="flashcard-edit-field">
+                <span className="flashcard-face-label">
+                  {t('flashcardsQuestion')}
+                </span>
+                <textarea
+                  className="flashcard-edit-input"
+                  value={draftQuestion}
+                  onChange={(e) => setDraftQuestion(e.target.value)}
+                  rows={4}
+                  autoFocus
+                />
+              </label>
+              <label className="flashcard-edit-field">
+                <span className="flashcard-face-label">
+                  {t('flashcardsAnswer')}
+                </span>
+                <textarea
+                  className="flashcard-edit-input"
+                  value={draftAnswer}
+                  onChange={(e) => setDraftAnswer(e.target.value)}
+                  rows={5}
+                />
+              </label>
+              <div className="flashcard-edit-actions">
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={saveEdit}
+                  disabled={!draftQuestion.trim() || !draftAnswer.trim()}
+                >
+                  {t('flashcardsSaveEdit')}
+                </button>
+                <button
+                  type="button"
+                  className="btn ghost"
+                  onClick={cancelEdit}
+                >
+                  {t('flashcardsCancelEdit')}
+                </button>
+                {hasLocalEdit ||
+                draftQuestion !== (seedCurrent?.question ?? '') ||
+                draftAnswer !== (seedCurrent?.answer ?? '') ? (
+                  <button
+                    type="button"
+                    className="btn ghost"
+                    onClick={resetEdit}
+                  >
+                    {t('flashcardsResetEdit')}
+                  </button>
+                ) : null}
+              </div>
+            </div>
+          ) : (
+            <button
+              type="button"
+              className={`flashcard-face${flipped ? ' is-flipped' : ''}`}
+              onClick={() => setFlipped((v) => !v)}
+              aria-pressed={flipped}
+              aria-label={
+                flipped ? t('flashcardsShowQuestion') : t('flashcardsShowAnswer')
+              }
+            >
+              <span className="flashcard-face-label">
+                {flipped ? t('flashcardsAnswer') : t('flashcardsQuestion')}
+              </span>
+              <span className="flashcard-face-body">
+                {flipped ? current?.answer : current?.question}
+              </span>
+              <span className="flashcard-face-hint">
+                {flipped ? t('flashcardsTapFlipBack') : t('flashcardsTapFlip')}
+              </span>
+            </button>
+          )}
 
-          {flipped ? (
+          {!editing && flipped ? (
             <>
               <div className="flashcard-mark-row">
                 <button
@@ -281,10 +408,20 @@ export function FlashcardReview() {
           ) : null}
 
           <div className="flashcard-controls">
-            <button type="button" className="btn ghost" onClick={() => go(-1)}>
+            <button
+              type="button"
+              className="btn ghost"
+              onClick={() => go(-1)}
+              disabled={editing}
+            >
               {t('flashcardsPrev')}
             </button>
-            <button type="button" className="btn ghost" onClick={() => go(1)}>
+            <button
+              type="button"
+              className="btn ghost"
+              onClick={() => go(1)}
+              disabled={editing}
+            >
               {t('flashcardsNext')}
             </button>
           </div>
