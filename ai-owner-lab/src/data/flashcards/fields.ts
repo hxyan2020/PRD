@@ -1,3 +1,4 @@
+import { aiArchitectureCards } from './aiArchitecture'
 import { dataArchitectureCards } from './dataArchitecture'
 import { devopsCards } from './devops'
 import { exchangeInfraCards } from './exchangeInfra'
@@ -42,13 +43,14 @@ export const flashcardFields: FlashcardField[] = [
   {
     id: 'ai-architecture',
     theme: 'amber',
-    available: false,
+    available: true,
     targetCount: 100,
-    titleEn: 'AI architecture',
-    titleZh: 'AI 架构',
-    blurbEn: 'Models, gateways, evals, and system shape — coming next.',
-    blurbZh: '模型、网关、评测与系统形态——下一组题库。',
-    cards: [],
+    titleEn: 'AI engineering & product',
+    titleZh: 'AI 工程与产品',
+    blurbEn:
+      'ML, LLM, RAG, MCP, agents, evals, security, and enterprise AI ops — 100 Q&A.',
+    blurbZh: '机器学习、LLM、RAG、MCP、Agent、评测、安全与企业 AI 运维 —— 100 问。',
+    cards: aiArchitectureCards,
   },
   {
     id: 'product-ownership',
