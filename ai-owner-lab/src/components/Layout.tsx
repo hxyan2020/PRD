@@ -36,11 +36,12 @@ export function Layout() {
     { to: '/curriculum', label: t('navCurriculum') },
     { to: '/tracker', label: t('navTracker') },
     { to: '/notebook', label: t('navNotebook') },
+    // Keep Flashcards high in the drawer — last-item placement was easy to miss on phones.
+    { to: '/flashcards', label: t('navFlashcards') },
     { to: '/glossary', label: t('navGlossary') },
     { to: '/use-cases', label: t('navUseCases') },
     { to: '/ops', label: t('navOps') },
     { to: '/career', label: t('navCareer') },
-    { to: '/flashcards', label: t('navFlashcards') },
   ]
 
   return (
