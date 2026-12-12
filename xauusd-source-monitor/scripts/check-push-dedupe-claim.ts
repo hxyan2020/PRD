@@ -26,6 +26,7 @@ async function main() {
   const weekly = readFileSync(new URL('../api/lark/weekly-report.ts', import.meta.url), 'utf8')
   const osc = readFileSync(new URL('../api/lark/oscillation-alert.ts', import.meta.url), 'utf8')
   const market = readFileSync(new URL('../api/lark/market-report.ts', import.meta.url), 'utf8')
+  const health = readFileSync(new URL('../api/lark/cron-health.ts', import.meta.url), 'utf8')
 
   const wired =
     daily.includes('claimPushOnce') &&
@@ -33,7 +34,10 @@ async function main() {
     weekly.includes('claimPushOnce') &&
     !/sent\[report\.window\.weekKey\]\s*&&\s*cron/.test(weekly) &&
     osc.includes('push:osc:') &&
-    market.includes('push:market-halfhour:')
+    market.includes('push:market-halfhour:') &&
+    health.includes('claimPushOnce') &&
+    health.includes('push:cron-health:') &&
+    !health.includes('wantDual')
 
   console.log('wired', wired)
 

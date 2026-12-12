@@ -9,7 +9,7 @@
  * 1. cron-health awaited FIRST (cannot be starved by OKX / market).
  * 2. Remaining jobs in parallel with per-child timeout.
  * 3. Any non-200 OR stale beat → force=1 retry (watchdog pass).
- * 4. Health also force-retried when lastSentAt / delivery silence ≥ 28m.
+ * 4. Health force-retried only when delivery silence ≥ 32m (not after a fresh send).
  * 5. Overall tick fails closed unless every path ends 200.
  */
 import type { VercelRequest, VercelResponse } from '@vercel/node'
@@ -30,7 +30,7 @@ const OSC_CHILD_TIMEOUT_MS = 40_000
 /** Default: if no beat for this long, force a catch-up hit. */
 const DEFAULT_STALE_MS = 12 * 60_000
 /** Force health DM when last successful delivery is older than this (never silent). */
-const HEALTH_DELIVERY_STALE_MS = 28 * 60_000
+const HEALTH_DELIVERY_STALE_MS = 32 * 60_000
 
 /**
  * Remaining Lark push jobs — each handler is idempotent / self-gated.
@@ -220,11 +220,27 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   const healthAge = await beatAgeMs(HEALTH_PATH)
   const deliveryStale = healthDeliveryStale(healthPrimary.body)
+  let primaryHealthDone = false
+  try {
+    const j = JSON.parse(healthPrimary.body) as {
+      sent?: boolean
+      skipped?: boolean
+      lastSentAt?: number
+    }
+    // A successful send/skip this pass already covered Yan — do not force a second DM.
+    primaryHealthDone = Boolean(
+      healthPrimary.status === 200 &&
+        (j.sent || j.skipped) &&
+        !deliveryStale,
+    )
+  } catch {
+    primaryHealthDone = false
+  }
   if (
-    needsWatchdog(HEALTH_PATH, healthPrimary, healthAge) ||
-    deliveryStale
+    !primaryHealthDone &&
+    (needsWatchdog(HEALTH_PATH, healthPrimary, healthAge) || deliveryStale)
   ) {
-    // Force so slot/miss dedupe + delivery silence cannot keep Yan's DM quiet.
+    // Force only when primary failed or delivery is truly silent.
     const forced = await hitPath(HEALTH_PATH, { force: true, pass: 'watchdog' })
     results.push(forced)
     watchdogForced.push(HEALTH_PATH)

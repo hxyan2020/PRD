@@ -128,7 +128,7 @@ at `*/30` and `5,35` so one missed fire cannot mute the slot.
 | GET/POST | `/api/lark/token-usage-report` | Daily 18:00 SGT Token usage → Yan DM only; `?dry=1` preview |
 | GET/POST | `/api/lark/oscillation-alert` | Oscillation / funding / news alert → **group only** (no Yan DM) |
 | GET/POST | `/api/lark/cron-tick` | Every 5 min fan-out of all push jobs on public alias |
-| GET/POST | `/api/lark/cron-health` | Every 30m + :05/:35 health DM to Yan (open_id+chat_id); red @raise on miss |
+| GET/POST | `/api/lark/cron-health` | Via cron-tick every 5m → ≤1 Yan DM per half-hour slot (open_id; claim+slot dedupe); red @raise on miss |
 
 ## Weekly report (group + Yan Haixiang)
 

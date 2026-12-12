@@ -3449,25 +3449,22 @@ async function main() {
   )
   record(
     'cron.health_stale_catchup',
-    cronHealthSrc.includes('STALE_CATCHUP_MS = 28 * 60_000') &&
+    cronHealthSrc.includes('STALE_CATCHUP_MS = 32 * 60_000') &&
       cronHealthSrc.includes('staleCatchup') &&
       cronHealthSrc.includes('__last_delivery__') &&
       cronHealthSrc.includes('lastSentAt === 0') &&
       cronHealthSrc.includes('health_sent_state_blob_failed'),
-    '28m silence / never-sent → catch-up DM; blob fail → 502 retry',
+    '32m silence / never-sent → catch-up DM; blob fail → 502 retry',
   )
   record(
-    'cron.health_dual_delivery',
+    'cron.health_single_delivery',
     cronHealthSrc.includes('sendCardToOpenId(admin.openId, report.card)') &&
-      cronHealthSrc.includes('await sendCardToChat(chat.chatId, report.card)') &&
       cronHealthSrc.includes("channels.push('open_id')") &&
-      cronHealthSrc.includes("channels.push('chat_id')") &&
-      cronHealthSrc.includes('wantDual') &&
-      cronHealthSrc.includes('open_id+chat_id') &&
+      !cronHealthSrc.includes('wantDual') &&
+      cronHealthSrc.includes('Never send both') &&
       cronHealthSrc.includes('isYanOnlyPushMode') &&
-      cronHealthSrc.includes('!isYanOnlyPushMode() && (!channels.length || wantDual)') &&
       cronHealthSrc.includes('私聊'),
-    'health: open_id first; dual chat skipped under Yan-only; else force/stale dual',
+    'health: Yan DM only (open_id); never dual open_id+chat_id',
   )
   record(
     'cron.health_includes_llm_probe',
@@ -3479,16 +3476,25 @@ async function main() {
     '30-min Yan health card includes live OpenAI probe',
   )
   record(
-    'cron.health_offset_schedule',
-    (vercelCrons.crons || []).filter((c) =>
+    'cron.health_no_duplicate_schedules',
+    !(vercelCrons.crons || []).some((c) =>
       (c.path || '').includes('/api/lark/cron-health'),
-    ).length >= 2 &&
+    ) &&
+      !Object.keys(vercelJson.schedules || {}).some((k) =>
+        k.includes('cron-health'),
+      ) &&
       (vercelCrons.crons || []).some(
         (c) =>
-          (c.path || '').includes('/api/lark/cron-health') &&
-          (c.schedule || '').includes('5,35'),
-      ),
-    'cron-health scheduled at */30 and 5,35 so one Vercel miss cannot silence',
+          (c.path || '').includes('/api/lark/cron-tick') &&
+          (c.schedule || '').includes('*/5'),
+      ) &&
+      cronTickSrc.includes('hitPath(HEALTH_PATH') &&
+      cronTickSrc.includes('primaryHealthDone') &&
+      cronHealthSrc.includes('claimPushOnce') &&
+      cronHealthSrc.includes('push:cron-health:') &&
+      cronHealthSrc.includes('force_ignored_fresh_healthy_slot') &&
+      !/wantDual/.test(cronHealthSrc),
+    'health only via cron-tick + claim; no */30 or :05/:35 duplicate schedules',
   )
   const durableSrc = await (await import('node:fs/promises')).readFile(
     new URL('../api/lark/_lib/durableJson.ts', import.meta.url),
@@ -3501,12 +3507,14 @@ async function main() {
     'Blob write failure is observable',
   )
   record(
-    'cron.health_half_hour_scheduled',
+    'cron.health_half_hour_via_tick',
     (vercelCrons.crons || []).some(
       (c) =>
-        (c.path || '').includes('/api/lark/cron-health') &&
-        (c.schedule || '').includes('*/30'),
-    ),
+        (c.path || '').includes('/api/lark/cron-tick') &&
+        (c.schedule || '').includes('*/5'),
+    ) &&
+      cronHealthSrc.includes('shanghaiHalfHourKey') &&
+      cronHealthSrc.includes('already_sent_healthy_slot'),
     JSON.stringify((vercelCrons.crons || []).map((c) => `${c.path}:${c.schedule}`)),
   )
   const { buildCronHealthReport: buildHealth } = await import('../api/lark/_lib/cronHealth')
