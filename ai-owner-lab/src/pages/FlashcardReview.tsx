@@ -209,9 +209,35 @@ export function FlashcardReview() {
   }
 
   function go(delta: number) {
-    if (total === 0) return
+    if (!field || total === 0) return
     setEditing(false)
     setFlipped(false)
+
+    // Defensive: never land on Passed/In-notes while browsing the active deck.
+    if (reviewFilter === 'all') {
+      const fresh = filterIdsForReview(
+        field.id,
+        seedCards.map((c) => c.id),
+        'all',
+      )
+      if (fresh.length === 0) {
+        setOrder([])
+        setIndex(0)
+        return
+      }
+      if (fresh.length !== order.length || fresh.some((id, i) => id !== order[i])) {
+        setOrder(fresh)
+      }
+      setIndex((prev) => {
+        const currentId = order[prev]
+        let from = currentId ? fresh.indexOf(currentId) : prev
+        if (from < 0) from = Math.min(prev, fresh.length - 1)
+        const next = (from + delta + fresh.length * 10) % fresh.length
+        return next
+      })
+      return
+    }
+
     setIndex((prev) => {
       const next = prev + delta
       if (next < 0) return total - 1
@@ -231,18 +257,17 @@ export function FlashcardReview() {
     setCurrentMark(nextMark)
     refreshCounts()
 
-    // Rebuild the active queue. Passed leave "all"; filters refresh membership.
-    window.setTimeout(() => {
-      rebuildOrder(reviewFilter, {
-        preferId:
-          nextMark == null
-            ? cardId
-            : nextId && nextId !== cardId
-              ? nextId
-              : null,
-      })
-      setFlipped(false)
-    }, 180)
+    // Drop Passed (and other filter membership changes) from the queue immediately
+    // so Next/Prev cannot cycle back onto a just-passed card.
+    rebuildOrder(reviewFilter, {
+      preferId:
+        nextMark == null
+          ? cardId
+          : nextId && nextId !== cardId
+            ? nextId
+            : null,
+    })
+    setFlipped(false)
   }
 
   function startEdit() {
@@ -305,13 +330,11 @@ export function FlashcardReview() {
       setCurrentNoted(true)
       refreshCounts()
       setNoteMsg(t('flashcardsNotedOk'))
-      // Noted cards leave the active deck total, same as Passed.
-      window.setTimeout(() => {
-        rebuildOrder(reviewFilter, {
-          preferId: nextId && nextId !== cardId ? nextId : null,
-        })
-        setFlipped(false)
-      }, 180)
+      // Noted cards leave the active deck immediately, same as Passed.
+      rebuildOrder(reviewFilter, {
+        preferId: nextId && nextId !== cardId ? nextId : null,
+      })
+      setFlipped(false)
     } catch (err) {
       setNoteMsg(err instanceof Error ? err.message : t('flashcardsNotedFail'))
     } finally {
@@ -325,12 +348,10 @@ export function FlashcardReview() {
     unmarkCardNoted(field.id, cardId)
     setCurrentNoted(false)
     refreshCounts()
-    window.setTimeout(() => {
-      rebuildOrder(reviewFilter, {
-        preferId: reviewFilter === 'noted' ? null : cardId,
-      })
-      setFlipped(false)
-    }, 180)
+    rebuildOrder(reviewFilter, {
+      preferId: reviewFilter === 'noted' ? null : cardId,
+    })
+    setFlipped(false)
   }
 
   function openJot() {
