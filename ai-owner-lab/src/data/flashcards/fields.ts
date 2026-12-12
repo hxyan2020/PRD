@@ -7,6 +7,7 @@ import { cfdPricingCards } from './cfdPricing'
 import { equityTradingCards } from './equityTrading'
 import { perpsRiskCards } from './perpsRisk'
 import { productOwnershipCards } from './productOwnership'
+import { tokenizedAssetsCards } from './tokenizedAssets'
 import type { FlashcardField } from './types'
 
 export const flashcardFields: FlashcardField[] = [
@@ -116,6 +117,18 @@ export const flashcardFields: FlashcardField[] = [
       'Equities products, market access, clearing/settlement, corporate actions, margin/shorting, 23/5 trading and brokerage risk — 100 Q&A.',
     blurbZh: '股票产品、市场接入、清算交割、公司行动、融资融券、23/5交易与券商风控 —— 100 问。',
     cards: equityTradingCards,
+  },
+  {
+    id: 'tokenized-assets',
+    theme: 'amber',
+    available: true,
+    targetCount: 100,
+    titleEn: 'Tokenized assets & RWA',
+    titleZh: 'Tokenised Assets / RWA',
+    blurbEn:
+      'Asset tokenization, blockchain custody, mint/redemption, broker-custodian reconciliation and RWA risk — 100 Q&A.',
+    blurbZh: '资产代币化、链上托管、Mint/赎回、Broker/Custodian对账与RWA风控 —— 100 问。',
+    cards: tokenizedAssetsCards,
   },
   {
     id: 'rag-agents',
