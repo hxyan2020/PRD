@@ -17,10 +17,10 @@ import {
   setCardEdit,
 } from '../lib/flashcardEdits'
 import {
-  flashcardPlainTitle,
   isBlankFlashcardContent,
   toFlashcardEditorHtml,
 } from '../lib/flashcardRichText'
+import { flashcardNoteTitle } from '../lib/flashcardNoteFormat'
 import {
   countFieldProgress,
   filterIdsForReview,
@@ -321,10 +321,13 @@ export function FlashcardReview() {
         `<p><strong>${t('flashcardsAnswer')}</strong></p>`,
         aHtml,
       ].join('')
-      const noteTitle = `${lang === 'zh' ? field.titleZh : field.titleEn}: ${flashcardPlainTitle(current.question)}`
+      const deckName = lang === 'zh' ? field.titleZh : field.titleEn
+      await notebookStore.ready()
+      const deckCategory = await notebookStore.addCategory(deckName)
       await notebookStore.addNote({
-        title: noteTitle,
+        title: flashcardNoteTitle(current.question),
         text: sanitizeHtml(body),
+        categoryIds: deckCategory ? [deckCategory.id] : [],
       })
       markCardNoted(field.id, cardId)
       setCurrentNoted(true)
