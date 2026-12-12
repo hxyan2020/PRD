@@ -854,8 +854,24 @@ body.menu-open {
   animation: rise 0.65s ease both;
 }
 
-.page-header h1 {
-  font-size: clamp(2rem, 4vw, 2.8rem);
+.page-header h1,
+.page-title {
+  font-size: clamp(2.15rem, 4.4vw, 3rem);
+  color: var(--ink);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  max-width: 18ch;
+}
+
+.page-header h1::after,
+.page-title::after {
+  content: '';
+  display: block;
+  width: 2.75rem;
+  height: 3px;
+  margin-top: 0.7rem;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--teal), transparent);
 }
 
 .week-block {
@@ -4863,3 +4879,183 @@ button.notebook-category-badge.on {
   border-radius: 0.75rem;
   background: #fff;
 }
+
+/* —— Flashcards —— */
+.flashcards-page .flashcard-field-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+@media (max-width: 720px) {
+  .flashcards-page .flashcard-field-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.flashcard-field-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  padding: 1.15rem 1.2rem 1.25rem;
+  border-radius: 1rem;
+  border: 1px solid color-mix(in srgb, var(--teal) 18%, transparent);
+  background:
+    linear-gradient(165deg, rgba(255, 255, 255, 0.92), rgba(232, 244, 246, 0.78));
+  box-shadow: 0 10px 28px rgba(11, 31, 42, 0.06);
+  text-decoration: none;
+  color: inherit;
+  min-height: 12.5rem;
+  transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.flashcard-field-card.is-available:hover {
+  transform: translateY(-2px);
+  border-color: color-mix(in srgb, var(--teal) 42%, transparent);
+  box-shadow: 0 14px 32px rgba(11, 31, 42, 0.1);
+}
+
+.flashcard-field-card.is-locked {
+  opacity: 0.72;
+  background: rgba(245, 248, 250, 0.7);
+  border-style: dashed;
+  cursor: not-allowed;
+}
+
+.flashcard-field-kicker {
+  margin: 0;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--teal-deep);
+}
+
+.flashcard-field-card h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.45rem;
+  color: var(--ink);
+  letter-spacing: -0.02em;
+}
+
+.flashcard-field-card p {
+  margin: 0;
+  color: var(--ink-soft);
+  line-height: 1.45;
+  flex: 1;
+}
+
+.flashcard-field-meta {
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.flashcard-field-cta {
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--teal-deep);
+}
+
+.flashcard-back-link {
+  color: var(--teal-deep);
+  text-decoration: none;
+  font-weight: 700;
+}
+
+.flashcard-back-link:hover {
+  text-decoration: underline;
+}
+
+.flashcard-progress {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin: 0 0 1rem;
+  font-weight: 600;
+}
+
+.flashcard-face {
+  width: min(100%, 40rem);
+  min-height: 16rem;
+  margin: 0 auto 1.25rem;
+  padding: 1.4rem 1.35rem 1.2rem;
+  border: 1px solid color-mix(in srgb, var(--teal) 22%, transparent);
+  border-radius: 1.15rem;
+  background:
+    radial-gradient(circle at top right, rgba(13, 148, 136, 0.12), transparent 42%),
+    linear-gradient(180deg, #fff, #f3f8fa);
+  box-shadow: 0 16px 40px rgba(11, 31, 42, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.2s ease, background 0.2s ease;
+}
+
+.flashcard-face.is-flipped {
+  background:
+    radial-gradient(circle at top left, rgba(217, 119, 6, 0.12), transparent 40%),
+    linear-gradient(180deg, #fff, #f7f3ea);
+}
+
+.flashcard-face-label {
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--teal-deep);
+}
+
+.flashcard-face.is-flipped .flashcard-face-label {
+  color: var(--amber);
+}
+
+.flashcard-face-body {
+  flex: 1;
+  font-family: var(--font-display);
+  font-size: clamp(1.2rem, 2.4vw, 1.55rem);
+  line-height: 1.35;
+  color: var(--ink);
+  white-space: pre-wrap;
+}
+
+.flashcard-face-hint {
+  font-size: 0.85rem;
+  color: var(--ink-soft);
+}
+
+.flashcard-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+  justify-content: center;
+  margin-bottom: 1.5rem;
+}
+
+.flashcard-empty {
+  padding: 1.4rem 1.2rem;
+  border-radius: 1rem;
+  border: 1px dashed color-mix(in srgb, var(--teal) 28%, transparent);
+  background: rgba(245, 248, 250, 0.75);
+  max-width: 40rem;
+}
+
+.flashcard-empty p {
+  margin: 0 0 1rem;
+  color: var(--ink-soft);
+}
+
+@media (max-width: 640px) {
+  .flashcard-controls {
+    flex-direction: column;
+  }
+
+  .flashcard-controls .btn {
+    width: 100%;
+  }
+}
+

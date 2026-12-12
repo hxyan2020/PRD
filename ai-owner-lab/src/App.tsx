@@ -11,6 +11,8 @@ import { Career } from './pages/Career'
 import { Tracker } from './pages/Tracker'
 import { Notebook } from './pages/Notebook'
 import { NotesPublicHtml } from './pages/NotesPublicHtml'
+import { Flashcards } from './pages/Flashcards'
+import { FlashcardReview } from './pages/FlashcardReview'
 
 export default function App() {
   return (
@@ -28,6 +30,8 @@ export default function App() {
             <Route path="use-cases" element={<UseCases />} />
             <Route path="ops" element={<OpsPlaybook />} />
             <Route path="career" element={<Career />} />
+            <Route path="flashcards" element={<Flashcards />} />
+            <Route path="flashcards/:fieldId" element={<FlashcardReview />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Route>
         </Routes>

@@ -1,0 +1,45 @@
+import { devopsCards } from './devops'
+import type { FlashcardField } from './types'
+
+export const flashcardFields: FlashcardField[] = [
+  {
+    id: 'devops',
+    available: true,
+    targetCount: 100,
+    titleEn: 'DevOps',
+    titleZh: 'DevOps',
+    blurbEn: 'CI/CD, infra, observability, and release hygiene for AI product owners.',
+    blurbZh: '面向 AI 产品负责人的 CI/CD、基础设施、可观测性与发布卫生。',
+    cards: devopsCards,
+  },
+  {
+    id: 'ai-architecture',
+    available: false,
+    targetCount: 100,
+    titleEn: 'AI architecture',
+    titleZh: 'AI 架构',
+    blurbEn: 'Models, gateways, evals, and system shape — coming next.',
+    blurbZh: '模型、网关、评测与系统形态——下一组题库。',
+    cards: [],
+  },
+  {
+    id: 'product-ownership',
+    available: false,
+    targetCount: 100,
+    titleEn: 'Product ownership',
+    titleZh: '产品所有权',
+    blurbEn: 'Judgment, risk, and shipping under uncertainty — coming next.',
+    blurbZh: '不确定性下的判断、风险与交付——下一组题库。',
+    cards: [],
+  },
+  {
+    id: 'rag-agents',
+    available: false,
+    targetCount: 100,
+    titleEn: 'RAG & agents',
+    titleZh: 'RAG 与智能体',
+    blurbEn: 'Retrieval, tools, memory, and agent failure modes — coming next.',
+    blurbZh: '检索、工具、记忆与智能体故障模式——下一组题库。',
+    cards: [],
+  },
+]

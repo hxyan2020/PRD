@@ -1,0 +1,20 @@
+export type FlashcardFieldId = 'devops' | 'ai-architecture' | 'product-ownership' | 'rag-agents'
+
+export type Flashcard = {
+  id: string
+  question: string
+  answer: string
+}
+
+export type FlashcardField = {
+  id: FlashcardFieldId
+  /** When false, landing card is visible but not yet reviewable. */
+  available: boolean
+  /** Target deck size for this field (usually 100). */
+  targetCount: number
+  titleEn: string
+  titleZh: string
+  blurbEn: string
+  blurbZh: string
+  cards: Flashcard[]
+}
