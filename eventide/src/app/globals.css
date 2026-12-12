@@ -526,10 +526,21 @@ a.home-gratitude-link:focus-visible {
 .home-gratitude-rotate {
   display: grid;
   gap: 0.55rem;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 .home-gratitude-rotate-pane {
   animation: home-gratitude-fade 0.45s ease both;
+}
+
+.home-gratitude-rotate-pane.from-next {
+  animation-name: home-gratitude-slide-next;
+}
+
+.home-gratitude-rotate-pane.from-prev {
+  animation-name: home-gratitude-slide-prev;
 }
 
 @keyframes home-gratitude-fade {
@@ -540,6 +551,28 @@ a.home-gratitude-link:focus-visible {
   to {
     opacity: 1;
     transform: translateY(0);
+  }
+}
+
+@keyframes home-gratitude-slide-next {
+  from {
+    opacity: 0;
+    transform: translateX(1.1rem);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes home-gratitude-slide-prev {
+  from {
+    opacity: 0;
+    transform: translateX(-1.1rem);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
   }
 }
 
@@ -575,7 +608,9 @@ a.home-gratitude-link:focus-visible {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .home-gratitude-rotate-pane {
+  .home-gratitude-rotate-pane,
+  .home-gratitude-rotate-pane.from-next,
+  .home-gratitude-rotate-pane.from-prev {
     animation: none;
   }
 

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { isBlankHtml } from "@/lib/rich-text";
 import { AttachmentsPanel, EMPTY_ATTACHMENTS } from "./AttachmentsPanel";
 import { CategoryFilter } from "./CategoryFilter";
@@ -28,6 +28,8 @@ import { AccountPassword } from "./AccountPassword";
 import { SettingsWeights } from "./SettingsWeights";
 
 const HOME_GRATITUDE_ROTATE_MS = 5_000;
+/** Horizontal swipe distance (px) before the Home gratitude card advances. */
+const HOME_GRATITUDE_SWIPE_PX = 48;
 
 function NeedSignIn({ area }: { area: string }) {
   return (
@@ -497,11 +499,17 @@ function GratitudeNotesPreview({
   }, [entries, limit]);
   const entryIds = useMemo(() => recentFirst.map((e) => e.id).join("\0"), [recentFirst]);
   const [index, setIndex] = useState(0);
-  /** Bumps when the user picks a dot so the auto-advance timer restarts. */
+  /** Bumps when the user picks a dot / swipes so the auto-advance timer restarts. */
   const [rotateEpoch, setRotateEpoch] = useState(0);
+  /** Direction of the latest manual advance for slide-in animation. */
+  const [slideDir, setSlideDir] = useState<"next" | "prev" | null>(null);
+  const swipeRef = useRef<{ x: number; y: number; id: number } | null>(null);
+  const suppressClickRef = useRef(false);
+  const canSwipe = rotate && recentFirst.length > 1;
 
   useEffect(() => {
     setIndex(0);
+    setSlideDir(null);
   }, [entryIds]);
 
   useEffect(() => {
@@ -509,6 +517,7 @@ function GratitudeNotesPreview({
     if (typeof window === "undefined") return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const id = window.setInterval(() => {
+      setSlideDir("next");
       setIndex((i) => (i + 1) % recentFirst.length);
     }, HOME_GRATITUDE_ROTATE_MS);
     return () => window.clearInterval(id);
@@ -516,10 +525,57 @@ function GratitudeNotesPreview({
 
   if (recentFirst.length === 0) return null;
 
+  const go = (delta: 1 | -1) => {
+    if (!canSwipe) return;
+    setSlideDir(delta > 0 ? "next" : "prev");
+    setIndex((i) => (i + delta + recentFirst.length) % recentFirst.length);
+    setRotateEpoch((n) => n + 1);
+  };
+
+  const onPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (!canSwipe) return;
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    // Drop a stale swipe suppress so a later tap can still open Gratitude
+    // when the browser skipped the post-swipe click.
+    suppressClickRef.current = false;
+    swipeRef.current = { x: e.clientX, y: e.clientY, id: e.pointerId };
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // Capture is best-effort; swipe still works without it.
+    }
+  };
+
+  const onPointerUp = (e: ReactPointerEvent<HTMLDivElement>) => {
+    const start = swipeRef.current;
+    swipeRef.current = null;
+    if (!start || start.id !== e.pointerId) return;
+    const dx = e.clientX - start.x;
+    const dy = e.clientY - start.y;
+    if (Math.abs(dx) < HOME_GRATITUDE_SWIPE_PX) return;
+    if (Math.abs(dx) < Math.abs(dy) * 1.15) return;
+    suppressClickRef.current = true;
+    // Swipe left → next; swipe right → previous.
+    go(dx < 0 ? 1 : -1);
+  };
+
+  const onPointerCancel = () => {
+    swipeRef.current = null;
+  };
+
   const shown = rotate
     ? [recentFirst[Math.min(index, recentFirst.length - 1)!]!]
     : recentFirst;
   const shownKey = shown[0]?.id ?? "none";
+  const paneClass = rotate
+    ? [
+        "home-gratitude-rotate-pane",
+        slideDir === "next" ? "from-next" : "",
+        slideDir === "prev" ? "from-prev" : "",
+      ]
+        .filter(Boolean)
+        .join(" ")
+    : undefined;
 
   const panel = (
     <div className="start-morning-panel notes-box">
@@ -527,7 +583,7 @@ function GratitudeNotesPreview({
         <h4>{title}</h4>
         {href ? <span className="home-gratitude-open-hint">Open</span> : null}
       </div>
-      <div key={shownKey} className={rotate ? "home-gratitude-rotate-pane" : undefined}>
+      <div key={shownKey} className={paneClass}>
         <GratitudeNoteList
           entries={shown}
           attachmentsByJournalId={attachmentsByJournalId}
@@ -556,6 +612,7 @@ function GratitudeNotesPreview({
             aria-selected={i === index}
             className={i === index ? "is-active" : undefined}
             onClick={() => {
+              setSlideDir(i > index ? "next" : i < index ? "prev" : null);
               setIndex(i);
               setRotateEpoch((n) => n + 1);
             }}
@@ -564,10 +621,32 @@ function GratitudeNotesPreview({
       </div>
     ) : null;
 
+  const swipeProps = canSwipe
+    ? {
+        onPointerDown,
+        onPointerUp,
+        onPointerCancel,
+        "aria-roledescription": "carousel",
+      }
+    : {};
+
   if (href) {
     return (
-      <div className={`start-morning-gratitude expanded home-gratitude-rotate ${className}`.trim()}>
-        <Link href={href} className="home-gratitude-link" aria-label="Open Gratitude">
+      <div
+        className={`start-morning-gratitude expanded home-gratitude-rotate ${className}`.trim()}
+        {...swipeProps}
+      >
+        <Link
+          href={href}
+          className="home-gratitude-link"
+          aria-label="Open Gratitude"
+          onClick={(e) => {
+            if (suppressClickRef.current) {
+              e.preventDefault();
+              suppressClickRef.current = false;
+            }
+          }}
+        >
           {panel}
         </Link>
         {dots}
@@ -576,7 +655,10 @@ function GratitudeNotesPreview({
   }
 
   return (
-    <div className={`start-morning-gratitude expanded ${className}`.trim()}>
+    <div
+      className={`start-morning-gratitude expanded ${rotate ? "home-gratitude-rotate" : ""} ${className}`.trim()}
+      {...swipeProps}
+    >
       {panel}
       {dots}
     </div>
