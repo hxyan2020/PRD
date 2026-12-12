@@ -5311,6 +5311,303 @@ button.notebook-category-badge.on {
   color: var(--ink-soft);
 }
 
+/* Interactive flashcard diagrams */
+.fc-diagram {
+  margin: 0.75rem 0;
+  padding: 0.85rem 0.75rem;
+  border-radius: 0.85rem;
+  border: 1px solid color-mix(in srgb, var(--flash-accent) 22%, #c9d4da);
+  background: rgba(255, 255, 255, 0.82);
+  font-family: var(--font-body, inherit);
+  cursor: default;
+}
+
+.fc-diagram-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.35rem 0.75rem;
+  margin-bottom: 0.7rem;
+  font-size: 0.82rem;
+}
+
+.fc-diagram-head strong {
+  color: var(--flash-accent);
+  letter-spacing: 0.02em;
+}
+
+.fc-diagram-head span {
+  color: var(--ink-soft);
+}
+
+.fc-diagram-detail {
+  margin: 0.65rem 0 0;
+  font-size: 0.86rem;
+  line-height: 1.4;
+  color: var(--ink-soft);
+}
+
+.fc-diagram-btn {
+  min-height: 2.35rem;
+  padding-inline: 0.75rem;
+}
+
+.fc-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.15rem;
+  min-width: 5.5rem;
+  padding: 0.55rem 0.7rem;
+  border-radius: 0.55rem;
+  border: 1px solid #c5ced6;
+  background: #e8eef2;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 700;
+  font-size: 0.86rem;
+  cursor: pointer;
+}
+
+.fc-box em {
+  font-style: normal;
+  font-weight: 600;
+  font-size: 0.72rem;
+  color: var(--ink-soft);
+}
+
+.fc-box.is-accent {
+  background: color-mix(in srgb, var(--flash-accent) 22%, #fff);
+  border-color: color-mix(in srgb, var(--flash-accent) 45%, transparent);
+  color: var(--flash-accent);
+}
+
+.fc-box.is-accent em {
+  color: var(--flash-accent-soft);
+}
+
+.fc-box.on,
+.fc-box:hover {
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--flash-accent) 35%, transparent);
+}
+
+.fc-build-once {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.15rem;
+}
+
+.fc-v-line {
+  width: 2px;
+  height: 0.7rem;
+  background: #9aa8b3;
+}
+
+.fc-branch {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.45rem;
+  width: min(100%, 22rem);
+  padding-top: 0.55rem;
+}
+
+.fc-branch-line {
+  position: absolute;
+  top: 0;
+  left: 16%;
+  right: 16%;
+  height: 2px;
+  background: #9aa8b3;
+}
+
+.fc-branch .fc-box {
+  width: 100%;
+  min-width: 0;
+}
+
+.fc-rolling-controls {
+  display: flex;
+  gap: 0.4rem;
+  margin-bottom: 0.55rem;
+}
+
+.fc-rolling-controls .btn {
+  flex: 1;
+}
+
+.fc-stage-label {
+  margin: 0 0 0.45rem;
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.fc-rolling-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.35rem;
+}
+
+.fc-instance {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.2rem;
+  padding: 0.35rem 0.4rem;
+  border-radius: 0.4rem;
+  font-size: 0.82rem;
+  font-weight: 800;
+}
+
+.fc-instance.is-v1 {
+  background: #5b6770;
+  color: #fff;
+}
+
+.fc-instance.is-v2 {
+  background: var(--flash-accent);
+  color: #fff;
+}
+
+.fc-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.55rem;
+  margin-top: 0.55rem;
+  font-size: 0.8rem;
+  color: var(--ink-soft);
+}
+
+.fc-legend .fc-instance {
+  min-height: 1.5rem;
+  min-width: 2.1rem;
+  font-size: 0.72rem;
+}
+
+.fc-blue-green {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  gap: 0.55rem;
+  align-items: center;
+}
+
+.fc-env-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.75rem 0.65rem;
+  border-radius: 0.65rem;
+  border: 1px solid #c5ced6;
+  background: #eef2f5;
+  text-align: center;
+  font: inherit;
+  cursor: pointer;
+}
+
+.fc-env-stack.is-blue.is-live {
+  background: color-mix(in srgb, #1d4ed8 16%, #fff);
+  border-color: #1d4ed8;
+}
+
+.fc-env-stack.is-green.is-live {
+  background: color-mix(in srgb, var(--flash-accent) 18%, #fff);
+  border-color: var(--flash-accent);
+}
+
+.fc-env-stack strong {
+  font-size: 0.95rem;
+}
+
+.fc-env-stack em {
+  font-style: normal;
+  font-size: 0.75rem;
+  color: var(--ink-soft);
+}
+
+.fc-traffic {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.fc-traffic-arrow {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--flash-accent);
+}
+
+.fc-canary-slider {
+  display: grid;
+  gap: 0.35rem;
+  font-size: 0.86rem;
+  font-weight: 700;
+  margin-bottom: 0.45rem;
+}
+
+.fc-canary-slider input[type='range'] {
+  width: 100%;
+  accent-color: var(--flash-accent);
+}
+
+.fc-canary-bar {
+  display: flex;
+  height: 1.35rem;
+  border-radius: 999px;
+  overflow: hidden;
+  border: 1px solid #c5ced6;
+}
+
+.fc-canary-bar .is-v2 {
+  background: var(--flash-accent);
+}
+
+.fc-canary-bar .is-v1 {
+  background: #5b6770;
+}
+
+.fc-multi-stage {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  gap: 0.45rem;
+  align-items: stretch;
+}
+
+.fc-stage-col {
+  text-align: left;
+  padding: 0.7rem 0.65rem;
+  border-radius: 0.65rem;
+  border: 1px solid #c5ced6;
+  background: #eef2f5;
+  font: inherit;
+  cursor: pointer;
+}
+
+.fc-stage-col.on,
+.fc-stage-col.is-runtime.on {
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--flash-accent) 35%, transparent);
+}
+
+.fc-stage-col.is-runtime {
+  background: color-mix(in srgb, var(--flash-accent) 12%, #fff);
+  border-color: color-mix(in srgb, var(--flash-accent) 35%, transparent);
+}
+
+.fc-stage-col ul {
+  margin: 0.4rem 0 0;
+  padding-left: 1.05rem;
+  font-size: 0.82rem;
+}
+
+.fc-stage-arrow {
+  align-self: center;
+  font-weight: 800;
+  color: var(--ink-soft);
+}
+
 .flashcard-controls {
   display: flex;
   flex-wrap: wrap;
@@ -5377,12 +5674,31 @@ button.notebook-category-badge.on {
   .flashcard-face {
     width: 100%;
     min-height: min(52vh, 22rem);
-    max-height: min(62vh, 28rem);
+    max-height: min(68vh, 34rem);
     margin-bottom: 0.85rem;
     padding: 1rem 0.95rem 0.9rem;
     border-radius: 1rem;
     overflow: auto;
     -webkit-overflow-scrolling: touch;
+  }
+
+  .fc-branch {
+    width: 100%;
+  }
+
+  .fc-blue-green,
+  .fc-multi-stage {
+    grid-template-columns: 1fr;
+  }
+
+  .fc-stage-arrow {
+    justify-self: center;
+    transform: rotate(90deg);
+  }
+
+  .fc-traffic {
+    flex-direction: row;
+    justify-content: center;
   }
 
   .flashcard-face-body,

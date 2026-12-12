@@ -1,5 +1,7 @@
 import { useEffect, useId, useMemo, useRef } from 'react'
 import { toFlashcardDisplayHtml } from '../lib/flashcardRichText'
+import { splitFlashcardContent } from '../lib/flashcardDiagramMarkers'
+import { FlashcardDiagram } from './flashcardDiagrams/FlashcardDiagram'
 
 type Props = {
   content: string
@@ -68,14 +70,13 @@ async function renderMermaidBlocks(root: HTMLElement, runId: string) {
   }
 }
 
-export function FlashcardRichBody({ content, className }: Props) {
+function HtmlChunk({ html, runId }: { html: string; runId: string }) {
   const ref = useRef<HTMLDivElement>(null)
-  const runId = useId().replace(/:/g, '')
-  const html = useMemo(() => toFlashcardDisplayHtml(content), [content])
+  const display = useMemo(() => toFlashcardDisplayHtml(html), [html])
 
   useEffect(() => {
     const root = ref.current
-    if (!root) return
+    if (!root || !display) return
     let cancelled = false
     void (async () => {
       await renderMermaidBlocks(root, runId)
@@ -84,13 +85,33 @@ export function FlashcardRichBody({ content, className }: Props) {
     return () => {
       cancelled = true
     }
-  }, [html, runId])
+  }, [display, runId])
 
+  if (!display) return null
   return (
     <div
       ref={ref}
-      className={`flashcard-rich-body notebook-rich${className ? ` ${className}` : ''}`}
-      dangerouslySetInnerHTML={{ __html: html }}
+      className="flashcard-html-chunk"
+      dangerouslySetInnerHTML={{ __html: display }}
     />
+  )
+}
+
+export function FlashcardRichBody({ content, className }: Props) {
+  const runId = useId().replace(/:/g, '')
+  const segments = useMemo(() => splitFlashcardContent(content), [content])
+
+  return (
+    <div
+      className={`flashcard-rich-body notebook-rich${className ? ` ${className}` : ''}`}
+    >
+      {segments.map((seg, index) =>
+        seg.type === 'diagram' ? (
+          <FlashcardDiagram key={`d-${seg.kind}-${index}`} kind={seg.kind} />
+        ) : (
+          <HtmlChunk key={`h-${index}`} html={seg.html} runId={`${runId}-${index}`} />
+        ),
+      )}
+    </div>
   )
 }

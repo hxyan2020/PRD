@@ -454,7 +454,7 @@ export const devopsCards: Flashcard[] = [
     question: '什么是 Multi-stage Build？',
     answer: [
       '<p>Multi-stage Build 使用多个构建阶段，将编译环境与正式运行环境分离。</p>',
-      '<table class="notebook-table"><thead><tr><th>Build Image</th><th>Runtime Image</th></tr></thead><tbody><tr><td>编译器</td><td>应用构建产物</td></tr><tr><td>开发工具</td><td>必要运行依赖</td></tr><tr><td>测试依赖</td><td>（仅保留生产运行所需组件）</td></tr><tr><td>应用构建产物</td><td></td></tr><tr><td>（用于构建软件）</td><td></td></tr></tbody></table>',
+      '{{fc-diagram:multi-stage}}',
       '<p>好处是减少镜像体积、缩短传输时间，并降低不必要软件带来的安全风险。</p>',
     ].join(''),
   },
@@ -746,6 +746,7 @@ export const devopsCards: Flashcard[] = [
     question: '什么是 Build Once, Deploy Many？',
     answer: [
       '<p>指代码只构建一次，将同一个已经验证的构建产物部署至不同环境。</p>',
+      '{{fc-diagram:build-once}}',
       '<p>DEV、UAT 和 PROD 使用相同镜像，但可以使用不同的 API 地址、数据库及运行参数。</p>',
       '<p>如果每个环境都重新构建软件，就可能因为依赖版本或构建环境不同，导致 UAT 测试通过的代码与实际生产运行的版本不一致。</p>',
     ].join(''),
@@ -755,8 +756,7 @@ export const devopsCards: Flashcard[] = [
     question: '什么是 Rolling Deployment？',
     answer: [
       '<p>逐步将旧版本实例替换为新版本。</p>',
-      '<table class="notebook-table"><thead><tr><th>阶段</th><th>实例版本序列</th></tr></thead><tbody><tr><td>初始状态</td><td>V1 · V1 · V1 · V1 · V1</td></tr><tr><td>第一阶段</td><td>V2 · V1 · V1 · V1 · V1</td></tr><tr><td>第二阶段</td><td>V2 · V2 · V2 · V1 · V1</td></tr><tr><td>部署完成</td><td>V2 · V2 · V2 · V2 · V2</td></tr></tbody></table>',
-      '<p><strong>图例：</strong> V1 = 旧版本；V2 = 新版本</p>',
+      '{{fc-diagram:rolling}}',
       '<p>优点是可以逐步发布，不必同时停止所有实例。</p>',
       '<p>但发布期间新旧版本可能同时运行，因此 API、数据库 Schema 和消息格式必须具备必要的兼容性。</p>',
     ].join(''),
@@ -767,6 +767,7 @@ export const devopsCards: Flashcard[] = [
     answer: [
       '<p>同时维护两套可以提供服务的应用环境。</p>',
       '<p>Blue 运行旧版本，Green 部署新版本。</p>',
+      '{{fc-diagram:blue-green}}',
       '<p>新版本验证完成后切换流量；如果发生问题，可以在条件允许时切回旧版本。</p>',
       '<p>优点是切换速度快；缺点是需要额外资源，并且数据库、消息及应用状态仍然需要考虑兼容问题。</p>',
     ].join(''),
@@ -776,8 +777,7 @@ export const devopsCards: Flashcard[] = [
     question: '什么是 Canary Deployment（金丝雀发布）？',
     answer: [
       '<p>先让少量生产流量使用新版本，验证正常后再逐步扩大覆盖范围。</p>',
-      '<p>Canary 流量分配模拟（假设每分钟 10,000 个请求）：</p>',
-      '<table class="notebook-table"><thead><tr><th>版本</th><th>流量占比</th><th>请求 / 分钟</th></tr></thead><tbody><tr><td>旧版本 V1</td><td>95%</td><td>9,500</td></tr><tr><td>新版本 V2</td><td>5%</td><td>500</td></tr></tbody></table>',
+      '{{fc-diagram:canary}}',
       '<p>每个阶段都可以检查 Error Rate、P99 Latency、业务结果和资源使用率。</p>',
       '<p>对于强平、资金账务等业务逻辑，不能只根据流量比例决定发布策略，还需要考虑账户状态、事务一致性和新旧逻辑冲突。</p>',
     ].join(''),
