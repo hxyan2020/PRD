@@ -5405,10 +5405,17 @@ button.flashcard-stat.is-active {
   border: 1px solid color-mix(in srgb, var(--flash-accent) 22%, #c9d4da);
   padding: 0.45rem 0.55rem;
   text-align: left;
+  vertical-align: top;
+}
+
+.flashcard-rich-body table.notebook-table th {
+  white-space: nowrap;
+}
+
+.flashcard-rich-body table.notebook-table td {
   white-space: normal;
   overflow-wrap: anywhere;
   word-break: break-word;
-  vertical-align: top;
 }
 
 .flashcard-rich-body .flashcard-mermaid {
