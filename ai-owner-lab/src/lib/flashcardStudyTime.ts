@@ -2,13 +2,36 @@ import type { FlashcardFieldId } from '../data/flashcards'
 
 const STORAGE_KEY = 'ownlab-flashcard-study-ms'
 
-type StudyMap = Partial<Record<FlashcardFieldId, number>>
+type StudyEntry = {
+  ms: number
+  /** Epoch ms of last study session flush (0 = never). */
+  lastAt: number
+}
 
-function readMap(): StudyMap {
+/** Legacy values were bare numbers (total ms only). */
+type StoredStudyMap = Partial<Record<FlashcardFieldId, StudyEntry | number>>
+
+export type StudyMap = Partial<Record<FlashcardFieldId, number>>
+export type StudyLastAtMap = Partial<Record<FlashcardFieldId, number>>
+
+function normalizeEntry(value: StudyEntry | number | undefined): StudyEntry {
+  if (typeof value === 'number' && Number.isFinite(value) && value > 0) {
+    return { ms: value, lastAt: 0 }
+  }
+  if (value && typeof value === 'object') {
+    const ms = typeof value.ms === 'number' && value.ms > 0 ? value.ms : 0
+    const lastAt =
+      typeof value.lastAt === 'number' && value.lastAt > 0 ? value.lastAt : 0
+    return { ms, lastAt }
+  }
+  return { ms: 0, lastAt: 0 }
+}
+
+function readStored(): StoredStudyMap {
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
     if (!raw) return {}
-    const parsed = JSON.parse(raw) as StudyMap
+    const parsed = JSON.parse(raw) as StoredStudyMap
     if (!parsed || typeof parsed !== 'object') return {}
     return parsed
   } catch {
@@ -16,7 +39,7 @@ function readMap(): StudyMap {
   }
 }
 
-function writeMap(map: StudyMap) {
+function writeStored(map: StoredStudyMap) {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(map))
   } catch {
@@ -25,22 +48,49 @@ function writeMap(map: StudyMap) {
 }
 
 export function getFlashcardStudyMs(fieldId: FlashcardFieldId): number {
-  const value = readMap()[fieldId]
-  return typeof value === 'number' && value > 0 ? value : 0
+  return normalizeEntry(readStored()[fieldId]).ms
 }
 
 export function getAllFlashcardStudyMs(): StudyMap {
-  return readMap()
+  const stored = readStored()
+  const out: StudyMap = {}
+  for (const [id, value] of Object.entries(stored)) {
+    const ms = normalizeEntry(value as StudyEntry | number).ms
+    if (ms > 0) out[id as FlashcardFieldId] = ms
+  }
+  return out
 }
 
-/** Add elapsed milliseconds to the cumulative study time for a field. */
+export function getAllFlashcardLastReviewedAt(): StudyLastAtMap {
+  const stored = readStored()
+  const out: StudyLastAtMap = {}
+  for (const [id, value] of Object.entries(stored)) {
+    const lastAt = normalizeEntry(value as StudyEntry | number).lastAt
+    if (lastAt > 0) out[id as FlashcardFieldId] = lastAt
+  }
+  return out
+}
+
+/** Mark a deck as reviewed now (used when opening a review session). */
+export function touchFlashcardLastReviewed(fieldId: FlashcardFieldId): void {
+  const map = readStored()
+  const current = normalizeEntry(map[fieldId])
+  map[fieldId] = { ...current, lastAt: Date.now() }
+  writeStored(map)
+}
+
+/** Add elapsed milliseconds and stamp last-reviewed time for a field. */
 export function addFlashcardStudyMs(fieldId: FlashcardFieldId, deltaMs: number): number {
   if (!Number.isFinite(deltaMs) || deltaMs <= 0) return getFlashcardStudyMs(fieldId)
-  const map = readMap()
-  const next = (map[fieldId] ?? 0) + Math.round(deltaMs)
+  const map = readStored()
+  const current = normalizeEntry(map[fieldId])
+  const next: StudyEntry = {
+    ms: current.ms + Math.round(deltaMs),
+    lastAt: Date.now(),
+  }
   map[fieldId] = next
-  writeMap(map)
-  return next
+  writeStored(map)
+  return next.ms
 }
 
 /** Compact human label: 45s / 12m 05s / 1h 03m */

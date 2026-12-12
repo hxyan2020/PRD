@@ -70,6 +70,17 @@ async function renderMermaidBlocks(root: HTMLElement, runId: string) {
   }
 }
 
+function wrapWideTables(root: HTMLElement) {
+  const tables = [...root.querySelectorAll('table.notebook-table')] as HTMLTableElement[]
+  for (const table of tables) {
+    if (table.parentElement?.classList.contains('flashcard-table-scroll')) continue
+    const shell = document.createElement('div')
+    shell.className = 'flashcard-table-scroll'
+    table.replaceWith(shell)
+    shell.appendChild(table)
+  }
+}
+
 function HtmlChunk({ html, runId }: { html: string; runId: string }) {
   const ref = useRef<HTMLDivElement>(null)
   const display = useMemo(() => toFlashcardDisplayHtml(html), [html])
@@ -77,10 +88,12 @@ function HtmlChunk({ html, runId }: { html: string; runId: string }) {
   useEffect(() => {
     const root = ref.current
     if (!root || !display) return
+    wrapWideTables(root)
     let cancelled = false
     void (async () => {
       await renderMermaidBlocks(root, runId)
       if (cancelled) return
+      wrapWideTables(root)
     })()
     return () => {
       cancelled = true
