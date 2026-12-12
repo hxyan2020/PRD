@@ -1,4 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type PointerEvent as ReactPointerEvent,
+} from 'react'
 import { createPortal } from 'react-dom'
 import { Link, Navigate, useParams } from 'react-router-dom'
 import { FlashcardRichBody } from '../components/FlashcardRichBody'
@@ -22,6 +28,12 @@ import {
 } from '../lib/flashcardRichText'
 import { flashcardNoteTitle } from '../lib/flashcardNoteFormat'
 import {
+  clampJotFabPos,
+  loadJotFabPos,
+  saveJotFabPos,
+  type JotFabPos,
+} from '../lib/flashcardJotFabPosition'
+import {
   countFieldProgress,
   filterIdsForReview,
   getCardMark,
@@ -34,6 +46,8 @@ import {
   type FlashcardReviewFilter,
 } from '../lib/flashcardProgress'
 import { sanitizeHtml } from '../lib/sanitizeHtml'
+
+const JOT_FAB_DRAG_THRESHOLD_PX = 8
 
 export function FlashcardReview() {
   const { fieldId } = useParams()
@@ -83,6 +97,17 @@ export function FlashcardReview() {
   const [jotToast, setJotToast] = useState<string | null>(null)
   const jotInputRef = useRef<HTMLTextAreaElement>(null)
   const jotToastTimer = useRef<number | null>(null)
+  const jotFabRef = useRef<HTMLButtonElement>(null)
+  const [jotFabPos, setJotFabPos] = useState<JotFabPos | null>(() => loadJotFabPos())
+  const [jotFabDragging, setJotFabDragging] = useState(false)
+  const jotFabDrag = useRef<{
+    pointerId: number
+    startX: number
+    startY: number
+    originLeft: number
+    originTop: number
+    moved: boolean
+  } | null>(null)
 
   useEffect(() => {
     if (!field) {
@@ -374,6 +399,91 @@ export function FlashcardReview() {
     if (jotBusy) return
     setJotOpen(false)
     setJotMsg(null)
+  }
+
+  useEffect(() => {
+    function reclampFab() {
+      setJotFabPos((prev) => {
+        if (!prev) return prev
+        const el = jotFabRef.current
+        const w = el?.offsetWidth || 48
+        const h = el?.offsetHeight || 48
+        const next = clampJotFabPos(prev.left, prev.top, w, h)
+        if (next.left === prev.left && next.top === prev.top) return prev
+        saveJotFabPos(next)
+        return next
+      })
+    }
+    window.addEventListener('resize', reclampFab)
+    window.addEventListener('orientationchange', reclampFab)
+    return () => {
+      window.removeEventListener('resize', reclampFab)
+      window.removeEventListener('orientationchange', reclampFab)
+    }
+  }, [])
+
+  function onJotFabPointerDown(e: ReactPointerEvent<HTMLButtonElement>) {
+    if (e.button !== 0) return
+    const el = e.currentTarget
+    const rect = el.getBoundingClientRect()
+    jotFabDrag.current = {
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      startY: e.clientY,
+      originLeft: rect.left,
+      originTop: rect.top,
+      moved: false,
+    }
+    el.setPointerCapture(e.pointerId)
+  }
+
+  function onJotFabPointerMove(e: ReactPointerEvent<HTMLButtonElement>) {
+    const drag = jotFabDrag.current
+    if (!drag || drag.pointerId !== e.pointerId) return
+    const dx = e.clientX - drag.startX
+    const dy = e.clientY - drag.startY
+    if (!drag.moved) {
+      if (Math.hypot(dx, dy) < JOT_FAB_DRAG_THRESHOLD_PX) return
+      drag.moved = true
+      setJotFabDragging(true)
+    }
+    e.preventDefault()
+    const el = e.currentTarget
+    const next = clampJotFabPos(
+      drag.originLeft + dx,
+      drag.originTop + dy,
+      el.offsetWidth,
+      el.offsetHeight,
+    )
+    setJotFabPos(next)
+  }
+
+  function onJotFabPointerUp(e: ReactPointerEvent<HTMLButtonElement>) {
+    const drag = jotFabDrag.current
+    if (!drag || drag.pointerId !== e.pointerId) return
+    jotFabDrag.current = null
+    try {
+      e.currentTarget.releasePointerCapture(e.pointerId)
+    } catch {
+      /* already released */
+    }
+    if (drag.moved) {
+      setJotFabDragging(false)
+      setJotFabPos((prev) => {
+        if (prev) saveJotFabPos(prev)
+        return prev
+      })
+      return
+    }
+    setJotFabDragging(false)
+    openJot()
+  }
+
+  function onJotFabPointerCancel(e: ReactPointerEvent<HTMLButtonElement>) {
+    const drag = jotFabDrag.current
+    if (!drag || drag.pointerId !== e.pointerId) return
+    jotFabDrag.current = null
+    setJotFabDragging(false)
   }
 
   async function saveJotIdea() {
@@ -694,9 +804,18 @@ export function FlashcardReview() {
       {createPortal(
         <>
           <button
+            ref={jotFabRef}
             type="button"
-            className={`flashcard-jot-fab theme-${field.theme}`}
-            onClick={openJot}
+            className={`flashcard-jot-fab theme-${field.theme}${jotFabPos ? ' has-custom-pos' : ''}${jotFabDragging ? ' is-dragging' : ''}`}
+            style={
+              jotFabPos
+                ? { left: jotFabPos.left, top: jotFabPos.top, right: 'auto', bottom: 'auto' }
+                : undefined
+            }
+            onPointerDown={onJotFabPointerDown}
+            onPointerMove={onJotFabPointerMove}
+            onPointerUp={onJotFabPointerUp}
+            onPointerCancel={onJotFabPointerCancel}
             aria-label={t('flashcardsJotIdea')}
             title={t('flashcardsJotIdea')}
           >
