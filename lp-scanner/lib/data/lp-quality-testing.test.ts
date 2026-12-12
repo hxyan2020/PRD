@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   FINAL_METHODOLOGY,
+  GUIDE_INTRO,
+  GUIDE_SECTIONS,
   PHASES,
   TEST_MODES,
 } from "@/lib/data/lp-quality-testing";
@@ -39,5 +41,19 @@ describe("final LP quote-quality methodology", () => {
       "3. Live quote shadow",
       "4. Small live fills + go-live",
     ]);
+  });
+
+  it("frames the page as How to Use with detailed per-step methodology", () => {
+    expect(GUIDE_INTRO.titleZh).toMatch(/如何使用/);
+    expect(GUIDE_INTRO.titleEn).toMatch(/How to use/i);
+    expect(GUIDE_SECTIONS).toHaveLength(8);
+    for (const s of GUIDE_SECTIONS) {
+      expect(s.bodyZh.length).toBeGreaterThanOrEqual(4);
+      expect(s.bodyEn.length).toBeGreaterThanOrEqual(4);
+      expect((s.bulletsZh ?? []).length).toBeGreaterThanOrEqual(4);
+      expect((s.bulletsEn ?? []).length).toBeGreaterThanOrEqual(4);
+      const zhChars = s.bodyZh.join("").length;
+      expect(zhChars).toBeGreaterThan(180);
+    }
   });
 });

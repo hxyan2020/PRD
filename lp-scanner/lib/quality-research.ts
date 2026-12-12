@@ -1,12 +1,108 @@
 import { localizedLpLists } from "@/lib/i18n/lp-display";
+import { enrichQualitySteps } from "@/lib/quality-evidence";
+import { buildQualityLpCards, type QualityLpCard } from "@/lib/quality-lp-cards";
+import {
+  buildQualityMetricsScorecard,
+  type QualityMetricsScorecard,
+} from "@/lib/quality-metrics-scorecard";
+import {
+  applyUnavailableStepSkips,
+  buildApiPrefetchInventory,
+  type ApiPrefetchInventory,
+} from "@/lib/quality-api-gates";
+import type { QualityLiveApiBundle } from "@/lib/quality-live-apis";
+import { marketSummaryLine } from "@/lib/quality-live-apis";
+import {
+  buildIntegrationFeasibility,
+  type IntegrationFeasibility,
+} from "@/lib/lp-integration";
+import {
+  attachQuoteApis,
+  buildQuotingStrategy,
+  enrichQuotingLegsColumns,
+  type QuotingStrategy,
+} from "@/lib/quoting-strategy";
 import { formatOptimalRegions, resolveOptimalRegions } from "@/lib/regions";
 import { resolveProduct, type ProductProfile } from "@/lib/products";
 import type { Locale, LpRecord, RankedLp } from "@/lib/types";
+import { dateLocale, isZh, traditionalizeDeep, toTraditionalChinese } from "@/lib/i18n/locale";
 
-export type QualityStepStatus = "pending" | "running" | "done" | "warn";
+export type {
+  QualityLpCard,
+  QuotingStrategy,
+  QualityMetricsScorecard,
+  IntegrationFeasibility,
+};
+
+export type QualityStepStatus = "pending" | "running" | "done" | "warn" | "skipped";
 
 /** Product-fit traffic light for proxy quality scores (0–100). */
 export type ScoreBand = "green" | "yellow" | "red";
+
+export type QualityDataSource = {
+  id: string;
+  name: string;
+  available: boolean;
+  url?: string;
+  howToGet?: string;
+  note?: string;
+  /** open / closed / paid — from API prefetch classification */
+  access?: "open" | "closed" | "paid";
+};
+
+export type QualityChartSeries = {
+  label: string;
+  value: number;
+  band?: ScoreBand;
+};
+
+export type QualityCandlePoint = {
+  /** Unix seconds */
+  t: number;
+  o: number;
+  h: number;
+  l: number;
+  c: number;
+  v?: number;
+};
+
+/** Where the plotted numbers actually came from — never omit when charting. */
+export type ChartDataOrigin = "live" | "repo-proxy" | "synthetic" | "unavailable";
+
+export type QualityLinePoint = {
+  /** Unix seconds */
+  t: number;
+  v: number;
+};
+
+export type QualityChart = {
+  id: string;
+  title: string;
+  kind: "bar" | "hbar" | "candles" | "table" | "empty" | "line";
+  unit?: string;
+  series: QualityChartSeries[];
+  /** Present when kind === "candles". */
+  candles?: QualityCandlePoint[];
+  candleMeta?: {
+    source: string;
+    sourceUrl?: string;
+    interval: string;
+    note?: string;
+    bars: number;
+    from?: string;
+    to?: string;
+  };
+  /** Present when kind === "table". */
+  tableHeaders?: string[];
+  tableRows?: string[][];
+  /** Present when kind === "line". */
+  linePoints?: QualityLinePoint[];
+  /** Provenance badge — required for honest display. */
+  origin?: ChartDataOrigin;
+  /** When kind === "empty": why there is no plot. */
+  emptyReason?: string;
+  analysis: string;
+};
 
 export type QualityStep = {
   id: string;
@@ -14,10 +110,16 @@ export type QualityStep = {
   title: string;
   action: string;
   result: string;
+  /** Longer analysis narrative — UI types this out per step. */
+  analysis?: string;
   details: string[];
   status: QualityStepStatus;
   pros: string[];
   cons: string[];
+  dataSources?: QualityDataSource[];
+  charts?: QualityChart[];
+  /** Present when the step was skipped because required APIs are closed/paid. */
+  skipReason?: string;
 };
 
 export type DataBottleneck = {
@@ -51,9 +153,21 @@ export type QualityReport = {
   summaryCons: string[];
   steps: QualityStep[];
   subjects: QualitySubjectScore[];
+  /** Per-LP cards (product mode: all related LPs; collapsed in UI by default). */
+  lpCards: QualityLpCard[];
+  /** Product-level quoting recommendation after multi-LP quality run. */
+  quotingStrategy?: QuotingStrategy;
+  /** Integration feasibility for priority LPs (API / fees / BD contact). */
+  integrationFeasibility?: IntegrationFeasibility;
+  /** Final-report quantitative metrics (METRICS + weighted scorecard). */
+  metricsScorecard: QualityMetricsScorecard;
   dataBottleneck: DataBottleneck;
   /** Extra findings from KB ranking + optional live public lookup. */
   liveFindings: string[];
+  /** Real public-API attempts for this run (success summaries or explicit gaps). */
+  liveApi?: QualityLiveApiBundle;
+  /** Prefetch inventory built before steps run (open / closed / paid). */
+  apiPrefetch?: ApiPrefetchInventory;
   disclaimer: string;
 };
 
@@ -64,6 +178,9 @@ export function scoreBand(score: number): ScoreBand {
 }
 
 export function scoreBandLabel(band: ScoreBand, locale: Locale): string {
+  if (locale === "zh-TW") {
+    return band === "green" ? "綠 · 高適配" : band === "yellow" ? "黃 · 可候選" : "紅 · 偏弱";
+  }
   if (locale === "zh-CN") {
     return band === "green" ? "绿 · 高适配" : band === "yellow" ? "黄 · 可候选" : "红 · 偏弱";
   }
@@ -182,7 +299,7 @@ export function assessDataAvailability(args: {
   profileAssetClass?: string;
 }): DataBottleneck {
   const { locale, primary, subjects, symbol, scoreKey, profileAssetClass } = args;
-  const zh = locale === "zh-CN";
+  const zh = isZh(locale);
   const gaps: string[] = [];
 
   // Live market / fill telemetry is never available in this app — always a structural gap.
@@ -275,7 +392,8 @@ export function assessDataAvailability(args: {
       ? "当前代理数据足以做探索性排序，但仍非实盘质量证明。"
       : "Proxy data is enough for exploratory ranking, not a live quality proof.";
 
-  return { hit, message, gaps };
+  const out = { hit, message, gaps };
+  return locale === "zh-TW" ? traditionalizeDeep(out) : out;
 }
 
 function delayHint(ms: number) {
@@ -290,15 +408,37 @@ export function buildQualityReport(args: {
   rankings?: RankedLp[];
   /** Optional live public findings (Wikipedia/DDG etc.) already fetched by the API. */
   liveFindings?: string[];
+  /** Optional per-LP live blurbs keyed by slug (from public LP research). */
+  liveBySlug?: Record<string, string[]>;
+  /** Real public-API bundle (market tick, book, website probes, explicit gaps). */
+  liveApi?: QualityLiveApiBundle;
 }): QualityReport {
-  const { mode, locale, product, lps, rankings, liveFindings: incomingLive = [] } = args;
-  const zh = locale === "zh-CN";
+  const {
+    mode,
+    locale,
+    product,
+    lps,
+    rankings,
+    liveFindings: incomingLive = [],
+    liveBySlug = {},
+    liveApi,
+  } = args;
+  const zh = isZh(locale);
+
+  // Product mode: every related (offersProduct) LP, priority high→low. Fall back to all ranked.
+  const relatedRankings =
+    mode === "product" && rankings?.length
+      ? (() => {
+          const offered = rankings.filter((r) => r.offersProduct);
+          return offered.length ? offered : rankings;
+        })()
+      : undefined;
 
   const subjects =
-    mode === "product" && rankings
-      ? rankings.slice(0, 5).map((r) => r.lp)
+    mode === "product" && relatedRankings
+      ? relatedRankings.map((r) => r.lp)
       : mode === "lp"
-        ? lps.slice(0, 5)
+        ? lps.slice(0, Math.max(1, lps.length))
         : lps.slice(0, 1);
 
   const primary = subjects[0];
@@ -344,7 +484,34 @@ export function buildQualityReport(args: {
   const kbLiveNotes = (rankings ?? [])
     .slice(0, 3)
     .flatMap((r) => r.liveNotes.slice(0, 2).map((n) => `${r.lp.name}: ${n}`));
-  const liveFindings = [...incomingLive, ...kbLiveNotes].slice(0, 8);
+  const apiLiveNotes: string[] = [];
+  const mktNote = marketSummaryLine(liveApi?.market, locale);
+  if (mktNote) apiLiveNotes.push(mktNote);
+  if (liveApi?.bookDepth) {
+    apiLiveNotes.push(
+      zh
+        ? `公开L1深度 ${liveApi.bookDepth.source}: bidSz=${liveApi.bookDepth.bidSize ?? "—"} askSz=${liveApi.bookDepth.askSize ?? "—"}`
+        : `Public L1 depth ${liveApi.bookDepth.source}: bidSz=${liveApi.bookDepth.bidSize ?? "—"} askSz=${liveApi.bookDepth.askSize ?? "—"}`,
+    );
+  }
+  if (liveApi?.candles?.stats) {
+    const st = liveApi.candles.stats;
+    apiLiveNotes.push(
+      zh
+        ? `历史日K ${liveApi.candles.source}: ${st.bars}根 ${st.from}→${st.to} 收益${st.returnPct.toFixed(2)}%`
+        : `Historical daily K-line ${liveApi.candles.source}: ${st.bars} bars ${st.from}→${st.to} return ${st.returnPct.toFixed(2)}%`,
+    );
+  }
+  const failedApi = (liveApi?.attempts ?? [])
+    .filter((a) => !a.ok && (a.id.startsWith("lp-") || a.id === "fx-bbo" || a.id === "market-tick"))
+    .slice(0, 4)
+    .map((a) =>
+      zh
+        ? `无法获取 · ${a.name}：${a.howToGet ?? a.error ?? ""}`
+        : `Unavailable · ${a.name}: ${a.howToGet ?? a.error ?? ""}`,
+    );
+  apiLiveNotes.push(...failedApi);
+  const liveFindings = [...apiLiveNotes, ...incomingLive, ...kbLiveNotes].slice(0, 12);
 
   const steps: QualityStep[] = [];
 
@@ -361,8 +528,8 @@ export function buildQualityReport(args: {
       : `Candidates: ${subjects.map((s) => s.name).join(", ")}; primary: ${primary?.name ?? "—"}.`,
     details: subjects.map((s) =>
       zh
-        ? `${s.name} · ${s.category} · Vantage在用:${s.usedByVantage ? "是" : "否"} · 时段 ${s.hours}`
-        : `${s.name} · ${s.category} · Vantage-used:${s.usedByVantage ? "yes" : "no"} · hours ${s.hours}`,
+        ? `${s.name} · ${s.category} · Vantage在用:${s.usedByVantage ? "是" : "否"} · 开市 ${s.hours} · 休市见仓库时段列`
+        : `${s.name} · ${s.category} · Vantage-used:${s.usedByVantage ? "yes" : "no"} · open ${s.hours} · closed window on hours column`,
     ),
     status: subjects.length < 2 ? "warn" : "done",
     pros: primary
@@ -377,22 +544,54 @@ export function buildQualityReport(args: {
       : [],
   });
 
-  // 1b Data availability gate
+  // 1b Data availability gate — presents API prefetch inventory
+  const prefetchPreview = liveApi
+    ? buildApiPrefetchInventory(liveApi, locale)
+    : undefined;
+  const prefetchDetails = prefetchPreview
+    ? [
+        prefetchPreview.summaryLine,
+        ...(prefetchPreview.open.length
+          ? [
+              zh
+                ? `开放 API：${prefetchPreview.open.map((i) => i.name).join("、")}`
+                : `Open APIs: ${prefetchPreview.open.map((i) => i.name).join(", ")}`,
+            ]
+          : []),
+        ...(prefetchPreview.closed.length
+          ? [
+              zh
+                ? `不开放/失败：${prefetchPreview.closed.map((i) => i.name).join("、")}`
+                : `Closed/failed: ${prefetchPreview.closed.map((i) => i.name).join(", ")}`,
+            ]
+          : []),
+        ...(prefetchPreview.paid.length
+          ? [
+              zh
+                ? `需购买/商务：${prefetchPreview.paid.map((i) => i.name).join("、")}`
+                : `Paid/commercial: ${prefetchPreview.paid.map((i) => i.name).join(", ")}`,
+            ]
+          : []),
+        ...dataBottleneck.gaps,
+      ]
+    : dataBottleneck.gaps;
   steps.push({
     id: "data",
     index: 2,
-    title: zh ? "数据可得性检查" : "Data availability check",
+    title: zh ? "数据可得性检查（API 预取）" : "Data availability check (API prefetch)",
     action: zh
-      ? "核对本轮能否拿到实盘盘口、TCA、拒单与压力窗样本；缺什么就明确说是瓶颈。"
-      : "Check whether live book, TCA, reject and stress-window samples are available; name the bottleneck when they are not.",
-    result: dataBottleneck.hit
-      ? zh
-        ? "已命中：数据可得性是瓶颈。"
-        : "Hit: data availability is the bottleneck."
-      : zh
-        ? "代理数据可用；仍需 PoC 验证。"
-        : "Proxy data usable; PoC still required.",
-    details: dataBottleneck.gaps,
+      ? "开测后先自动捞取公开 API；对不开放或需购买的来源逐项注明；后续依赖这些数据的步骤将跳过。"
+      : "On start, auto-prefetch public APIs; mark closed or paid sources; later steps that need them are skipped.",
+    result: prefetchPreview
+      ? prefetchPreview.summaryLine
+      : dataBottleneck.hit
+        ? zh
+          ? "已命中：数据可得性是瓶颈。"
+          : "Hit: data availability is the bottleneck."
+        : zh
+          ? "代理数据可用；仍需 PoC 验证。"
+          : "Proxy data usable; PoC still required.",
+    details: prefetchDetails,
     status: dataBottleneck.hit ? "warn" : "done",
     pros: dataBottleneck.hit
       ? []
@@ -400,8 +599,8 @@ export function buildQualityReport(args: {
     cons: dataBottleneck.hit
       ? [
           zh
-            ? "数据可得性是瓶颈 — 在补齐实盘样本前，质量结论只能是代理分"
-            : "Data availability is the bottleneck — quality verdict stays proxy-only until live samples exist",
+            ? "数据可得性是瓶颈 — 在补齐实盘样本前，质量结论只能是代理分；依赖缺口 API 的步骤已跳过"
+            : "Data availability is the bottleneck — quality verdict stays proxy-only until live samples exist; steps needing gap APIs are skipped",
           ...dataBottleneck.gaps.slice(0, 3),
         ]
       : dataBottleneck.gaps.slice(0, 2),
@@ -761,38 +960,137 @@ export function buildQualityReport(args: {
     ],
   });
 
-  return {
+  const chartSubjects = subjectScores.slice(0, 8);
+  const enrichedSteps = applyUnavailableStepSkips(
+    enrichQualitySteps({
+      locale,
+      steps,
+      subjects: chartSubjects,
+      lps: subjects.slice(0, 8),
+      symbol,
+      session,
+      liveApi,
+    }),
+    liveApi,
+    locale,
+  );
+  const apiPrefetch = liveApi
+    ? buildApiPrefetchInventory(liveApi, locale)
+    : undefined;
+
+  const lpCards = buildQualityLpCards({
+    locale,
+    product: symbol,
+    lps: subjects,
+    rankings: relatedRankings ?? rankings,
+    scores: subjectScores.map((s) => ({
+      slug: s.slug,
+      score: s.score,
+      band: s.band,
+      bandLabel: scoreBandLabel(s.band, locale),
+      offersProduct: s.offersProduct,
+    })),
+    liveBySlug,
+    scoreKey,
+  });
+
+  const offersBySlug = Object.fromEntries(
+    subjectScores.map((s) => [s.slug, s.offersProduct]),
+  );
+  const metricsScorecard = buildQualityMetricsScorecard({
+    locale,
+    product: symbol,
+    session,
+    scoreKey,
+    lps: subjects,
+    offersBySlug,
+    liveApi,
+  });
+
+  const quotingStrategy =
+    mode === "product" && symbol
+      ? attachQuoteApis(
+          enrichQuotingLegsColumns(
+            buildQuotingStrategy({
+              locale,
+              product: symbol,
+              subjects: subjectScores,
+              lps: subjects,
+            }),
+            subjects,
+            metricsScorecard,
+            ctx.assetClass,
+            locale,
+          ),
+          liveApi,
+          { lps: subjects, assetClass: ctx.assetClass },
+        )
+      : undefined;
+
+  const prioritySlugs = new Set(
+    (quotingStrategy?.legs ?? [])
+      .filter((l) => (quotingStrategy?.mode === "single" ? l.rank === 1 : l.weightPct > 0))
+      .slice(0, quotingStrategy?.mode === "single" ? 1 : 5)
+      .map((l) => l.slug),
+  );
+  const integrationLps =
+    mode === "product" && quotingStrategy
+      ? subjects.filter((s) => prioritySlugs.has(s.slug))
+      : mode === "lp" && primary
+        ? [primary]
+        : [];
+  const integrationFeasibility =
+    integrationLps.length > 0
+      ? buildIntegrationFeasibility({
+          locale,
+          product: symbol,
+          lps: integrationLps,
+        })
+      : undefined;
+
+  const report: QualityReport = {
     mode,
-    subject: primary?.name ?? (mode === "product" ? symbol ?? "—" : "—"),
+    subject: mode === "product" ? symbol ?? "—" : primary?.name ?? "—",
     product: symbol,
     locale,
     generatedAt: new Date().toISOString(),
     overallScore: overall,
     overallBand,
+    // Keep strategy headline/rationale only in QuotingStrategyPanel — do not repeat in verdict.
     verdict,
     summaryPros,
     summaryCons,
-    steps,
+    steps: enrichedSteps,
     subjects: subjectScores,
+    lpCards,
+    quotingStrategy,
+    integrationFeasibility,
+    metricsScorecard,
     dataBottleneck,
     liveFindings,
+    liveApi,
+    apiPrefetch,
     disclaimer: zh
-      ? "本报告为知识库 + 启发式实时研究代理结果，不能替代实盘 TCA、牌照法律意见或授信审批。红/黄/绿分为相对该品种的代理适配度。请按最终方法论（UAT + 回测 + 影子 + 小额实盘）验证。若标明数据可得性是瓶颈，须先补齐实盘样本再下质量定论。"
-      : "This report combines KB + heuristic live-research proxies. It does not replace live TCA, legal licence opinions, or credit approval. Red/yellow/green scores are product-relative proxy fit only. Verify via the final methodology (UAT + backtest + shadow + small live). When data availability is the bottleneck, obtain live samples before a quality call.",
+      ? "本报告基于各 LP 仓库实档字段（产品表、定价、成本、延迟、时段、监管）、公开真实 API 行情/探测与检索，不能替代实盘 TCA、牌照法律意见或授信审批。红/黄/绿分为相对该品种的代理适配度。报价模式（权重聚合/级联备援/单一 LP）与接入可行性为建议，须用真实 FIX/成交样本与对方书面商务条款校准。若标明数据可得性是瓶颈或某步标注无法获取，须先补齐实盘样本再下质量定论。"
+      : "This report uses each LP’s repository profile fields (products, pricing, cost, latency, hours, regulation), real public market/API probes, and public research. It does not replace live TCA, legal licence opinions, or credit approval. RYG scores are product-relative proxies. Quoting mode (weighted aggregation / cascade / single LP) and integration feasibility are advisory — calibrate with real FIX/fill samples and written commercial terms. When data availability is the bottleneck or a step marks data unavailable, obtain live samples before a quality call.",
   };
+
+  return locale === "zh-TW" ? traditionalizeDeep(report) : report;
 }
 
-export function stepDelayMs(index: number): number {
-  // Stagger for realtime UX
-  return delayHint(450 + index * 180);
+export function stepDelayMs(index: number, status?: QualityStepStatus): number {
+  // Skipped steps finish immediately after a brief flash.
+  if (status === "skipped") return delayHint(120);
+  // Longer stagger so typing + chart reveal stay readable per step
+  return delayHint(900 + index * 220);
 }
 
 export function buildPrintableHtml(
   report: QualityReport,
   opts?: { assetOrigin?: string },
 ): string {
-  const zh = report.locale === "zh-CN";
-  const when = new Date(report.generatedAt).toLocaleString(zh ? "zh-CN" : "en-SG", {
+  const zh = isZh(report.locale);
+  const when = new Date(report.generatedAt).toLocaleString(dateLocale(report.locale), {
     timeZone: "Asia/Singapore",
   });
   const origin = (opts?.assetOrigin ?? "").replace(/\/$/, "");
@@ -803,14 +1101,217 @@ export function buildPrintableHtml(
   const esc = (s: string) =>
     s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
+  const candleSvg = (c: QualityChart) => {
+    const raw = c.candles ?? [];
+    if (!raw.length) {
+      return `<p class="chart-note">${esc(c.analysis)}</p>`;
+    }
+    const maxDraw = 160;
+    const step = raw.length > maxDraw ? Math.ceil(raw.length / maxDraw) : 1;
+    const drawn =
+      step === 1 ? raw : raw.filter((_, i) => i % step === 0 || i === raw.length - 1);
+    const padL = 48;
+    const padR = 8;
+    const padT = 12;
+    const padB = 24;
+    const w = 640;
+    const h = 220;
+    const plotW = w - padL - padR;
+    const plotH = h - padT - padB;
+    let yMin = Infinity;
+    let yMax = -Infinity;
+    for (const b of drawn) {
+      if (b.l < yMin) yMin = b.l;
+      if (b.h > yMax) yMax = b.h;
+    }
+    const yPad = (yMax - yMin) * 0.04 || 1;
+    yMin -= yPad;
+    yMax += yPad;
+    const ySpan = yMax - yMin || 1;
+    const slot = plotW / Math.max(drawn.length, 1);
+    const bodyW = Math.max(1.2, Math.min(7, slot * 0.6));
+    const yScale = (v: number) => padT + ((yMax - v) / ySpan) * plotH;
+    const bodies = drawn
+      .map((b, i) => {
+        const x = padL + slot * i + slot / 2;
+        const up = b.c >= b.o;
+        const color = up ? "#15803d" : "#b91c1c";
+        const yO = yScale(b.o);
+        const yC = yScale(b.c);
+        const bodyTop = Math.min(yO, yC);
+        const bodyH = Math.max(1, Math.abs(yC - yO));
+        return `<line x1="${x}" x2="${x}" y1="${yScale(b.h)}" y2="${yScale(b.l)}" stroke="${color}" stroke-width="1"/>
+          <rect x="${x - bodyW / 2}" y="${bodyTop}" width="${bodyW}" height="${bodyH}" fill="${color}"/>`;
+      })
+      .join("");
+    const meta = c.candleMeta
+      ? `<p class="meta">${esc(c.candleMeta.source)} · ${esc(c.candleMeta.interval)} · ${c.candleMeta.bars} bars${c.candleMeta.from && c.candleMeta.to ? ` · ${esc(c.candleMeta.from)} → ${esc(c.candleMeta.to)}` : ""}</p>`
+      : "";
+    return `${meta}<svg viewBox="0 0 ${w} ${h}" width="100%" height="220" role="img" aria-label="${esc(c.title)}">${bodies}</svg>`;
+  };
+
+  const originBadge = (o?: string) =>
+    o
+      ? `<span class="origin">${esc(
+          o === "live"
+            ? zh
+              ? "真实拉取"
+              : "Live fetch"
+            : o === "repo-proxy"
+              ? zh
+                ? "仓库代理"
+                : "Repo proxy"
+              : o === "synthetic"
+                ? zh
+                  ? "合成/代理"
+                  : "Synthetic"
+                : zh
+                  ? "无数据"
+                  : "No data",
+        )}</span>`
+      : "";
+
+  const chartHtml = (s: QualityStep) => {
+    const charts = s.charts ?? [];
+    if (!charts.length) {
+      return `<div class="chart empty"><h4>${zh ? "支撑本步结论的图表" : "Charts supporting this step"}</h4>
+        <p class="chart-note">${zh ? "本步无图表：缺少可绘制的真实样本，未捏造数据。" : "No chart: missing plottable samples — nothing invented."}</p></div>`;
+    }
+    return charts
+      .map((c) => {
+        const head = `<h4>${esc(c.title)} ${originBadge(c.origin)}</h4>`;
+        if (c.kind === "candles") {
+          return `<div class="chart">${head}${candleSvg(c)}<p class="chart-note">${esc(c.analysis)}</p></div>`;
+        }
+        if (c.kind === "empty") {
+          return `<div class="chart empty">${head}<p><strong>${zh ? "无数据" : "No data"}:</strong> ${esc(c.emptyReason ?? "")}</p><p class="chart-note">${esc(c.analysis)}</p></div>`;
+        }
+        if (c.kind === "table") {
+          const th = (c.tableHeaders ?? []).map((h) => `<th>${esc(h)}</th>`).join("");
+          const tr = (c.tableRows ?? [])
+            .map((row) => `<tr>${row.map((cell) => `<td>${esc(cell)}</td>`).join("")}</tr>`)
+            .join("");
+          return `<div class="chart">${head}<table class="data"><thead><tr>${th}</tr></thead><tbody>${tr}</tbody></table><p class="chart-note">${esc(c.analysis)}</p></div>`;
+        }
+        if (c.kind === "line") {
+          const pts = c.linePoints ?? [];
+          if (!pts.length) {
+            return `<div class="chart empty">${head}<p class="chart-note">${esc(c.analysis)}</p></div>`;
+          }
+          const maxDraw = 120;
+          const step = pts.length > maxDraw ? Math.ceil(pts.length / maxDraw) : 1;
+          const drawn =
+            step === 1 ? pts : pts.filter((_, i) => i % step === 0 || i === pts.length - 1);
+          let yMin = Infinity;
+          let yMax = -Infinity;
+          for (const p of drawn) {
+            if (p.v < yMin) yMin = p.v;
+            if (p.v > yMax) yMax = p.v;
+          }
+          const pad = (yMax - yMin) * 0.06 || 1;
+          yMin -= pad;
+          yMax += pad;
+          const span = yMax - yMin || 1;
+          const w = 640;
+          const h = 180;
+          const path = drawn
+            .map((p, i) => {
+              const x = 40 + ((w - 52) * i) / Math.max(drawn.length - 1, 1);
+              const y = 12 + ((yMax - p.v) / span) * (h - 36);
+              return `${i === 0 ? "M" : "L"}${x.toFixed(1)},${y.toFixed(1)}`;
+            })
+            .join(" ");
+          return `<div class="chart">${head}<svg viewBox="0 0 ${w} ${h}" width="100%" height="180"><path d="${path}" fill="none" stroke="#1d4ed8" stroke-width="2"/></svg><p class="chart-note">${esc(c.analysis)}</p></div>`;
+        }
+        if (!c.series.length) {
+          return `<div class="chart empty">${head}<p class="chart-note">${esc(c.analysis)}</p></div>`;
+        }
+        const max = Math.max(100, ...c.series.map((x) => x.value), 1);
+        const bars = c.series
+          .map((x) => {
+            const pct = Math.max(2, Math.round((100 * x.value) / max));
+            const color =
+              x.band === "green" || x.value >= 85
+                ? "#15803d"
+                : x.band === "yellow" || x.value >= 65
+                  ? "#c2410c"
+                  : x.band === "red"
+                    ? "#b91c1c"
+                    : "#1d4ed8";
+            return `<div class="bar-row"><span class="bar-label">${esc(x.label)}</span>
+              <span class="bar-track"><span class="bar-fill" style="width:${pct}%;background:${color}"></span></span>
+              <span class="bar-val">${x.value}${esc(c.unit ?? "")}</span></div>`;
+          })
+          .join("");
+        return `<div class="chart">${head}${bars}<p class="chart-note">${esc(c.analysis)}</p></div>`;
+      })
+      .join("");
+  };
+
+  const sourcesHtml = (s: QualityStep) => {
+    const list = s.dataSources ?? [];
+    if (!list.length) return "";
+    return `<div class="sources"><h4>${zh ? "数据来源" : "Data sources"}</h4><ul>${list
+      .map((ds) => {
+        const avail = ds.available
+          ? zh
+            ? "可获取"
+            : "Available"
+          : zh
+            ? "无法免费获取"
+            : "Not free here";
+        const link = ds.url
+          ? ` · <a href="${esc(ds.url)}">${esc(ds.url)}</a>`
+          : "";
+        const how =
+          !ds.available && ds.howToGet
+            ? `<br/><em>${zh ? "如何获取" : "How to get"}:</em> ${esc(ds.howToGet)}`
+            : "";
+        const note = ds.note ? ` — ${esc(ds.note)}` : "";
+        return `<li><strong>${esc(ds.name)}</strong> [${esc(avail)}]${note}${link}${how}</li>`;
+      })
+      .join("")}</ul></div>`;
+  };
+
+  const prefetchHtml = report.apiPrefetch
+    ? `<section class="step"><h3>${zh ? "API 预取清单" : "API prefetch inventory"}</h3>
+      <p>${esc(report.apiPrefetch.summaryLine)}</p>
+      <p><strong>${zh ? "开放" : "Open"} (${report.apiPrefetch.open.length})</strong>: ${esc(
+        report.apiPrefetch.open.map((i) => i.name).join(zh ? "、" : ", ") || "—",
+      )}</p>
+      <p><strong>${zh ? "不开放/失败" : "Closed/failed"} (${report.apiPrefetch.closed.length})</strong>: ${esc(
+        report.apiPrefetch.closed.map((i) => i.name).join(zh ? "、" : ", ") || "—",
+      )}</p>
+      <p><strong>${zh ? "需购买/商务" : "Paid/commercial"} (${report.apiPrefetch.paid.length})</strong>: ${esc(
+        report.apiPrefetch.paid.map((i) => i.name).join(zh ? "、" : ", ") || "—",
+      )}</p></section>`
+    : "";
+
   const stepsHtml = report.steps
     .map(
       (s) => `
       <section class="step">
-        <h3>${s.index}. ${esc(s.title)} <span class="badge">${esc(s.status)}</span></h3>
-        <p><strong>${zh ? "动作" : "Action"}:</strong> ${esc(s.action)}</p>
-        <p><strong>${zh ? "结果" : "Result"}:</strong> ${esc(s.result)}</p>
+        <h3>${s.index}. ${esc(s.title)} <span class="badge">${esc(
+          s.status === "skipped"
+            ? zh
+              ? "已跳过"
+              : "skipped"
+            : s.status,
+        )}</span></h3>
+        ${
+          s.status === "skipped"
+            ? `<p><strong>${zh ? "跳过原因" : "Skip reason"}:</strong> ${esc(s.skipReason || s.result)}</p>`
+            : `<p><strong>${zh ? "动作" : "Action"}:</strong> ${esc(s.action)}</p>
+        <p><strong>${zh ? "结果" : "Result"}:</strong> ${esc(s.result)}</p>`
+        }
+        ${
+          s.analysis
+            ? `<p><strong>${zh ? "分析" : "Analysis"}:</strong> ${esc(s.analysis)}</p>`
+            : ""
+        }
         <ul>${s.details.map((d) => `<li>${esc(d)}</li>`).join("")}</ul>
+        ${chartHtml(s)}
+        ${sourcesHtml(s)}
         <div class="pc">
           <div><h4>${zh ? "优势" : "Pros"}</h4><ul>${s.pros.map((p) => `<li>${esc(p)}</li>`).join("") || `<li>—</li>`}</ul></div>
           <div><h4>${zh ? "局限" : "Cons"}</h4><ul>${s.cons.map((c) => `<li>${esc(c)}</li>`).join("") || `<li>—</li>`}</ul></div>
@@ -819,7 +1320,7 @@ export function buildPrintableHtml(
     )
     .join("\n");
 
-  return `<!DOCTYPE html>
+  const html = `<!DOCTYPE html>
 <html lang="${report.locale}">
 <head>
 <meta charset="utf-8"/>
@@ -847,6 +1348,20 @@ export function buildPrintableHtml(
   .pc div { background: #f8fafc; border-radius: 6px; padding: 8px 10px; }
   .step { break-inside: avoid; margin: 14px 0; padding-bottom: 10px; border-bottom: 1px dashed #d7e0ea; }
   .badge { font-size: 11px; color: #0f766e; font-weight: 600; text-transform: uppercase; }
+  .chart { margin: 10px 0; padding: 8px 10px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; }
+  .chart-note { font-size: 12px; color: #5a6b7c; margin: 8px 0 0; }
+  .chart.empty { border-style: dashed; border-color: #fecaca; background: #fff1f2; }
+  .origin { display:inline-block; margin-left:8px; font-size:10px; font-weight:600; text-transform:uppercase; letter-spacing:.04em; color:#0f766e; background:#ecfeff; border:1px solid #a5f3fc; border-radius:999px; padding:1px 8px; vertical-align:middle; }
+  table.data { width:100%; border-collapse:collapse; font-size:12px; margin-top:6px; }
+  table.data th, table.data td { border-bottom:1px solid #e2e8f0; padding:6px 8px; text-align:left; }
+  table.data th { color:#64748b; font-size:10px; text-transform:uppercase; letter-spacing:.04em; }
+  .bar-row { display: flex; align-items: center; gap: 8px; margin: 4px 0; font-size: 12px; }
+  .bar-label { width: 96px; flex-shrink: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bar-track { flex: 1; height: 12px; background: #e8eef4; border-radius: 3px; overflow: hidden; }
+  .bar-fill { display: block; height: 100%; border-radius: 3px; }
+  .bar-val { width: 52px; font-family: ui-monospace, monospace; font-size: 11px; }
+  .sources { margin: 10px 0; font-size: 12px; }
+  .sources a { color: #0f766e; word-break: break-all; }
   ul { margin: 6px 0 0 18px; padding: 0; }
   li { margin: 2px 0; font-size: 13px; }
   ul.subjects { list-style: none; margin-left: 0; }
@@ -900,6 +1415,186 @@ export function buildPrintableHtml(
     })
     .join("")}</ul>
 
+  ${
+    report.metricsScorecard
+      ? `<h2>${zh ? "量化指标 / 评分卡" : "Quantitative metrics / scorecard"}</h2>
+      <p class="meta">${esc(report.metricsScorecard.subtitle)}</p>
+      <p class="score ${report.metricsScorecard.weightedBand}">${zh ? "加权评分卡" : "Weighted scorecard"}: ${report.metricsScorecard.weightedScore}/100</p>
+      <ul>${report.metricsScorecard.dimensions
+        .map(
+          (d) =>
+            `<li><strong>${esc(d.name)}</strong> (${d.measured ? `${d.weightPct}%` : zh ? "缺口·不计权" : "gap·unweighted"}) · ${d.score == null ? (zh ? "无数据" : "no data") : `${d.score}/100`} · ${esc(d.note)}</li>`,
+        )
+        .join("")}</ul>
+      <table style="width:100%;border-collapse:collapse;font-size:12px;margin-top:10px">
+        <thead><tr>
+          <th style="text-align:left;border-bottom:1px solid #c5d0db;padding:4px">${zh ? "指标" : "Metric"}</th>
+          <th style="text-align:left;border-bottom:1px solid #c5d0db;padding:4px">${zh ? "状态" : "Status"}</th>
+          <th style="text-align:left;border-bottom:1px solid #c5d0db;padding:4px">${zh ? "数值" : "Value"}</th>
+          <th style="text-align:left;border-bottom:1px solid #c5d0db;padding:4px">${zh ? "说明" : "Evidence"}</th>
+        </tr></thead>
+        <tbody>${report.metricsScorecard.metrics
+          .map(
+            (m) => `<tr>
+            <td style="padding:4px;border-bottom:1px solid #e8eef4"><strong>${esc(m.name)}</strong><br/><span class="meta">${esc(m.what)}</span></td>
+            <td style="padding:4px;border-bottom:1px solid #e8eef4">${m.status === "proxy" ? (zh ? "代理分" : "Proxy") : zh ? "需实盘" : "Needs live"}</td>
+            <td style="padding:4px;border-bottom:1px solid #e8eef4">${esc(m.valueLabel)}</td>
+            <td style="padding:4px;border-bottom:1px solid #e8eef4">${esc(m.evidence)}${m.howToGet ? `<br/><em>${zh ? "如何获取" : "How to get"}:</em> ${esc(m.howToGet)}` : ""}${(m.links?.length ?? 0) ? `<br/><em>${zh ? "真实数据链接" : "Real data links"}:</em><ul>${m.links.map((l) => `<li><a href="${esc(l.url)}">${esc(l.label)}</a> <span class="meta">${esc(l.url)}</span></li>`).join("")}</ul>` : ""}</td>
+          </tr>`,
+          )
+          .join("")}</tbody>
+      </table>`
+      : ""
+  }
+
+  ${
+    report.quotingStrategy
+      ? `<h2>${zh ? "优先 LP 与报价模式" : "Priority LPs & quoting mode"}</h2>
+      <div class="verdict">
+        <p><strong>${esc(report.quotingStrategy.headline)}</strong></p>
+        <p>${esc(report.quotingStrategy.modeLabel)} — ${esc(report.quotingStrategy.rationale)}</p>
+        <table style="width:100%;border-collapse:collapse;font-size:12px;margin-top:8px">
+          <thead><tr>
+            <th style="text-align:left;border-bottom:1px solid #c5d0db;padding:4px">#</th>
+            <th style="text-align:left;border-bottom:1px solid #c5d0db;padding:4px">${zh ? "LP" : "LP"}</th>
+            <th style="text-align:left;border-bottom:1px solid #c5d0db;padding:4px">${zh ? "角色" : "Role"}</th>
+            <th style="text-align:left;border-bottom:1px solid #c5d0db;padding:4px">${zh ? "权重" : "Weight"}</th>
+            <th style="text-align:left;border-bottom:1px solid #c5d0db;padding:4px">${zh ? "适配分" : "Score"}</th>
+            <th style="text-align:left;border-bottom:1px solid #c5d0db;padding:4px">${zh ? "开市·休市" : "Open / closed"}</th>
+            <th style="text-align:left;border-bottom:1px solid #c5d0db;padding:4px">${zh ? "API 可连接" : "API connect"}</th>
+            <th style="text-align:left;border-bottom:1px solid #c5d0db;padding:4px">${zh ? "量化指标" : "Metrics"}</th>
+            <th style="text-align:left;border-bottom:1px solid #c5d0db;padding:4px">${zh ? "费用 / 商务" : "Fees / BD"}</th>
+          </tr></thead>
+          <tbody>${report.quotingStrategy.legs
+            .map((l) => {
+              const apiLabel =
+                l.apiConnect === "yes"
+                  ? zh
+                    ? `是${l.apiProtocols ? `（${esc(l.apiProtocols)}）` : ""}`
+                    : `Yes${l.apiProtocols ? ` (${esc(l.apiProtocols)})` : ""}`
+                  : l.apiConnect === "no"
+                    ? zh
+                      ? "否"
+                      : "No"
+                    : zh
+                      ? "待确认"
+                      : "Unknown";
+              const metricsLabel =
+                l.metricsScore != null
+                  ? `${l.metricsScore}/100${l.metricsDetail ? ` · ${esc(l.metricsDetail)}` : ""}`
+                  : "—";
+              const hoursLabel =
+                l.hoursOpen || l.hoursClosed
+                  ? `${esc(l.hoursOpen ?? "—")}<br/><span class="meta">${zh ? "休市" : "Closed"}: ${esc(l.hoursClosed ?? "—")}</span>`
+                  : "—";
+              const integ = report.integrationFeasibility?.profiles.find((p) => p.slug === l.slug);
+              const feeBd = integ
+                ? `${esc(integ.fees.howCalculated)}<br/>${esc(integ.contact.note)}`
+                : "—";
+              return `<tr>
+              <td style="padding:4px;border-bottom:1px solid #e8eef4">${l.rank}</td>
+              <td style="padding:4px;border-bottom:1px solid #e8eef4">${esc(l.name)}</td>
+              <td style="padding:4px;border-bottom:1px solid #e8eef4">${esc(l.role)}</td>
+              <td style="padding:4px;border-bottom:1px solid #e8eef4">${l.weightPct}%</td>
+              <td style="padding:4px;border-bottom:1px solid #e8eef4">${l.score}/100</td>
+              <td style="padding:4px;border-bottom:1px solid #e8eef4">${hoursLabel}</td>
+              <td style="padding:4px;border-bottom:1px solid #e8eef4">${apiLabel}${l.apiDocsUrl ? `<br/><a href="${esc(l.apiDocsUrl)}">${esc(l.apiDocsUrl)}</a>` : ""}</td>
+              <td style="padding:4px;border-bottom:1px solid #e8eef4">${metricsLabel}</td>
+              <td style="padding:4px;border-bottom:1px solid #e8eef4">${feeBd}</td>
+            </tr>`;
+            })
+            .join("")}</tbody>
+        </table>
+        ${
+          report.integrationFeasibility?.overallNote
+            ? `<p class="meta">${esc(report.integrationFeasibility.overallNote)}</p>`
+            : ""
+        }
+        <ul>${report.quotingStrategy.howToApply.map((h) => `<li>${esc(h)}</li>`).join("")}</ul>
+        ${
+          report.quotingStrategy.referenceQuote || (report.quotingStrategy.quoteApis?.length ?? 0) > 0
+            ? `<h3 style="margin-top:14px">${zh ? "参考价格 · 可复制报价 API" : "Reference price · copy-paste quote APIs"}</h3>
+        ${
+          report.quotingStrategy.referenceQuote
+            ? `<p><strong>${esc(report.quotingStrategy.referenceQuote.symbol)}</strong>
+                ${report.quotingStrategy.referenceQuote.mid != null ? ` mid=<code>${report.quotingStrategy.referenceQuote.mid}</code>` : ""}
+                ${
+                  report.quotingStrategy.referenceQuote.bid != null &&
+                  report.quotingStrategy.referenceQuote.ask != null
+                    ? ` bbo=<code>${report.quotingStrategy.referenceQuote.bid}/${report.quotingStrategy.referenceQuote.ask}</code>`
+                    : ""
+                }
+                ${
+                  report.quotingStrategy.referenceQuote.spreadBps != null
+                    ? ` spread=<code>${report.quotingStrategy.referenceQuote.spreadBps.toFixed(2)}bps</code>`
+                    : ""
+                }
+                · ${esc(report.quotingStrategy.referenceQuote.source)}
+                @ ${esc(report.quotingStrategy.referenceQuote.asOf)}</p>`
+            : ""
+        }
+        <p class="meta">${zh ? "下列 URL 可直接粘贴到浏览器或 curl 拉取公开报价（非 LP 可成交盘口）：" : "Paste these URLs into a browser or curl to re-fetch the public quote (not LP executable books):"}</p>
+        <ul>${(report.quotingStrategy.quoteApis ?? [])
+          .map(
+            (q) =>
+              `<li><strong>${esc(q.label)}</strong>${q.priceNote ? ` · <code>${esc(q.priceNote)}</code>` : ""}<br/><code style="word-break:break-all;user-select:all">${esc(q.url)}</code></li>`,
+          )
+          .join("")}</ul>`
+            : ""
+        }
+        <p class="meta">${esc(report.quotingStrategy.dataNote)}</p>
+      </div>`
+      : ""
+  }
+
+  ${
+    // Avoid a second LP roster when strategy table already embeds fees/BD.
+    report.integrationFeasibility && !report.quotingStrategy
+      ? `<h2>${esc(report.integrationFeasibility.title)}</h2>
+      <p class="meta">${esc(report.integrationFeasibility.subtitle)}</p>
+      ${report.integrationFeasibility.profiles
+        .map(
+          (p) => `<section class="step">
+          <h3>${esc(p.name)} <span class="chip ${p.readinessBand}">${p.readinessScore}/100</span></h3>
+          <p><strong>${zh ? "可商用接口" : "Commercial API"}:</strong> ${esc(p.api.summary)}</p>
+          <p><strong>${zh ? "费用如何计算" : "Fee calculation"}:</strong> ${esc(p.fees.howCalculated)}</p>
+          <p><strong>${zh ? "商务合作联系" : "BD / sales contact"}:</strong> ${esc(p.contact.note)}</p>
+          ${p.contact.formUrl ? `<p class="meta"><a href="${esc(p.contact.formUrl)}">${esc(p.contact.formUrl)}</a></p>` : ""}
+          ${!p.fees.known && p.fees.howToGet ? `<p class="meta"><em>${zh ? "如何获取费率" : "How to get fees"}:</em> ${esc(p.fees.howToGet)}</p>` : ""}
+          ${!p.contact.known && p.contact.howToGet ? `<p class="meta"><em>${zh ? "如何获取联系人" : "How to get contact"}:</em> ${esc(p.contact.howToGet)}</p>` : ""}
+        </section>`,
+        )
+        .join("\n")}
+      <p class="meta">${esc(report.integrationFeasibility.overallNote)}</p>`
+      : ""
+  }
+
+  ${
+    (() => {
+      const strategySlugs = new Set(report.quotingStrategy?.legs.map((l) => l.slug) ?? []);
+      const leftover = (report.lpCards ?? []).filter((c) => !strategySlugs.has(c.slug));
+      if (!leftover.length) return "";
+      return `<h2>${zh ? "其他候选 LP 详情（默认折叠）" : "Other candidate LP details (collapsed)"}</h2>
+      <p class="meta">${zh ? "优先名单已在上方策略表；此处仅补充未入选 LP。" : "Priority roster is in the strategy table above; only non-priority LPs appear here."}</p>
+      ${leftover
+        .map(
+          (c) => `<details class="step">
+          <summary style="cursor:pointer;font-weight:600">${c.rank != null ? `#${c.rank} ` : ""}${esc(c.name)}
+            <span class="chip ${c.band}">${c.score}/100 · ${esc(c.bandLabel)}</span></summary>
+          <p>${esc(c.summary)}</p>
+          <ul>${c.realData.map((d) => `<li><strong>${esc(d.label)}</strong>: ${esc(d.value)}</li>`).join("")}</ul>
+          <div class="pc">
+            <div><h4>${zh ? "优势" : "Pros"}</h4><ul>${c.pros.map((p) => `<li>${esc(p)}</li>`).join("") || "<li>—</li>"}</ul></div>
+            <div><h4>${zh ? "局限" : "Cons"}</h4><ul>${c.cons.map((x) => `<li>${esc(x)}</li>`).join("") || "<li>—</li>"}</ul></div>
+          </div>
+        </details>`,
+        )
+        .join("\n")}`;
+    })()
+  }
+
+  ${prefetchHtml}
+
   <h2>${zh ? "分步研究记录" : "Step-by-step research log"}</h2>
   ${stepsHtml}
 
@@ -907,4 +1602,6 @@ export function buildPrintableHtml(
   <script>window.addEventListener('load',()=>{ /* ready for print */ });</script>
 </body>
 </html>`;
+
+  return report.locale === "zh-TW" ? toTraditionalChinese(html) : html;
 }

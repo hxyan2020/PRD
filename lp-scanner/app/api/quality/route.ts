@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { listLps } from "@/lib/db";
+import { fetchQualityLiveApis } from "@/lib/quality-live-apis";
 import { buildPrintableHtml, buildQualityReport } from "@/lib/quality-research";
 import { rankLpsForProduct } from "@/lib/rank";
 import { findLp, researchLp } from "@/lib/research";
+import { resolveProduct } from "@/lib/products";
 import type { Locale } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -28,17 +30,34 @@ export async function POST(request: NextRequest) {
   let report;
   if (mode === "product") {
     const ranked = rankLpsForProduct(all, query, locale);
-    const primary = ranked.rankings[0]?.lp;
-    const live = primary
-      ? await researchLp(all, primary.name, locale).catch(() => null)
-      : null;
+    const related = ranked.rankings.filter((r) => r.offersProduct);
+    const pool = related.length ? related : ranked.rankings;
+    const liveBySlug: Record<string, string[]> = {};
+    const liveFindings: string[] = [];
+    for (const row of pool.slice(0, 5)) {
+      const live = await researchLp(all, row.lp.name, locale).catch(() => null);
+      if (!live) continue;
+      liveBySlug[row.lp.slug] = live.liveFindings.slice(0, 4);
+      for (const f of live.liveFindings.slice(0, 2)) {
+        liveFindings.push(`${row.lp.name}: ${f}`);
+      }
+    }
+    const profile = resolveProduct(ranked.product);
+    const liveApi = await fetchQualityLiveApis({
+      locale,
+      symbol: profile?.symbol ?? ranked.product,
+      assetClass: profile?.assetClass,
+      lps: pool.map((r) => r.lp),
+    });
     report = buildQualityReport({
       mode: "product",
       locale,
       product: ranked.product,
-      lps: ranked.rankings.map((r) => r.lp),
-      rankings: ranked.rankings,
-      liveFindings: live?.liveFindings?.slice(0, 4) ?? [],
+      lps: pool.map((r) => r.lp),
+      rankings: pool,
+      liveFindings: liveFindings.slice(0, 10),
+      liveBySlug,
+      liveApi,
     });
   } else {
     const matched = body.lpId
@@ -78,12 +97,20 @@ export async function POST(request: NextRequest) {
         updatedAt: new Date().toISOString(),
       };
       const live = await researchLp(all, query, locale).catch(() => null);
+      const profile = productHint ? resolveProduct(productHint) : undefined;
+      const liveApi = await fetchQualityLiveApis({
+        locale,
+        symbol: profile?.symbol ?? productHint,
+        assetClass: profile?.assetClass ?? "fx",
+        lps: [draft],
+      });
       report = buildQualityReport({
         mode: "lp",
         locale,
         product: productHint,
         lps: [draft],
         liveFindings: live?.liveFindings?.slice(0, 4) ?? [],
+        liveApi,
       });
     } else {
       const peers = all
@@ -98,6 +125,14 @@ export async function POST(request: NextRequest) {
       const ranked = productHint
         ? rankLpsForProduct(all, productHint, locale)
         : undefined;
+      const productForApis = productHint ?? ranked?.product;
+      const profile = productForApis ? resolveProduct(productForApis) : undefined;
+      const liveApi = await fetchQualityLiveApis({
+        locale,
+        symbol: profile?.symbol ?? productForApis,
+        assetClass: profile?.assetClass ?? matched.assetClasses[0],
+        lps: [matched, ...peers],
+      });
       report = buildQualityReport({
         mode: "lp",
         locale,
@@ -105,6 +140,7 @@ export async function POST(request: NextRequest) {
         lps: [matched, ...peers],
         rankings: ranked?.rankings,
         liveFindings: live?.liveFindings?.slice(0, 4) ?? [],
+        liveApi,
       });
     }
   }
