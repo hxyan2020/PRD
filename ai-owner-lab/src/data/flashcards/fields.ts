@@ -4,6 +4,7 @@ import { devopsCards } from './devops'
 import { exchangeInfraCards } from './exchangeInfra'
 import { legalComplianceCards } from './legalCompliance'
 import { cfdPricingCards } from './cfdPricing'
+import { equityTradingCards } from './equityTrading'
 import { perpsRiskCards } from './perpsRisk'
 import { productOwnershipCards } from './productOwnership'
 import type { FlashcardField } from './types'
@@ -103,6 +104,18 @@ export const flashcardFields: FlashcardField[] = [
       'CFD broker economics, LPs, pricing engines, MT/bridge, OZ/MAHI, routing, hedging and dealing risk — 100 Q&A.',
     blurbZh: 'CFD 商业模式、LP、定价引擎、MT/Bridge、OZ/MAHI、路由、对冲与交易风险 —— 100 问。',
     cards: cfdPricingCards,
+  },
+  {
+    id: 'equity-trading',
+    theme: 'ocean',
+    available: true,
+    targetCount: 100,
+    titleEn: 'Equity trading & brokerage',
+    titleZh: '股票交易与证券券商',
+    blurbEn:
+      'Equities products, market access, clearing/settlement, corporate actions, margin/shorting, 23/5 trading and brokerage risk — 100 Q&A.',
+    blurbZh: '股票产品、市场接入、清算交割、公司行动、融资融券、23/5交易与券商风控 —— 100 问。',
+    cards: equityTradingCards,
   },
   {
     id: 'rag-agents',
