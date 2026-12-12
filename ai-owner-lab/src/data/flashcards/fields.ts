@@ -8,6 +8,7 @@ import { equityTradingCards } from './equityTrading'
 import { perpsRiskCards } from './perpsRisk'
 import { productOwnershipCards } from './productOwnership'
 import { tokenizedAssetsCards } from './tokenizedAssets'
+import { quantTradingCards } from './quantTrading'
 import type { FlashcardField } from './types'
 
 export const flashcardFields: FlashcardField[] = [
@@ -129,6 +130,18 @@ export const flashcardFields: FlashcardField[] = [
       'Asset tokenization, blockchain custody, mint/redemption, broker-custodian reconciliation and RWA risk — 100 Q&A.',
     blurbZh: '资产代币化、链上托管、Mint/赎回、Broker/Custodian对账与RWA风控 —— 100 问。',
     cards: tokenizedAssetsCards,
+  },
+  {
+    id: 'quant-trading',
+    theme: 'teal',
+    available: true,
+    targetCount: 100,
+    titleEn: 'Quant trading & portfolio',
+    titleZh: '量化交易与组合管理',
+    blurbEn:
+      'Quantitative trading, factor research, backtesting, portfolio construction, live execution and buy-side risk — 100 Q&A.',
+    blurbZh: '量化交易、因子研究、回测、组合构建、实盘执行与买方风控 —— 100 问。',
+    cards: quantTradingCards,
   },
   {
     id: 'rag-agents',
