@@ -9,8 +9,8 @@ export const flashcardFields: FlashcardField[] = [
     targetCount: 100,
     titleEn: 'DevOps',
     titleZh: 'DevOps',
-    blurbEn: 'CI/CD, infra, observability, and release hygiene for AI product owners.',
-    blurbZh: '面向 AI 产品负责人的 CI/CD、基础设施、可观测性与发布卫生。',
+    blurbEn: 'Enterprise DevOps & DevSecOps — 100 core Q&A covering Git, CI/CD, containers, K8s, AWS, release, SRE.',
+    blurbZh: '企业级 DevOps / DevSecOps 100 问：Git、CI/CD、容器、K8s、AWS、发布与 SRE。',
     cards: devopsCards,
   },
   {
