@@ -115,6 +115,41 @@ export function getCardMark(
   return getFieldProgress(fieldId).marks[cardId] ?? null
 }
 
+/**
+ * Session order: Repeat ("reappear") first, then unreviewed, then Passed last.
+ * Optional shuffle keeps those buckets (shuffle within each group only).
+ */
+export function orderIdsForReview(
+  fieldId: FlashcardFieldId,
+  cardIds: string[],
+  options?: { shuffle?: boolean },
+): string[] {
+  const progress = getFieldProgress(fieldId)
+  const repeat: string[] = []
+  const unreviewed: string[] = []
+  const passed: string[] = []
+  for (const id of cardIds) {
+    const mark = progress.marks[id]
+    if (mark === 'repeat') repeat.push(id)
+    else if (mark === 'passed') passed.push(id)
+    else unreviewed.push(id)
+  }
+
+  const arrange = (ids: string[]) => {
+    if (!options?.shuffle) return ids
+    const next = [...ids]
+    for (let i = next.length - 1; i > 0; i -= 1) {
+      const j = Math.floor(Math.random() * (i + 1))
+      const tmp = next[i]!
+      next[i] = next[j]!
+      next[j] = tmp
+    }
+    return next
+  }
+
+  return [...arrange(repeat), ...arrange(unreviewed), ...arrange(passed)]
+}
+
 export function isCardNoted(fieldId: FlashcardFieldId, cardId: string): boolean {
   return getFieldProgress(fieldId).noted.includes(cardId)
 }

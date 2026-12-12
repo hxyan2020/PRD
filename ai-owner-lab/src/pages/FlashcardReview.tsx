@@ -9,21 +9,11 @@ import {
   getCardMark,
   isCardNoted,
   markCardNoted,
+  orderIdsForReview,
   setCardMark,
   type FlashcardCounts,
   type FlashcardMark,
 } from '../lib/flashcardProgress'
-
-function shuffleIds(ids: string[]): string[] {
-  const next = [...ids]
-  for (let i = next.length - 1; i > 0; i -= 1) {
-    const j = Math.floor(Math.random() * (i + 1))
-    const tmp = next[i]!
-    next[i] = next[j]!
-    next[j] = tmp
-  }
-  return next
-}
 
 function escapeHtml(text: string): string {
   return text
@@ -40,7 +30,14 @@ export function FlashcardReview() {
   useFlashcardStudyTimer(field?.available ? field.id : null)
 
   const cards = field?.cards ?? []
-  const [order, setOrder] = useState<string[]>(() => cards.map((c) => c.id))
+  const [order, setOrder] = useState<string[]>(() =>
+    field
+      ? orderIdsForReview(
+          field.id,
+          field.cards.map((c) => c.id),
+        )
+      : [],
+  )
   const [index, setIndex] = useState(0)
   const [flipped, setFlipped] = useState(false)
   const [counts, setCounts] = useState<FlashcardCounts>(() =>
@@ -57,11 +54,19 @@ export function FlashcardReview() {
   const [noteMsg, setNoteMsg] = useState<string | null>(null)
 
   useEffect(() => {
-    setOrder(cards.map((c) => c.id))
+    if (!field) {
+      setOrder([])
+      setIndex(0)
+      setFlipped(false)
+      setNoteMsg(null)
+      return
+    }
+    // Fresh session: due cards (Repeat + unreviewed) before Passed.
+    setOrder(orderIdsForReview(field.id, cards.map((c) => c.id)))
     setIndex(0)
     setFlipped(false)
     setNoteMsg(null)
-  }, [fieldId, cards])
+  }, [fieldId, field, cards])
 
   const byId = useMemo(() => new Map(cards.map((c) => [c.id, c])), [cards])
   const current = byId.get(order[index] ?? '')
@@ -205,7 +210,14 @@ export function FlashcardReview() {
               type="button"
               className="btn ghost flashcard-shuffle"
               onClick={() => {
-                setOrder((ids) => shuffleIds(ids))
+                if (!field) return
+                setOrder(
+                  orderIdsForReview(
+                    field.id,
+                    cards.map((c) => c.id),
+                    { shuffle: true },
+                  ),
+                )
                 setIndex(0)
                 setFlipped(false)
               }}
