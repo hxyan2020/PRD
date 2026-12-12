@@ -6,6 +6,7 @@ export type FlashcardFieldId =
   | 'product-ownership'
   | 'legal-compliance'
   | 'perps-risk'
+  | 'cfd-pricing'
   | 'rag-agents'
 
 export type Flashcard = {
