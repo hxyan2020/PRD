@@ -32,7 +32,7 @@ export const exchangeInfraCards: Flashcard[] = [
     id: 'exchange-004',
     question: '交易所通过什么方式赚钱？',
     answer: [
-      '<table class="notebook-table"><thead><tr><th>收入来源</th><th>业务逻辑</th></tr></thead><tbody><tr><td>Trading Fee</td><td>向交易用户收取手续费</td></tr><tr><td>OTC Spread</td><td>场外交易报价差额</td></tr><tr><td>Custody Fee</td><td>资产托管费用</td></tr><tr><td>Staking Commission</td><td>质押服务佣金</td></tr><tr><td>Withdrawal Fee</td><td>提现服务费用，部分用于网络成本</td></tr><tr><td>Institutional Service</td><td>机构接入及增值服务</td></tr><tr><td>Listing-related Service</td><td>上币及相关服务，视政策而定</td></tr><tr><td>Market Data Service</td><td>高级行情及数据服务</td></tr></tbody></table>',
+      '<table class="notebook-table"><thead><tr><th>收入来源</th><th>业务逻辑</th></tr></thead><tbody><tr><td>Trading Fee</td><td>向交易用户收取手续费</td></tr><tr><td>Margin Interest</td><td>保证金借贷利息</td></tr><tr><td>OTC Spread</td><td>场外交易报价差额</td></tr><tr><td>Custody Fee</td><td>资产托管费用</td></tr><tr><td>Staking Commission</td><td>质押服务佣金</td></tr><tr><td>Withdrawal Fee</td><td>提现服务费用，部分用于网络成本</td></tr><tr><td>Institutional Service</td><td>机构接入及增值服务</td></tr><tr><td>Listing-related Service</td><td>上币及相关服务，视政策而定</td></tr><tr><td>Market Data Service</td><td>高级行情及数据服务</td></tr></tbody></table>',
       '<p>永续合约 Funding Fee 通常是在多空交易者之间转移，并不天然属于交易所收入。</p>',
     ].join(''),
   },
@@ -49,7 +49,7 @@ export const exchangeInfraCards: Flashcard[] = [
     id: 'exchange-006',
     question: 'Spot、Margin、Futures、Perpetual 和 Options 有什么区别？',
     answer: [
-      '<table class="notebook-table"><thead><tr><th>产品</th><th>核心特征</th></tr></thead><tbody><tr><td>Spot</td><td>直接买卖数字资产</td></tr><tr><td>Futures</td><td>通常具有指定到期日的期货</td></tr><tr><td>Perpetual</td><td>无固定到期日的衍生合约</td></tr><tr><td>Options</td><td>买方拥有按约定条件交易的权利</td></tr><tr><td>Earn / Staking</td><td>资产收益或质押相关服务</td></tr></tbody></table>',
+      '<table class="notebook-table"><thead><tr><th>产品</th><th>核心特征</th></tr></thead><tbody><tr><td>Spot</td><td>直接买卖数字资产</td></tr><tr><td>Margin</td><td>借入资产进行杠杆交易</td></tr><tr><td>Futures</td><td>通常具有指定到期日的期货</td></tr><tr><td>Perpetual</td><td>无固定到期日的衍生合约</td></tr><tr><td>Options</td><td>买方拥有按约定条件交易的权利</td></tr><tr><td>Earn / Staking</td><td>资产收益或质押相关服务</td></tr></tbody></table>',
       '<p>Spot 的核心风险集中在资产、订单和结算。</p>',
       '<p>Perpetual 还涉及保证金、资金费率、强平、保险基金及极端市场风险。</p>',
     ].join(''),
@@ -195,7 +195,7 @@ export const exchangeInfraCards: Flashcard[] = [
     id: 'exchange-021',
     question: '一家交易所至少需要哪些核心系统？',
     answer: [
-      '<table class="notebook-table"><thead><tr><th>系统</th><th>核心功能</th></tr></thead><tbody><tr><td>API Gateway</td><td>接收外部交易请求</td></tr><tr><td>Account System</td><td>用户及账户管理</td></tr><tr><td>OMS</td><td>订单生命周期管理</td></tr><tr><td>Pre-trade Risk Engine</td><td>下单前风险检查</td></tr><tr><td>Matching Engine</td><td>买卖订单撮合</td></tr><tr><td>Market Data Service</td><td>行情生成及分发</td></tr><tr><td>Position Service</td><td>持仓管理</td></tr><tr><td>Liquidation Engine</td><td>强平及风险处置</td></tr><tr><td>Clearing / Settlement</td><td>清算及结算</td></tr><tr><td>Ledger</td><td>资产账本</td></tr><tr><td>Wallet Service</td><td>链上资金管理</td></tr><tr><td>Surveillance System</td><td>异常交易及市场监察</td></tr><tr><td>Admin Portal</td><td>内部管理及运营</td></tr></tbody></table>',
+      '<table class="notebook-table"><thead><tr><th>系统</th><th>核心功能</th></tr></thead><tbody><tr><td>API Gateway</td><td>接收外部交易请求</td></tr><tr><td>Account System</td><td>用户及账户管理</td></tr><tr><td>OMS</td><td>订单生命周期管理</td></tr><tr><td>Pre-trade Risk Engine</td><td>下单前风险检查</td></tr><tr><td>Matching Engine</td><td>买卖订单撮合</td></tr><tr><td>Market Data Service</td><td>行情生成及分发</td></tr><tr><td>Position Service</td><td>持仓管理</td></tr><tr><td>Margin Engine</td><td>保证金及权益计算</td></tr><tr><td>Liquidation Engine</td><td>强平及风险处置</td></tr><tr><td>Clearing / Settlement</td><td>清算及结算</td></tr><tr><td>Ledger</td><td>资产账本</td></tr><tr><td>Wallet Service</td><td>链上资金管理</td></tr><tr><td>Surveillance System</td><td>异常交易及市场监察</td></tr><tr><td>Admin Portal</td><td>内部管理及运营</td></tr></tbody></table>',
       '<p>这些是逻辑功能模块，并不意味着每个模块都必须独立部署为一个微服务。</p>',
     ].join(''),
   },
@@ -277,7 +277,7 @@ export const exchangeInfraCards: Flashcard[] = [
     answer: [
       '<p>Instrument Master 是交易产品的核心配置。</p>',
       '<p>例如 BTCUSDT Perpetual：</p>',
-      '<table class="notebook-table"><thead><tr><th>字段</th><th>示例值</th></tr></thead><tbody><tr><td>Instrument</td><td>BTCUSDT</td></tr><tr><td>Product Type</td><td>Perpetual</td></tr><tr><td>Base Asset</td><td>BTC</td></tr><tr><td>Quote Asset</td><td>USDT</td></tr><tr><td>Tick Size</td><td>0.1 USDT</td></tr><tr><td>Lot Size</td><td>0.001 BTC</td></tr><tr><td>Minimum Notional</td><td>10 USDT</td></tr><tr><td>Maximum Leverage</td><td>50x</td></tr><tr><td>Funding Interval</td><td>8小时</td></tr><tr><td>Trading Status</td><td>Trading</td></tr></tbody></table>',
+      '<table class="notebook-table"><thead><tr><th>字段</th><th>示例值</th></tr></thead><tbody><tr><td>Instrument</td><td>BTCUSDT</td></tr><tr><td>Product Type</td><td>Perpetual</td></tr><tr><td>Base Asset</td><td>BTC</td></tr><tr><td>Quote Asset</td><td>USDT</td></tr><tr><td>Margin Asset</td><td>USDT</td></tr><tr><td>Tick Size</td><td>0.1 USDT</td></tr><tr><td>Lot Size</td><td>0.001 BTC</td></tr><tr><td>Minimum Notional</td><td>10 USDT</td></tr><tr><td>Maximum Leverage</td><td>50x</td></tr><tr><td>Funding Interval</td><td>8小时</td></tr><tr><td>Trading Status</td><td>Trading</td></tr></tbody></table>',
       '<p>以上均为模拟参数，并非某家交易所的实际产品配置。</p>',
       '<p>配置必须在撮合、风险、API、前端、账务及结算系统之间保持一致。</p>',
     ].join(''),
@@ -410,14 +410,12 @@ export const exchangeInfraCards: Flashcard[] = [
     id: 'exchange-041',
     question: '什么是 Bid、Ask、Mid Price 和 Spread？',
     answer: [
-      '<p>例如：</p>',
       '<p><code>Mid = (Best Bid + Best Ask) / 2</code></p>',
       '<p><code>Spread = Best Ask − Best Bid</code></p>',
       '<p><code>Spread_bps = (Ask − Bid) / Mid × 10000</code></p>',
       '<table class="notebook-table"><thead><tr><th>指标</th><th>数值</th></tr></thead><tbody><tr><td>Best Bid</td><td>99,990</td></tr><tr><td>Best Ask</td><td>100,010</td></tr><tr><td>Mid Price</td><td>100,000</td></tr><tr><td>Absolute Spread</td><td>20 USDT</td></tr><tr><td>Relative Spread</td><td>2 bps</td></tr></tbody></table>',
-      '<p>其中：</p>',
-      '<p>Mid Price 是买卖中间价，Spread 是买卖价差。</p>',
-      '<p>价差越窄，通常表示流动性越好，但还需要结合深度、冲击成本和成交质量一起评估。</p>',
+      '<p>1 bps 等于0.01%。</p>',
+      '<p>Spread 越小通常意味着更低的即时交易成本，但不能单凭 Spread 判断整体流动性质量。</p>',
     ].join(''),
   },
   {
@@ -557,7 +555,8 @@ export const exchangeInfraCards: Flashcard[] = [
       '<table class="notebook-table"><thead><tr><th>指标</th><th>作用</th></tr></thead><tbody><tr><td>Initial Margin（IM）</td><td>建仓所需初始保证金</td></tr><tr><td>Maintenance Margin（MM）</td><td>维持持仓所需最低保证金</td></tr><tr><td>Account Equity</td><td>账户净权益，按交易所规则计算</td></tr><tr><td>Available Margin</td><td>可用于新开仓或转出的保证金</td></tr><tr><td>Margin Ratio</td><td>衡量保证金使用或风险程度</td></tr></tbody></table>',
       '<p>例如某平台定义：</p>',
       '<p><code>Margin Ratio = Maintenance Margin / Margin Equity</code></p>',
-      '<p>当比率达到100%时可能触发强平相关流程。具体阈值、分子分母定义因平台而异。</p>',
+      '<p>当比率达到100%时可能触发强平。</p>',
+      '<p>但是另一些平台可能使用 Equity/MM 的倒数形式，因此不能只看 Margin Ratio 数字，必须先确认计算口径。</p>',
       '<p>需要特别注意：</p>',
       '<ul><li>不同交易所的 Equity、Wallet Balance、Margin Balance 定义可能不同。</li><li>未实现盈亏、手续费、资金费、抵押品折扣都会影响可用保证金。</li><li>强平不是单纯比较一个静态余额字段，而是持续风险计算的结果。</li></ul>',
     ].join(''),
@@ -716,7 +715,7 @@ export const exchangeInfraCards: Flashcard[] = [
     id: 'exchange-064',
     question: '什么是 Available Balance、Frozen Balance、Total Balance 和 Equity？',
     answer: [
-      '<table class="notebook-table"><thead><tr><th>字段</th><th>业务含义</th></tr></thead><tbody><tr><td>Total Balance</td><td>账户中的相关资产余额</td></tr><tr><td>Available Balance</td><td>当前可以用于交易或转出的余额</td></tr><tr><td>Frozen Balance</td><td>被挂单、提现等用途预留的余额</td></tr><tr><td>Wallet Balance</td><td>衍生品账户中的账面余额，定义因平台而异</td></tr><tr><td>Equity</td><td>包含未实现盈亏等因素的账户净权益</td></tr></tbody></table>',
+      '<table class="notebook-table"><thead><tr><th>字段</th><th>业务含义</th></tr></thead><tbody><tr><td>Total Balance</td><td>账户中的相关资产余额</td></tr><tr><td>Available Balance</td><td>当前可以用于交易或转出的余额</td></tr><tr><td>Frozen Balance</td><td>被挂单、提现等用途预留的余额</td></tr><tr><td>Wallet Balance</td><td>衍生品账户中的账面余额，定义因平台而异</td></tr><tr><td>Equity</td><td>包含未实现盈亏等因素的账户净权益</td></tr><tr><td>Margin Balance</td><td>按平台保证金规则计算的风险权益</td></tr></tbody></table>',
       '<p>例如用户持有10,000 USDT，其中4,000 USDT用于现货挂单。</p>',
       '<p>则可能显示：</p>',
       '<p>Total Balance = 10,000，Frozen Balance = 4,000，Available Balance = 6,000。</p>',
@@ -914,7 +913,7 @@ export const exchangeInfraCards: Flashcard[] = [
     question: '什么是 Price Band、Fat Finger、Position Limit 和 Order Limit？',
     answer: [
       '<p>这些都属于交易保护机制。</p>',
-      '<table class="notebook-table"><thead><tr><th>机制</th><th>防范风险</th></tr></thead><tbody><tr><td>Price Band</td><td>订单价格严重偏离合理参考价格</td></tr><tr><td>Fat Finger Protection</td><td>用户误输入异常价格或数量</td></tr><tr><td>Maximum Order Size</td><td>单笔订单规模过大</td></tr><tr><td>Maximum Open Orders</td><td>大量挂单占用系统资源</td></tr><tr><td>Position Limit</td><td>单账户持仓集中度过高</td></tr><tr><td>Leverage Limit</td><td>过度杠杆</td></tr><tr><td>Rate Limit</td><td>高频请求冲击系统</td></tr></tbody></table>',
+      '<table class="notebook-table"><thead><tr><th>机制</th><th>防范风险</th></tr></thead><tbody><tr><td>Price Band</td><td>订单价格严重偏离合理参考价格</td></tr><tr><td>Fat Finger Protection</td><td>用户误输入异常价格或数量</td></tr><tr><td>Maximum Order Size</td><td>单笔订单规模过大</td></tr><tr><td>Maximum Open Orders</td><td>大量挂单占用系统资源</td></tr><tr><td>Position Limit</td><td>单账户持仓集中度过高</td></tr><tr><td>Leverage Limit</td><td>过度杠杆</td></tr><tr><td>Notional Limit</td><td>名义风险敞口过大</td></tr><tr><td>Rate Limit</td><td>高频请求冲击系统</td></tr></tbody></table>',
       '<p>例如 BTC 参考价格为100,000 USDT，平台可以限制某些订单只能在规定价格区间内提交或成交。</p>',
       '<p>但具体保护范围需要结合市场波动、产品流动性及订单类型动态评估，否则可能妨碍正常交易和风险对冲。</p>',
     ].join(''),
