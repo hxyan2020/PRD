@@ -1,6 +1,7 @@
 export type FlashcardFieldId =
   | 'devops'
   | 'data-architecture'
+  | 'exchange-infra'
   | 'ai-architecture'
   | 'product-ownership'
   | 'rag-agents'

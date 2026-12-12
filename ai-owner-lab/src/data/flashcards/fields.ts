@@ -1,5 +1,6 @@
 import { dataArchitectureCards } from './dataArchitecture'
 import { devopsCards } from './devops'
+import { exchangeInfraCards } from './exchangeInfra'
 import type { FlashcardField } from './types'
 
 export const flashcardFields: FlashcardField[] = [
@@ -25,6 +26,18 @@ export const flashcardFields: FlashcardField[] = [
       'Enterprise data foundations, storage, APIs, AWS networking, performance, resilience, governance, and AI/KB — 100 Q&A.',
     blurbZh: '企业数据基础、存储、API、AWS 网络、性能、稳定性、治理与 AI/KB —— 100 问。',
     cards: dataArchitectureCards,
+  },
+  {
+    id: 'exchange-infra',
+    theme: 'rose',
+    available: true,
+    targetCount: 100,
+    titleEn: 'Exchange infrastructure',
+    titleZh: '交易所基础设施',
+    blurbEn:
+      'CEX architecture, matching, microstructure, perps, ledger, market makers, surveillance, and production stability — 100 Q&A.',
+    blurbZh: '中心化交易所架构、撮合、微观结构、永续、账本、做市、监察与生产稳定性 —— 100 问。',
+    cards: exchangeInfraCards,
   },
   {
     id: 'ai-architecture',
