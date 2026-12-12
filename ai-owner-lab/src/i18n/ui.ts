@@ -585,6 +585,16 @@ const en = {
   flashcardsEdited: 'Edited',
   flashcardsEditHint:
     'Use bold, bullets, tables, images, and Mermaid code blocks — formatting stays on the card.',
+  flashcardsJotIdea: 'Jot idea',
+  flashcardsJotIdeaTitle: 'Capture an idea',
+  flashcardsJotIdeaHint: 'Saved as an empty Notebook note titled with your idea, under category “draft”.',
+  flashcardsJotIdeaPlaceholder: 'What’s the idea?',
+  flashcardsJotIdeaSave: 'Save to Notes',
+  flashcardsJotIdeaCancel: 'Cancel',
+  flashcardsJotIdeaSaving: 'Saving…',
+  flashcardsJotIdeaOk: 'Draft note created in Notebook.',
+  flashcardsJotIdeaFail: 'Could not save the idea.',
+  flashcardsJotIdeaEmpty: 'Write a short idea first.',
 } as const
 
 type UiKey = keyof typeof en
@@ -642,6 +652,16 @@ const zh: Record<UiKey, string> = {
   flashcardsEdited: '已编辑',
   flashcardsEditHint:
     '可用加粗、列表、表格、图片和 Mermaid 代码块——格式会保留在卡片上。',
+  flashcardsJotIdea: '记下想法',
+  flashcardsJotIdeaTitle: '记下一个想法',
+  flashcardsJotIdeaHint: '会在笔记中新建一条空笔记，标题为你的想法，并归入分类 “draft”。',
+  flashcardsJotIdeaPlaceholder: '想法是什么？',
+  flashcardsJotIdeaSave: '保存到笔记',
+  flashcardsJotIdeaCancel: '取消',
+  flashcardsJotIdeaSaving: '保存中…',
+  flashcardsJotIdeaOk: '已在笔记中创建 draft 分类笔记。',
+  flashcardsJotIdeaFail: '无法保存想法。',
+  flashcardsJotIdeaEmpty: '请先写一句想法。',
   footer: 'OWNLAB · 选中文字可保存或问 AI · 登录后可在各设备间同步笔记',
   langEn: 'EN',
   langZh: '中文',

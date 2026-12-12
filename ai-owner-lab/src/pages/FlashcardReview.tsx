@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Link, Navigate, useParams } from 'react-router-dom'
 import { FlashcardRichBody } from '../components/FlashcardRichBody'
 import {
@@ -71,6 +72,13 @@ export function FlashcardReview() {
   const [currentNoted, setCurrentNoted] = useState(false)
   const [noteBusy, setNoteBusy] = useState(false)
   const [noteMsg, setNoteMsg] = useState<string | null>(null)
+  const [jotOpen, setJotOpen] = useState(false)
+  const [jotText, setJotText] = useState('')
+  const [jotBusy, setJotBusy] = useState(false)
+  const [jotMsg, setJotMsg] = useState<string | null>(null)
+  const [jotToast, setJotToast] = useState<string | null>(null)
+  const jotInputRef = useRef<HTMLTextAreaElement>(null)
+  const jotToastTimer = useRef<number | null>(null)
 
   useEffect(() => {
     if (!field) {
@@ -113,6 +121,28 @@ export function FlashcardReview() {
     setNoteMsg(null)
     setEditing(false)
   }, [field, current?.id])
+
+  useEffect(() => {
+    if (!jotOpen) return
+    const id = window.setTimeout(() => jotInputRef.current?.focus(), 40)
+    function onKey(e: KeyboardEvent) {
+      if (e.key === 'Escape' && !jotBusy) {
+        e.preventDefault()
+        setJotOpen(false)
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => {
+      window.clearTimeout(id)
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [jotOpen, jotBusy])
+
+  useEffect(() => {
+    return () => {
+      if (jotToastTimer.current != null) window.clearTimeout(jotToastTimer.current)
+    }
+  }, [])
 
   if (!field || !field.available) {
     return <Navigate to="/flashcards" replace />
@@ -215,6 +245,52 @@ export function FlashcardReview() {
       setNoteMsg(err instanceof Error ? err.message : t('flashcardsNotedFail'))
     } finally {
       setNoteBusy(false)
+    }
+  }
+
+  function openJot() {
+    setJotText('')
+    setJotMsg(null)
+    setJotOpen(true)
+  }
+
+  function closeJot() {
+    if (jotBusy) return
+    setJotOpen(false)
+    setJotMsg(null)
+  }
+
+  async function saveJotIdea() {
+    const idea = jotText.trim()
+    if (!idea) {
+      setJotMsg(t('flashcardsJotIdeaEmpty'))
+      jotInputRef.current?.focus()
+      return
+    }
+    setJotBusy(true)
+    setJotMsg(null)
+    try {
+      await notebookStore.ready()
+      const draftCat = await notebookStore.addCategory('draft')
+      const created = await notebookStore.addNote({
+        title: idea,
+        // Empty body: store requires non-empty text or attachments.
+        text: '<p></p>',
+        categoryIds: draftCat ? [draftCat.id] : [],
+      })
+      if (!created) {
+        setJotMsg(t('flashcardsJotIdeaFail'))
+        return
+      }
+      setJotText('')
+      setJotOpen(false)
+      setJotToast(t('flashcardsJotIdeaOk'))
+      if (jotToastTimer.current != null) window.clearTimeout(jotToastTimer.current)
+      jotToastTimer.current = window.setTimeout(() => setJotToast(null), 3200)
+    } catch (err) {
+      setJotMsg(err instanceof Error ? err.message : t('flashcardsJotIdeaFail'))
+    } finally {
+      setJotBusy(false)
     }
   }
 
@@ -434,6 +510,88 @@ export function FlashcardReview() {
             </div>
           </div>
         </>
+      )}
+
+      {createPortal(
+        <>
+          <button
+            type="button"
+            className={`flashcard-jot-fab theme-${field.theme}`}
+            onClick={openJot}
+            aria-label={t('flashcardsJotIdea')}
+            title={t('flashcardsJotIdea')}
+          >
+            <span className="flashcard-jot-fab-icon" aria-hidden="true">
+              ✎
+            </span>
+            <span className="flashcard-jot-fab-label">{t('flashcardsJotIdea')}</span>
+          </button>
+
+          {jotToast ? (
+            <div className="flashcard-jot-toast" role="status" aria-live="polite">
+              {jotToast}
+              <Link className="flashcard-jot-toast-link" to="/notebook">
+                {t('navNotebook')}
+              </Link>
+            </div>
+          ) : null}
+
+          {jotOpen ? (
+            <div
+              className={`flashcard-jot-backdrop theme-${field.theme}`}
+              role="presentation"
+              onClick={closeJot}
+            >
+              <div
+                className="flashcard-jot-dialog"
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="flashcard-jot-title"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <h2 id="flashcard-jot-title" className="flashcard-jot-title">
+                  {t('flashcardsJotIdeaTitle')}
+                </h2>
+                <p className="flashcard-jot-hint">{t('flashcardsJotIdeaHint')}</p>
+                <textarea
+                  ref={jotInputRef}
+                  className="flashcard-jot-input"
+                  value={jotText}
+                  onChange={(e) => setJotText(e.target.value)}
+                  placeholder={t('flashcardsJotIdeaPlaceholder')}
+                  rows={4}
+                  disabled={jotBusy}
+                  onKeyDown={(e) => {
+                    if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+                      e.preventDefault()
+                      void saveJotIdea()
+                    }
+                  }}
+                />
+                {jotMsg ? <p className="flashcard-jot-msg">{jotMsg}</p> : null}
+                <div className="flashcard-jot-actions">
+                  <button
+                    type="button"
+                    className="btn"
+                    onClick={() => void saveJotIdea()}
+                    disabled={jotBusy}
+                  >
+                    {jotBusy ? t('flashcardsJotIdeaSaving') : t('flashcardsJotIdeaSave')}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn ghost"
+                    onClick={closeJot}
+                    disabled={jotBusy}
+                  >
+                    {t('flashcardsJotIdeaCancel')}
+                  </button>
+                </div>
+              </div>
+            </div>
+          ) : null}
+        </>,
+        document.body,
       )}
     </div>
   )

@@ -5616,6 +5616,189 @@ button.notebook-category-badge.on {
   margin-bottom: 1.5rem;
 }
 
+.flashcard-jot-fab,
+.flashcard-jot-backdrop {
+  --flash-accent: #0f766e;
+  --flash-accent-soft: #0d9488;
+  --flash-wash: rgba(13, 148, 136, 0.14);
+}
+
+.flashcard-jot-fab.theme-teal,
+.flashcard-jot-backdrop.theme-teal {
+  --flash-accent: #0f766e;
+  --flash-accent-soft: #0d9488;
+  --flash-wash: rgba(13, 148, 136, 0.16);
+}
+
+.flashcard-jot-fab.theme-amber,
+.flashcard-jot-backdrop.theme-amber {
+  --flash-accent: #b45309;
+  --flash-accent-soft: #d97706;
+  --flash-wash: rgba(217, 119, 6, 0.16);
+}
+
+.flashcard-jot-fab.theme-ocean,
+.flashcard-jot-backdrop.theme-ocean {
+  --flash-accent: #1d4e89;
+  --flash-accent-soft: #2563a8;
+  --flash-wash: rgba(37, 99, 168, 0.14);
+}
+
+.flashcard-jot-fab.theme-rose,
+.flashcard-jot-backdrop.theme-rose {
+  --flash-accent: #9f1239;
+  --flash-accent-soft: #be123c;
+  --flash-wash: rgba(190, 18, 60, 0.12);
+}
+
+.flashcard-jot-fab {
+  position: fixed;
+  right: max(1rem, env(safe-area-inset-right));
+  bottom: max(1.15rem, env(safe-area-inset-bottom));
+  z-index: 420;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 2.85rem;
+  padding: 0.55rem 0.95rem 0.55rem 0.75rem;
+  border: 1px solid color-mix(in srgb, var(--flash-accent, #0f766e) 45%, transparent);
+  border-radius: 999px;
+  background:
+    linear-gradient(
+      165deg,
+      color-mix(in srgb, var(--flash-accent, #0f766e) 92%, #fff),
+      color-mix(in srgb, var(--flash-accent-soft, #0d9488) 88%, #0b1f2a)
+    );
+  color: #fff;
+  font: inherit;
+  font-size: 0.92rem;
+  font-weight: 650;
+  letter-spacing: 0.01em;
+  box-shadow:
+    0 10px 28px color-mix(in srgb, var(--flash-accent, #0f766e) 28%, rgba(11, 31, 42, 0.2)),
+    0 1px 0 rgba(255, 255, 255, 0.22) inset;
+  cursor: pointer;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.flashcard-jot-fab:hover {
+  transform: translateY(-1px);
+  box-shadow:
+    0 14px 32px color-mix(in srgb, var(--flash-accent, #0f766e) 34%, rgba(11, 31, 42, 0.22)),
+    0 1px 0 rgba(255, 255, 255, 0.25) inset;
+}
+
+.flashcard-jot-fab:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--flash-accent, #0f766e) 70%, #fff);
+  outline-offset: 3px;
+}
+
+.flashcard-jot-fab-icon {
+  display: grid;
+  place-items: center;
+  width: 1.55rem;
+  height: 1.55rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.18);
+  font-size: 0.95rem;
+  line-height: 1;
+}
+
+.flashcard-jot-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 430;
+  display: grid;
+  place-items: end center;
+  padding: 1rem;
+  padding-bottom: max(1rem, env(safe-area-inset-bottom));
+  background: rgba(11, 31, 42, 0.42);
+  backdrop-filter: blur(4px);
+}
+
+.flashcard-jot-dialog {
+  width: min(28rem, 100%);
+  margin-bottom: 4.5rem;
+  padding: 1.1rem 1.15rem 1.05rem;
+  border-radius: 1rem;
+  border: 1px solid color-mix(in srgb, var(--flash-accent, #0f766e) 28%, transparent);
+  background:
+    linear-gradient(180deg, #fff, color-mix(in srgb, var(--flash-wash, rgba(13, 148, 136, 0.12)) 55%, #f5f8fa));
+  box-shadow: 0 18px 48px rgba(11, 31, 42, 0.22);
+}
+
+.flashcard-jot-title {
+  margin: 0;
+  font-size: 1.15rem;
+  letter-spacing: -0.02em;
+}
+
+.flashcard-jot-hint {
+  margin: 0.4rem 0 0.75rem;
+  color: var(--ink-soft);
+  font-size: 0.88rem;
+  line-height: 1.4;
+}
+
+.flashcard-jot-input {
+  width: 100%;
+  box-sizing: border-box;
+  resize: vertical;
+  min-height: 6.5rem;
+  padding: 0.75rem 0.8rem;
+  border-radius: 0.75rem;
+  border: 1px solid #c5ced6;
+  background: #fff;
+  font: inherit;
+  line-height: 1.45;
+}
+
+.flashcard-jot-input:focus {
+  outline: 2px solid color-mix(in srgb, var(--flash-accent, #0f766e) 45%, transparent);
+  outline-offset: 1px;
+  border-color: color-mix(in srgb, var(--flash-accent, #0f766e) 55%, #c5ced6);
+}
+
+.flashcard-jot-msg {
+  margin: 0.55rem 0 0;
+  font-size: 0.88rem;
+  color: #9f1239;
+}
+
+.flashcard-jot-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+  margin-top: 0.85rem;
+}
+
+.flashcard-jot-toast {
+  position: fixed;
+  left: 50%;
+  bottom: max(5.5rem, calc(4.5rem + env(safe-area-inset-bottom)));
+  z-index: 440;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+  max-width: min(28rem, calc(100vw - 1.5rem));
+  padding: 0.7rem 0.9rem;
+  border-radius: 0.85rem;
+  border: 1px solid color-mix(in srgb, var(--flash-accent, #0f766e) 28%, transparent);
+  background: rgba(255, 255, 255, 0.96);
+  color: var(--ink);
+  box-shadow: 0 12px 30px rgba(11, 31, 42, 0.16);
+  font-size: 0.9rem;
+}
+
+.flashcard-jot-toast-link {
+  font-weight: 650;
+  color: var(--flash-accent, #0f766e);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  white-space: nowrap;
+}
+
 .flashcard-empty {
   padding: 1.4rem 1.2rem;
   border-radius: 1rem;
@@ -5735,6 +5918,34 @@ button.notebook-category-badge.on {
     background:
       linear-gradient(180deg, transparent, rgba(245, 248, 250, 0.92) 28%, rgba(245, 248, 250, 0.98));
     backdrop-filter: blur(8px);
+  }
+
+  .flashcard-jot-fab {
+    right: max(0.75rem, env(safe-area-inset-right));
+    bottom: calc(5.75rem + env(safe-area-inset-bottom));
+    padding: 0.65rem 0.8rem;
+    min-height: 3rem;
+  }
+
+  .flashcard-jot-fab-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  .flashcard-jot-fab-icon {
+    width: 1.35rem;
+    height: 1.35rem;
+  }
+
+  .flashcard-jot-dialog {
+    margin-bottom: 0.25rem;
   }
 
   .flashcard-mark-row {
