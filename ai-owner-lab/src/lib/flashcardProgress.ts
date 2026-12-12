@@ -116,7 +116,8 @@ export function getCardMark(
 }
 
 /**
- * Session order: Repeat ("reappear") first, then unreviewed, then Passed last.
+ * Active session order: Repeat first, then unreviewed.
+ * Passed cards leave this queue (browse/restore via the Passed filter).
  * Optional shuffle keeps those buckets (shuffle within each group only).
  */
 export type FlashcardReviewFilter = 'all' | 'passed' | 'repeat' | 'unreviewed'
@@ -140,18 +141,16 @@ export function orderIdsForReview(
   const progress = getFieldProgress(fieldId)
   const repeat: string[] = []
   const unreviewed: string[] = []
-  const passed: string[] = []
   for (const id of cardIds) {
     const mark = progress.marks[id]
+    if (mark === 'passed') continue
     if (mark === 'repeat') repeat.push(id)
-    else if (mark === 'passed') passed.push(id)
     else unreviewed.push(id)
   }
 
   const arrange = (ids: string[]) => (options?.shuffle ? shuffleIds(ids) : ids)
 
-  // Passed stay in the deck — last — so they remain reachable and restorable.
-  return [...arrange(repeat), ...arrange(unreviewed), ...arrange(passed)]
+  return [...arrange(repeat), ...arrange(unreviewed)]
 }
 
 /** Review subset: Passed / Repeat / Not reviewed, or full bucketed deck. */

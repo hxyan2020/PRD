@@ -222,28 +222,26 @@ export function FlashcardReview() {
   function mark(next: FlashcardMark) {
     if (!field || !current || editing) return
     const cardId = current.id
+    const fromIdx = index
+    const nextId =
+      order.length > 1 ? order[(fromIdx + 1) % order.length]! : null
     const nextMark = currentMark === next ? null : next
     setCardMark(field.id, cardId, nextMark)
     setCurrentMark(nextMark)
     refreshCounts()
 
-    // Filtered views must refresh membership; "all" keeps the card and advances.
-    if (reviewFilter !== 'all') {
-      window.setTimeout(() => {
-        const ids = rebuildOrder(reviewFilter, {
-          preferId: nextMark == null ? cardId : null,
-        })
-        setFlipped(false)
-        if (ids.length > 0 && nextMark != null) {
-          // Stay on the next remaining card in this filter.
-        }
-      }, 180)
-      return
-    }
-
-    if (nextMark === 'passed' || nextMark === 'repeat') {
-      window.setTimeout(() => go(1), 180)
-    }
+    // Rebuild the active queue. Passed leave "all"; filters refresh membership.
+    window.setTimeout(() => {
+      rebuildOrder(reviewFilter, {
+        preferId:
+          nextMark == null
+            ? cardId
+            : nextId && nextId !== cardId
+              ? nextId
+              : null,
+      })
+      setFlipped(false)
+    }, 180)
   }
 
   function startEdit() {
