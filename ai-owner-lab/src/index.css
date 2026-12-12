@@ -4888,6 +4888,15 @@ button.notebook-category-badge.on {
 }
 
 /* —— Flashcards —— */
+.flashcards-sort {
+  margin: 0 0 1rem;
+}
+
+.flashcard-field-left {
+  font-weight: 750;
+  color: var(--flash-accent, var(--teal-deep, #0f766e));
+}
+
 .flashcards-page .flashcard-field-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

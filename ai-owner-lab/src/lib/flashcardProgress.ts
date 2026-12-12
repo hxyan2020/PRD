@@ -203,3 +203,11 @@ export function filterIdsForReview(
 export function isCardNoted(fieldId: FlashcardFieldId, cardId: string): boolean {
   return getFieldProgress(fieldId).noted.includes(cardId)
 }
+
+/** Cards still in the active review queue (excludes Passed + In notes). */
+export function countActiveCardsLeft(
+  fieldId: FlashcardFieldId,
+  cardIds: string[],
+): number {
+  return orderIdsForReview(fieldId, cardIds).length
+}
