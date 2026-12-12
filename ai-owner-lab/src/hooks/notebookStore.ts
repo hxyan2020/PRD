@@ -556,11 +556,12 @@ async function migrateFlashcardNotesIntoCategories(): Promise<void> {
     return next.id
   }
 
+  const draftId = ensureCategoryId('draft')
+
   let changed = false
   const nextEntries = cache.entries.map((entry) => {
     if (entry.type !== 'note' || !looksLikeFlashcardNote(entry)) return entry
     const prefix = matchFlashcardDeckPrefix(entry.title)
-    // Only rewrite legacy deck-prefixed titles (or Q/A notes still missing a deck category).
     const questionPlain =
       extractQuestionFromFlashcardNoteHtml(entry.selectedText || '') ||
       prefix?.questionHint ||
@@ -571,12 +572,10 @@ async function migrateFlashcardNotesIntoCategories(): Promise<void> {
       ? flashcardNoteTitle(questionPlain || prefix.questionHint || entry.title || 'Flashcard')
       : entry.title
     let categoryIds = [...(normalizeCategoryIds(entry.categoryIds) ?? [])]
+    if (!categoryIds.includes(draftId)) categoryIds = [draftId, ...categoryIds]
     if (prefix?.deckName) {
       const catId = ensureCategoryId(prefix.deckName)
-      if (!categoryIds.includes(catId)) categoryIds = [catId, ...categoryIds]
-    } else if (!categoryIds.length && questionPlain) {
-      // Q/A flashcard note without deck prefix: leave title, nothing to categorize.
-      return entry
+      if (!categoryIds.includes(catId)) categoryIds = [...categoryIds, catId]
     }
     const normalizedIds = normalizeCategoryIds(categoryIds)
 

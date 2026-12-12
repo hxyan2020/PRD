@@ -323,11 +323,18 @@ export function FlashcardReview() {
       ].join('')
       const deckName = lang === 'zh' ? field.titleZh : field.titleEn
       await notebookStore.ready()
-      const deckCategory = await notebookStore.addCategory(deckName)
+      const [draftCategory, deckCategory] = await Promise.all([
+        notebookStore.addCategory('draft'),
+        notebookStore.addCategory(deckName),
+      ])
+      const categoryIds = [
+        ...(draftCategory ? [draftCategory.id] : []),
+        ...(deckCategory ? [deckCategory.id] : []),
+      ]
       await notebookStore.addNote({
         title: flashcardNoteTitle(current.question),
         text: sanitizeHtml(body),
-        categoryIds: deckCategory ? [deckCategory.id] : [],
+        categoryIds,
       })
       markCardNoted(field.id, cardId)
       setCurrentNoted(true)
