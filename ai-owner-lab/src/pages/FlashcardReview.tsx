@@ -2,7 +2,17 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, Navigate, useParams } from 'react-router-dom'
 import { getFlashcardField } from '../data/flashcards'
 import { useFlashcardStudyTimer } from '../hooks/useFlashcardStudyTimer'
+import { notebookStore } from '../hooks/notebookStore'
 import { useLanguage } from '../i18n/LanguageContext'
+import {
+  countFieldProgress,
+  getCardMark,
+  isCardNoted,
+  markCardNoted,
+  setCardMark,
+  type FlashcardCounts,
+  type FlashcardMark,
+} from '../lib/flashcardProgress'
 
 function shuffleIds(ids: string[]): string[] {
   const next = [...ids]
@@ -15,6 +25,14 @@ function shuffleIds(ids: string[]): string[] {
   return next
 }
 
+function escapeHtml(text: string): string {
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+}
+
 export function FlashcardReview() {
   const { fieldId } = useParams()
   const { lang, t } = useLanguage()
@@ -25,15 +43,45 @@ export function FlashcardReview() {
   const [order, setOrder] = useState<string[]>(() => cards.map((c) => c.id))
   const [index, setIndex] = useState(0)
   const [flipped, setFlipped] = useState(false)
+  const [counts, setCounts] = useState<FlashcardCounts>(() =>
+    field
+      ? countFieldProgress(
+          field.id,
+          field.cards.map((c) => c.id),
+        )
+      : { total: 0, passed: 0, repeat: 0, unreviewed: 0, noted: 0 },
+  )
+  const [currentMark, setCurrentMark] = useState<FlashcardMark | null>(null)
+  const [currentNoted, setCurrentNoted] = useState(false)
+  const [noteBusy, setNoteBusy] = useState(false)
+  const [noteMsg, setNoteMsg] = useState<string | null>(null)
 
   useEffect(() => {
     setOrder(cards.map((c) => c.id))
     setIndex(0)
     setFlipped(false)
+    setNoteMsg(null)
   }, [fieldId, cards])
 
   const byId = useMemo(() => new Map(cards.map((c) => [c.id, c])), [cards])
   const current = byId.get(order[index] ?? '')
+
+  useEffect(() => {
+    if (!field) return
+    const ids = cards.map((c) => c.id)
+    setCounts(countFieldProgress(field.id, ids))
+  }, [field, cards])
+
+  useEffect(() => {
+    if (!field || !current) {
+      setCurrentMark(null)
+      setCurrentNoted(false)
+      return
+    }
+    setCurrentMark(getCardMark(field.id, current.id))
+    setCurrentNoted(isCardNoted(field.id, current.id))
+    setNoteMsg(null)
+  }, [field, current?.id])
 
   if (!field || !field.available) {
     return <Navigate to="/flashcards" replace />
@@ -42,6 +90,16 @@ export function FlashcardReview() {
   const title = lang === 'zh' ? field.titleZh : field.titleEn
   const total = order.length
   const position = total === 0 ? 0 : index + 1
+
+  function refreshCounts() {
+    if (!field) return
+    setCounts(
+      countFieldProgress(
+        field.id,
+        cards.map((c) => c.id),
+      ),
+    )
+  }
 
   function go(delta: number) {
     if (total === 0) return
@@ -52,6 +110,45 @@ export function FlashcardReview() {
       if (next >= total) return 0
       return next
     })
+  }
+
+  function mark(mark: FlashcardMark) {
+    if (!field || !current) return
+    const nextMark = currentMark === mark ? null : mark
+    setCardMark(field.id, current.id, nextMark)
+    setCurrentMark(nextMark)
+    refreshCounts()
+    if (nextMark === 'passed' || nextMark === 'repeat') {
+      // Advance after a decision so review stays snappy.
+      window.setTimeout(() => go(1), 180)
+    }
+  }
+
+  async function addCurrentToNotes() {
+    if (!field || !current || noteBusy) return
+    setNoteBusy(true)
+    setNoteMsg(null)
+    try {
+      const body = [
+        `<p><strong>${escapeHtml(t('flashcardsQuestion'))}</strong></p>`,
+        `<p>${escapeHtml(current.question).replace(/\n/g, '<br/>')}</p>`,
+        `<p><strong>${escapeHtml(t('flashcardsAnswer'))}</strong></p>`,
+        `<p>${escapeHtml(current.answer).replace(/\n/g, '<br/>')}</p>`,
+      ].join('')
+      const noteTitle = `${lang === 'zh' ? field.titleZh : field.titleEn}: ${current.question.slice(0, 72)}`
+      await notebookStore.addNote({
+        title: noteTitle,
+        text: body,
+      })
+      markCardNoted(field.id, current.id)
+      setCurrentNoted(true)
+      refreshCounts()
+      setNoteMsg(t('flashcardsNotedOk'))
+    } catch (err) {
+      setNoteMsg(err instanceof Error ? err.message : t('flashcardsNotedFail'))
+    } finally {
+      setNoteBusy(false)
+    }
   }
 
   return (
@@ -70,6 +167,21 @@ export function FlashcardReview() {
         </p>
       </header>
 
+      <div className="flashcard-stats" aria-live="polite">
+        <span className="flashcard-stat is-passed">
+          {t('flashcardsStatPassed', { n: counts.passed })}
+        </span>
+        <span className="flashcard-stat is-repeat">
+          {t('flashcardsStatRepeat', { n: counts.repeat })}
+        </span>
+        <span className="flashcard-stat is-unreviewed">
+          {t('flashcardsStatUnreviewed', { n: counts.unreviewed })}
+        </span>
+        <span className="flashcard-stat is-noted">
+          {t('flashcardsStatNoted', { n: counts.noted })}
+        </span>
+      </div>
+
       {total === 0 ? (
         <div className="flashcard-empty">
           <p>{t('flashcardsEmptyBody')}</p>
@@ -82,6 +194,12 @@ export function FlashcardReview() {
           <div className="flashcard-progress" aria-live="polite">
             <span>
               {t('flashcardsProgress', { current: position, total })}
+              {currentMark === 'passed'
+                ? ` · ${t('flashcardsMarkPassed')}`
+                : currentMark === 'repeat'
+                  ? ` · ${t('flashcardsMarkRepeat')}`
+                  : ''}
+              {currentNoted ? ` · ${t('flashcardsInNotes')}` : ''}
             </span>
             <button
               type="button"
@@ -110,6 +228,36 @@ export function FlashcardReview() {
             </span>
             <span className="flashcard-face-hint">{t('flashcardsTapFlip')}</span>
           </button>
+
+          <div className="flashcard-mark-row">
+            <button
+              type="button"
+              className={`btn flashcard-mark-btn is-passed${currentMark === 'passed' ? ' on' : ''}`}
+              onClick={() => mark('passed')}
+            >
+              {t('flashcardsMarkPassed')}
+            </button>
+            <button
+              type="button"
+              className={`btn flashcard-mark-btn is-repeat${currentMark === 'repeat' ? ' on' : ''}`}
+              onClick={() => mark('repeat')}
+            >
+              {t('flashcardsMarkRepeat')}
+            </button>
+            <button
+              type="button"
+              className={`btn flashcard-mark-btn is-noted${currentNoted ? ' on' : ''}`}
+              onClick={() => void addCurrentToNotes()}
+              disabled={noteBusy || currentNoted}
+            >
+              {currentNoted
+                ? t('flashcardsInNotes')
+                : noteBusy
+                  ? t('flashcardsNoting')
+                  : t('flashcardsAddToNotes')}
+            </button>
+          </div>
+          {noteMsg ? <p className="flashcard-note-msg">{noteMsg}</p> : null}
 
           <div className="flashcard-controls">
             <button type="button" className="btn ghost" onClick={() => go(-1)}>

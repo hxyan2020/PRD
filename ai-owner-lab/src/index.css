@@ -5000,10 +5000,114 @@ button.notebook-category-badge.on {
   color: var(--flash-accent);
 }
 
+.flashcard-field-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.65rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+
 .flashcard-field-cta {
   font-size: 0.92rem;
   font-weight: 700;
   color: var(--flash-accent);
+}
+
+.flashcard-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0 0 1.1rem;
+}
+
+.flashcard-stat {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.35rem 0.7rem;
+  border-radius: 999px;
+  font-size: 0.84rem;
+  font-weight: 700;
+  border: 1px solid color-mix(in srgb, var(--flash-accent) 22%, transparent);
+  background: color-mix(in srgb, var(--flash-wash) 55%, #fff);
+  color: var(--ink);
+}
+
+.flashcard-stat.is-passed {
+  border-color: color-mix(in srgb, #15803d 35%, transparent);
+  background: rgba(21, 128, 61, 0.1);
+  color: #166534;
+}
+
+.flashcard-stat.is-repeat {
+  border-color: color-mix(in srgb, #b45309 35%, transparent);
+  background: rgba(180, 83, 9, 0.1);
+  color: #9a3412;
+}
+
+.flashcard-stat.is-unreviewed {
+  border-color: color-mix(in srgb, var(--ink-soft) 28%, transparent);
+  background: rgba(245, 248, 250, 0.9);
+  color: var(--ink-soft);
+}
+
+.flashcard-stat.is-noted {
+  border-color: color-mix(in srgb, var(--flash-accent) 40%, transparent);
+  background: var(--flash-wash);
+  color: var(--flash-accent);
+}
+
+.flashcard-mark-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+  justify-content: center;
+  margin: 0 0 0.85rem;
+}
+
+.flashcard-mark-btn.is-passed {
+  background: rgba(21, 128, 61, 0.12);
+  border: 1px solid rgba(21, 128, 61, 0.35);
+  color: #166534;
+}
+
+.flashcard-mark-btn.is-passed.on {
+  background: #15803d;
+  border-color: #15803d;
+  color: #fff;
+}
+
+.flashcard-mark-btn.is-repeat {
+  background: rgba(180, 83, 9, 0.12);
+  border: 1px solid rgba(180, 83, 9, 0.35);
+  color: #9a3412;
+}
+
+.flashcard-mark-btn.is-repeat.on {
+  background: #b45309;
+  border-color: #b45309;
+  color: #fff;
+}
+
+.flashcard-mark-btn.is-noted {
+  background: color-mix(in srgb, var(--flash-wash) 80%, #fff);
+  border: 1px solid color-mix(in srgb, var(--flash-accent) 35%, transparent);
+  color: var(--flash-accent);
+}
+
+.flashcard-mark-btn.is-noted.on,
+.flashcard-mark-btn.is-noted:disabled {
+  opacity: 0.85;
+  cursor: default;
+}
+
+.flashcard-note-msg {
+  text-align: center;
+  margin: 0 0 0.85rem;
+  font-size: 0.9rem;
+  color: var(--flash-accent);
+  font-weight: 600;
 }
 
 .flashcard-review-page .page-title::after {

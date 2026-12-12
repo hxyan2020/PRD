@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { getFlashcardFields } from '../data/flashcards'
 import { useLanguage } from '../i18n/LanguageContext'
+import { countFieldProgress } from '../lib/flashcardProgress'
 import {
   formatStudyDuration,
   getAllFlashcardStudyMs,
@@ -12,10 +13,12 @@ export function Flashcards() {
   const location = useLocation()
   const fields = getFlashcardFields()
   const [studyMs, setStudyMs] = useState(() => getAllFlashcardStudyMs())
+  const [tick, setTick] = useState(0)
 
   // Refresh totals whenever we land back on this page (after leaving a deck).
   useEffect(() => {
     setStudyMs(getAllFlashcardStudyMs())
+    setTick((n) => n + 1)
   }, [location.key])
 
   return (
@@ -43,6 +46,21 @@ export function Flashcards() {
                   time: formatStudyDuration(spentMs, lang),
                 })
               : t('flashcardsStudyTimeNone')
+          const progress = countFieldProgress(
+            field.id,
+            field.cards.map((c) => c.id),
+          )
+          // tick forces re-read after navigation
+          void tick
+
+          const stats = (
+            <div className="flashcard-field-stats">
+              <span>{t('flashcardsStatPassed', { n: progress.passed })}</span>
+              <span>{t('flashcardsStatRepeat', { n: progress.repeat })}</span>
+              <span>{t('flashcardsStatUnreviewed', { n: progress.unreviewed })}</span>
+              <span>{t('flashcardsStatNoted', { n: progress.noted })}</span>
+            </div>
+          )
 
           if (!field.available) {
             return (
@@ -56,6 +74,7 @@ export function Flashcards() {
                 <p>{blurb}</p>
                 <span className="flashcard-field-meta">{countLabel}</span>
                 <span className="flashcard-field-time">{timeLabel}</span>
+                {stats}
               </div>
             )
           }
@@ -71,6 +90,7 @@ export function Flashcards() {
               <p>{blurb}</p>
               <span className="flashcard-field-meta">{countLabel}</span>
               <span className="flashcard-field-time">{timeLabel}</span>
+              {stats}
               <span className="flashcard-field-cta">{t('flashcardsOpenDeck')}</span>
             </Link>
           )
