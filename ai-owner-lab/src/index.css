@@ -5067,10 +5067,26 @@ button.notebook-category-badge.on {
 
 .flashcard-mark-row {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: 0.55rem;
   justify-content: center;
-  margin: 0 0 0.85rem;
+  margin: 0.55rem 0 0;
+}
+
+.flashcard-mark-row .btn {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.flashcard-actions-divider {
+  height: 1px;
+  margin: 0.75rem 0 0;
+  background: color-mix(in srgb, var(--line, #c9d4db) 85%, transparent);
+  border: 0;
+}
+
+.flashcard-sticky-actions .flashcard-controls {
+  margin-bottom: 0;
 }
 
 .flashcard-mark-btn.is-passed {
@@ -5111,7 +5127,7 @@ button.notebook-category-badge.on {
 
 .flashcard-note-msg {
   text-align: center;
-  margin: 0 0 0.85rem;
+  margin: 0.55rem 0 0;
   font-size: 0.9rem;
   color: var(--flash-accent);
   font-weight: 600;
@@ -5978,9 +5994,9 @@ button.notebook-category-badge.on {
   }
 
   .flashcard-jot-fab {
-    /* Sit above the sticky Prev/Next bar when it docks to the viewport. */
+    /* Sit above the sticky Passed/Prev/Next + Repeat/Notes bar. */
     right: max(0.75rem, env(safe-area-inset-right));
-    bottom: calc(5.1rem + env(safe-area-inset-bottom));
+    bottom: calc(10.25rem + env(safe-area-inset-bottom));
     width: 3rem;
     height: 3rem;
     min-height: 3rem;
@@ -6018,40 +6034,46 @@ button.notebook-category-badge.on {
     width: auto;
     max-width: none;
     transform: none;
-    bottom: calc(9rem + env(safe-area-inset-bottom));
+    bottom: calc(11.5rem + env(safe-area-inset-bottom));
   }
 
-  .flashcard-mark-row {
-    gap: 0.35rem;
-    margin-bottom: 0.45rem;
-  }
-
-  /* Keep Passed / Repeat / Add to notes / Prev / Next one shared type size. */
+  /* First line: Passed + Previous + Next. Below divider: Repeat + Add to notes. */
   .flashcard-sticky-actions .btn {
     font-size: 1.05rem;
     font-weight: 700;
     line-height: 1.2;
     letter-spacing: 0;
     min-height: 2.9rem;
-    padding: 0.55rem 0.75rem;
+    padding: 0.55rem 0.55rem;
     justify-content: center;
-  }
-
-  .flashcard-mark-row .btn {
-    flex: 1 1 0;
-    min-width: 0;
   }
 
   .flashcard-controls {
     flex-direction: row;
     flex-wrap: nowrap;
-    gap: 0.4rem;
+    gap: 0.35rem;
     margin-bottom: 0;
   }
 
   .flashcard-controls .btn {
     flex: 1 1 0;
     width: auto;
+    min-width: 0;
+  }
+
+  .flashcard-actions-divider {
+    margin: 0.55rem 0 0;
+  }
+
+  .flashcard-mark-row {
+    flex-wrap: nowrap;
+    gap: 0.35rem;
+    margin: 0.55rem 0 0;
+  }
+
+  .flashcard-mark-row .btn {
+    flex: 1 1 0;
+    min-width: 0;
   }
 
   .flashcard-edit-panel {
@@ -6169,10 +6191,6 @@ button.notebook-category-badge.on {
 
   .flashcard-sticky-actions .btn {
     font-size: 1.05rem;
-  }
-
-  .flashcard-mark-row .btn.is-noted {
-    flex: 1 1 100%;
   }
 }
 

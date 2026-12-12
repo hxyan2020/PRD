@@ -456,16 +456,38 @@ export function FlashcardReview() {
           )}
 
           <div className="flashcard-sticky-actions">
+            <div className="flashcard-controls">
+              {!editing && flipped ? (
+                <button
+                  type="button"
+                  className={`btn flashcard-mark-btn is-passed${currentMark === 'passed' ? ' on' : ''}`}
+                  onClick={() => mark('passed')}
+                >
+                  {t('flashcardsMarkPassed')}
+                </button>
+              ) : null}
+              <button
+                type="button"
+                className="btn ghost"
+                onClick={() => go(-1)}
+                disabled={editing}
+              >
+                {t('flashcardsPrev')}
+              </button>
+              <button
+                type="button"
+                className="btn ghost"
+                onClick={() => go(1)}
+                disabled={editing}
+              >
+                {t('flashcardsNext')}
+              </button>
+            </div>
+
             {!editing && flipped ? (
               <>
+                <div className="flashcard-actions-divider" role="separator" aria-hidden="true" />
                 <div className="flashcard-mark-row">
-                  <button
-                    type="button"
-                    className={`btn flashcard-mark-btn is-passed${currentMark === 'passed' ? ' on' : ''}`}
-                    onClick={() => mark('passed')}
-                  >
-                    {t('flashcardsMarkPassed')}
-                  </button>
                   <button
                     type="button"
                     className={`btn flashcard-mark-btn is-repeat${currentMark === 'repeat' ? ' on' : ''}`}
@@ -489,25 +511,6 @@ export function FlashcardReview() {
                 {noteMsg ? <p className="flashcard-note-msg">{noteMsg}</p> : null}
               </>
             ) : null}
-
-            <div className="flashcard-controls">
-              <button
-                type="button"
-                className="btn ghost"
-                onClick={() => go(-1)}
-                disabled={editing}
-              >
-                {t('flashcardsPrev')}
-              </button>
-              <button
-                type="button"
-                className="btn ghost"
-                onClick={() => go(1)}
-                disabled={editing}
-              >
-                {t('flashcardsNext')}
-              </button>
-            </div>
           </div>
         </>
       )}
