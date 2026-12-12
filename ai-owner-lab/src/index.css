@@ -2046,7 +2046,7 @@ body.menu-open {
     height: 100dvh;
     margin: 0;
     padding: calc(4.5rem + env(safe-area-inset-top)) 1rem 1.5rem;
-    padding-bottom: max(1.5rem, env(safe-area-inset-bottom));
+    padding-bottom: max(2.25rem, calc(1.25rem + env(safe-area-inset-bottom)));
     flex-direction: column;
     flex-wrap: nowrap;
     align-items: stretch;
@@ -2055,7 +2055,10 @@ body.menu-open {
     border-left: 1px solid var(--line);
     box-shadow: -12px 0 40px rgba(11, 31, 42, 0.16);
     z-index: 36;
-    overflow: auto;
+    overflow-x: hidden;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
   }
 
   .nav-mobile.open {
@@ -2063,13 +2066,17 @@ body.menu-open {
   }
 
   .nav-close {
+    position: sticky;
+    top: 0;
+    z-index: 1;
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 0.75rem;
     margin: 0 0 0.35rem;
-    padding: 0 0.15rem 0.65rem;
+    padding: 0.15rem 0.15rem 0.65rem;
     border-bottom: 1px solid var(--line);
+    background: #f5f8fa;
   }
 
   .nav-close-label {
@@ -5813,56 +5820,85 @@ button.notebook-category-badge.on {
 }
 
 @media (max-width: 720px) {
-  .flashcard-review-page .page-header {
-    margin-bottom: 0.65rem;
+  /* Study pages: reclaim vertical space for the card itself. */
+  .main:has(.flashcards-page),
+  .main:has(.flashcard-review-page) {
+    width: min(1120px, 100%);
+    padding-top: 1.1rem;
+    padding-bottom: max(5.5rem, calc(3.5rem + env(safe-area-inset-bottom)));
+    padding-left: max(0.85rem, env(safe-area-inset-left));
+    padding-right: max(0.85rem, env(safe-area-inset-right));
   }
 
-  .flashcard-review-page .section-lede {
-    font-size: 0.92rem;
-    line-height: 1.4;
+  .flashcards-page .page-header,
+  .flashcard-review-page .page-header {
     margin-bottom: 0.55rem;
   }
 
+  .flashcard-review-page .page-title {
+    font-size: clamp(1.28rem, 5.6vw, 1.55rem);
+    line-height: 1.2;
+    margin-bottom: 0.2rem;
+  }
+
+  .flashcard-review-page .page-title::after {
+    width: 2.6rem;
+    margin-top: 0.35rem;
+  }
+
+  .flashcards-page .section-lede,
+  .flashcard-review-page .section-lede {
+    display: none;
+  }
+
   .flashcard-stats {
-    gap: 0.35rem;
-    margin-bottom: 0.75rem;
+    gap: 0.3rem;
+    margin-bottom: 0.55rem;
   }
 
   .flashcard-stat {
-    padding: 0.28rem 0.55rem;
-    font-size: 0.75rem;
+    padding: 0.26rem 0.5rem;
+    font-size: 0.72rem;
   }
 
   .flashcard-progress {
-    flex-wrap: wrap;
-    align-items: flex-start;
-    gap: 0.55rem;
-    margin-bottom: 0.75rem;
-    font-size: 0.92rem;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.45rem 0.65rem;
+    margin-bottom: 0.55rem;
+    font-size: 0.88rem;
+  }
+
+  .flashcard-progress > span {
+    min-width: 0;
+    line-height: 1.3;
   }
 
   .flashcard-progress-actions {
-    width: 100%;
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 0.45rem;
+    width: auto;
+    display: inline-flex;
+    flex-wrap: nowrap;
+    gap: 0.35rem;
   }
 
   .flashcard-progress-actions .btn {
-    width: 100%;
-    min-height: 2.65rem;
+    width: auto;
+    min-height: 2.35rem;
+    padding: 0.3rem 0.7rem;
+    font-size: 0.82rem;
     justify-content: center;
   }
 
   .flashcard-face {
     width: 100%;
-    min-height: min(52vh, 22rem);
-    max-height: min(68vh, 34rem);
-    margin-bottom: 0.85rem;
-    padding: 1rem 0.95rem 0.9rem;
+    min-height: min(58dvh, 24rem);
+    max-height: none;
+    margin-bottom: 0.75rem;
+    padding: 1rem 0.9rem 0.85rem;
     border-radius: 1rem;
-    overflow: auto;
-    -webkit-overflow-scrolling: touch;
+    /* Let the page scroll; nested max-height scrolling fights mobile gestures. */
+    overflow: visible;
   }
 
   .fc-branch {
@@ -5886,22 +5922,43 @@ button.notebook-category-badge.on {
 
   .flashcard-face-body,
   .flashcard-rich-body.flashcard-face-body {
-    font-size: 1.05rem;
+    font-size: clamp(1.05rem, 4.2vw, 1.22rem);
     line-height: 1.45;
+  }
+
+  .flashcard-face:not(.is-flipped) .flashcard-face-body {
+    display: grid;
+    place-content: center;
+    text-align: center;
+    font-size: clamp(1.15rem, 4.8vw, 1.35rem);
+    line-height: 1.35;
+  }
+
+  .flashcard-face:not(.is-flipped) .flashcard-face-hint {
+    text-align: center;
   }
 
   .flashcard-rich-body table.notebook-table {
     font-size: 0.78rem;
     display: block;
+    width: 100%;
     max-width: 100%;
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
+    border-radius: 0.45rem;
+    background:
+      linear-gradient(90deg, #fff 85%, transparent) left center / 1.1rem 100% no-repeat local,
+      linear-gradient(270deg, #fff 85%, transparent) right center / 1.1rem 100% no-repeat local,
+      linear-gradient(90deg, rgba(11, 31, 42, 0.12), transparent 55%) left center / 0.7rem 100% no-repeat scroll,
+      linear-gradient(270deg, rgba(11, 31, 42, 0.12), transparent 55%) right center / 0.7rem 100% no-repeat scroll;
   }
 
   .flashcard-rich-body table.notebook-table th,
   .flashcard-rich-body table.notebook-table td {
-    padding: 0.35rem 0.4rem;
-    white-space: nowrap;
+    padding: 0.38rem 0.45rem;
+    white-space: normal;
+    vertical-align: top;
+    min-width: 4.5rem;
   }
 
   .flashcard-rich-body .flashcard-mermaid {
@@ -5913,18 +5970,23 @@ button.notebook-category-badge.on {
     position: sticky;
     bottom: 0;
     z-index: 8;
-    margin: 0 -4vw;
-    padding: 0.65rem 4vw calc(0.75rem + env(safe-area-inset-bottom));
+    margin: 0 -0.85rem;
+    padding: 0.55rem 0.85rem calc(0.7rem + env(safe-area-inset-bottom));
     background:
       linear-gradient(180deg, transparent, rgba(245, 248, 250, 0.92) 28%, rgba(245, 248, 250, 0.98));
     backdrop-filter: blur(8px);
   }
 
   .flashcard-jot-fab {
+    /* Sit above the sticky Prev/Next bar when it docks to the viewport. */
     right: max(0.75rem, env(safe-area-inset-right));
-    bottom: calc(5.75rem + env(safe-area-inset-bottom));
-    padding: 0.65rem 0.8rem;
+    bottom: calc(5.1rem + env(safe-area-inset-bottom));
+    width: 3rem;
+    height: 3rem;
     min-height: 3rem;
+    padding: 0;
+    justify-content: center;
+    border-radius: 999px;
   }
 
   .flashcard-jot-fab-label {
@@ -5940,39 +6002,50 @@ button.notebook-category-badge.on {
   }
 
   .flashcard-jot-fab-icon {
-    width: 1.35rem;
-    height: 1.35rem;
+    width: 1.45rem;
+    height: 1.45rem;
   }
 
   .flashcard-jot-dialog {
     margin-bottom: 0.25rem;
+    max-height: min(78dvh, 34rem);
+    overflow: auto;
+  }
+
+  .flashcard-jot-toast {
+    left: max(0.75rem, env(safe-area-inset-left));
+    right: max(0.75rem, env(safe-area-inset-right));
+    width: auto;
+    max-width: none;
+    transform: none;
+    bottom: calc(9rem + env(safe-area-inset-bottom));
   }
 
   .flashcard-mark-row {
-    gap: 0.4rem;
-    margin-bottom: 0.55rem;
+    gap: 0.35rem;
+    margin-bottom: 0.45rem;
   }
 
   .flashcard-mark-row .btn {
     flex: 1 1 0;
     min-width: 0;
-    min-height: 2.75rem;
-    padding-inline: 0.45rem;
-    font-size: 0.88rem;
+    min-height: 2.7rem;
+    padding-inline: 0.4rem;
+    font-size: 0.84rem;
     justify-content: center;
   }
 
   .flashcard-controls {
     flex-direction: row;
     flex-wrap: nowrap;
-    gap: 0.45rem;
+    gap: 0.4rem;
     margin-bottom: 0;
   }
 
   .flashcard-controls .btn {
     flex: 1 1 0;
     width: auto;
-    min-height: 2.75rem;
+    min-height: 2.7rem;
     justify-content: center;
   }
 
@@ -6027,33 +6100,74 @@ button.notebook-category-badge.on {
     font-size: 1rem;
   }
 
+  .flashcards-page .flashcard-field-grid {
+    gap: 0.75rem;
+  }
+
   .flashcard-field-card {
     min-height: 0;
-    padding: 1rem 1rem 1.1rem;
+    padding: 0.9rem 0.95rem 1rem;
+    gap: 0.4rem;
+    border-radius: 0.9rem;
   }
 
   .flashcard-field-card h2 {
-    font-size: 1.28rem;
+    font-size: 1.22rem;
+  }
+
+  .flashcard-field-card p {
+    font-size: 0.92rem;
+    line-height: 1.4;
+  }
+
+  .flashcard-field-stats {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.2rem 0.55rem;
+    font-size: 0.76rem;
+  }
+
+  .flashcard-field-cta {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    align-self: stretch;
+    margin-top: 0.25rem;
+    min-height: 2.55rem;
+    padding: 0.45rem 0.85rem;
+    border-radius: 0.75rem;
+    border: 1px solid color-mix(in srgb, var(--flash-accent) 35%, transparent);
+    background: color-mix(in srgb, var(--flash-wash) 70%, #fff);
+    text-align: center;
   }
 }
 
 @media (max-width: 420px) {
-  .flashcard-review-page .section-lede {
-    display: none;
-  }
-
   .flashcard-stat {
-    font-size: 0.72rem;
-    padding: 0.24rem 0.48rem;
+    font-size: 0.7rem;
+    padding: 0.22rem 0.42rem;
   }
 
   .flashcard-face {
-    min-height: min(48vh, 18rem);
-    max-height: min(56vh, 24rem);
+    min-height: min(54dvh, 20rem);
+  }
+
+  .flashcard-progress {
+    font-size: 0.82rem;
+  }
+
+  .flashcard-progress-actions .btn {
+    min-height: 2.25rem;
+    padding: 0.28rem 0.55rem;
+    font-size: 0.78rem;
   }
 
   .flashcard-mark-row .btn {
-    font-size: 0.8rem;
+    font-size: 0.78rem;
+  }
+
+  .flashcard-mark-row .btn.is-noted {
+    flex: 1 1 100%;
   }
 }
 
