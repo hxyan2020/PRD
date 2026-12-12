@@ -638,12 +638,13 @@ export function Notebook() {
           <div className="notebook-cloud-status-row">
             <p
               className={`notebook-cloud-pill${cloudState === 'error' ? ' err' : ''}${
-                cloudState === 'syncing' ? ' syncing' : ''
+                cloudState === 'syncing' || cloudState === 'pulling' ? ' syncing' : ''
               }`}
               title={t('authSignedInHint')}
             >
-              {cloudState === 'syncing'
-                ? cloudDetail || t('cloudSyncing')
+              {cloudState === 'syncing' || cloudState === 'pulling'
+                ? cloudDetail ||
+                  (cloudState === 'syncing' ? t('cloudSyncing') : t('cloudPulling'))
                 : cloudState === 'error'
                   ? t('cloudSyncError', { error: cloudError || 'error' })
                   : t('authSyncOn', { user: authUser || '' })}
