@@ -41,6 +41,7 @@ export const CODE_LANGUAGES = [
   { id: 'css', label: 'CSS' },
   { id: 'bash', label: 'Bash' },
   { id: 'markdown', label: 'Markdown' },
+  { id: 'mermaid', label: 'Mermaid' },
 ] as const
 
 export type CodeLanguageId = (typeof CODE_LANGUAGES)[number]['id']
@@ -557,14 +558,27 @@ export function highlightCodeBlocksInElement(root: ParentNode) {
   )
   pres.forEach((node) => {
     const pre = node as HTMLElement
+    const lang = detectLangFromEl(pre)
+    // Mermaid is rendered as a diagram in readers — keep source text intact.
+    if (normalizeCodeLanguage(lang) === 'mermaid') {
+      const code = ensureCodeChild(pre)
+      const text = restoreCollapsedCodeLines(codeElementToPlainText(code), 'mermaid')
+      code.replaceChildren(document.createTextNode(text))
+      code.className = 'language-mermaid'
+      code.setAttribute('data-lang', 'mermaid')
+      pre.className = 'notebook-code-block language-mermaid'
+      pre.setAttribute('data-lang', 'mermaid')
+      return
+    }
     const code = ensureCodeChild(pre)
-    paintCodeElement(code, detectLangFromEl(pre) || detectLangFromEl(code))
+    paintCodeElement(code, lang || detectLangFromEl(code))
   })
 
   // Inline / leftover code blocks not already covered via pre.
   root.querySelectorAll('code.notebook-code, code[class*="language-"]').forEach((node) => {
     const code = node as HTMLElement
     if (code.closest('pre')) return
+    if (normalizeCodeLanguage(detectLangFromEl(code)) === 'mermaid') return
     paintCodeElement(code, detectLangFromEl(code))
   })
 }

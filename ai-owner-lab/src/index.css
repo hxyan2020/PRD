@@ -5185,6 +5185,13 @@ button.notebook-category-badge.on {
   gap: 0.55rem;
 }
 
+.flashcard-edit-hint {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--ink-soft);
+  font-weight: 500;
+}
+
 .flashcard-face {
   width: min(100%, 40rem);
   min-height: 16rem;
@@ -5222,13 +5229,81 @@ button.notebook-category-badge.on {
   color: var(--flash-accent-soft);
 }
 
-.flashcard-face-body {
+.flashcard-face-body,
+.flashcard-rich-body.flashcard-face-body {
   flex: 1;
   font-family: var(--font-display);
-  font-size: clamp(1.2rem, 2.4vw, 1.55rem);
-  line-height: 1.35;
+  font-size: clamp(1.05rem, 2.2vw, 1.4rem);
+  line-height: 1.4;
   color: var(--ink);
+  white-space: normal;
+  text-align: left;
+  overflow-x: auto;
+}
+
+.flashcard-rich-body p {
+  margin: 0 0 0.65rem;
+}
+
+.flashcard-rich-body p:last-child {
+  margin-bottom: 0;
+}
+
+.flashcard-rich-body ul,
+.flashcard-rich-body ol {
+  margin: 0 0 0.75rem;
+  padding-left: 1.25rem;
+}
+
+.flashcard-rich-body li {
+  margin: 0.2rem 0;
+}
+
+.flashcard-rich-body strong,
+.flashcard-rich-body b {
+  font-weight: 750;
+}
+
+.flashcard-rich-body img {
+  max-width: 100%;
+  height: auto;
+  display: block;
+  margin: 0.65rem 0;
+  border-radius: 0.55rem;
+}
+
+.flashcard-rich-body table.notebook-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0.65rem 0;
+  font-size: 0.92rem;
+  font-family: var(--font-body, inherit);
+}
+
+.flashcard-rich-body table.notebook-table th,
+.flashcard-rich-body table.notebook-table td {
+  border: 1px solid color-mix(in srgb, var(--flash-accent) 22%, #c9d4da);
+  padding: 0.45rem 0.55rem;
+  text-align: left;
+}
+
+.flashcard-rich-body .flashcard-mermaid {
+  margin: 0.75rem 0 0.25rem;
+  padding: 0.65rem;
+  border-radius: 0.75rem;
+  background: rgba(255, 255, 255, 0.72);
+  overflow-x: auto;
+}
+
+.flashcard-rich-body .flashcard-mermaid svg {
+  max-width: 100%;
+  height: auto;
+}
+
+.flashcard-rich-body .flashcard-mermaid-error {
   white-space: pre-wrap;
+  font-size: 0.85rem;
+  color: #9f1239;
 }
 
 .flashcard-face-hint {

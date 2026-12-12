@@ -1,5 +1,10 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, Navigate, useParams } from 'react-router-dom'
+import { FlashcardRichBody } from '../components/FlashcardRichBody'
+import {
+  RichTextEditor,
+  type RichTextEditorHandle,
+} from '../components/RichTextEditor'
 import { getFlashcardField } from '../data/flashcards'
 import { useFlashcardStudyTimer } from '../hooks/useFlashcardStudyTimer'
 import { notebookStore } from '../hooks/notebookStore'
@@ -11,6 +16,11 @@ import {
   setCardEdit,
 } from '../lib/flashcardEdits'
 import {
+  flashcardPlainTitle,
+  isBlankFlashcardContent,
+  toFlashcardEditorHtml,
+} from '../lib/flashcardRichText'
+import {
   countFieldProgress,
   getCardMark,
   isCardNoted,
@@ -20,14 +30,7 @@ import {
   type FlashcardCounts,
   type FlashcardMark,
 } from '../lib/flashcardProgress'
-
-function escapeHtml(text: string): string {
-  return text
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-}
+import { sanitizeHtml } from '../lib/sanitizeHtml'
 
 export function FlashcardReview() {
   const { fieldId } = useParams()
@@ -54,6 +57,8 @@ export function FlashcardReview() {
   const [editing, setEditing] = useState(false)
   const [draftQuestion, setDraftQuestion] = useState('')
   const [draftAnswer, setDraftAnswer] = useState('')
+  const questionEditorRef = useRef<RichTextEditorHandle>(null)
+  const answerEditorRef = useRef<RichTextEditorHandle>(null)
   const [counts, setCounts] = useState<FlashcardCounts>(() =>
     field
       ? countFieldProgress(
@@ -146,15 +151,14 @@ export function FlashcardReview() {
     setCurrentMark(nextMark)
     refreshCounts()
     if (nextMark === 'passed' || nextMark === 'repeat') {
-      // Advance after a decision so review stays snappy.
       window.setTimeout(() => go(1), 180)
     }
   }
 
   function startEdit() {
     if (!current) return
-    setDraftQuestion(current.question)
-    setDraftAnswer(current.answer)
+    setDraftQuestion(toFlashcardEditorHtml(current.question))
+    setDraftAnswer(toFlashcardEditorHtml(current.answer))
     setEditing(true)
     setNoteMsg(null)
   }
@@ -165,16 +169,14 @@ export function FlashcardReview() {
 
   function saveEdit() {
     if (!field || !current) return
-    const question = draftQuestion.trim()
-    const answer = draftAnswer.trim()
-    if (!question || !answer) return
-    const baseQ = seedCurrent?.question ?? ''
-    const baseA = seedCurrent?.answer ?? ''
-    if (question === baseQ && answer === baseA) {
-      clearCardEdit(field.id, current.id)
-    } else {
-      setCardEdit(field.id, current.id, { question, answer })
-    }
+    const question = sanitizeHtml(
+      questionEditorRef.current?.getSanitizedHtml() ?? draftQuestion,
+    )
+    const answer = sanitizeHtml(
+      answerEditorRef.current?.getSanitizedHtml() ?? draftAnswer,
+    )
+    if (isBlankFlashcardContent(question) || isBlankFlashcardContent(answer)) return
+    setCardEdit(field.id, current.id, { question, answer })
     setEditsTick((n) => n + 1)
     setEditing(false)
   }
@@ -182,8 +184,8 @@ export function FlashcardReview() {
   function resetEdit() {
     if (!field || !current || !seedCurrent) return
     clearCardEdit(field.id, current.id)
-    setDraftQuestion(seedCurrent.question)
-    setDraftAnswer(seedCurrent.answer)
+    setDraftQuestion(toFlashcardEditorHtml(seedCurrent.question))
+    setDraftAnswer(toFlashcardEditorHtml(seedCurrent.answer))
     setEditsTick((n) => n + 1)
   }
 
@@ -192,16 +194,18 @@ export function FlashcardReview() {
     setNoteBusy(true)
     setNoteMsg(null)
     try {
+      const qHtml = toFlashcardEditorHtml(current.question)
+      const aHtml = toFlashcardEditorHtml(current.answer)
       const body = [
-        `<p><strong>${escapeHtml(t('flashcardsQuestion'))}</strong></p>`,
-        `<p>${escapeHtml(current.question).replace(/\n/g, '<br/>')}</p>`,
-        `<p><strong>${escapeHtml(t('flashcardsAnswer'))}</strong></p>`,
-        `<p>${escapeHtml(current.answer).replace(/\n/g, '<br/>')}</p>`,
+        `<p><strong>${t('flashcardsQuestion')}</strong></p>`,
+        qHtml,
+        `<p><strong>${t('flashcardsAnswer')}</strong></p>`,
+        aHtml,
       ].join('')
-      const noteTitle = `${lang === 'zh' ? field.titleZh : field.titleEn}: ${current.question.slice(0, 72)}`
+      const noteTitle = `${lang === 'zh' ? field.titleZh : field.titleEn}: ${flashcardPlainTitle(current.question)}`
       await notebookStore.addNote({
         title: noteTitle,
-        text: body,
+        text: sanitizeHtml(body),
       })
       markCardNoted(field.id, current.id)
       setCurrentNoted(true)
@@ -213,6 +217,9 @@ export function FlashcardReview() {
       setNoteBusy(false)
     }
   }
+
+  const canSave =
+    !isBlankFlashcardContent(draftQuestion) && !isBlankFlashcardContent(draftAnswer)
 
   return (
     <div className={`page flashcard-review-page theme-${field.theme}`}>
@@ -299,63 +306,61 @@ export function FlashcardReview() {
 
           {editing ? (
             <div className="flashcard-edit-panel">
-              <label className="flashcard-edit-field">
-                <span className="flashcard-face-label">
-                  {t('flashcardsQuestion')}
-                </span>
-                <textarea
-                  className="flashcard-edit-input"
+              <p className="flashcard-edit-hint">{t('flashcardsEditHint')}</p>
+              <div className="flashcard-edit-field">
+                <span className="flashcard-face-label">{t('flashcardsQuestion')}</span>
+                <RichTextEditor
+                  ref={questionEditorRef}
                   value={draftQuestion}
-                  onChange={(e) => setDraftQuestion(e.target.value)}
-                  rows={4}
+                  onChange={setDraftQuestion}
+                  minHeight="8rem"
                   autoFocus
+                  ariaLabel={t('flashcardsQuestion')}
+                  placeholder={t('flashcardsQuestion')}
                 />
-              </label>
-              <label className="flashcard-edit-field">
-                <span className="flashcard-face-label">
-                  {t('flashcardsAnswer')}
-                </span>
-                <textarea
-                  className="flashcard-edit-input"
+              </div>
+              <div className="flashcard-edit-field">
+                <span className="flashcard-face-label">{t('flashcardsAnswer')}</span>
+                <RichTextEditor
+                  ref={answerEditorRef}
                   value={draftAnswer}
-                  onChange={(e) => setDraftAnswer(e.target.value)}
-                  rows={5}
+                  onChange={setDraftAnswer}
+                  minHeight="10rem"
+                  ariaLabel={t('flashcardsAnswer')}
+                  placeholder={t('flashcardsAnswer')}
                 />
-              </label>
+              </div>
               <div className="flashcard-edit-actions">
                 <button
                   type="button"
                   className="btn"
                   onClick={saveEdit}
-                  disabled={!draftQuestion.trim() || !draftAnswer.trim()}
+                  disabled={!canSave}
                 >
                   {t('flashcardsSaveEdit')}
                 </button>
-                <button
-                  type="button"
-                  className="btn ghost"
-                  onClick={cancelEdit}
-                >
+                <button type="button" className="btn ghost" onClick={cancelEdit}>
                   {t('flashcardsCancelEdit')}
                 </button>
-                {hasLocalEdit ||
-                draftQuestion !== (seedCurrent?.question ?? '') ||
-                draftAnswer !== (seedCurrent?.answer ?? '') ? (
-                  <button
-                    type="button"
-                    className="btn ghost"
-                    onClick={resetEdit}
-                  >
+                {hasLocalEdit ? (
+                  <button type="button" className="btn ghost" onClick={resetEdit}>
                     {t('flashcardsResetEdit')}
                   </button>
                 ) : null}
               </div>
             </div>
           ) : (
-            <button
-              type="button"
+            <div
+              role="button"
+              tabIndex={0}
               className={`flashcard-face${flipped ? ' is-flipped' : ''}`}
               onClick={() => setFlipped((v) => !v)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault()
+                  setFlipped((v) => !v)
+                }
+              }}
               aria-pressed={flipped}
               aria-label={
                 flipped ? t('flashcardsShowQuestion') : t('flashcardsShowAnswer')
@@ -364,13 +369,14 @@ export function FlashcardReview() {
               <span className="flashcard-face-label">
                 {flipped ? t('flashcardsAnswer') : t('flashcardsQuestion')}
               </span>
-              <span className="flashcard-face-body">
-                {flipped ? current?.answer : current?.question}
-              </span>
+              <FlashcardRichBody
+                content={flipped ? (current?.answer ?? '') : (current?.question ?? '')}
+                className="flashcard-face-body"
+              />
               <span className="flashcard-face-hint">
                 {flipped ? t('flashcardsTapFlipBack') : t('flashcardsTapFlip')}
               </span>
-            </button>
+            </div>
           )}
 
           {!editing && flipped ? (

@@ -583,6 +583,8 @@ const en = {
   flashcardsCancelEdit: 'Cancel',
   flashcardsResetEdit: 'Reset to original',
   flashcardsEdited: 'Edited',
+  flashcardsEditHint:
+    'Use bold, bullets, tables, images, and Mermaid code blocks — formatting stays on the card.',
 } as const
 
 type UiKey = keyof typeof en
@@ -638,6 +640,8 @@ const zh: Record<UiKey, string> = {
   flashcardsCancelEdit: '取消',
   flashcardsResetEdit: '恢复原文',
   flashcardsEdited: '已编辑',
+  flashcardsEditHint:
+    '可用加粗、列表、表格、图片和 Mermaid 代码块——格式会保留在卡片上。',
   footer: 'OWNLAB · 选中文字可保存或问 AI · 登录后可在各设备间同步笔记',
   langEn: 'EN',
   langZh: '中文',
