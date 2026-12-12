@@ -348,18 +348,11 @@ export function FlashcardReview() {
       ].join('')
       const deckName = lang === 'zh' ? field.titleZh : field.titleEn
       await notebookStore.ready()
-      const [draftCategory, deckCategory] = await Promise.all([
-        notebookStore.addCategory('draft'),
-        notebookStore.addCategory(deckName),
-      ])
-      const categoryIds = [
-        ...(draftCategory ? [draftCategory.id] : []),
-        ...(deckCategory ? [deckCategory.id] : []),
-      ]
+      const deckCategory = await notebookStore.addCategory(deckName)
       await notebookStore.addNote({
         title: flashcardNoteTitle(current.question),
         text: sanitizeHtml(body),
-        categoryIds,
+        categoryIds: deckCategory ? [deckCategory.id] : [],
       })
       markCardNoted(field.id, cardId)
       setCurrentNoted(true)
@@ -496,13 +489,21 @@ export function FlashcardReview() {
     setJotBusy(true)
     setJotMsg(null)
     try {
+      const deckName = title
       await notebookStore.ready()
-      const draftCat = await notebookStore.addCategory('draft')
+      const [draftCat, deckCat] = await Promise.all([
+        notebookStore.addCategory('draft'),
+        notebookStore.addCategory(deckName),
+      ])
+      const categoryIds = [
+        ...(draftCat ? [draftCat.id] : []),
+        ...(deckCat ? [deckCat.id] : []),
+      ]
       const created = await notebookStore.addNote({
         title: idea,
         // Empty body: store requires non-empty text or attachments.
         text: '<p></p>',
-        categoryIds: draftCat ? [draftCat.id] : [],
+        categoryIds,
       })
       if (!created) {
         setJotMsg(t('flashcardsJotIdeaFail'))

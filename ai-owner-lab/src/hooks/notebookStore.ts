@@ -556,8 +556,6 @@ async function migrateFlashcardNotesIntoCategories(): Promise<void> {
     return next.id
   }
 
-  const draftId = ensureCategoryId('draft')
-
   let changed = false
   const nextEntries = cache.entries.map((entry) => {
     if (entry.type !== 'note' || !looksLikeFlashcardNote(entry)) return entry
@@ -572,10 +570,11 @@ async function migrateFlashcardNotesIntoCategories(): Promise<void> {
       ? flashcardNoteTitle(questionPlain || prefix.questionHint || entry.title || 'Flashcard')
       : entry.title
     let categoryIds = [...(normalizeCategoryIds(entry.categoryIds) ?? [])]
-    if (!categoryIds.includes(draftId)) categoryIds = [draftId, ...categoryIds]
     if (prefix?.deckName) {
       const catId = ensureCategoryId(prefix.deckName)
       if (!categoryIds.includes(catId)) categoryIds = [...categoryIds, catId]
+    } else if (!categoryIds.length && questionPlain) {
+      return entry
     }
     const normalizedIds = normalizeCategoryIds(categoryIds)
 
