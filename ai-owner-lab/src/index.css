@@ -4994,6 +4994,12 @@ button.notebook-category-badge.on {
   color: var(--ink);
 }
 
+.flashcard-field-time {
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--flash-accent);
+}
+
 .flashcard-field-cta {
   font-size: 0.92rem;
   font-weight: 700;

@@ -1,10 +1,22 @@
-import { Link } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { Link, useLocation } from 'react-router-dom'
 import { getFlashcardFields } from '../data/flashcards'
 import { useLanguage } from '../i18n/LanguageContext'
+import {
+  formatStudyDuration,
+  getAllFlashcardStudyMs,
+} from '../lib/flashcardStudyTime'
 
 export function Flashcards() {
   const { lang, t } = useLanguage()
+  const location = useLocation()
   const fields = getFlashcardFields()
+  const [studyMs, setStudyMs] = useState(() => getAllFlashcardStudyMs())
+
+  // Refresh totals whenever we land back on this page (after leaving a deck).
+  useEffect(() => {
+    setStudyMs(getAllFlashcardStudyMs())
+  }, [location.key])
 
   return (
     <div className="page flashcards-page">
@@ -23,8 +35,14 @@ export function Flashcards() {
             ready,
             total: field.targetCount,
           })
-
           const themeClass = `theme-${field.theme}`
+          const spentMs = studyMs[field.id] ?? 0
+          const timeLabel =
+            spentMs > 0
+              ? t('flashcardsStudyTime', {
+                  time: formatStudyDuration(spentMs, lang),
+                })
+              : t('flashcardsStudyTimeNone')
 
           if (!field.available) {
             return (
@@ -37,6 +55,7 @@ export function Flashcards() {
                 <h2>{title}</h2>
                 <p>{blurb}</p>
                 <span className="flashcard-field-meta">{countLabel}</span>
+                <span className="flashcard-field-time">{timeLabel}</span>
               </div>
             )
           }
@@ -51,6 +70,7 @@ export function Flashcards() {
               <h2>{title}</h2>
               <p>{blurb}</p>
               <span className="flashcard-field-meta">{countLabel}</span>
+              <span className="flashcard-field-time">{timeLabel}</span>
               <span className="flashcard-field-cta">{t('flashcardsOpenDeck')}</span>
             </Link>
           )

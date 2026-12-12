@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, Navigate, useParams } from 'react-router-dom'
 import { getFlashcardField } from '../data/flashcards'
+import { useFlashcardStudyTimer } from '../hooks/useFlashcardStudyTimer'
 import { useLanguage } from '../i18n/LanguageContext'
 
 function shuffleIds(ids: string[]): string[] {
@@ -18,6 +19,7 @@ export function FlashcardReview() {
   const { fieldId } = useParams()
   const { lang, t } = useLanguage()
   const field = getFlashcardField(fieldId)
+  useFlashcardStudyTimer(field?.available ? field.id : null)
 
   const cards = field?.cards ?? []
   const [order, setOrder] = useState<string[]>(() => cards.map((c) => c.id))

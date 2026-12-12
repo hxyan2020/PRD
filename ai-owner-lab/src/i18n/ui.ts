@@ -564,6 +564,8 @@ const en = {
   flashcardsNext: 'Next',
   flashcardsShowAnswer: 'Show answer',
   flashcardsShowQuestion: 'Show question',
+  flashcardsStudyTime: 'Time on deck: {time}',
+  flashcardsStudyTimeNone: 'Time on deck: —',
 } as const
 
 type UiKey = keyof typeof en
@@ -600,6 +602,8 @@ const zh: Record<UiKey, string> = {
   flashcardsNext: '下一张',
   flashcardsShowAnswer: '显示答案',
   flashcardsShowQuestion: '显示问题',
+  flashcardsStudyTime: '本卡组累计：{time}',
+  flashcardsStudyTimeNone: '本卡组累计：—',
   footer: 'OWNLAB · 选中文字可保存或问 AI · 登录后可在各设备间同步笔记',
   langEn: 'EN',
   langZh: '中文',
