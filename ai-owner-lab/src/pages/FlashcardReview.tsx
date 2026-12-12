@@ -1,0 +1,598 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { Link, Navigate, useParams } from 'react-router-dom'
+import { FlashcardRichBody } from '../components/FlashcardRichBody'
+import {
+  RichTextEditor,
+  type RichTextEditorHandle,
+} from '../components/RichTextEditor'
+import { getFlashcardField } from '../data/flashcards'
+import { useFlashcardStudyTimer } from '../hooks/useFlashcardStudyTimer'
+import { notebookStore } from '../hooks/notebookStore'
+import { useLanguage } from '../i18n/LanguageContext'
+import {
+  clearCardEdit,
+  getCardEdit,
+  resolveCards,
+  setCardEdit,
+} from '../lib/flashcardEdits'
+import {
+  flashcardPlainTitle,
+  isBlankFlashcardContent,
+  toFlashcardEditorHtml,
+} from '../lib/flashcardRichText'
+import {
+  countFieldProgress,
+  getCardMark,
+  isCardNoted,
+  markCardNoted,
+  orderIdsForReview,
+  setCardMark,
+  type FlashcardCounts,
+  type FlashcardMark,
+} from '../lib/flashcardProgress'
+import { sanitizeHtml } from '../lib/sanitizeHtml'
+
+export function FlashcardReview() {
+  const { fieldId } = useParams()
+  const { lang, t } = useLanguage()
+  const field = getFlashcardField(fieldId)
+  useFlashcardStudyTimer(field?.available ? field.id : null)
+
+  const seedCards = field?.cards ?? []
+  const [editsTick, setEditsTick] = useState(0)
+  const cards = useMemo(
+    () => (field ? resolveCards(field.id, seedCards) : []),
+    [field, seedCards, editsTick],
+  )
+  const [order, setOrder] = useState<string[]>(() =>
+    field
+      ? orderIdsForReview(
+          field.id,
+          field.cards.map((c) => c.id),
+        )
+      : [],
+  )
+  const [index, setIndex] = useState(0)
+  const [flipped, setFlipped] = useState(false)
+  const [editing, setEditing] = useState(false)
+  const [draftQuestion, setDraftQuestion] = useState('')
+  const [draftAnswer, setDraftAnswer] = useState('')
+  const questionEditorRef = useRef<RichTextEditorHandle>(null)
+  const answerEditorRef = useRef<RichTextEditorHandle>(null)
+  const [counts, setCounts] = useState<FlashcardCounts>(() =>
+    field
+      ? countFieldProgress(
+          field.id,
+          field.cards.map((c) => c.id),
+        )
+      : { total: 0, passed: 0, repeat: 0, unreviewed: 0, noted: 0 },
+  )
+  const [currentMark, setCurrentMark] = useState<FlashcardMark | null>(null)
+  const [currentNoted, setCurrentNoted] = useState(false)
+  const [noteBusy, setNoteBusy] = useState(false)
+  const [noteMsg, setNoteMsg] = useState<string | null>(null)
+  const [jotOpen, setJotOpen] = useState(false)
+  const [jotText, setJotText] = useState('')
+  const [jotBusy, setJotBusy] = useState(false)
+  const [jotMsg, setJotMsg] = useState<string | null>(null)
+  const [jotToast, setJotToast] = useState<string | null>(null)
+  const jotInputRef = useRef<HTMLTextAreaElement>(null)
+  const jotToastTimer = useRef<number | null>(null)
+
+  useEffect(() => {
+    if (!field) {
+      setOrder([])
+      setIndex(0)
+      setFlipped(false)
+      setEditing(false)
+      setNoteMsg(null)
+      return
+    }
+    // Fresh session: due cards (Repeat + unreviewed) before Passed.
+    setOrder(orderIdsForReview(field.id, seedCards.map((c) => c.id)))
+    setIndex(0)
+    setFlipped(false)
+    setEditing(false)
+    setNoteMsg(null)
+  }, [fieldId, field, seedCards])
+
+  const byId = useMemo(() => new Map(cards.map((c) => [c.id, c])), [cards])
+  const current = byId.get(order[index] ?? '')
+  const seedCurrent = seedCards.find((c) => c.id === current?.id)
+  const hasLocalEdit = Boolean(
+    field && current && getCardEdit(field.id, current.id),
+  )
+
+  useEffect(() => {
+    if (!field) return
+    const ids = seedCards.map((c) => c.id)
+    setCounts(countFieldProgress(field.id, ids))
+  }, [field, seedCards])
+
+  useEffect(() => {
+    if (!field || !current) {
+      setCurrentMark(null)
+      setCurrentNoted(false)
+      return
+    }
+    setCurrentMark(getCardMark(field.id, current.id))
+    setCurrentNoted(isCardNoted(field.id, current.id))
+    setNoteMsg(null)
+    setEditing(false)
+  }, [field, current?.id])
+
+  useEffect(() => {
+    if (!jotOpen) return
+    const id = window.setTimeout(() => jotInputRef.current?.focus(), 40)
+    function onKey(e: KeyboardEvent) {
+      if (e.key === 'Escape' && !jotBusy) {
+        e.preventDefault()
+        setJotOpen(false)
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => {
+      window.clearTimeout(id)
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [jotOpen, jotBusy])
+
+  useEffect(() => {
+    return () => {
+      if (jotToastTimer.current != null) window.clearTimeout(jotToastTimer.current)
+    }
+  }, [])
+
+  if (!field || !field.available) {
+    return <Navigate to="/flashcards" replace />
+  }
+
+  const title = lang === 'zh' ? field.titleZh : field.titleEn
+  const total = order.length
+  const position = total === 0 ? 0 : index + 1
+
+  function refreshCounts() {
+    if (!field) return
+    setCounts(
+      countFieldProgress(
+        field.id,
+        seedCards.map((c) => c.id),
+      ),
+    )
+  }
+
+  function go(delta: number) {
+    if (total === 0) return
+    setEditing(false)
+    setFlipped(false)
+    setIndex((prev) => {
+      const next = prev + delta
+      if (next < 0) return total - 1
+      if (next >= total) return 0
+      return next
+    })
+  }
+
+  function mark(mark: FlashcardMark) {
+    if (!field || !current || editing) return
+    const nextMark = currentMark === mark ? null : mark
+    setCardMark(field.id, current.id, nextMark)
+    setCurrentMark(nextMark)
+    refreshCounts()
+    if (nextMark === 'passed' || nextMark === 'repeat') {
+      window.setTimeout(() => go(1), 180)
+    }
+  }
+
+  function startEdit() {
+    if (!current) return
+    setDraftQuestion(toFlashcardEditorHtml(current.question))
+    setDraftAnswer(toFlashcardEditorHtml(current.answer))
+    setEditing(true)
+    setNoteMsg(null)
+  }
+
+  function cancelEdit() {
+    setEditing(false)
+  }
+
+  function saveEdit() {
+    if (!field || !current) return
+    const question = sanitizeHtml(
+      questionEditorRef.current?.getSanitizedHtml() ?? draftQuestion,
+    )
+    const answer = sanitizeHtml(
+      answerEditorRef.current?.getSanitizedHtml() ?? draftAnswer,
+    )
+    if (isBlankFlashcardContent(question) || isBlankFlashcardContent(answer)) return
+    setCardEdit(field.id, current.id, { question, answer })
+    setEditsTick((n) => n + 1)
+    setEditing(false)
+  }
+
+  function resetEdit() {
+    if (!field || !current || !seedCurrent) return
+    clearCardEdit(field.id, current.id)
+    setDraftQuestion(toFlashcardEditorHtml(seedCurrent.question))
+    setDraftAnswer(toFlashcardEditorHtml(seedCurrent.answer))
+    setEditsTick((n) => n + 1)
+  }
+
+  async function addCurrentToNotes() {
+    if (!field || !current || noteBusy || editing) return
+    setNoteBusy(true)
+    setNoteMsg(null)
+    try {
+      const qHtml = toFlashcardEditorHtml(current.question)
+      const aHtml = toFlashcardEditorHtml(current.answer)
+      const body = [
+        `<p><strong>${t('flashcardsQuestion')}</strong></p>`,
+        qHtml,
+        `<p><strong>${t('flashcardsAnswer')}</strong></p>`,
+        aHtml,
+      ].join('')
+      const noteTitle = `${lang === 'zh' ? field.titleZh : field.titleEn}: ${flashcardPlainTitle(current.question)}`
+      await notebookStore.addNote({
+        title: noteTitle,
+        text: sanitizeHtml(body),
+      })
+      markCardNoted(field.id, current.id)
+      setCurrentNoted(true)
+      refreshCounts()
+      setNoteMsg(t('flashcardsNotedOk'))
+    } catch (err) {
+      setNoteMsg(err instanceof Error ? err.message : t('flashcardsNotedFail'))
+    } finally {
+      setNoteBusy(false)
+    }
+  }
+
+  function openJot() {
+    setJotText('')
+    setJotMsg(null)
+    setJotOpen(true)
+  }
+
+  function closeJot() {
+    if (jotBusy) return
+    setJotOpen(false)
+    setJotMsg(null)
+  }
+
+  async function saveJotIdea() {
+    const idea = jotText.trim()
+    if (!idea) {
+      setJotMsg(t('flashcardsJotIdeaEmpty'))
+      jotInputRef.current?.focus()
+      return
+    }
+    setJotBusy(true)
+    setJotMsg(null)
+    try {
+      await notebookStore.ready()
+      const draftCat = await notebookStore.addCategory('draft')
+      const created = await notebookStore.addNote({
+        title: idea,
+        // Empty body: store requires non-empty text or attachments.
+        text: '<p></p>',
+        categoryIds: draftCat ? [draftCat.id] : [],
+      })
+      if (!created) {
+        setJotMsg(t('flashcardsJotIdeaFail'))
+        return
+      }
+      setJotText('')
+      setJotOpen(false)
+      setJotToast(t('flashcardsJotIdeaOk'))
+      if (jotToastTimer.current != null) window.clearTimeout(jotToastTimer.current)
+      jotToastTimer.current = window.setTimeout(() => setJotToast(null), 3200)
+    } catch (err) {
+      setJotMsg(err instanceof Error ? err.message : t('flashcardsJotIdeaFail'))
+    } finally {
+      setJotBusy(false)
+    }
+  }
+
+  const canSave =
+    !isBlankFlashcardContent(draftQuestion) && !isBlankFlashcardContent(draftAnswer)
+
+  return (
+    <div className={`page flashcard-review-page theme-${field.theme}`}>
+      <header className="page-header">
+        <p className="eyebrow">
+          <Link to="/flashcards" className="flashcard-back-link">
+            {t('flashcardsBack')}
+          </Link>
+        </p>
+        <h1 className="page-title">{title}</h1>
+        <p className="section-lede">
+          {total === 0
+            ? t('flashcardsEmptyLede')
+            : t('flashcardsReviewLede', { n: field.targetCount })}
+        </p>
+      </header>
+
+      <div className="flashcard-stats" aria-live="polite">
+        <span className="flashcard-stat is-passed">
+          {t('flashcardsStatPassed', { n: counts.passed })}
+        </span>
+        <span className="flashcard-stat is-repeat">
+          {t('flashcardsStatRepeat', { n: counts.repeat })}
+        </span>
+        <span className="flashcard-stat is-unreviewed">
+          {t('flashcardsStatUnreviewed', { n: counts.unreviewed })}
+        </span>
+        <span className="flashcard-stat is-noted">
+          {t('flashcardsStatNoted', { n: counts.noted })}
+        </span>
+      </div>
+
+      {total === 0 ? (
+        <div className="flashcard-empty">
+          <p>{t('flashcardsEmptyBody')}</p>
+          <Link className="btn ghost" to="/flashcards">
+            {t('flashcardsBack')}
+          </Link>
+        </div>
+      ) : (
+        <>
+          <div className="flashcard-progress" aria-live="polite">
+            <span>
+              {t('flashcardsProgress', { current: position, total })}
+              {currentMark === 'passed'
+                ? ` · ${t('flashcardsMarkPassed')}`
+                : currentMark === 'repeat'
+                  ? ` · ${t('flashcardsMarkRepeat')}`
+                  : ''}
+              {currentNoted ? ` · ${t('flashcardsInNotes')}` : ''}
+              {hasLocalEdit ? ` · ${t('flashcardsEdited')}` : ''}
+            </span>
+            <div className="flashcard-progress-actions">
+              {!editing ? (
+                <button
+                  type="button"
+                  className="btn ghost flashcard-edit-btn"
+                  onClick={startEdit}
+                >
+                  {t('flashcardsEdit')}
+                </button>
+              ) : null}
+              <button
+                type="button"
+                className="btn ghost flashcard-shuffle"
+                onClick={() => {
+                  if (!field || editing) return
+                  setOrder(
+                    orderIdsForReview(
+                      field.id,
+                      seedCards.map((c) => c.id),
+                      { shuffle: true },
+                    ),
+                  )
+                  setIndex(0)
+                  setFlipped(false)
+                }}
+                disabled={editing}
+              >
+                {t('flashcardsShuffle')}
+              </button>
+            </div>
+          </div>
+
+          {editing ? (
+            <div className="flashcard-edit-panel">
+              <p className="flashcard-edit-hint">{t('flashcardsEditHint')}</p>
+              <div className="flashcard-edit-field">
+                <span className="flashcard-face-label">{t('flashcardsQuestion')}</span>
+                <RichTextEditor
+                  ref={questionEditorRef}
+                  value={draftQuestion}
+                  onChange={setDraftQuestion}
+                  minHeight="8rem"
+                  autoFocus
+                  ariaLabel={t('flashcardsQuestion')}
+                  placeholder={t('flashcardsQuestion')}
+                />
+              </div>
+              <div className="flashcard-edit-field">
+                <span className="flashcard-face-label">{t('flashcardsAnswer')}</span>
+                <RichTextEditor
+                  ref={answerEditorRef}
+                  value={draftAnswer}
+                  onChange={setDraftAnswer}
+                  minHeight="10rem"
+                  ariaLabel={t('flashcardsAnswer')}
+                  placeholder={t('flashcardsAnswer')}
+                />
+              </div>
+              <div className="flashcard-edit-actions">
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={saveEdit}
+                  disabled={!canSave}
+                >
+                  {t('flashcardsSaveEdit')}
+                </button>
+                <button type="button" className="btn ghost" onClick={cancelEdit}>
+                  {t('flashcardsCancelEdit')}
+                </button>
+                {hasLocalEdit ? (
+                  <button type="button" className="btn ghost" onClick={resetEdit}>
+                    {t('flashcardsResetEdit')}
+                  </button>
+                ) : null}
+              </div>
+            </div>
+          ) : (
+            <div
+              role="button"
+              tabIndex={0}
+              className={`flashcard-face${flipped ? ' is-flipped' : ''}`}
+              onClick={() => setFlipped((v) => !v)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault()
+                  setFlipped((v) => !v)
+                }
+              }}
+              aria-pressed={flipped}
+              aria-label={
+                flipped ? t('flashcardsShowQuestion') : t('flashcardsShowAnswer')
+              }
+            >
+              <span className="flashcard-face-label">
+                {flipped ? t('flashcardsAnswer') : t('flashcardsQuestion')}
+              </span>
+              <FlashcardRichBody
+                content={flipped ? (current?.answer ?? '') : (current?.question ?? '')}
+                className="flashcard-face-body"
+              />
+              <span className="flashcard-face-hint">
+                {flipped ? t('flashcardsTapFlipBack') : t('flashcardsTapFlip')}
+              </span>
+            </div>
+          )}
+
+          <div className="flashcard-sticky-actions">
+            {!editing && flipped ? (
+              <>
+                <div className="flashcard-mark-row">
+                  <button
+                    type="button"
+                    className={`btn flashcard-mark-btn is-passed${currentMark === 'passed' ? ' on' : ''}`}
+                    onClick={() => mark('passed')}
+                  >
+                    {t('flashcardsMarkPassed')}
+                  </button>
+                  <button
+                    type="button"
+                    className={`btn flashcard-mark-btn is-repeat${currentMark === 'repeat' ? ' on' : ''}`}
+                    onClick={() => mark('repeat')}
+                  >
+                    {t('flashcardsMarkRepeat')}
+                  </button>
+                  <button
+                    type="button"
+                    className={`btn flashcard-mark-btn is-noted${currentNoted ? ' on' : ''}`}
+                    onClick={() => void addCurrentToNotes()}
+                    disabled={noteBusy || currentNoted}
+                  >
+                    {currentNoted
+                      ? t('flashcardsInNotes')
+                      : noteBusy
+                        ? t('flashcardsNoting')
+                        : t('flashcardsAddToNotes')}
+                  </button>
+                </div>
+                {noteMsg ? <p className="flashcard-note-msg">{noteMsg}</p> : null}
+              </>
+            ) : null}
+
+            <div className="flashcard-controls">
+              <button
+                type="button"
+                className="btn ghost"
+                onClick={() => go(-1)}
+                disabled={editing}
+              >
+                {t('flashcardsPrev')}
+              </button>
+              <button
+                type="button"
+                className="btn ghost"
+                onClick={() => go(1)}
+                disabled={editing}
+              >
+                {t('flashcardsNext')}
+              </button>
+            </div>
+          </div>
+        </>
+      )}
+
+      {createPortal(
+        <>
+          <button
+            type="button"
+            className={`flashcard-jot-fab theme-${field.theme}`}
+            onClick={openJot}
+            aria-label={t('flashcardsJotIdea')}
+            title={t('flashcardsJotIdea')}
+          >
+            <span className="flashcard-jot-fab-icon" aria-hidden="true">
+              ✎
+            </span>
+            <span className="flashcard-jot-fab-label">{t('flashcardsJotIdea')}</span>
+          </button>
+
+          {jotToast ? (
+            <div className="flashcard-jot-toast" role="status" aria-live="polite">
+              {jotToast}
+              <Link className="flashcard-jot-toast-link" to="/notebook">
+                {t('navNotebook')}
+              </Link>
+            </div>
+          ) : null}
+
+          {jotOpen ? (
+            <div
+              className={`flashcard-jot-backdrop theme-${field.theme}`}
+              role="presentation"
+              onClick={closeJot}
+            >
+              <div
+                className="flashcard-jot-dialog"
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="flashcard-jot-title"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <h2 id="flashcard-jot-title" className="flashcard-jot-title">
+                  {t('flashcardsJotIdeaTitle')}
+                </h2>
+                <p className="flashcard-jot-hint">{t('flashcardsJotIdeaHint')}</p>
+                <textarea
+                  ref={jotInputRef}
+                  className="flashcard-jot-input"
+                  value={jotText}
+                  onChange={(e) => setJotText(e.target.value)}
+                  placeholder={t('flashcardsJotIdeaPlaceholder')}
+                  rows={4}
+                  disabled={jotBusy}
+                  onKeyDown={(e) => {
+                    if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+                      e.preventDefault()
+                      void saveJotIdea()
+                    }
+                  }}
+                />
+                {jotMsg ? <p className="flashcard-jot-msg">{jotMsg}</p> : null}
+                <div className="flashcard-jot-actions">
+                  <button
+                    type="button"
+                    className="btn"
+                    onClick={() => void saveJotIdea()}
+                    disabled={jotBusy}
+                  >
+                    {jotBusy ? t('flashcardsJotIdeaSaving') : t('flashcardsJotIdeaSave')}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn ghost"
+                    onClick={closeJot}
+                    disabled={jotBusy}
+                  >
+                    {t('flashcardsJotIdeaCancel')}
+                  </button>
+                </div>
+              </div>
+            </div>
+          ) : null}
+        </>,
+        document.body,
+      )}
+    </div>
+  )
+}

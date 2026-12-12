@@ -1,0 +1,92 @@
+import { aiArchitectureCards } from './aiArchitecture'
+import { dataArchitectureCards } from './dataArchitecture'
+import { devopsCards } from './devops'
+import { exchangeInfraCards } from './exchangeInfra'
+import { legalComplianceCards } from './legalCompliance'
+import { productOwnershipCards } from './productOwnership'
+import type { FlashcardField } from './types'
+
+export const flashcardFields: FlashcardField[] = [
+  {
+    id: 'devops',
+    theme: 'teal',
+    available: true,
+    targetCount: 100,
+    titleEn: 'DevOps',
+    titleZh: 'DevOps',
+    blurbEn: 'Enterprise DevOps & DevSecOps — 100 core Q&A covering Git, CI/CD, containers, K8s, AWS, release, SRE.',
+    blurbZh: '企业级 DevOps / DevSecOps 100 问：Git、CI/CD、容器、K8s、AWS、发布与 SRE。',
+    cards: devopsCards,
+  },
+  {
+    id: 'data-architecture',
+    theme: 'ocean',
+    available: true,
+    targetCount: 100,
+    titleEn: 'Data & system architecture',
+    titleZh: '数据与系统架构',
+    blurbEn:
+      'Enterprise data foundations, storage, APIs, AWS networking, performance, resilience, governance, and AI/KB — 100 Q&A.',
+    blurbZh: '企业数据基础、存储、API、AWS 网络、性能、稳定性、治理与 AI/KB —— 100 问。',
+    cards: dataArchitectureCards,
+  },
+  {
+    id: 'exchange-infra',
+    theme: 'rose',
+    available: true,
+    targetCount: 100,
+    titleEn: 'Exchange infrastructure',
+    titleZh: '交易所基础设施',
+    blurbEn:
+      'CEX architecture, matching, microstructure, perps, ledger, market makers, surveillance, and production stability — 100 Q&A.',
+    blurbZh: '中心化交易所架构、撮合、微观结构、永续、账本、做市、监察与生产稳定性 —— 100 问。',
+    cards: exchangeInfraCards,
+  },
+  {
+    id: 'ai-architecture',
+    theme: 'amber',
+    available: true,
+    targetCount: 100,
+    titleEn: 'AI engineering & product',
+    titleZh: 'AI 工程与产品',
+    blurbEn:
+      'ML, LLM, RAG, MCP, agents, evals, security, and enterprise AI ops — 100 Q&A.',
+    blurbZh: '机器学习、LLM、RAG、MCP、Agent、评测、安全与企业 AI 运维 —— 100 问。',
+    cards: aiArchitectureCards,
+  },
+  {
+    id: 'product-ownership',
+    theme: 'ocean',
+    available: true,
+    targetCount: 100,
+    titleEn: 'Product management & delivery',
+    titleZh: '产品开发与产品管理',
+    blurbEn:
+      'From pain points to PRD, delivery, UAT, BAU and ownership — 100 Q&A.',
+    blurbZh: '从业务痛点到 PRD、交付、UAT、BAU 与 Ownership —— 100 问。',
+    cards: productOwnershipCards,
+  },
+  {
+    id: 'legal-compliance',
+    theme: 'rose',
+    available: true,
+    targetCount: 100,
+    titleEn: 'Legal & compliance',
+    titleZh: '法务与合规',
+    blurbEn:
+      'Licensing, regulation, AML, market abuse, and RegTech for exchanges, brokers and CFDs — 100 Q&A.',
+    blurbZh: '交易所、券商与 CFD 的牌照、监管、AML、市场滥用与 RegTech —— 100 问。',
+    cards: legalComplianceCards,
+  },
+  {
+    id: 'rag-agents',
+    theme: 'rose',
+    available: false,
+    targetCount: 100,
+    titleEn: 'RAG & agents',
+    titleZh: 'RAG 与智能体',
+    blurbEn: 'Retrieval, tools, memory, and agent failure modes — coming next.',
+    blurbZh: '检索、工具、记忆与智能体故障模式——下一组题库。',
+    cards: [],
+  },
+]

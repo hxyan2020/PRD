@@ -2361,7 +2361,7 @@ export const notebookStore = {
     })
     kickDurableSync()
   },
-  async addCategory(name: string) {
+  async addCategory(name: string): Promise<NotebookCategory | null> {
     const trimmed = name.trim()
     if (!trimmed) return null
     let created: NotebookCategory | null = null
@@ -2371,13 +2371,14 @@ export const notebookStore = {
         created = match
         return existing
       }
-      created = {
+      const next: NotebookCategory = {
         id: uid('cat'),
         name: trimmed,
         createdAt: new Date().toISOString(),
         color: nextCategoryColor(existing.map((c) => c.color)),
       }
-      return [...existing, created]
+      created = next
+      return [...existing, next]
     })
     return created
   },

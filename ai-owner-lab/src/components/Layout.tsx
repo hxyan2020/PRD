@@ -40,6 +40,7 @@ export function Layout() {
     { to: '/use-cases', label: t('navUseCases') },
     { to: '/ops', label: t('navOps') },
     { to: '/career', label: t('navCareer') },
+    { to: '/flashcards', label: t('navFlashcards') },
   ]
 
   return (
