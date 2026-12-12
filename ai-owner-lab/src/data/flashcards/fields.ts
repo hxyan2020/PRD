@@ -1,3 +1,4 @@
+import { dataArchitectureCards } from './dataArchitecture'
 import { devopsCards } from './devops'
 import type { FlashcardField } from './types'
 
@@ -12,6 +13,18 @@ export const flashcardFields: FlashcardField[] = [
     blurbEn: 'Enterprise DevOps & DevSecOps — 100 core Q&A covering Git, CI/CD, containers, K8s, AWS, release, SRE.',
     blurbZh: '企业级 DevOps / DevSecOps 100 问：Git、CI/CD、容器、K8s、AWS、发布与 SRE。',
     cards: devopsCards,
+  },
+  {
+    id: 'data-architecture',
+    theme: 'ocean',
+    available: true,
+    targetCount: 100,
+    titleEn: 'Data & system architecture',
+    titleZh: '数据与系统架构',
+    blurbEn:
+      'Enterprise data foundations, storage, APIs, AWS networking, performance, resilience, governance, and AI/KB — 100 Q&A.',
+    blurbZh: '企业数据基础、存储、API、AWS 网络、性能、稳定性、治理与 AI/KB —— 100 问。',
+    cards: dataArchitectureCards,
   },
   {
     id: 'ai-architecture',

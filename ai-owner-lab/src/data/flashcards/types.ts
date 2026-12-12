@@ -1,4 +1,9 @@
-export type FlashcardFieldId = 'devops' | 'ai-architecture' | 'product-ownership' | 'rag-agents'
+export type FlashcardFieldId =
+  | 'devops'
+  | 'data-architecture'
+  | 'ai-architecture'
+  | 'product-ownership'
+  | 'rag-agents'
 
 export type Flashcard = {
   id: string
