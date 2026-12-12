@@ -3,6 +3,7 @@ import { dataArchitectureCards } from './dataArchitecture'
 import { devopsCards } from './devops'
 import { exchangeInfraCards } from './exchangeInfra'
 import { legalComplianceCards } from './legalCompliance'
+import { perpsRiskCards } from './perpsRisk'
 import { productOwnershipCards } from './productOwnership'
 import type { FlashcardField } from './types'
 
@@ -77,6 +78,18 @@ export const flashcardFields: FlashcardField[] = [
       'Licensing, regulation, AML, market abuse, and RegTech for exchanges, brokers and CFDs — 100 Q&A.',
     blurbZh: '交易所、券商与 CFD 的牌照、监管、AML、市场滥用与 RegTech —— 100 问。',
     cards: legalComplianceCards,
+  },
+  {
+    id: 'perps-risk',
+    theme: 'amber',
+    available: true,
+    targetCount: 100,
+    titleEn: 'Perpetual futures risk',
+    titleZh: '永续合约风控',
+    blurbEn:
+      'Perpetual futures product, margin, mark/funding, liquidation, insurance/ADL, surveillance and risk systems — 100 Q&A.',
+    blurbZh: '永续合约产品、保证金、Mark/Funding、强平、保险基金/ADL、监察与风控体系 —— 100 问。',
+    cards: perpsRiskCards,
   },
   {
     id: 'rag-agents',
