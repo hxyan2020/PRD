@@ -2,6 +2,7 @@ import { aiArchitectureCards } from './aiArchitecture'
 import { dataArchitectureCards } from './dataArchitecture'
 import { devopsCards } from './devops'
 import { exchangeInfraCards } from './exchangeInfra'
+import { productOwnershipCards } from './productOwnership'
 import type { FlashcardField } from './types'
 
 export const flashcardFields: FlashcardField[] = [
@@ -55,13 +56,14 @@ export const flashcardFields: FlashcardField[] = [
   {
     id: 'product-ownership',
     theme: 'ocean',
-    available: false,
+    available: true,
     targetCount: 100,
-    titleEn: 'Product ownership',
-    titleZh: '产品所有权',
-    blurbEn: 'Judgment, risk, and shipping under uncertainty — coming next.',
-    blurbZh: '不确定性下的判断、风险与交付——下一组题库。',
-    cards: [],
+    titleEn: 'Product management & delivery',
+    titleZh: '产品开发与产品管理',
+    blurbEn:
+      'From pain points to PRD, delivery, UAT, BAU and ownership — 100 Q&A.',
+    blurbZh: '从业务痛点到 PRD、交付、UAT、BAU 与 Ownership —— 100 问。',
+    cards: productOwnershipCards,
   },
   {
     id: 'rag-agents',
