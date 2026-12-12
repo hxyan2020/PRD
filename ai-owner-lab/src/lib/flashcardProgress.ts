@@ -119,6 +119,19 @@ export function getCardMark(
  * Session order: Repeat ("reappear") first, then unreviewed, then Passed last.
  * Optional shuffle keeps those buckets (shuffle within each group only).
  */
+export type FlashcardReviewFilter = 'all' | 'passed' | 'repeat' | 'unreviewed'
+
+function shuffleIds(ids: string[]): string[] {
+  const next = [...ids]
+  for (let i = next.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1))
+    const tmp = next[i]!
+    next[i] = next[j]!
+    next[j] = tmp
+  }
+  return next
+}
+
 export function orderIdsForReview(
   fieldId: FlashcardFieldId,
   cardIds: string[],
@@ -135,19 +148,29 @@ export function orderIdsForReview(
     else unreviewed.push(id)
   }
 
-  const arrange = (ids: string[]) => {
-    if (!options?.shuffle) return ids
-    const next = [...ids]
-    for (let i = next.length - 1; i > 0; i -= 1) {
-      const j = Math.floor(Math.random() * (i + 1))
-      const tmp = next[i]!
-      next[i] = next[j]!
-      next[j] = tmp
-    }
-    return next
-  }
+  const arrange = (ids: string[]) => (options?.shuffle ? shuffleIds(ids) : ids)
 
+  // Passed stay in the deck — last — so they remain reachable and restorable.
   return [...arrange(repeat), ...arrange(unreviewed), ...arrange(passed)]
+}
+
+/** Review subset: Passed / Repeat / Not reviewed, or full bucketed deck. */
+export function filterIdsForReview(
+  fieldId: FlashcardFieldId,
+  cardIds: string[],
+  filter: FlashcardReviewFilter,
+  options?: { shuffle?: boolean },
+): string[] {
+  if (filter === 'all') return orderIdsForReview(fieldId, cardIds, options)
+
+  const progress = getFieldProgress(fieldId)
+  const filtered = cardIds.filter((id) => {
+    const mark = progress.marks[id]
+    if (filter === 'passed') return mark === 'passed'
+    if (filter === 'repeat') return mark === 'repeat'
+    return mark !== 'passed' && mark !== 'repeat'
+  })
+  return options?.shuffle ? shuffleIds(filtered) : filtered
 }
 
 export function isCardNoted(fieldId: FlashcardFieldId, cardId: string): boolean {

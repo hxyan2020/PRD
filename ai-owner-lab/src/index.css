@@ -5039,6 +5039,30 @@ button.notebook-category-badge.on {
   border: 1px solid color-mix(in srgb, var(--flash-accent) 22%, transparent);
   background: color-mix(in srgb, var(--flash-wash) 55%, #fff);
   color: var(--ink);
+  font: inherit;
+  font-size: 0.84rem;
+  font-weight: 700;
+  cursor: default;
+}
+
+button.flashcard-stat {
+  cursor: pointer;
+  transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+}
+
+button.flashcard-stat:hover {
+  transform: translateY(-1px);
+}
+
+button.flashcard-stat.is-active {
+  box-shadow: 0 0 0 2px color-mix(in srgb, currentColor 35%, transparent);
+}
+
+.flashcard-filter-hint {
+  margin: -0.55rem 0 1rem;
+  font-size: 0.82rem;
+  color: var(--ink-soft);
+  line-height: 1.35;
 }
 
 .flashcard-stat.is-passed {
@@ -5918,6 +5942,11 @@ button.notebook-category-badge.on {
   .flashcard-stat {
     padding: 0.26rem 0.5rem;
     font-size: 0.72rem;
+  }
+
+  .flashcard-filter-hint {
+    margin: -0.25rem 0 0.7rem;
+    font-size: 0.74rem;
   }
 
   .flashcard-progress {

@@ -23,13 +23,14 @@ import {
 } from '../lib/flashcardRichText'
 import {
   countFieldProgress,
+  filterIdsForReview,
   getCardMark,
   isCardNoted,
   markCardNoted,
-  orderIdsForReview,
   setCardMark,
   type FlashcardCounts,
   type FlashcardMark,
+  type FlashcardReviewFilter,
 } from '../lib/flashcardProgress'
 import { sanitizeHtml } from '../lib/sanitizeHtml'
 
@@ -45,11 +46,13 @@ export function FlashcardReview() {
     () => (field ? resolveCards(field.id, seedCards) : []),
     [field, seedCards, editsTick],
   )
+  const [reviewFilter, setReviewFilter] = useState<FlashcardReviewFilter>('all')
   const [order, setOrder] = useState<string[]>(() =>
     field
-      ? orderIdsForReview(
+      ? filterIdsForReview(
           field.id,
           field.cards.map((c) => c.id),
+          'all',
         )
       : [],
   )
@@ -89,8 +92,15 @@ export function FlashcardReview() {
       setNoteMsg(null)
       return
     }
-    // Fresh session: due cards (Repeat + unreviewed) before Passed.
-    setOrder(orderIdsForReview(field.id, seedCards.map((c) => c.id)))
+    // Fresh session: due cards (Repeat + unreviewed) before Passed (still included).
+    setReviewFilter('all')
+    setOrder(
+      filterIdsForReview(
+        field.id,
+        seedCards.map((c) => c.id),
+        'all',
+      ),
+    )
     setIndex(0)
     setFlipped(false)
     setEditing(false)
@@ -162,6 +172,41 @@ export function FlashcardReview() {
     )
   }
 
+  function rebuildOrder(
+    nextFilter: FlashcardReviewFilter,
+    options?: { shuffle?: boolean; preferId?: string | null },
+  ) {
+    if (!field) return [] as string[]
+    const ids = filterIdsForReview(
+      field.id,
+      seedCards.map((c) => c.id),
+      nextFilter,
+      { shuffle: options?.shuffle },
+    )
+    setOrder(ids)
+    if (ids.length === 0) {
+      setIndex(0)
+      return ids
+    }
+    const prefer = options?.preferId
+    const preferIdx = prefer ? ids.indexOf(prefer) : -1
+    setIndex((prev) => {
+      if (preferIdx >= 0) return preferIdx
+      return Math.min(prev, ids.length - 1)
+    })
+    return ids
+  }
+
+  function selectFilter(next: FlashcardReviewFilter) {
+    // Tap an active filter again (or choose Show all) to return to the full deck.
+    const resolved =
+      next === 'all' || reviewFilter === next ? 'all' : next
+    setReviewFilter(resolved)
+    setFlipped(false)
+    setEditing(false)
+    rebuildOrder(resolved)
+  }
+
   function go(delta: number) {
     if (total === 0) return
     setEditing(false)
@@ -174,12 +219,28 @@ export function FlashcardReview() {
     })
   }
 
-  function mark(mark: FlashcardMark) {
+  function mark(next: FlashcardMark) {
     if (!field || !current || editing) return
-    const nextMark = currentMark === mark ? null : mark
-    setCardMark(field.id, current.id, nextMark)
+    const cardId = current.id
+    const nextMark = currentMark === next ? null : next
+    setCardMark(field.id, cardId, nextMark)
     setCurrentMark(nextMark)
     refreshCounts()
+
+    // Filtered views must refresh membership; "all" keeps the card and advances.
+    if (reviewFilter !== 'all') {
+      window.setTimeout(() => {
+        const ids = rebuildOrder(reviewFilter, {
+          preferId: nextMark == null ? cardId : null,
+        })
+        setFlipped(false)
+        if (ids.length > 0 && nextMark != null) {
+          // Stay on the next remaining card in this filter.
+        }
+      }, 180)
+      return
+    }
+
     if (nextMark === 'passed' || nextMark === 'repeat') {
       window.setTimeout(() => go(1), 180)
     }
@@ -314,26 +375,53 @@ export function FlashcardReview() {
       </header>
 
       <div className="flashcard-stats" aria-live="polite">
-        <span className="flashcard-stat is-passed">
+        <button
+          type="button"
+          className={`flashcard-stat is-passed${reviewFilter === 'passed' ? ' is-active' : ''}`}
+          aria-pressed={reviewFilter === 'passed'}
+          onClick={() => selectFilter('passed')}
+        >
           {t('flashcardsStatPassed', { n: counts.passed })}
-        </span>
-        <span className="flashcard-stat is-repeat">
+        </button>
+        <button
+          type="button"
+          className={`flashcard-stat is-repeat${reviewFilter === 'repeat' ? ' is-active' : ''}`}
+          aria-pressed={reviewFilter === 'repeat'}
+          onClick={() => selectFilter('repeat')}
+        >
           {t('flashcardsStatRepeat', { n: counts.repeat })}
-        </span>
-        <span className="flashcard-stat is-unreviewed">
+        </button>
+        <button
+          type="button"
+          className={`flashcard-stat is-unreviewed${reviewFilter === 'unreviewed' ? ' is-active' : ''}`}
+          aria-pressed={reviewFilter === 'unreviewed'}
+          onClick={() => selectFilter('unreviewed')}
+        >
           {t('flashcardsStatUnreviewed', { n: counts.unreviewed })}
-        </span>
+        </button>
         <span className="flashcard-stat is-noted">
           {t('flashcardsStatNoted', { n: counts.noted })}
         </span>
       </div>
+      <p className="flashcard-filter-hint">{t('flashcardsFilterHint')}</p>
 
-      {total === 0 ? (
+      {seedCards.length === 0 ? (
         <div className="flashcard-empty">
           <p>{t('flashcardsEmptyBody')}</p>
           <Link className="btn ghost" to="/flashcards">
             {t('flashcardsBack')}
           </Link>
+        </div>
+      ) : total === 0 ? (
+        <div className="flashcard-empty">
+          <p>{t('flashcardsFilterEmpty')}</p>
+          <button
+            type="button"
+            className="btn ghost"
+            onClick={() => selectFilter('all')}
+          >
+            {t('flashcardsFilterShowAll')}
+          </button>
         </div>
       ) : (
         <>
@@ -363,13 +451,7 @@ export function FlashcardReview() {
                 className="btn ghost flashcard-shuffle"
                 onClick={() => {
                   if (!field || editing) return
-                  setOrder(
-                    orderIdsForReview(
-                      field.id,
-                      seedCards.map((c) => c.id),
-                      { shuffle: true },
-                    ),
-                  )
+                  rebuildOrder(reviewFilter, { shuffle: true })
                   setIndex(0)
                   setFlipped(false)
                 }}
@@ -479,13 +561,15 @@ export function FlashcardReview() {
 
           <div className="flashcard-sticky-actions">
             <div className="flashcard-controls">
-              {!editing && flipped ? (
+              {!editing && (flipped || currentMark === 'passed') ? (
                 <button
                   type="button"
                   className={`btn flashcard-mark-btn is-passed${currentMark === 'passed' ? ' on' : ''}`}
                   onClick={() => mark('passed')}
                 >
-                  {t('flashcardsMarkPassed')}
+                  {currentMark === 'passed'
+                    ? t('flashcardsRestoreToDeck')
+                    : t('flashcardsMarkPassed')}
                 </button>
               ) : null}
               <button
