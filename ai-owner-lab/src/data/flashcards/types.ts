@@ -10,7 +10,6 @@ export type FlashcardFieldId =
   | 'equity-trading'
   | 'tokenized-assets'
   | 'quant-trading'
-  | 'rag-agents'
 
 export type Flashcard = {
   id: string
