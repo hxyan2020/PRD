@@ -429,7 +429,7 @@ export function FlashcardReview() {
             <div
               role="button"
               tabIndex={0}
-              className={`flashcard-face${flipped ? ' is-flipped' : ''}`}
+              className={`flashcard-scene${flipped ? ' is-flipped' : ''}`}
               onClick={() => setFlipped((v) => !v)}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' || e.key === ' ') {
@@ -442,16 +442,38 @@ export function FlashcardReview() {
                 flipped ? t('flashcardsShowQuestion') : t('flashcardsShowAnswer')
               }
             >
-              <span className="flashcard-face-label">
-                {flipped ? t('flashcardsAnswer') : t('flashcardsQuestion')}
-              </span>
-              <FlashcardRichBody
-                content={flipped ? (current?.answer ?? '') : (current?.question ?? '')}
-                className="flashcard-face-body"
-              />
-              <span className="flashcard-face-hint">
-                {flipped ? t('flashcardsTapFlipBack') : t('flashcardsTapFlip')}
-              </span>
+              <div className="flashcard-flipper">
+                <div
+                  className="flashcard-face flashcard-face-front"
+                  aria-hidden={flipped}
+                >
+                  <span className="flashcard-face-label">
+                    {t('flashcardsQuestion')}
+                  </span>
+                  <FlashcardRichBody
+                    content={current?.question ?? ''}
+                    className="flashcard-face-body"
+                  />
+                  <span className="flashcard-face-hint">
+                    {t('flashcardsTapFlip')}
+                  </span>
+                </div>
+                <div
+                  className="flashcard-face flashcard-face-back"
+                  aria-hidden={!flipped}
+                >
+                  <span className="flashcard-face-label">
+                    {t('flashcardsAnswer')}
+                  </span>
+                  <FlashcardRichBody
+                    content={current?.answer ?? ''}
+                    className="flashcard-face-body"
+                  />
+                  <span className="flashcard-face-hint">
+                    {t('flashcardsTapFlipBack')}
+                  </span>
+                </div>
+              </div>
             </div>
           )}
 

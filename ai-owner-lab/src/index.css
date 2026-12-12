@@ -5215,10 +5215,34 @@ button.notebook-category-badge.on {
   font-weight: 500;
 }
 
-.flashcard-face {
+.flashcard-scene {
   width: min(100%, 40rem);
   min-height: 16rem;
   margin: 0 auto 1.25rem;
+  perspective: 1400px;
+  -webkit-perspective: 1400px;
+  cursor: pointer;
+}
+
+.flashcard-flipper {
+  position: relative;
+  display: grid;
+  width: 100%;
+  min-height: inherit;
+  transform-style: preserve-3d;
+  -webkit-transform-style: preserve-3d;
+  transition: transform 0.55s cubic-bezier(0.4, 0.15, 0.2, 1);
+}
+
+.flashcard-scene.is-flipped .flashcard-flipper {
+  transform: rotateY(180deg);
+}
+
+.flashcard-face {
+  grid-area: 1 / 1;
+  width: 100%;
+  min-height: inherit;
+  height: 100%;
   padding: 1.4rem 1.35rem 1.2rem;
   border: 1px solid color-mix(in srgb, var(--flash-accent) 28%, transparent);
   border-radius: 1.15rem;
@@ -5230,14 +5254,27 @@ button.notebook-category-badge.on {
   flex-direction: column;
   gap: 0.85rem;
   text-align: left;
-  cursor: pointer;
-  transition: transform 0.2s ease, background 0.2s ease;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  transform: translateZ(0);
 }
 
-.flashcard-face.is-flipped {
+.flashcard-face-front {
+  position: relative;
+  z-index: 2;
+  transform: rotateY(0deg) translateZ(1px);
+}
+
+.flashcard-face-back {
   background:
     radial-gradient(circle at top left, var(--flash-wash-strong), transparent 40%),
     linear-gradient(180deg, #fff, #f7f3ea);
+  transform: rotateY(180deg) translateZ(1px);
+}
+
+.flashcard-scene:not(.is-flipped) .flashcard-face-back,
+.flashcard-scene.is-flipped .flashcard-face-front {
+  pointer-events: none;
 }
 
 .flashcard-face-label {
@@ -5248,8 +5285,14 @@ button.notebook-category-badge.on {
   color: var(--flash-accent);
 }
 
-.flashcard-face.is-flipped .flashcard-face-label {
+.flashcard-face-back .flashcard-face-label {
   color: var(--flash-accent-soft);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flashcard-flipper {
+    transition: none;
+  }
 }
 
 .flashcard-face-body,
@@ -5906,11 +5949,16 @@ button.notebook-category-badge.on {
     justify-content: center;
   }
 
-  .flashcard-face {
+  .flashcard-scene {
     width: 100%;
     min-height: min(58dvh, 24rem);
-    max-height: none;
     margin-bottom: 0.75rem;
+  }
+
+  .flashcard-face {
+    width: 100%;
+    min-height: inherit;
+    max-height: none;
     padding: 1rem 0.9rem 0.85rem;
     border-radius: 1rem;
     /* Let the page scroll; nested max-height scrolling fights mobile gestures. */
@@ -5942,7 +5990,7 @@ button.notebook-category-badge.on {
     line-height: 1.45;
   }
 
-  .flashcard-face:not(.is-flipped) .flashcard-face-body {
+  .flashcard-face-front .flashcard-face-body {
     display: grid;
     place-content: center;
     text-align: center;
@@ -5950,7 +5998,7 @@ button.notebook-category-badge.on {
     line-height: 1.35;
   }
 
-  .flashcard-face:not(.is-flipped) .flashcard-face-hint {
+  .flashcard-face-front .flashcard-face-hint {
     text-align: center;
   }
 
@@ -6175,7 +6223,7 @@ button.notebook-category-badge.on {
     padding: 0.22rem 0.42rem;
   }
 
-  .flashcard-face {
+  .flashcard-scene {
     min-height: min(54dvh, 20rem);
   }
 
