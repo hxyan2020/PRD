@@ -2,6 +2,7 @@ import { aiArchitectureCards } from './aiArchitecture'
 import { dataArchitectureCards } from './dataArchitecture'
 import { devopsCards } from './devops'
 import { exchangeInfraCards } from './exchangeInfra'
+import { legalComplianceCards } from './legalCompliance'
 import { productOwnershipCards } from './productOwnership'
 import type { FlashcardField } from './types'
 
@@ -64,6 +65,18 @@ export const flashcardFields: FlashcardField[] = [
       'From pain points to PRD, delivery, UAT, BAU and ownership — 100 Q&A.',
     blurbZh: '从业务痛点到 PRD、交付、UAT、BAU 与 Ownership —— 100 问。',
     cards: productOwnershipCards,
+  },
+  {
+    id: 'legal-compliance',
+    theme: 'rose',
+    available: true,
+    targetCount: 100,
+    titleEn: 'Legal & compliance',
+    titleZh: '法务与合规',
+    blurbEn:
+      'Licensing, regulation, AML, market abuse, and RegTech for exchanges, brokers and CFDs — 100 Q&A.',
+    blurbZh: '交易所、券商与 CFD 的牌照、监管、AML、市场滥用与 RegTech —— 100 问。',
+    cards: legalComplianceCards,
   },
   {
     id: 'rag-agents',

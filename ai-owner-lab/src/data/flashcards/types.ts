@@ -4,6 +4,7 @@ export type FlashcardFieldId =
   | 'exchange-infra'
   | 'ai-architecture'
   | 'product-ownership'
+  | 'legal-compliance'
   | 'rag-agents'
 
 export type Flashcard = {
