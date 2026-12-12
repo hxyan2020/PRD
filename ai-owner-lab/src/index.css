@@ -5048,8 +5048,8 @@ button.notebook-category-badge.on {
   border-radius: 999px;
   font-size: 0.84rem;
   font-weight: 700;
-  border: 1px solid color-mix(in srgb, var(--flash-accent) 22%, transparent);
-  background: color-mix(in srgb, var(--flash-wash) 55%, #fff);
+  border: 1px solid var(--ink);
+  background: #fff;
   color: var(--ink);
   font: inherit;
   font-size: 0.84rem;
@@ -5059,7 +5059,8 @@ button.notebook-category-badge.on {
 
 button.flashcard-stat {
   cursor: pointer;
-  transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+  transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease,
+    background 0.15s ease, color 0.15s ease;
 }
 
 button.flashcard-stat:hover {
@@ -5077,28 +5078,28 @@ button.flashcard-stat.is-active {
   line-height: 1.35;
 }
 
-.flashcard-stat.is-passed {
-  border-color: color-mix(in srgb, #15803d 35%, transparent);
-  background: rgba(21, 128, 61, 0.1);
-  color: #166534;
+button.flashcard-stat.is-active.is-passed {
+  border-color: #15803d;
+  background: #15803d;
+  color: #fff;
 }
 
-.flashcard-stat.is-repeat {
-  border-color: color-mix(in srgb, #b45309 35%, transparent);
-  background: rgba(180, 83, 9, 0.1);
-  color: #9a3412;
+button.flashcard-stat.is-active.is-repeat {
+  border-color: #b45309;
+  background: #b45309;
+  color: #fff;
 }
 
-.flashcard-stat.is-unreviewed {
-  border-color: color-mix(in srgb, var(--ink-soft) 28%, transparent);
-  background: rgba(245, 248, 250, 0.9);
-  color: var(--ink-soft);
+button.flashcard-stat.is-active.is-unreviewed {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: #fff;
 }
 
-.flashcard-stat.is-noted {
-  border-color: color-mix(in srgb, var(--flash-accent) 40%, transparent);
-  background: var(--flash-wash);
-  color: var(--flash-accent);
+button.flashcard-stat.is-active.is-noted {
+  border-color: var(--flash-accent);
+  background: var(--flash-accent);
+  color: #fff;
 }
 
 .flashcard-mark-row {
@@ -5125,10 +5126,18 @@ button.flashcard-stat.is-active {
   margin-bottom: 0;
 }
 
-.flashcard-mark-btn.is-passed {
-  background: rgba(21, 128, 61, 0.12);
-  border: 1px solid rgba(21, 128, 61, 0.35);
-  color: #166534;
+.flashcard-sticky-actions .btn.ghost,
+.flashcard-mark-btn {
+  background: #fff;
+  border: 1px solid var(--ink);
+  color: var(--ink);
+}
+
+.flashcard-sticky-actions .btn.ghost:hover,
+.flashcard-mark-btn:hover:not(:disabled):not(.on) {
+  border-color: var(--ink);
+  background: #fff;
+  color: var(--ink);
 }
 
 .flashcard-mark-btn.is-passed.on {
@@ -5137,28 +5146,25 @@ button.flashcard-stat.is-active {
   color: #fff;
 }
 
-.flashcard-mark-btn.is-repeat {
-  background: rgba(180, 83, 9, 0.12);
-  border: 1px solid rgba(180, 83, 9, 0.35);
-  color: #9a3412;
-}
-
 .flashcard-mark-btn.is-repeat.on {
   background: #b45309;
   border-color: #b45309;
   color: #fff;
 }
 
-.flashcard-mark-btn.is-noted {
-  background: color-mix(in srgb, var(--flash-wash) 80%, #fff);
-  border: 1px solid color-mix(in srgb, var(--flash-accent) 35%, transparent);
-  color: var(--flash-accent);
+.flashcard-mark-btn.is-noted.on {
+  background: var(--flash-accent);
+  border-color: var(--flash-accent);
+  color: #fff;
 }
 
-.flashcard-mark-btn.is-noted.on,
 .flashcard-mark-btn.is-noted:disabled {
   opacity: 0.85;
   cursor: default;
+}
+
+.flashcard-note-msg.is-warn {
+  color: #9a3412;
 }
 
 .flashcard-note-msg {

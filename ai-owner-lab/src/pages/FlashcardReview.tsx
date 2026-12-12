@@ -26,7 +26,10 @@ import {
   isBlankFlashcardContent,
   toFlashcardEditorHtml,
 } from '../lib/flashcardRichText'
-import { flashcardNoteTitle } from '../lib/flashcardNoteFormat'
+import {
+  flashcardNoteTitle,
+  looksLikeFlashcardNote,
+} from '../lib/flashcardNoteFormat'
 import {
   clampJotFabPos,
   loadJotFabPos,
@@ -90,6 +93,7 @@ export function FlashcardReview() {
   const [currentNoted, setCurrentNoted] = useState(false)
   const [noteBusy, setNoteBusy] = useState(false)
   const [noteMsg, setNoteMsg] = useState<string | null>(null)
+  const noteAddLock = useRef(false)
   const [jotOpen, setJotOpen] = useState(false)
   const [jotText, setJotText] = useState('')
   const [jotBusy, setJotBusy] = useState(false)
@@ -330,14 +334,45 @@ export function FlashcardReview() {
   }
 
   async function addCurrentToNotes() {
-    if (!field || !current || noteBusy || editing || currentNoted) return
+    if (!field || !current || editing) return
+    if (noteBusy || noteAddLock.current) {
+      setNoteMsg(t('flashcardsAlreadyNoted'))
+      return
+    }
     const cardId = current.id
+    const noteTitle = flashcardNoteTitle(current.question)
+    if (currentNoted || isCardNoted(field.id, cardId)) {
+      setCurrentNoted(true)
+      setNoteMsg(t('flashcardsAlreadyNoted'))
+      return
+    }
+    noteAddLock.current = true
     const fromIdx = index
     const nextId =
       order.length > 1 ? order[(fromIdx + 1) % order.length]! : null
     setNoteBusy(true)
     setNoteMsg(null)
     try {
+      await notebookStore.ready()
+      const alreadyInNotebook = notebookStore
+        .get()
+        .some(
+          (entry) =>
+            entry.type === 'note' &&
+            looksLikeFlashcardNote(entry) &&
+            (entry.title || '').trim() === noteTitle,
+        )
+      if (alreadyInNotebook) {
+        markCardNoted(field.id, cardId)
+        setCurrentNoted(true)
+        refreshCounts()
+        setNoteMsg(t('flashcardsAlreadyNoted'))
+        rebuildOrder(reviewFilter, {
+          preferId: nextId && nextId !== cardId ? nextId : null,
+        })
+        setFlipped(false)
+        return
+      }
       const qHtml = toFlashcardEditorHtml(current.question)
       const aHtml = toFlashcardEditorHtml(current.answer)
       const body = [
@@ -347,10 +382,9 @@ export function FlashcardReview() {
         aHtml,
       ].join('')
       const deckName = lang === 'zh' ? field.titleZh : field.titleEn
-      await notebookStore.ready()
       const deckCategory = await notebookStore.addCategory(deckName)
       await notebookStore.addNote({
-        title: flashcardNoteTitle(current.question),
+        title: noteTitle,
         text: sanitizeHtml(body),
         categoryIds: deckCategory ? [deckCategory.id] : [],
       })
@@ -366,6 +400,7 @@ export function FlashcardReview() {
     } catch (err) {
       setNoteMsg(err instanceof Error ? err.message : t('flashcardsNotedFail'))
     } finally {
+      noteAddLock.current = false
       setNoteBusy(false)
     }
   }
@@ -795,7 +830,15 @@ export function FlashcardReview() {
                         : t('flashcardsAddToNotes')}
                   </button>
                 </div>
-                {noteMsg ? <p className="flashcard-note-msg">{noteMsg}</p> : null}
+                {noteMsg ? (
+                  <p
+                    className={`flashcard-note-msg${
+                      noteMsg === t('flashcardsAlreadyNoted') ? ' is-warn' : ''
+                    }`}
+                  >
+                    {noteMsg}
+                  </p>
+                ) : null}
               </>
             ) : null}
           </div>
