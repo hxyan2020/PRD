@@ -1,9 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import { IBM_Plex_Mono, Manrope, Source_Serif_4 } from "next/font/google";
 import "./globals.css";
-import { AiHoverBot } from "@/components/AiHoverBot";
+import { EmbedAwareShell } from "@/components/EmbedAwareShell";
 import { Providers } from "@/components/Providers";
-import { SiteHeader } from "@/components/SiteHeader";
 
 const display = Source_Serif_4({
   subsets: ["latin"],
@@ -43,14 +42,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en" className={`${display.variable} ${sans.variable} ${mono.variable}`}>
       <body className="font-sans antialiased">
         <Providers>
-          <SiteHeader />
-          <main className="mx-auto min-h-[70vh] max-w-6xl px-3 pb-28 pt-5 sm:px-6 sm:py-8">
-            {children}
-          </main>
-          <footer className="border-t border-line/70 px-3 py-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-center text-xs text-mist sm:px-6">
-            LP Scanner · Vantage CFD
-          </footer>
-          <AiHoverBot />
+          <EmbedAwareShell>{children}</EmbedAwareShell>
         </Providers>
       </body>
     </html>
