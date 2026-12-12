@@ -219,6 +219,9 @@ export function FlashcardReview() {
             className={`flashcard-face${flipped ? ' is-flipped' : ''}`}
             onClick={() => setFlipped((v) => !v)}
             aria-pressed={flipped}
+            aria-label={
+              flipped ? t('flashcardsShowQuestion') : t('flashcardsShowAnswer')
+            }
           >
             <span className="flashcard-face-label">
               {flipped ? t('flashcardsAnswer') : t('flashcardsQuestion')}
@@ -226,49 +229,48 @@ export function FlashcardReview() {
             <span className="flashcard-face-body">
               {flipped ? current?.answer : current?.question}
             </span>
-            <span className="flashcard-face-hint">{t('flashcardsTapFlip')}</span>
+            <span className="flashcard-face-hint">
+              {flipped ? t('flashcardsTapFlipBack') : t('flashcardsTapFlip')}
+            </span>
           </button>
 
-          <div className="flashcard-mark-row">
-            <button
-              type="button"
-              className={`btn flashcard-mark-btn is-passed${currentMark === 'passed' ? ' on' : ''}`}
-              onClick={() => mark('passed')}
-            >
-              {t('flashcardsMarkPassed')}
-            </button>
-            <button
-              type="button"
-              className={`btn flashcard-mark-btn is-repeat${currentMark === 'repeat' ? ' on' : ''}`}
-              onClick={() => mark('repeat')}
-            >
-              {t('flashcardsMarkRepeat')}
-            </button>
-            <button
-              type="button"
-              className={`btn flashcard-mark-btn is-noted${currentNoted ? ' on' : ''}`}
-              onClick={() => void addCurrentToNotes()}
-              disabled={noteBusy || currentNoted}
-            >
-              {currentNoted
-                ? t('flashcardsInNotes')
-                : noteBusy
-                  ? t('flashcardsNoting')
-                  : t('flashcardsAddToNotes')}
-            </button>
-          </div>
-          {noteMsg ? <p className="flashcard-note-msg">{noteMsg}</p> : null}
+          {flipped ? (
+            <>
+              <div className="flashcard-mark-row">
+                <button
+                  type="button"
+                  className={`btn flashcard-mark-btn is-passed${currentMark === 'passed' ? ' on' : ''}`}
+                  onClick={() => mark('passed')}
+                >
+                  {t('flashcardsMarkPassed')}
+                </button>
+                <button
+                  type="button"
+                  className={`btn flashcard-mark-btn is-repeat${currentMark === 'repeat' ? ' on' : ''}`}
+                  onClick={() => mark('repeat')}
+                >
+                  {t('flashcardsMarkRepeat')}
+                </button>
+                <button
+                  type="button"
+                  className={`btn flashcard-mark-btn is-noted${currentNoted ? ' on' : ''}`}
+                  onClick={() => void addCurrentToNotes()}
+                  disabled={noteBusy || currentNoted}
+                >
+                  {currentNoted
+                    ? t('flashcardsInNotes')
+                    : noteBusy
+                      ? t('flashcardsNoting')
+                      : t('flashcardsAddToNotes')}
+                </button>
+              </div>
+              {noteMsg ? <p className="flashcard-note-msg">{noteMsg}</p> : null}
+            </>
+          ) : null}
 
           <div className="flashcard-controls">
             <button type="button" className="btn ghost" onClick={() => go(-1)}>
               {t('flashcardsPrev')}
-            </button>
-            <button
-              type="button"
-              className="btn"
-              onClick={() => setFlipped((v) => !v)}
-            >
-              {flipped ? t('flashcardsShowQuestion') : t('flashcardsShowAnswer')}
             </button>
             <button type="button" className="btn ghost" onClick={() => go(1)}>
               {t('flashcardsNext')}
