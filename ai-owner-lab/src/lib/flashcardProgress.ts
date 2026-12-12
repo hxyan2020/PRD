@@ -76,6 +76,19 @@ export function markCardNoted(fieldId: FlashcardFieldId, cardId: string): FieldP
   return current
 }
 
+/** Drop the noted flag so the card can re-enter the active review queue. */
+export function unmarkCardNoted(
+  fieldId: FlashcardFieldId,
+  cardId: string,
+): FieldProgress {
+  const map = readMap()
+  const current = getFieldProgress(fieldId)
+  current.noted = current.noted.filter((id) => id !== cardId)
+  map[fieldId] = current
+  writeMap(map)
+  return current
+}
+
 export type FlashcardCounts = {
   total: number
   passed: number
@@ -90,21 +103,26 @@ export function countFieldProgress(
 ): FlashcardCounts {
   const progress = getFieldProgress(fieldId)
   const idSet = new Set(cardIds)
+  const notedSet = new Set(progress.noted.filter((id) => idSet.has(id)))
   let passed = 0
   let repeat = 0
+  let unreviewed = 0
   for (const id of cardIds) {
+    const noted = notedSet.has(id)
     const mark = progress.marks[id]
     if (mark === 'passed') passed += 1
-    else if (mark === 'repeat') repeat += 1
+    else if (mark === 'repeat') {
+      if (!noted) repeat += 1
+    } else if (!noted) {
+      unreviewed += 1
+    }
   }
-  const noted = progress.noted.filter((id) => idSet.has(id)).length
-  const total = cardIds.length
   return {
-    total,
+    total: cardIds.length,
     passed,
     repeat,
-    unreviewed: Math.max(0, total - passed - repeat),
-    noted,
+    unreviewed,
+    noted: notedSet.size,
   }
 }
 
@@ -117,10 +135,15 @@ export function getCardMark(
 
 /**
  * Active session order: Repeat first, then unreviewed.
- * Passed cards leave this queue (browse/restore via the Passed filter).
+ * Passed and noted cards leave this queue (browse/restore via their filters).
  * Optional shuffle keeps those buckets (shuffle within each group only).
  */
-export type FlashcardReviewFilter = 'all' | 'passed' | 'repeat' | 'unreviewed'
+export type FlashcardReviewFilter =
+  | 'all'
+  | 'passed'
+  | 'repeat'
+  | 'unreviewed'
+  | 'noted'
 
 function shuffleIds(ids: string[]): string[] {
   const next = [...ids]
@@ -139,9 +162,11 @@ export function orderIdsForReview(
   options?: { shuffle?: boolean },
 ): string[] {
   const progress = getFieldProgress(fieldId)
+  const noted = new Set(progress.noted)
   const repeat: string[] = []
   const unreviewed: string[] = []
   for (const id of cardIds) {
+    if (noted.has(id)) continue
     const mark = progress.marks[id]
     if (mark === 'passed') continue
     if (mark === 'repeat') repeat.push(id)
@@ -153,7 +178,7 @@ export function orderIdsForReview(
   return [...arrange(repeat), ...arrange(unreviewed)]
 }
 
-/** Review subset: Passed / Repeat / Not reviewed, or full bucketed deck. */
+/** Review subset: Passed / Repeat / Not reviewed / In notes, or active deck. */
 export function filterIdsForReview(
   fieldId: FlashcardFieldId,
   cardIds: string[],
@@ -163,11 +188,14 @@ export function filterIdsForReview(
   if (filter === 'all') return orderIdsForReview(fieldId, cardIds, options)
 
   const progress = getFieldProgress(fieldId)
+  const noted = new Set(progress.noted)
   const filtered = cardIds.filter((id) => {
     const mark = progress.marks[id]
+    const isNoted = noted.has(id)
+    if (filter === 'noted') return isNoted
     if (filter === 'passed') return mark === 'passed'
-    if (filter === 'repeat') return mark === 'repeat'
-    return mark !== 'passed' && mark !== 'repeat'
+    if (filter === 'repeat') return mark === 'repeat' && !isNoted
+    return mark !== 'passed' && mark !== 'repeat' && !isNoted
   })
   return options?.shuffle ? shuffleIds(filtered) : filtered
 }

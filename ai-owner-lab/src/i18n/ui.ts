@@ -577,7 +577,7 @@ const en = {
   flashcardsFilterEmpty: 'No cards in this view.',
   flashcardsFilterShowAll: 'Show all cards',
   flashcardsFilterHint:
-    'Passed cards leave the active deck count. Tap Passed to browse or restore them; tap again for the active deck.',
+    'Passed and In-notes cards leave the active deck count. Tap a count to browse or restore; tap again for the active deck.',
   flashcardsAddToNotes: 'Add to notes',
   flashcardsNoting: 'Saving…',
   flashcardsInNotes: 'Saved to notes',
@@ -649,7 +649,7 @@ const zh: Record<UiKey, string> = {
   flashcardsFilterEmpty: '当前筛选没有卡片。',
   flashcardsFilterShowAll: '显示全部卡片',
   flashcardsFilterHint:
-    '已通过的卡片会离开当前复习总数。点「已通过」可查看或放回题库；再点一次回到未通过题库。',
+    '已通过与已记入笔记的卡片会离开当前复习总数。点对应计数可查看或放回题库；再点一次回到当前题库。',
   flashcardsAddToNotes: '加入笔记',
   flashcardsNoting: '保存中…',
   flashcardsInNotes: '已记入笔记',

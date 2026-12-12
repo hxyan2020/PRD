@@ -28,6 +28,7 @@ import {
   isCardNoted,
   markCardNoted,
   setCardMark,
+  unmarkCardNoted,
   type FlashcardCounts,
   type FlashcardMark,
   type FlashcardReviewFilter,
@@ -279,7 +280,11 @@ export function FlashcardReview() {
   }
 
   async function addCurrentToNotes() {
-    if (!field || !current || noteBusy || editing) return
+    if (!field || !current || noteBusy || editing || currentNoted) return
+    const cardId = current.id
+    const fromIdx = index
+    const nextId =
+      order.length > 1 ? order[(fromIdx + 1) % order.length]! : null
     setNoteBusy(true)
     setNoteMsg(null)
     try {
@@ -296,15 +301,36 @@ export function FlashcardReview() {
         title: noteTitle,
         text: sanitizeHtml(body),
       })
-      markCardNoted(field.id, current.id)
+      markCardNoted(field.id, cardId)
       setCurrentNoted(true)
       refreshCounts()
       setNoteMsg(t('flashcardsNotedOk'))
+      // Noted cards leave the active deck total, same as Passed.
+      window.setTimeout(() => {
+        rebuildOrder(reviewFilter, {
+          preferId: nextId && nextId !== cardId ? nextId : null,
+        })
+        setFlipped(false)
+      }, 180)
     } catch (err) {
       setNoteMsg(err instanceof Error ? err.message : t('flashcardsNotedFail'))
     } finally {
       setNoteBusy(false)
     }
+  }
+
+  function restoreFromNotes() {
+    if (!field || !current || !currentNoted || editing) return
+    const cardId = current.id
+    unmarkCardNoted(field.id, cardId)
+    setCurrentNoted(false)
+    refreshCounts()
+    window.setTimeout(() => {
+      rebuildOrder(reviewFilter, {
+        preferId: reviewFilter === 'noted' ? null : cardId,
+      })
+      setFlipped(false)
+    }, 180)
   }
 
   function openJot() {
@@ -397,9 +423,14 @@ export function FlashcardReview() {
         >
           {t('flashcardsStatUnreviewed', { n: counts.unreviewed })}
         </button>
-        <span className="flashcard-stat is-noted">
+        <button
+          type="button"
+          className={`flashcard-stat is-noted${reviewFilter === 'noted' ? ' is-active' : ''}`}
+          aria-pressed={reviewFilter === 'noted'}
+          onClick={() => selectFilter('noted')}
+        >
           {t('flashcardsStatNoted', { n: counts.noted })}
-        </span>
+        </button>
       </div>
       <p className="flashcard-filter-hint">{t('flashcardsFilterHint')}</p>
 
@@ -588,25 +619,31 @@ export function FlashcardReview() {
               </button>
             </div>
 
-            {!editing && flipped ? (
+            {!editing && (flipped || currentNoted) ? (
               <>
                 <div className="flashcard-actions-divider" role="separator" aria-hidden="true" />
                 <div className="flashcard-mark-row">
-                  <button
-                    type="button"
-                    className={`btn flashcard-mark-btn is-repeat${currentMark === 'repeat' ? ' on' : ''}`}
-                    onClick={() => mark('repeat')}
-                  >
-                    {t('flashcardsMarkRepeat')}
-                  </button>
+                  {flipped ? (
+                    <button
+                      type="button"
+                      className={`btn flashcard-mark-btn is-repeat${currentMark === 'repeat' ? ' on' : ''}`}
+                      onClick={() => mark('repeat')}
+                    >
+                      {t('flashcardsMarkRepeat')}
+                    </button>
+                  ) : null}
                   <button
                     type="button"
                     className={`btn flashcard-mark-btn is-noted${currentNoted ? ' on' : ''}`}
-                    onClick={() => void addCurrentToNotes()}
-                    disabled={noteBusy || currentNoted}
+                    onClick={() =>
+                      currentNoted
+                        ? restoreFromNotes()
+                        : void addCurrentToNotes()
+                    }
+                    disabled={noteBusy || (!currentNoted && !flipped)}
                   >
                     {currentNoted
-                      ? t('flashcardsInNotes')
+                      ? t('flashcardsRestoreToDeck')
                       : noteBusy
                         ? t('flashcardsNoting')
                         : t('flashcardsAddToNotes')}
