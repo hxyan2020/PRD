@@ -1,35 +1,34 @@
 {
-  "day": "2026-12-12",
-  "scannedAt": "2026-12-12T12:02:32.766Z",
+  "day": "2026-12-13",
+  "scannedAt": "2026-12-13T09:51:18.131Z",
   "timezone": "Asia/Shanghai",
   "todaySlugs": [
-    "cape-clinic-triage",
-    "cashfree-merchant",
-    "saigon-microgrid-coops",
-    "spore-kitchen",
-    "clerk-auth",
-    "abridge-clinical",
-    "neon-serverless-postgres",
-    "voltpath-depot",
-    "batterysmart-swap",
-    "synthesis-school",
-    "playpane-classroom",
-    "ramp-spend",
-    "nightshift-nursing-ai",
-    "harbor-legal-ops",
-    "reef-credit-exchange",
-    "mono-africa-open-banking",
-    "elderloop-companion",
-    "ledgerlane-freight",
-    "linear-issue-ops",
-    "magicschool-ai",
-    "cursor-coding",
+    "fi-money",
     "incident-ops",
-    "resend-email-api",
+    "tabby-bnpl-gcc",
+    "cape-clinic-triage",
     "alan-health",
-    "dub-link-os",
-    "sylvera-carbon",
     "cuecraft-ads",
+    "perplexity-answer",
+    "brex-finance",
+    "farmstack-coldchain",
+    "cashfree-merchant",
+    "piggyvest-savings",
+    "meshpay-remit",
+    "iron-dome-devsecops",
+    "nightshift-nursing-ai",
+    "runway-ml",
+    "batterysmart-swap",
+    "swan-baas",
+    "kiln-microfactory",
+    "reef-credit-exchange",
+    "saigon-microgrid-coops",
+    "mercury-banking",
+    "cognition-devin",
+    "magicschool-ai",
+    "mono-africa-open-banking",
+    "carbonfact-fashion",
+    "qonto-sme-bank",
     "watershed-climate"
   ],
   "headlineCount": 40,
@@ -40,6 +39,15 @@
     {
       "id": "techcrunch-0",
       "sourceId": "techcrunch",
+      "title": "Google may have paused its work with data labeling startup Mercor",
+      "url": "https://techcrunch.com/2026/12/12/google-may-have-paused-its-work-with-data-labeling-startup-mercor/",
+      "excerpt": "The news is ostensibly unrelated to accusations about Mercor's business in China.",
+      "publishedAt": "Sat, 12 Dec 2026 20:50:56 +0000",
+      "matchedSlugs": []
+    },
+    {
+      "id": "techcrunch-1",
+      "sourceId": "techcrunch",
       "title": "SpaceX-inspired heat pump startup raises $320M to cool data centers",
       "url": "https://techcrunch.com/2026/12/11/spacex-inspired-heat-pump-startup-raises-320m-to-cool-data-centers/",
       "excerpt": "Karman claims that its HPU, which can move 10 megawatts of heat, can replace five conventional chillers while using 10% less power.",
@@ -47,7 +55,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "techcrunch-1",
+      "id": "techcrunch-2",
       "sourceId": "techcrunch",
       "title": "Ex-special forces founders raise $24.5M to bring military tactics to disasters",
       "url": "https://techcrunch.com/2026/12/10/ex-special-forces-founders-raise-24-5m-to-bring-military-tactics-to-disasters/",
@@ -56,25 +64,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "techcrunch-2",
-      "sourceId": "techcrunch",
-      "title": "Runlayer nabs $90M from Iconiq, Satya Nadella, and Mustafa Suleyman",
-      "url": "https://techcrunch.com/2026/12/10/runlayer-nabs-90m-from-iconiq-satya-nadella-and-mustafa-suleyman/",
-      "excerpt": "This was a preemptive round that came together in under a week, according to Runlayer. It's the startup's third round in a year, bringing its total funding to $132 million.",
-      "publishedAt": "Thu, 10 Dec 2026 22:26:15 +0000",
-      "matchedSlugs": []
-    },
-    {
-      "id": "techcrunch-3",
-      "sourceId": "techcrunch",
-      "title": "AI fintech Rogo hits $3.75B valuation 8 months after its last mega-raise",
-      "url": "https://techcrunch.com/2026/12/10/ai-fintech-rogo-hits-3-75b-valuation-8-months-after-its-last-mega-raise/",
-      "excerpt": "Rogo, which offers AI-powered financial analysis tools for investment banks and other money managers, has raised a $400 million Series E at a $3.75 billion valuation, co-led by Bessemer Venture Partners and General Catalyst.",
-      "publishedAt": "Thu, 10 Dec 2026 21:09:57 +0000",
-      "matchedSlugs": []
-    },
-    {
-      "id": "crunchbase-news-4",
+      "id": "crunchbase-news-3",
       "sourceId": "crunchbase-news",
       "title": "The Week’s 10 Biggest Funding Rounds: AI, Space And Defense Tech Lead The Lineup",
       "url": "https://news.crunchbase.com/venture/biggest-funding-rounds-ai-space-defense-blue-origin-amca/",
@@ -83,7 +73,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "crunchbase-news-5",
+      "id": "crunchbase-news-4",
       "sourceId": "crunchbase-news",
       "title": "Crunchbase Predicts: After A Sharp Drop In Fintech Funding, Where Will Investors Place Their Bets In 2027?",
       "url": "https://news.crunchbase.com/fintech-ecommerce/fintech-startup-funding-ipo-acquisition-predictions-2027/",
@@ -92,7 +82,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "crunchbase-news-6",
+      "id": "crunchbase-news-5",
       "sourceId": "crunchbase-news",
       "title": "Defense Tech Startup Funding Triples In 2026, Surging Past Last Year’s Record Level",
       "url": "https://news.crunchbase.com/defense-tech/startup-funding-triples-in-2026-anduril-auterion-covenant-a16z/",
@@ -101,7 +91,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "crunchbase-news-7",
+      "id": "crunchbase-news-6",
       "sourceId": "crunchbase-news",
       "title": "Exclusive: Lenora Health Raises $7.5M To Run Employer Plans. It Only Makes Money If It Finds Savings",
       "url": "https://news.crunchbase.com/health-wellness-biotech/operative-lorne-brown-lenora-health-employer-plan-funding/",
@@ -110,7 +100,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "crunchbase-news-8",
+      "id": "crunchbase-news-7",
       "sourceId": "crunchbase-news",
       "title": "Public Companies Spent Record Sums Buying Startups This Year",
       "url": "https://news.crunchbase.com/ma/public-company-startup-acquisitions-2026-spacex-cursor-nvda-hugging-face-data/",
@@ -119,7 +109,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "crunchbase-news-9",
+      "id": "crunchbase-news-8",
       "sourceId": "crunchbase-news",
       "title": "The Single Point Of Failure: 3 Venture Predictions For 2027",
       "url": "https://news.crunchbase.com/venture/funding-concentration-liquidity-bigger-deals-bets-2027-forecast/",
@@ -128,7 +118,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "crunchbase-news-10",
+      "id": "crunchbase-news-9",
       "sourceId": "crunchbase-news",
       "title": "Quantum Startup Funding Hits All-Time High",
       "url": "https://news.crunchbase.com/quantum/quantum-computing-startups-vc-funding-quobly-atom-chart/",
@@ -137,7 +127,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "crunchbase-news-11",
+      "id": "crunchbase-news-10",
       "sourceId": "crunchbase-news",
       "title": "Along With Frontier Labs, These Are The Other Leading Startup Sectors Where Funding More Than Doubled In 2026",
       "url": "https://news.crunchbase.com/venture/fastest-growing-startup-sectors-funding-frontier-labs-physical-ai-robotics-semiconductors-data/",
@@ -146,7 +136,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "crunchbase-news-12",
+      "id": "crunchbase-news-11",
       "sourceId": "crunchbase-news",
       "title": "When AI Changes The Investment Thesis, Should VCs Build, Partner Or Pursue M&#038;A?",
       "url": "https://news.crunchbase.com/business/ai-startup-investment-thesis-acquisition-strategy-itay-sagie/",
@@ -155,7 +145,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "crunchbase-news-13",
+      "id": "crunchbase-news-12",
       "sourceId": "crunchbase-news",
       "title": "Exclusive: Ex-Meta Engineers Raise $6.5M To Help AI Keep Up with Changes At Work",
       "url": "https://news.crunchbase.com/ai/contextpath-enterprise-ai-sabir-alizada-majdi-haouech-meta/",
@@ -164,7 +154,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "sifted-14",
+      "id": "sifted-13",
       "sourceId": "sifted",
       "title": "Graphcore cofounder seeks funds for new AI chip startup — reports",
       "url": "https://sifted.eu/articles/graphcore-nigel-toon-founder-new-startup/",
@@ -173,7 +163,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "sifted-15",
+      "id": "sifted-14",
       "sourceId": "sifted",
       "title": "How venture debt is supporting the next generation of healthcare and life sciences success stories",
       "url": "https://sifted.eu/articles/venture-debt-healthcare-life-sciences-brnd/",
@@ -182,7 +172,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "sifted-16",
+      "id": "sifted-15",
       "sourceId": "sifted",
       "title": "Nik Storonsky’s QuantumLight targets $1bn for new growth fund, reports say",
       "url": "https://sifted.eu/articles/quantumlight-targets-1bn/",
@@ -191,7 +181,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "sifted-17",
+      "id": "sifted-16",
       "sourceId": "sifted",
       "title": "Nscale pauses Anthropic data centre build, drops $1.65bn acquisition",
       "url": "https://sifted.eu/articles/nscale-pauses-anthropic-data-centre-build-drops-1-65bn-acquisition/",
@@ -200,7 +190,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "sifted-18",
+      "id": "sifted-17",
       "sourceId": "sifted",
       "title": "Black Forest Labs acquires ETH spinout Mimic Robotics to bolster its physical AI bet",
       "url": "https://sifted.eu/articles/black-forest-labs-acquires-eth-spinout-mimic-robotics-to-bolster-its-physical-ai-bet/",
@@ -209,7 +199,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "sifted-19",
+      "id": "sifted-18",
       "sourceId": "sifted",
       "title": "Revolut-backer Bullhound Capital closes €320m for new fund – here’s what it’s after",
       "url": "https://sifted.eu/articles/bullhound-capital-e320m-fund/",
@@ -218,7 +208,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "sifted-20",
+      "id": "sifted-19",
       "sourceId": "sifted",
       "title": "AI safety startup White Circle raises $60m at $500m valuation",
       "url": "https://sifted.eu/articles/ai-safety-startup-white-circle-raises-60m-at-500m-valuation/",
@@ -227,7 +217,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "sifted-21",
+      "id": "sifted-20",
       "sourceId": "sifted",
       "title": "‘The risk is whether the company reaches the next round at all’: Fintech’s new fundraising fear",
       "url": "https://sifted.eu/articles/fintechs-new-fundraising-fear/",
@@ -236,7 +226,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "sifted-22",
+      "id": "sifted-21",
       "sourceId": "sifted",
       "title": "AI startup Viktor raises $100m Series B at $2bn valuation",
       "url": "https://sifted.eu/articles/viktor-ai-startup-funding-round/",
@@ -245,7 +235,61 @@
       "matchedSlugs": []
     },
     {
+      "id": "techinasia-22",
+      "sourceId": "techinasia",
+      "title": "20 largest exits in Indonesia",
+      "url": "https://www.techinasia.com/20-largest-exits-indonesia",
+      "excerpt": "Here's our regularly updated list of the biggest startup exits in Indonesia.",
+      "publishedAt": "Sun, 13 Dec 2026 09:00:00 +0000",
+      "matchedSlugs": []
+    },
+    {
       "id": "techinasia-23",
+      "sourceId": "techinasia",
+      "title": "China&#8217;s top-funded tech companies in the last decade",
+      "url": "https://www.techinasia.com/visual-story/chinas-topfunded-tech-companies-decade",
+      "excerpt": "Which Chinese tech firm will become the next big thing? Our funding tracker might give you a hint.",
+      "publishedAt": "Sun, 13 Dec 2026 07:00:00 +0000",
+      "matchedSlugs": []
+    },
+    {
+      "id": "techinasia-24",
+      "sourceId": "techinasia",
+      "title": "Mapping the players dominating China&#8217;s cleantech space",
+      "url": "https://www.techinasia.com/visual-story/mapping-chinas-leading-cleantech-players",
+      "excerpt": "Mapping China’s cleantech sector: Key players, top investors, and funding insights in one report.",
+      "publishedAt": "Sun, 13 Dec 2026 04:00:00 +0000",
+      "matchedSlugs": []
+    },
+    {
+      "id": "techinasia-25",
+      "sourceId": "techinasia",
+      "title": "Mapping the AI startups making waves in Japan",
+      "url": "https://www.techinasia.com/visual-story/mapping-japans-leading-ai-startups",
+      "excerpt": "Mapping Japan's AI sector: Key players, top investors, and funding insights in one report.",
+      "publishedAt": "Sun, 13 Dec 2026 02:00:00 +0000",
+      "matchedSlugs": []
+    },
+    {
+      "id": "techinasia-26",
+      "sourceId": "techinasia",
+      "title": "Razorpay Rize unveils AI company registration tool in India",
+      "url": "https://www.techinasia.com/news/razorpay-rize-unveils-ai-company-registration-tool-india",
+      "excerpt": "Rize, Razorpay's startup initiative, has helped incorporate more than 20,000 companies.",
+      "publishedAt": "Sun, 13 Dec 2026 01:40:36 +0000",
+      "matchedSlugs": []
+    },
+    {
+      "id": "techinasia-27",
+      "sourceId": "techinasia",
+      "title": "Malaysia&#8217;s TNG Digital eyes $1b IPO as soon as 2027: sources",
+      "url": "https://www.techinasia.com/news/malaysias-tng-digital-eyes-1b-ipo-2027-sources",
+      "excerpt": "Malaysia has raised about US$2.8 billion from IPOs this year, according to compiled data.",
+      "publishedAt": "Sun, 13 Dec 2026 01:31:48 +0000",
+      "matchedSlugs": []
+    },
+    {
+      "id": "techinasia-28",
       "sourceId": "techinasia",
       "title": "US AI assistant startup Instinct launches standalone app",
       "url": "https://www.techinasia.com/news/ai-assistant-startup-instinct-launches-standalone-app",
@@ -254,7 +298,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "techinasia-24",
+      "id": "techinasia-29",
       "sourceId": "techinasia",
       "title": "20 largest exits in India",
       "url": "https://www.techinasia.com/20-largest-exits-india",
@@ -263,7 +307,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "techinasia-25",
+      "id": "techinasia-30",
       "sourceId": "techinasia",
       "title": "South Korea&#8217;s startup funding, as explained in charts",
       "url": "https://www.techinasia.com/visual-story/capital-south-korea-south-koreas-funding-landscape",
@@ -272,7 +316,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "techinasia-26",
+      "id": "techinasia-31",
       "sourceId": "techinasia",
       "title": "OpenAI eyes IPO as early as 2027 to expand funding options",
       "url": "https://www.techinasia.com/news/openai-eyes-ipo-early-2027-expand-funding-options",
@@ -281,7 +325,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "techinasia-27",
+      "id": "techinasia-32",
       "sourceId": "techinasia",
       "title": "2027 is typing…",
       "url": "https://www.techinasia.com/2027-typing",
@@ -290,7 +334,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "techinasia-28",
+      "id": "techinasia-33",
       "sourceId": "techinasia",
       "title": "Indian banking software firm TBX secures $30m series C",
       "url": "https://www.techinasia.com/news/indian-banking-software-firm-tbx-secures-30m-series-c",
@@ -299,7 +343,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "techinasia-29",
+      "id": "techinasia-34",
       "sourceId": "techinasia",
       "title": "India’s Ninjacart seeks $6.19m from Flipkart at $700m valuation",
       "url": "https://www.techinasia.com/news/indias-ninjacart-seeks-6-19m-from-flipkart-at-700m-valuation",
@@ -308,7 +352,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "techinasia-30",
+      "id": "techinasia-35",
       "sourceId": "techinasia",
       "title": "Cool Japan Fund faces closure after $335m in losses",
       "url": "https://www.techinasia.com/news/cool-japan-fund-faces-closure-335m-losses",
@@ -317,7 +361,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "techinasia-31",
+      "id": "techinasia-36",
       "sourceId": "techinasia",
       "title": "Mapping the startups setting the pace in Korea&#8217;s AI sector",
       "url": "https://www.techinasia.com/visual-story/mapping-koreas-leading-ai-startups",
@@ -326,75 +370,30 @@
       "matchedSlugs": []
     },
     {
-      "id": "techinasia-32",
-      "sourceId": "techinasia",
-      "title": "Huawei spinoff IPO could value UAE fund&#8217;s stake at $500m",
-      "url": "https://www.techinasia.com/news/huawei-spinoff-ipo-uae-funds-stake-500m",
-      "excerpt": "At that valuation, Axight’s stake, held through a United Arab Emirates shell company, would be worth nearly US$500 million.",
-      "publishedAt": "Fri, 11 Dec 2026 00:22:17 +0000",
-      "matchedSlugs": []
-    },
-    {
-      "id": "techinasia-33",
-      "sourceId": "techinasia",
-      "title": "UP Manila, RISE partner to explore healthtech testing",
-      "url": "https://www.techinasia.com/news/manila-rise-partner-explore-healthtech-testing",
-      "excerpt": "UP Manila teams and startup founders would explore which health technologies could be tested in the Philippines.",
-      "publishedAt": "Fri, 11 Dec 2026 00:14:29 +0000",
-      "matchedSlugs": []
-    },
-    {
-      "id": "techinasia-34",
-      "sourceId": "techinasia",
-      "title": "Sea to invest over $928m in SG AI data center",
-      "url": "https://www.techinasia.com/news/sea-invest-928m-sg-ai-data-center",
-      "excerpt": "The Jurong Island facility will be the first data center that Sea designs and builds itself.",
-      "publishedAt": "Thu, 10 Dec 2026 13:46:49 +0000",
-      "matchedSlugs": []
-    },
-    {
-      "id": "yourstory-35",
-      "sourceId": "yourstory",
-      "title": "Sachin Bansal's Navi turns profitable ahead of IPO as revenue doubles",
-      "url": "https://yourstory.com/2026/12/sachin-bansals-navi-turns-profitable-ahead-of-ipo-as-revenue-doubles",
-      "excerpt": "The Bengaluru-based fintech posted a consolidated net profit of Rs 131 crore in H1 FY27 after two consecutive years of losses, aided by rapid lending growth and higher gains from loan transfers.",
-      "publishedAt": "Fri, 11 Dec 2026 06:40:28 GMT",
-      "matchedSlugs": []
-    },
-    {
-      "id": "yourstory-36",
-      "sourceId": "yourstory",
-      "title": "Why DeepTech needs a different investment playbook: What VCs look for beyond revenue and valuations",
-      "url": "https://yourstory.com/2026/12/deeptech-different-investment-playbook-vcs-revenue-valuations",
-      "excerpt": "DeepTech startups need a different yardstick for assessing their potential, with investors looking beyond revenue and growth to technical milestones, IP strength and commercialisation readiness.",
-      "publishedAt": "Sat, 12 Dec 2026 02:35:00 GMT",
-      "matchedSlugs": []
-    },
-    {
       "id": "yourstory-37",
       "sourceId": "yourstory",
-      "title": "Razorpay Rize Brings AI to Solve One of India's Biggest Startup Hurdles: Getting Incorporated",
-      "url": "https://yourstory.com/2026/12/razorpay-rize-brings-ai-to-solve-one-of-indias-biggest-startup-hurdles-getting-incorporated",
-      "excerpt": "Founders can complete key incorporation steps through a conversation with RAY, from selecting a business structure to preparing documents for MCA filing From idea to incorporation: How Razorpay Rize is using AI to help founders get started OR Razorpay Rize launches AI-led company",
-      "publishedAt": "Sat, 12 Dec 2026 05:30:00 GMT",
+      "title": "How Basil grew to Rs 80 Cr revenue building a kids’ brand",
+      "url": "https://yourstory.com/2026/12/how-basil-grew-to-rs-80-cr-revenue-building-a-kids-brand",
+      "excerpt": "In this episode of the Prime Venture Partners Podcast, Basil co-founders Harini Rajagopalan and Mahesh Muraleedharan chat with Brij Bhushan, Managing Partner at Prime Venture Partners, about their Rs 60-crore Series A funding, Rs 80 crore revenue run rate, and 5X growth in a year",
+      "publishedAt": "Sun, 13 Dec 2026 02:15:00 GMT",
       "matchedSlugs": []
     },
     {
       "id": "yourstory-38",
       "sourceId": "yourstory",
-      "title": "Smallest AI sees 20x revenue growth, names Anant Singh as third co-founder",
-      "url": "https://yourstory.com/2026/12/smallest-ai-sees-20x-revenue-growth-names-anant-singh-third-co-founder-",
-      "excerpt": "Smallest AI has named former Sanas executive Anant Singh as its third co-founder and CRO. The move comes as the voice AI startup reports 20x revenue growth and crosses one billion minutes of real-time audio.",
-      "publishedAt": "Fri, 11 Dec 2026 08:14:40 GMT",
+      "title": "Sachin Bansal retains control of Navi with 81% stake ahead of IPO",
+      "url": "https://yourstory.com/2026/12/sachin-bansal-retains-control-navi-81-percent-stake-ahead-of-ipo",
+      "excerpt": "Sachin Bansal holds an 81% stake in Navi ahead of its proposed Rs 3,000 crore IPO, retaining control despite investments by Prosus and Elevation Capital, and will not be selling any shares in the public issue.",
+      "publishedAt": "Fri, 11 Dec 2026 08:16:18 GMT",
       "matchedSlugs": []
     },
     {
       "id": "yourstory-39",
       "sourceId": "yourstory",
-      "title": "Sachin Bansal retains control of Navi with 81% stake ahead of IPO",
-      "url": "https://yourstory.com/2026/12/sachin-bansal-retains-control-navi-81-percent-stake-ahead-of-ipo",
-      "excerpt": "Sachin Bansal holds an 81% stake in Navi ahead of its proposed Rs 3,000 crore IPO, retaining control despite investments by Prosus and Elevation Capital, and will not be selling any shares in the public issue.",
-      "publishedAt": "Fri, 11 Dec 2026 08:16:18 GMT",
+      "title": "Why DeepTech needs a different investment playbook: What VCs look for beyond revenue and valuations",
+      "url": "https://yourstory.com/2026/12/deeptech-different-investment-playbook-vcs-revenue-valuations",
+      "excerpt": "DeepTech startups need a different yardstick for assessing their potential, with investors looking beyond revenue and growth to technical milestones, IP strength and commercialisation readiness.",
+      "publishedAt": "Sat, 12 Dec 2026 02:35:00 GMT",
       "matchedSlugs": []
     }
   ]
