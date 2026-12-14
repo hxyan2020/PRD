@@ -1,35 +1,34 @@
 {
-  "day": "2026-12-13",
-  "scannedAt": "2026-12-13T09:51:18.131Z",
+  "day": "2026-12-14",
+  "scannedAt": "2026-12-14T10:20:40.971Z",
   "timezone": "Asia/Shanghai",
   "todaySlugs": [
-    "fi-money",
-    "incident-ops",
-    "tabby-bnpl-gcc",
-    "cape-clinic-triage",
-    "alan-health",
-    "cuecraft-ads",
-    "perplexity-answer",
+    "posthog-product-os",
+    "antora-heat-battery",
     "brex-finance",
-    "farmstack-coldchain",
-    "cashfree-merchant",
-    "piggyvest-savings",
-    "meshpay-remit",
+    "tabby-bnpl-gcc",
     "iron-dome-devsecops",
-    "nightshift-nursing-ai",
-    "runway-ml",
-    "batterysmart-swap",
-    "swan-baas",
-    "kiln-microfactory",
-    "reef-credit-exchange",
+    "dub-link-os",
+    "spore-kitchen",
+    "mercado-voice-pos",
     "saigon-microgrid-coops",
-    "mercury-banking",
-    "cognition-devin",
-    "magicschool-ai",
-    "mono-africa-open-banking",
-    "carbonfact-fashion",
+    "batterysmart-swap",
+    "perplexity-answer",
+    "voltpath-depot",
+    "swan-baas",
+    "linear-issue-ops",
+    "hanok-energy-retrofit",
+    "atelier-carbon-ledger",
     "qonto-sme-bank",
-    "watershed-climate"
+    "fjord-battery-secondlife",
+    "yassir-maghreb",
+    "motherduck-analytics",
+    "meshpay-remit",
+    "bushfire-mesh-sensors",
+    "neon-serverless-postgres",
+    "magicschool-ai",
+    "runway-ml",
+    "cursor-coding"
   ],
   "headlineCount": 40,
   "feedsOk": 5,
@@ -39,6 +38,15 @@
     {
       "id": "techcrunch-0",
       "sourceId": "techcrunch",
+      "title": "The quiet DC outfit that helped crack open Megaspeed says it&#8217;s &#8216;just the tip of the iceberg&#8217;",
+      "url": "https://techcrunch.com/2026/12/13/the-quiet-dc-outfit-that-helped-crack-open-megaspeed-says-its-just-the-tip-of-the-iceberg/",
+      "excerpt": "A 60-person DC group helped crack open Megaspeed, and its leader, who runs it like a startup, says the chip-smuggling problem is much bigger than people appreciate.",
+      "publishedAt": "Sun, 13 Dec 2026 18:46:34 +0000",
+      "matchedSlugs": []
+    },
+    {
+      "id": "techcrunch-1",
+      "sourceId": "techcrunch",
       "title": "Google may have paused its work with data labeling startup Mercor",
       "url": "https://techcrunch.com/2026/12/12/google-may-have-paused-its-work-with-data-labeling-startup-mercor/",
       "excerpt": "The news is ostensibly unrelated to accusations about Mercor's business in China.",
@@ -46,21 +54,12 @@
       "matchedSlugs": []
     },
     {
-      "id": "techcrunch-1",
+      "id": "techcrunch-2",
       "sourceId": "techcrunch",
       "title": "SpaceX-inspired heat pump startup raises $320M to cool data centers",
       "url": "https://techcrunch.com/2026/12/11/spacex-inspired-heat-pump-startup-raises-320m-to-cool-data-centers/",
       "excerpt": "Karman claims that its HPU, which can move 10 megawatts of heat, can replace five conventional chillers while using 10% less power.",
       "publishedAt": "Fri, 11 Dec 2026 16:10:27 +0000",
-      "matchedSlugs": []
-    },
-    {
-      "id": "techcrunch-2",
-      "sourceId": "techcrunch",
-      "title": "Ex-special forces founders raise $24.5M to bring military tactics to disasters",
-      "url": "https://techcrunch.com/2026/12/10/ex-special-forces-founders-raise-24-5m-to-bring-military-tactics-to-disasters/",
-      "excerpt": "Prime Minute, a startup run partly by military veterans, wants to knock out wildfires while they're still small by dropping self-steering canisters of water or foam from high up.",
-      "publishedAt": "Fri, 11 Dec 2026 06:13:00 +0000",
       "matchedSlugs": []
     },
     {
@@ -226,16 +225,79 @@
       "matchedSlugs": []
     },
     {
-      "id": "sifted-21",
-      "sourceId": "sifted",
-      "title": "AI startup Viktor raises $100m Series B at $2bn valuation",
-      "url": "https://sifted.eu/articles/viktor-ai-startup-funding-round/",
-      "excerpt": "",
-      "publishedAt": "Mon, 07 Dec 2026 16:55:35 GMT",
+      "id": "techinasia-21",
+      "sourceId": "techinasia",
+      "title": "20 largest exits in Japan",
+      "url": "https://www.techinasia.com/20-largest-exits-japan",
+      "excerpt": "Here's our regularly updated list of the country's biggest startup exits.",
+      "publishedAt": "Mon, 14 Dec 2026 09:00:00 +0000",
       "matchedSlugs": []
     },
     {
       "id": "techinasia-22",
+      "sourceId": "techinasia",
+      "title": "India&#8217;s top-funded tech companies in the last decade",
+      "url": "https://www.techinasia.com/visual-story/indias-topfunded-tech-companies-decade",
+      "excerpt": "Which Indian tech players are on the rise? Our automated tracker spotlights their investment hauls in the last 10 years.",
+      "publishedAt": "Mon, 14 Dec 2026 07:00:00 +0000",
+      "matchedSlugs": []
+    },
+    {
+      "id": "techinasia-23",
+      "sourceId": "techinasia",
+      "title": "Kling AI fuels SEA deep tech funding surge to $4.5b",
+      "url": "https://www.techinasia.com/news/kling-ai-fuels-sea-deep-tech-funding-surge-45b",
+      "excerpt": "Tracxn classified Kling AI as Singapore-based and said its US$3 billion series D round drove most of the increase.",
+      "publishedAt": "Mon, 14 Dec 2026 05:17:39 +0000",
+      "matchedSlugs": []
+    },
+    {
+      "id": "techinasia-24",
+      "sourceId": "techinasia",
+      "title": "Indian fintech firm Impactsure opens Singapore office for APAC push",
+      "url": "https://www.techinasia.com/news/indian-fintech-firm-impactsure-opens-singapore-office-apac-push",
+      "excerpt": "The Mumbai-based firm is an enterprise AI and fintech company focused on trade finance.",
+      "publishedAt": "Mon, 14 Dec 2026 04:29:29 +0000",
+      "matchedSlugs": []
+    },
+    {
+      "id": "techinasia-25",
+      "sourceId": "techinasia",
+      "title": "China’s startup funding, as explained in charts",
+      "url": "https://www.techinasia.com/visual-story/capital-china-chinas-funding-landscape",
+      "excerpt": "Knowing where the money flows matters. Check out the current fundraising landscape in China.",
+      "publishedAt": "Mon, 14 Dec 2026 04:00:00 +0000",
+      "matchedSlugs": []
+    },
+    {
+      "id": "techinasia-26",
+      "sourceId": "techinasia",
+      "title": "Singapore&#8217;s NTU, Insignia launch $50m deep tech fund",
+      "url": "https://www.techinasia.com/news/singapores-ntu-insignia-launch-50m-deep-tech-fund",
+      "excerpt": "The fund plans to invest up to US$5 million in each company. Its first investment is DenseLight Semiconductors, NTU’s first semiconductor spin-off.",
+      "publishedAt": "Mon, 14 Dec 2026 03:26:08 +0000",
+      "matchedSlugs": []
+    },
+    {
+      "id": "techinasia-27",
+      "sourceId": "techinasia",
+      "title": "This startup makes coffee and cocoa flavors using fermentation",
+      "url": "https://www.techinasia.com/startup-coffee-cocoa-flavors-fermentation",
+      "excerpt": "Prefer uses fermentation technology to turn inputs like rice into coffee and cocoa flavors, shielding food brands from volatile commodity prices.",
+      "publishedAt": "Mon, 14 Dec 2026 03:00:40 +0000",
+      "matchedSlugs": []
+    },
+    {
+      "id": "techinasia-28",
+      "sourceId": "techinasia",
+      "title": "Mapping the players sweeping Korea&#8217;s cleantech space",
+      "url": "https://www.techinasia.com/visual-story/mapping-koreas-notable-cleantech-players",
+      "excerpt": "Mapping Korea’s cleantech sector: Key players, top investors, and funding insights in one report.",
+      "publishedAt": "Mon, 14 Dec 2026 02:00:00 +0000",
+      "matchedSlugs": []
+    },
+    {
+      "id": "techinasia-29",
       "sourceId": "techinasia",
       "title": "20 largest exits in Indonesia",
       "url": "https://www.techinasia.com/20-largest-exits-indonesia",
@@ -244,7 +306,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "techinasia-23",
+      "id": "techinasia-30",
       "sourceId": "techinasia",
       "title": "China&#8217;s top-funded tech companies in the last decade",
       "url": "https://www.techinasia.com/visual-story/chinas-topfunded-tech-companies-decade",
@@ -253,7 +315,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "techinasia-24",
+      "id": "techinasia-31",
       "sourceId": "techinasia",
       "title": "Mapping the players dominating China&#8217;s cleantech space",
       "url": "https://www.techinasia.com/visual-story/mapping-chinas-leading-cleantech-players",
@@ -262,7 +324,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "techinasia-25",
+      "id": "techinasia-32",
       "sourceId": "techinasia",
       "title": "Mapping the AI startups making waves in Japan",
       "url": "https://www.techinasia.com/visual-story/mapping-japans-leading-ai-startups",
@@ -271,7 +333,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "techinasia-26",
+      "id": "techinasia-33",
       "sourceId": "techinasia",
       "title": "Razorpay Rize unveils AI company registration tool in India",
       "url": "https://www.techinasia.com/news/razorpay-rize-unveils-ai-company-registration-tool-india",
@@ -280,7 +342,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "techinasia-27",
+      "id": "techinasia-34",
       "sourceId": "techinasia",
       "title": "Malaysia&#8217;s TNG Digital eyes $1b IPO as soon as 2027: sources",
       "url": "https://www.techinasia.com/news/malaysias-tng-digital-eyes-1b-ipo-2027-sources",
@@ -289,7 +351,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "techinasia-28",
+      "id": "techinasia-35",
       "sourceId": "techinasia",
       "title": "US AI assistant startup Instinct launches standalone app",
       "url": "https://www.techinasia.com/news/ai-assistant-startup-instinct-launches-standalone-app",
@@ -298,7 +360,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "techinasia-29",
+      "id": "techinasia-36",
       "sourceId": "techinasia",
       "title": "20 largest exits in India",
       "url": "https://www.techinasia.com/20-largest-exits-india",
@@ -307,7 +369,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "techinasia-30",
+      "id": "techinasia-37",
       "sourceId": "techinasia",
       "title": "South Korea&#8217;s startup funding, as explained in charts",
       "url": "https://www.techinasia.com/visual-story/capital-south-korea-south-koreas-funding-landscape",
@@ -316,7 +378,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "techinasia-31",
+      "id": "techinasia-38",
       "sourceId": "techinasia",
       "title": "OpenAI eyes IPO as early as 2027 to expand funding options",
       "url": "https://www.techinasia.com/news/openai-eyes-ipo-early-2027-expand-funding-options",
@@ -325,75 +387,12 @@
       "matchedSlugs": []
     },
     {
-      "id": "techinasia-32",
-      "sourceId": "techinasia",
-      "title": "2027 is typing…",
-      "url": "https://www.techinasia.com/2027-typing",
-      "excerpt": "Navi, CasTianta, Sarwa, and more raised funds this week.",
-      "publishedAt": "Sat, 12 Dec 2026 00:30:39 +0000",
-      "matchedSlugs": []
-    },
-    {
-      "id": "techinasia-33",
-      "sourceId": "techinasia",
-      "title": "Indian banking software firm TBX secures $30m series C",
-      "url": "https://www.techinasia.com/news/indian-banking-software-firm-tbx-secures-30m-series-c",
-      "excerpt": "It plans to use the funding to expand its trade finance and commercial cards businesses, and build AI cash and risk intelligence tools for global treasurers.",
-      "publishedAt": "Fri, 11 Dec 2026 10:27:10 +0000",
-      "matchedSlugs": []
-    },
-    {
-      "id": "techinasia-34",
-      "sourceId": "techinasia",
-      "title": "India’s Ninjacart seeks $6.19m from Flipkart at $700m valuation",
-      "url": "https://www.techinasia.com/news/indias-ninjacart-seeks-6-19m-from-flipkart-at-700m-valuation",
-      "excerpt": "The deal would value Ninjacart at about US$700 million post-money, unchanged from its previous funding valuation.",
-      "publishedAt": "Fri, 11 Dec 2026 10:24:46 +0000",
-      "matchedSlugs": []
-    },
-    {
-      "id": "techinasia-35",
-      "sourceId": "techinasia",
-      "title": "Cool Japan Fund faces closure after $335m in losses",
-      "url": "https://www.techinasia.com/news/cool-japan-fund-faces-closure-335m-losses",
-      "excerpt": "The move could affect Southeast Asian portfolio companies.",
-      "publishedAt": "Fri, 11 Dec 2026 09:58:37 +0000",
-      "matchedSlugs": []
-    },
-    {
-      "id": "techinasia-36",
-      "sourceId": "techinasia",
-      "title": "Mapping the startups setting the pace in Korea&#8217;s AI sector",
-      "url": "https://www.techinasia.com/visual-story/mapping-koreas-leading-ai-startups",
-      "excerpt": "Mapping Korea's AI sector: Key players, top investors, and funding insights in one report.",
-      "publishedAt": "Fri, 11 Dec 2026 04:00:00 +0000",
-      "matchedSlugs": []
-    },
-    {
-      "id": "yourstory-37",
-      "sourceId": "yourstory",
-      "title": "How Basil grew to Rs 80 Cr revenue building a kids’ brand",
-      "url": "https://yourstory.com/2026/12/how-basil-grew-to-rs-80-cr-revenue-building-a-kids-brand",
-      "excerpt": "In this episode of the Prime Venture Partners Podcast, Basil co-founders Harini Rajagopalan and Mahesh Muraleedharan chat with Brij Bhushan, Managing Partner at Prime Venture Partners, about their Rs 60-crore Series A funding, Rs 80 crore revenue run rate, and 5X growth in a year",
-      "publishedAt": "Sun, 13 Dec 2026 02:15:00 GMT",
-      "matchedSlugs": []
-    },
-    {
-      "id": "yourstory-38",
-      "sourceId": "yourstory",
-      "title": "Sachin Bansal retains control of Navi with 81% stake ahead of IPO",
-      "url": "https://yourstory.com/2026/12/sachin-bansal-retains-control-navi-81-percent-stake-ahead-of-ipo",
-      "excerpt": "Sachin Bansal holds an 81% stake in Navi ahead of its proposed Rs 3,000 crore IPO, retaining control despite investments by Prosus and Elevation Capital, and will not be selling any shares in the public issue.",
-      "publishedAt": "Fri, 11 Dec 2026 08:16:18 GMT",
-      "matchedSlugs": []
-    },
-    {
       "id": "yourstory-39",
       "sourceId": "yourstory",
-      "title": "Why DeepTech needs a different investment playbook: What VCs look for beyond revenue and valuations",
-      "url": "https://yourstory.com/2026/12/deeptech-different-investment-playbook-vcs-revenue-valuations",
-      "excerpt": "DeepTech startups need a different yardstick for assessing their potential, with investors looking beyond revenue and growth to technical milestones, IP strength and commercialisation readiness.",
-      "publishedAt": "Sat, 12 Dec 2026 02:35:00 GMT",
+      "title": "From aerospace to AI: 22 Gujarat startups secure funding at SFIC 2026",
+      "url": "https://yourstory.com/2026/12/gujarat-startups-funding-280-crore-sfic-2026",
+      "excerpt": "Gujarat’s Seva First Startup Conclave 2026 recorded Rs 280 crore in investment commitments across 76 deals involving 73 startups. The event also saw Rs 87.32 crore in cheque distributions, with 64 winning innovations receiving prizes worth Rs 1 crore.",
+      "publishedAt": "Sat, 12 Dec 2026 13:07:13 GMT",
       "matchedSlugs": []
     }
   ]
