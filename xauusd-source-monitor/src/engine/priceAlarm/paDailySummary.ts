@@ -59,7 +59,7 @@ export type PaClusterRow = {
   alarmType: string
   count: number
   region?: string
-  brand?: string
+  server?: string
   lp?: string
 }
 
@@ -194,11 +194,12 @@ export function buildPriceAlarmDailySummary(
   for (const a of alarms) {
     const region = displayRegion(a.region)
     const brand = (a.brand || '').trim()
+    const server = (a.server || (a.serverUno != null ? String(a.serverUno) : '')).trim()
     tally(byAlarmType, a.alarmType)
     tally(bySymbol, a.symbol)
     tally(byRegion, region)
     tally(byLp, a.lp || '')
-    tally(byServer, a.server || (a.serverUno != null ? String(a.serverUno) : ''))
+    tally(byServer, server)
     tally(byAssetType, a.assetType || a.assetClass || '')
     tally(byBrand, brand)
     const { hour } = sgtParts(a.at)
@@ -214,7 +215,7 @@ export function buildPriceAlarmDailySummary(
         alarmType: a.alarmType,
         count: 1,
         region: region || undefined,
-        brand: brand || undefined,
+        server: server || undefined,
         lp: a.lp,
       })
     }
@@ -307,64 +308,67 @@ function medal(i: number): string {
   return `${i + 1}.`
 }
 
-export function formatPriceAlarmDailyMarkdown(summary: PaDailySummary, _lang: Lang = 'zh-Hans'): string {
-  const fb = summary.feedback
+function peakHourLine(summary: PaDailySummary): string {
   const peak = [...summary.byHour].sort((a, b) => b.count - a.count)[0]
-  const peakLine =
-    peak && peak.count > 0
-      ? `🔥 高发时段（SGT）：**${String(peak.hour).padStart(2, '0')}:00–${String(peak.hour).padStart(2, '0')}:59** · ${peak.count} 次`
-      : '🔥 高发时段：无告警'
+  if (!peak || peak.count <= 0) return '🔥 高发：**—**'
+  const hh = String(peak.hour).padStart(2, '0')
+  return `🔥 高发：**${hh}:00** · ${peak.count} 次`
+}
 
-  const typeLines = summary.byAlarmType.length
-    ? summary.byAlarmType
-        .map(
-          (r, i) =>
-            `${i + 1}. ${alarmTypeEmoji(r.key)} ${alarmTypeLabel(r.key)} · **${r.count}**`,
-        )
-        .join('\n')
-    : '_无_'
+function typeLines(summary: PaDailySummary): string {
+  if (!summary.byAlarmType.length) return '_无_'
+  return summary.byAlarmType
+    .map((r) => `${alarmTypeEmoji(r.key)} ${alarmTypeLabel(r.key)} · **${r.count}**`)
+    .join('\n')
+}
 
-  const clusterLines = summary.clusters.length
-    ? summary.clusters
-        .map((c, i) => {
-          const extra = [c.region, c.brand, c.lp].filter(Boolean).join(' · ')
-          return `${medal(i)} **${c.symbol}** / ${alarmTypeEmoji(c.alarmType)} ${alarmTypeLabel(c.alarmType)} · **${c.count}** 次${
-            extra ? ` · _${extra}_` : ''
-          }`
-        })
-        .join('\n')
-    : '_无聚类_'
+/** Cluster meta: Region · Server · LP (no Brand). */
+function clusterMeta(c: PaClusterRow): string {
+  return [c.region, c.server, c.lp].filter(Boolean).join(' · ')
+}
 
+function clusterLines(summary: PaDailySummary): string {
+  if (!summary.clusters.length) return '_无聚类_'
+  return summary.clusters
+    .map((c, i) => {
+      const extra = clusterMeta(c)
+      return `${medal(i)} **${c.symbol}** · ${alarmTypeEmoji(c.alarmType)} ${alarmTypeLabel(c.alarmType)} ×**${c.count}**${
+        extra ? `\n   _${extra}_` : ''
+      }`
+    })
+    .join('\n')
+}
+
+function feedbackLines(fb: PaDailySummary['feedback']): string {
+  if (!fb.total) return '_暂无反馈_'
   return [
-    `🗓️ **窗口**：**${summary.label}**`,
-    `🚨 **告警合计**：**${summary.totalAlarms}** · ${peakLine}`,
+    `合计 **${fb.total}**`,
+    `✅ ${fb.correct}（${fb.correctPct}%） · 🤔 ${fb.suspect}（${fb.suspectPct}%） · ❌ ${fb.wrong}（${fb.wrongPct}%）`,
+  ].join('\n')
+}
+
+export function formatPriceAlarmDailyMarkdown(summary: PaDailySummary, _lang: Lang = 'zh-Hans'): string {
+  return [
+    `🗓️ **窗口** ${summary.label}`,
+    `🚨 **合计** **${summary.totalAlarms}** · ${peakHourLine(summary)}`,
     '',
-    `🧩 **按告警类型**\n${typeLines}`,
+    `🧩 **告警类型**\n${typeLines(summary)}`,
     '',
-    dimLines('📦', '按商品 Top', summary.bySymbol),
+    dimLines('📦', '商品 Top', summary.bySymbol),
     '',
-    dimLines('🌍', '按 Region', summary.byRegion),
+    dimLines('🌍', 'Region', summary.byRegion),
     '',
-    dimLines('📡', '按 LP / 报价源', summary.byLp),
+    dimLines('📡', 'LP', summary.byLp),
     '',
-    dimLines('🖥️', '按 Server', summary.byServer),
+    dimLines('🖥️', 'Server', summary.byServer),
     '',
-    dimLines('📑', '按 Asset type', summary.byAssetType),
+    dimLines('📑', 'Asset type', summary.byAssetType),
     '',
-    dimLines('🏷️', '按 Brand', summary.byBrand),
+    dimLines('🏷️', 'Brand', summary.byBrand),
     '',
-    '🧑‍💼 **人工反馈（近 24h）**',
-    fb.total
-      ? [
-          `合计 **${fb.total}** 次`,
-          `✅ 正确 ${fb.correct}（${fb.correctPct}%）`,
-          `🤔 疑似 ${fb.suspect}（${fb.suspectPct}%）`,
-          `❌ 错误 ${fb.wrong}（${fb.wrongPct}%）`,
-        ].join('\n')
-      : '_暂无反馈标注_',
+    `🧑‍💼 **反馈**\n${feedbackLines(summary.feedback)}`,
     '',
-    '🔗 **相同告警聚类（商品 + 类型，按次数）**',
-    clusterLines,
+    `🔗 **相同告警聚类**\n${clusterLines(summary)}`,
   ].join('\n')
 }
 
@@ -400,65 +404,29 @@ export function buildPriceAlarmDailySummaryCard(
   const title = summary.empty
     ? `📊 Summary Report · 近 24h 无告警`
     : `📊 Summary Report · ${summary.totalAlarms} 次 · ${summary.dayKey}`
-  const fb = summary.feedback
-  const peak = [...summary.byHour].sort((a, b) => b.count - a.count)[0]
-  const peakLine =
-    peak && peak.count > 0
-      ? `🔥 高发时段（SGT）：**${String(peak.hour).padStart(2, '0')}:00–${String(peak.hour).padStart(2, '0')}:59** · ${peak.count} 次`
-      : '🔥 高发时段：无告警'
-  const typeLines = summary.byAlarmType.length
-    ? summary.byAlarmType
-        .map(
-          (r, i) =>
-            `${i + 1}. ${alarmTypeEmoji(r.key)} ${alarmTypeLabel(r.key)} · **${r.count}**`,
-        )
-        .join('\n')
-    : '_无_'
-  const clusterLines = summary.clusters.length
-    ? summary.clusters
-        .map((c, i) => {
-          const extra = [c.region, c.brand, c.lp].filter(Boolean).join(' · ')
-          return `${medal(i)} **${c.symbol}** / ${alarmTypeEmoji(c.alarmType)} ${alarmTypeLabel(c.alarmType)} · **${c.count}** 次${
-            extra ? ` · _${extra}_` : ''
-          }`
-        })
-        .join('\n')
-    : '_无聚类_'
-  // Split into short structured blocks — Feishu truncates one long markdown block.
+  // Short blocks — Feishu truncates one long markdown div.
   const blocks: string[] = [
     [
       '📌 **概览**',
-      `🗓️ 窗口：**${summary.label}**`,
-      `🚨 告警合计：**${summary.totalAlarms}**`,
-      peakLine,
+      `🗓️ ${summary.label}`,
+      `🚨 合计 **${summary.totalAlarms}** · ${peakHourLine(summary)}`,
     ].join('\n'),
-    `🧩 **按告警类型**\n${typeLines}`,
-    dimLines('📦', '按商品 Top', summary.bySymbol),
-    dimLines('🌍', '按 Region（服务器地区）', summary.byRegion),
-    dimLines('📡', '按 LP / 报价源', summary.byLp),
-    dimLines('🖥️', '按 Server', summary.byServer),
-    dimLines('📑', '按 Asset type', summary.byAssetType),
-    dimLines('🏷️', '按 Brand', summary.byBrand),
-    [
-      '🧑‍💼 **人工反馈（近 24h）**',
-      fb.total
-        ? [
-            `合计 **${fb.total}** 次`,
-            `✅ 正确 ${fb.correct}（${fb.correctPct}%）`,
-            `🤔 疑似 ${fb.suspect}（${fb.suspectPct}%）`,
-            `❌ 错误 ${fb.wrong}（${fb.wrongPct}%）`,
-          ].join('\n')
-        : '_暂无反馈标注_',
-    ].join('\n'),
-    ['🔗 **相同告警聚类（商品 + 类型）**', clusterLines].join('\n'),
+    `🧩 **告警类型**\n${typeLines(summary)}`,
+    dimLines('📦', '商品 Top', summary.bySymbol),
+    dimLines('🌍', 'Region', summary.byRegion),
+    dimLines('📡', 'LP', summary.byLp),
+    dimLines('🖥️', 'Server', summary.byServer),
+    dimLines('📑', 'Asset type', summary.byAssetType),
+    dimLines('🏷️', 'Brand', summary.byBrand),
+    `🧑‍💼 **反馈**\n${feedbackLines(summary.feedback)}`,
+    `🔗 **相同告警聚类**\n${clusterLines(summary)}`,
   ]
   const elements: Record<string, unknown>[] = [
     {
       tag: 'div',
       text: {
         tag: 'lark_md',
-        content:
-          '📊 **Summary Report** · 每日 **18:00 SGT** 推送 · 过去 24 小时告警汇总（仅 @Yan Haixiang 私聊）',
+        content: '📊 **Summary Report** · 每日 **18:00 SGT** · 近 24h（仅 Yan 私聊）',
       },
     },
     priceAlarmPeakHoursChartElement(summary.byHour),
@@ -472,7 +440,7 @@ export function buildPriceAlarmDailySummaryCard(
     actions: [
       {
         tag: 'button',
-        text: { tag: 'plain_text', content: '📂 打开日志 / 筛选导出' },
+        text: { tag: 'plain_text', content: '📂 打开日志' },
         type: 'primary',
         multi_url: {
           url: DESK_URL,
@@ -480,16 +448,6 @@ export function buildPriceAlarmDailySummaryCard(
           android_url: DESK_URL,
           ios_url: DESK_URL,
         },
-      },
-    ],
-  })
-  elements.push({
-    tag: 'note',
-    elements: [
-      {
-        tag: 'plain_text',
-        content:
-          '📊 维度：商品 · Region · LP · Server · Asset type · Brand · 告警类型 · 反馈占比 · 聚类',
       },
     ],
   })
