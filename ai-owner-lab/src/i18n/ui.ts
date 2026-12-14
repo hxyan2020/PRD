@@ -120,7 +120,7 @@ const en = {
   backupLede:
     'Turn on cloud sync so your notes follow you to any phone or laptop. Folder backup and JSON export are extras.',
   backupIntro:
-    'Notes already save in this browser. Cloud sync stores a private copy on your GitHub account so you can open OWNLAB on another device and get the same notes.',
+    'Notes already save in this browser (and work offline on this iPhone after one online visit). Cloud sync stores a private copy on your GitHub account so you can open OWNLAB on another device and get the same notes.',
   cloudTitle: 'Cloud sync (any device)',
   cloudBody:
     'Uses a private GitHub Gist as your cloud notebook. Your token stays in this browser only — OWNLAB never sends it to our servers.',
@@ -547,7 +547,7 @@ const en = {
   flashcardsEyebrow: 'Drill by field',
   flashcardsTitle: 'Flashcards',
   flashcardsLede:
-    'Pick a field deck to review 100 focused questions. Start with DevOps — more fields unlock as decks arrive.',
+    'Pick a field deck to review 100 focused questions. Decks stay on this phone for offline use after you open OWNLAB once online — Add to Home Screen on iPhone for the most reliable offline access.',
   flashcardsReady: 'Open deck',
   flashcardsComingSoon: 'Coming soon',
   flashcardsCount: '{ready} / {total} cards',
@@ -627,7 +627,7 @@ const zh: Record<UiKey, string> = {
   flashcardsEyebrow: '按领域刷题',
   flashcardsTitle: '闪卡',
   flashcardsLede:
-    '选择一个领域题库，复习 100 道聚焦题。先从 DevOps 开始——更多领域会随题库陆续开放。',
+    '选择一个领域题库，复习 100 道聚焦题。在本机联网打开一次 OWNLAB 后，闪卡可离线使用；iPhone 上建议「添加到主屏幕」以获得更稳定的离线体验。',
   flashcardsReady: '可开始',
   flashcardsComingSoon: '即将上线',
   flashcardsCount: '{ready} / {total} 张',
@@ -791,7 +791,7 @@ const zh: Record<UiKey, string> = {
   backupLede:
     '开启云同步后，笔记可在手机/电脑间跟随你。文件夹备份与 JSON 导出是额外保障。',
   backupIntro:
-    '笔记会先保存在本浏览器。云同步会把私有副本存到你的 GitHub 账号，换设备打开 OWNLAB 即可拉取同一份笔记。',
+    '笔记会先保存在本浏览器（本机联网打开一次后即可离线阅读/编辑）。云同步会把私有副本存到你的 GitHub 账号，换设备打开 OWNLAB 即可拉取同一份笔记。',
   cloudTitle: '云同步（任意设备）',
   cloudBody:
     '用私有 GitHub Gist 作为云端笔记本。令牌只留在本浏览器，OWNLAB 不会把它发到我们的服务器。',
