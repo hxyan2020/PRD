@@ -2259,11 +2259,23 @@ export type QuestionScopeResult = {
   reason: string
 }
 
+const AO_OFF_TOPIC =
+  /比特币|比特幣|\bbtc\b|\beth\b|写一首诗|寫一首詩|天气预报|天氣預報|彩票|星座运势|星座運勢|无关八卦/i
+
+const AO_FOLLOW_UP_REF =
+  /那|这个|這個|上面|刚才|剛才|继续|繼續|为什么|為什麼|为何|為何|详细|詳細|展开|展開|同上|再讲|再说|再看|呢\s*[？?]?$|吗\s*[？?]?$|what about|why\b|how about|and then|more detail|explain|based on|根据上面|基於上面|基于上面|刚才说的|剛才說的|上一问|上一問/i
+
+export type AssessScopeOpts = {
+  /** True after at least one in-thread answer — allow short referential follow-ups. */
+  conversationStarted?: boolean
+}
+
 /** Question must be about uploaded tables — otherwise refuse (no inventing). */
 export function assessQuestionScope(
   question: string,
   datasets: IngestedDataset[],
   lang: AppLang,
+  opts?: AssessScopeOpts,
 ): QuestionScopeResult {
   const zh = lang !== 'en'
   const q = question.trim()
@@ -2281,11 +2293,29 @@ export function assessQuestionScope(
       reason: zh ? '请先输入与已上传数据相关的问题。' : 'Enter a question about the uploaded data.',
     }
   }
+  if (AO_OFF_TOPIC.test(q)) {
+    return {
+      inScope: false,
+      matched: [],
+      reason: zh
+        ? '问题与已上传数据无关，无法作答。'
+        : 'Question is unrelated to the uploaded data.',
+    }
+  }
   if (META_QUESTION.test(q)) {
     return {
       inScope: true,
       matched: ['meta'],
       reason: zh ? '问题涉及表结构／质量／概览。' : 'Question covers table structure / quality / overview.',
+    }
+  }
+  if (opts?.conversationStarted && AO_FOLLOW_UP_REF.test(q)) {
+    return {
+      inScope: true,
+      matched: ['follow_up'],
+      reason: zh
+        ? '追问承接上一轮数据问答，继续依据已上传表回答。'
+        : 'Follow-up continues the prior data Q&A; still grounded on uploaded tables.',
     }
   }
 
@@ -2410,9 +2440,12 @@ export function answerUploadedDataQuestion(args: {
   datasets: IngestedDataset[]
   lang: AppLang
   priorResult?: AnalysisResult | null
+  conversationStarted?: boolean
 }): { ok: boolean; outOfScope: boolean; answer: string; scope: QuestionScopeResult } {
   const zh = args.lang !== 'en'
-  const scope = assessQuestionScope(args.question, args.datasets, args.lang)
+  const scope = assessQuestionScope(args.question, args.datasets, args.lang, {
+    conversationStarted: args.conversationStarted,
+  })
   if (!scope.inScope) {
     return {
       ok: false,
@@ -2523,6 +2556,7 @@ export function followUpAlertOptimize(args: {
   mode: DeskMode
   alertName?: string
   directions?: OptimizeDirectionId[]
+  conversationStarted?: boolean
 }): string {
   const zh = args.lang !== 'en'
   const grounded = answerUploadedDataQuestion({
@@ -2530,6 +2564,7 @@ export function followUpAlertOptimize(args: {
     datasets: args.datasets,
     lang: args.lang,
     priorResult: args.result,
+    conversationStarted: args.conversationStarted ?? true,
   })
   if (grounded.outOfScope) return grounded.answer
 

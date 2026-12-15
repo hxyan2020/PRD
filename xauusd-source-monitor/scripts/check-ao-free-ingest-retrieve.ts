@@ -167,6 +167,18 @@ if (!inScope.inScope) fails.push(`expected in-scope for column question: ${inSco
 const outScope = assessQuestionScope('今天比特币价格多少？写一首诗', [ds], 'zh-Hans')
 if (outScope.inScope) fails.push('expected out-of-scope refuse for unrelated question')
 
+const followOk = assessQuestionScope('那误报呢？为什么？', [ds], 'zh-Hans', {
+  conversationStarted: true,
+})
+if (!followOk.inScope) fails.push(`follow-up should stay in scope: ${followOk.reason}`)
+const followOff = assessQuestionScope('写一首诗夸比特币', [ds], 'zh-Hans', {
+  conversationStarted: true,
+})
+if (followOff.inScope) fails.push('off-topic follow-up must still be refused')
+if (!page.includes('aoContinueAsk') || !page.includes('aoAskContinueSub')) {
+  fails.push('page missing continue-ask UX after answers')
+}
+
 const refused = answerUploadedDataQuestion({
   question: '请预测下周黄金涨跌',
   datasets: [ds],

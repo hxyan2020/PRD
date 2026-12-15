@@ -3978,6 +3978,14 @@ td.mono,
 .ao-suggest {
   margin: 0.35rem 0 0.75rem;
 }
+.ao-suggest-follow {
+  margin-top: 0.85rem;
+}
+.ao-ask-thread {
+  margin: 0.5rem 0 0.85rem;
+  max-height: min(50vh, 28rem);
+  overflow-y: auto;
+}
 .ao-suggest-label {
   margin: 0 0 0.4rem;
   font-size: 0.86rem;

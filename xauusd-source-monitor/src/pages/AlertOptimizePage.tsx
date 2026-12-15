@@ -376,6 +376,22 @@ export function AlertOptimizePage() {
     setRetrieveSkipped(true)
   }
 
+  const priorFromChat = (): AnalysisResult | null => {
+    if (result) return result
+    const lastAssistant = [...followUps].reverse().find((t) => t.role === 'assistant')
+    if (!lastAssistant?.content) return null
+    return {
+      readback: [],
+      charts: [],
+      answer: lastAssistant.content,
+      dataIssues: [],
+      assumptions: [],
+      preprocessNotes: [],
+      optimizeSuggestions: [],
+      reportMarkdown: lastAssistant.content,
+    }
+  }
+
   const askAboutData = async (preset?: string) => {
     const q = (preset ?? askDraft).trim()
     if (!workingDatasets.length) {
@@ -387,6 +403,7 @@ export function AlertOptimizePage() {
       return
     }
     if (preset) setAskDraft(preset)
+    const conversationStarted = followUps.some((t) => t.role === 'assistant')
     setAskBusy(true)
     setError('')
     setRunning(true)
@@ -401,16 +418,22 @@ export function AlertOptimizePage() {
           ? t('aoRetrieveApplied').replace('{n}', String(enabledRetrieveCount))
           : t('aoRetrieveReady'),
     })
-    setStep('question', { state: 'running', detail: q.slice(0, 80) })
+    setStep('question', {
+      state: 'running',
+      detail: conversationStarted ? `${t('aoContinueAsk')}: ${q.slice(0, 60)}` : q.slice(0, 80),
+    })
 
     try {
-      const scope = assessQuestionScope(q, workingDatasets, appLang)
+      const scope = assessQuestionScope(q, workingDatasets, appLang, { conversationStarted })
+      const prior = priorFromChat()
       const grounded = answerUploadedDataQuestion({
         question: q,
         datasets: workingDatasets,
         lang: appLang,
-        priorResult: result,
+        priorResult: prior,
+        conversationStarted,
       })
+      // Only hard-refuse when scope says out (including off-topic).
       if (!scope.inScope || grounded.outOfScope) {
         setStep('question', { state: 'error', detail: t('aoOutOfScopeShort') })
         setStep('draft', { state: 'done', detail: t('aoOutOfScopeShort') })
@@ -429,26 +452,63 @@ export function AlertOptimizePage() {
       const settings = loadSettings()
       let reply: string
       if (settings.provider === 'rules' || !hasLlmCredentials(settings)) {
-        reply = grounded.answer
+        reply =
+          prior && conversationStarted
+            ? followUpAlertOptimize({
+                question: q,
+                result: prior,
+                datasets: workingDatasets,
+                lang: appLang,
+                mode,
+                alertName: mode === 'alert_optimize' ? alertName : undefined,
+                directions: mode === 'alert_optimize' ? directions : undefined,
+                conversationStarted: true,
+              })
+            : grounded.answer
       } else {
-        const ctx = buildAoFollowUpContext({
-          mode,
-          result:
-            result ||
-            analyzeLocally({ datasets: workingDatasets, question: q, lang: appLang }),
-          datasets: workingDatasets,
-          alertName: mode === 'alert_optimize' ? alertName : undefined,
-          directions: mode === 'alert_optimize' ? directions : undefined,
-          question: q,
-          lang: appLang,
-        })
+        const ctxBase =
+          prior ||
+          analyzeLocally({ datasets: workingDatasets, question: q, lang: appLang })
+        const threadDigest = followUps
+          .slice(-6)
+          .map((m) => `${m.role === 'user' ? 'User' : 'Assistant'}: ${m.content.slice(0, 500)}`)
+          .join('\n')
+        const ctx = [
+          buildAoFollowUpContext({
+            mode,
+            result: ctxBase,
+            datasets: workingDatasets,
+            alertName: mode === 'alert_optimize' ? alertName : undefined,
+            directions: mode === 'alert_optimize' ? directions : undefined,
+            question: q,
+            lang: appLang,
+          }),
+          threadDigest
+            ? `\n## Prior Q&A turns\n${threadDigest}`
+            : '',
+        ]
+          .filter(Boolean)
+          .join('\n')
         reply = await runLlm({
           settings,
           lang: appLang,
-          userPrompt: [aoGroundedAskPrompt(appLang), '', q].join('\n'),
-          skillContext: '(alert-optimize grounded ask)',
+          userPrompt: [
+            aoGroundedAskPrompt(appLang),
+            conversationStarted
+              ? appLang === 'en'
+                ? 'This is a follow-up. Continue from the prior turns; stay on uploaded data only.'
+                : '这是追问：请承接上一轮问答继续回答，仍只能依据已上传数据。'
+              : '',
+            '',
+            q,
+          ]
+            .filter(Boolean)
+            .join('\n'),
+          skillContext: conversationStarted
+            ? '(alert-optimize grounded follow-up)'
+            : '(alert-optimize grounded ask)',
           kbContext: ctx,
-          priorMessages: followUps.slice(-8).map((m) => ({ role: m.role, content: m.content })),
+          priorMessages: followUps.slice(-10).map((m) => ({ role: m.role, content: m.content })),
         })
       }
 
@@ -601,13 +661,15 @@ export function AlertOptimizePage() {
     setFollowBusy(true)
     setError('')
     try {
-      const scope = assessQuestionScope(q, workingDatasets, appLang)
+      const conversationStarted = followUps.some((t) => t.role === 'assistant') || !!result
+      const scope = assessQuestionScope(q, workingDatasets, appLang, { conversationStarted })
       if (!scope.inScope) {
         const refused = answerUploadedDataQuestion({
           question: q,
           datasets: workingDatasets,
           lang: appLang,
           priorResult: result,
+          conversationStarted,
         })
         setFollowUps((prev) => [
           ...prev,
@@ -630,11 +692,13 @@ export function AlertOptimizePage() {
               mode,
               alertName: mode === 'alert_optimize' ? alertName : undefined,
               directions: mode === 'alert_optimize' ? directions : undefined,
+              conversationStarted: true,
             })
           : answerUploadedDataQuestion({
               question: q,
               datasets: workingDatasets,
               lang: appLang,
+              conversationStarted,
             }).answer
       } else {
         const ctx = buildAoFollowUpContext({
@@ -1081,8 +1145,10 @@ export function AlertOptimizePage() {
       {datasets.length ? (
         <section className="panel ao-ask">
           <h2>{t('aoAskTitle')}</h2>
-          <p className="sub">{t('aoAskSub')}</p>
-          {suggestedQuestions.length ? (
+          <p className="sub">
+            {followUps.some((t) => t.role === 'assistant') ? t('aoAskContinueSub') : t('aoAskSub')}
+          </p>
+          {!followUps.length && suggestedQuestions.length ? (
             <div className="ao-suggest">
               <p className="ao-muted ao-suggest-label">{t('aoSuggestTitle')}</p>
               <div className="ao-suggest-chips" role="list">
@@ -1102,31 +1168,6 @@ export function AlertOptimizePage() {
               </div>
             </div>
           ) : null}
-          <textarea
-            className="ao-question"
-            rows={4}
-            value={askDraft}
-            onChange={(e) => setAskDraft(e.target.value)}
-            placeholder={t('aoAskPh')}
-            disabled={askBusy}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
-                e.preventDefault()
-                void askAboutData()
-              }
-            }}
-          />
-          <div className="copilot-actions">
-            <button
-              type="button"
-              className="archive-btn primary-archive"
-              disabled={askBusy || running || !askDraft.trim()}
-              onClick={() => void askAboutData()}
-            >
-              {askBusy ? t('aoAskSending') : t('aoAskSend')}
-            </button>
-          </div>
-          {error && !result ? <p className="ao-error">{error}</p> : null}
           {followUps.length ? (
             <div className="ao-followup-thread ao-ask-thread">
               {followUps.map((turn, i) => (
@@ -1145,6 +1186,57 @@ export function AlertOptimizePage() {
               ))}
             </div>
           ) : null}
+          {followUps.some((t) => t.role === 'assistant') && suggestedQuestions.length ? (
+            <div className="ao-suggest ao-suggest-follow">
+              <p className="ao-muted ao-suggest-label">{t('aoSuggestMore')}</p>
+              <div className="ao-suggest-chips" role="list">
+                {suggestedQuestions.slice(0, 3).map((s: AoSuggestedQuestion) => (
+                  <button
+                    key={`more-${s.id}`}
+                    type="button"
+                    className="ao-suggest-chip"
+                    role="listitem"
+                    disabled={askBusy || running}
+                    title={s.question}
+                    onClick={() => void askAboutData(s.question)}
+                  >
+                    {s.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : null}
+          <textarea
+            className="ao-question"
+            rows={followUps.length ? 3 : 4}
+            value={askDraft}
+            onChange={(e) => setAskDraft(e.target.value)}
+            placeholder={
+              followUps.some((t) => t.role === 'assistant') ? t('aoAskContinuePh') : t('aoAskPh')
+            }
+            disabled={askBusy}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+                e.preventDefault()
+                void askAboutData()
+              }
+            }}
+          />
+          <div className="copilot-actions">
+            <button
+              type="button"
+              className="archive-btn primary-archive"
+              disabled={askBusy || running || !askDraft.trim()}
+              onClick={() => void askAboutData()}
+            >
+              {askBusy
+                ? t('aoAskSending')
+                : followUps.some((t) => t.role === 'assistant')
+                  ? t('aoContinueAsk')
+                  : t('aoAskSend')}
+            </button>
+          </div>
+          {error && !result ? <p className="ao-error">{error}</p> : null}
         </section>
       ) : null}
 
