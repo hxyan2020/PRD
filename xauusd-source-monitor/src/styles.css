@@ -6744,11 +6744,141 @@ a.pa-chip-closed-src:hover {
   font-weight: 700;
 }
 
+.rd-desk-tabs,
+.rd-approach-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.rd-desk-tabs button,
+.rd-approach-filters button {
+  border: 1px solid var(--line);
+  background: rgba(255, 252, 246, 0.92);
+  border-radius: 999px;
+  padding: 7px 12px;
+  font-size: 0.82rem;
+  cursor: pointer;
+}
+
+.rd-desk-tabs button.active,
+.rd-approach-filters button.active {
+  background: var(--ink, #1c1917);
+  color: #fffdf8;
+  border-color: transparent;
+}
+
+.rd-stats {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+
+.rd-pipeline-5,
+.rd-pipeline-gov {
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+}
+
+.rd-compare {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin: 12px 0;
+}
+
+.rd-compare article {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 12px 14px;
+  background: #fffdf8;
+  display: grid;
+  gap: 10px;
+}
+
+.rd-compare h4 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.rd-compare dl {
+  margin: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.rd-compare dt {
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+
+.rd-compare dd {
+  margin: 2px 0 0;
+  font-size: 0.9rem;
+}
+
+.rd-kb-list {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.rd-kb-list li {
+  display: grid;
+  gap: 2px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 8px 10px;
+  background: #fffdf8;
+}
+
+.rd-kb-cat {
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+  font-family: var(--mono);
+}
+
+.rd-table-wrap {
+  overflow-x: auto;
+  margin-bottom: 12px;
+}
+
+.rd-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.84rem;
+}
+
+.rd-table th,
+.rd-table td {
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  padding: 8px 6px;
+  vertical-align: top;
+}
+
+.rd-queue-approach {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--gold-deep);
+}
+
+.rd-engine h4 {
+  margin: 14px 0 8px;
+  font-size: 0.95rem;
+}
+
 @media (max-width: 900px) {
   .rd-pipeline,
   .rd-stats,
   .rd-detail-grid,
-  .rd-fields-grid {
+  .rd-fields-grid,
+  .rd-compare {
     grid-template-columns: 1fr 1fr;
   }
 }
@@ -6761,7 +6891,8 @@ a.pa-chip-closed-src:hover {
   .rd-pipeline,
   .rd-stats,
   .rd-detail-grid,
-  .rd-fields-grid {
+  .rd-fields-grid,
+  .rd-compare {
     grid-template-columns: 1fr;
   }
 }

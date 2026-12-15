@@ -1,61 +1,91 @@
 import { SIM_MONITORS } from './simMonitors'
 import { runDiscoveryScan } from './engine'
-import type { DiscoveryState } from './types'
+import { runKnowledgeDiscovery } from './knowledgeEngine'
+import type { DiscoveryCandidate, DiscoveryState } from './types'
+import { normalizeStatus } from './types'
 
-const KEY = 'cfd-desk-risk-discovery-v1'
+const KEY = 'cfd-desk-risk-discovery-v2'
 
 function emptyState(): DiscoveryState {
   return {
-    version: 1,
+    version: 2,
     monitors: SIM_MONITORS,
     candidates: [],
     scans: [],
     audits: [],
+    coverage: [],
+  }
+}
+
+function migrateCandidate(c: DiscoveryCandidate & { approach?: string }): DiscoveryCandidate {
+  return {
+    ...c,
+    approach: c.approach === 'knowledge' ? 'knowledge' : 'data',
+    status: normalizeStatus(c.status),
   }
 }
 
 export function loadDiscoveryState(): DiscoveryState {
   try {
-    const raw = localStorage.getItem(KEY)
+    const raw = localStorage.getItem(KEY) ?? localStorage.getItem('cfd-desk-risk-discovery-v1')
     if (!raw) return seedDiscoveryState()
-    const parsed = JSON.parse(raw) as DiscoveryState
-    if (!parsed || parsed.version !== 1) return seedDiscoveryState()
-    return {
-      ...parsed,
+    const parsed = JSON.parse(raw) as DiscoveryState & { version?: number }
+    if (!parsed) return seedDiscoveryState()
+    const candidates = (parsed.candidates ?? []).map((c) => migrateCandidate(c as DiscoveryCandidate))
+    const state: DiscoveryState = {
+      version: 2,
       monitors: parsed.monitors?.length ? parsed.monitors : SIM_MONITORS,
-      candidates: parsed.candidates ?? [],
-      scans: parsed.scans ?? [],
+      candidates,
+      scans: (parsed.scans ?? []).map((s) => ({
+        ...s,
+        approach: s.approach ?? 'data',
+      })),
       audits: parsed.audits ?? [],
+      coverage: parsed.coverage ?? [],
     }
+    saveDiscoveryState(state)
+    return state
   } catch {
     return seedDiscoveryState()
   }
 }
 
 export function saveDiscoveryState(state: DiscoveryState) {
-  localStorage.setItem(KEY, JSON.stringify(state))
+  localStorage.setItem(KEY, JSON.stringify({ ...state, version: 2 }))
 }
 
-/** First visit: run one seeded scan so the RO queue is never empty. */
+/** First visit: seed Approach A + B so both engines have work. */
 export function seedDiscoveryState(): DiscoveryState {
   const base = emptyState()
-  const { scan, candidates } = runDiscoveryScan({
+  const data = runDiscoveryScan({
     monitors: base.monitors,
     actor: 'seed',
     trigger: 'SEED',
     seed: 20261208,
     existing: [],
   })
+  const knowledge = runKnowledgeDiscovery({
+    monitors: base.monitors,
+    actor: 'seed',
+    existing: data.candidates,
+  })
   const state: DiscoveryState = {
     ...base,
-    scans: [scan],
-    candidates,
+    scans: [data.scan, knowledge.scan],
+    candidates: [...data.candidates, ...knowledge.candidates],
+    coverage: knowledge.coverage,
     audits: [
       {
-        at: scan.started_at,
+        at: data.scan.started_at,
         actor: 'seed',
-        action: 'RUN_DISCOVERY',
-        detail: `seed scan ${scan.scan_id} → ${candidates.length} candidates`,
+        action: 'RUN_DATA_DISCOVERY',
+        detail: `seed A ${data.scan.scan_id} → ${data.candidates.length}`,
+      },
+      {
+        at: knowledge.scan.started_at,
+        actor: 'seed',
+        action: 'RUN_KNOWLEDGE_DISCOVERY',
+        detail: `seed B ${knowledge.scan.scan_id} → ${knowledge.candidates.length}`,
       },
     ],
   }
@@ -65,5 +95,6 @@ export function seedDiscoveryState(): DiscoveryState {
 
 export function resetDiscoveryState(): DiscoveryState {
   localStorage.removeItem(KEY)
+  localStorage.removeItem('cfd-desk-risk-discovery-v1')
   return seedDiscoveryState()
 }

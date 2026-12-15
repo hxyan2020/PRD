@@ -409,7 +409,7 @@ export function runDiscoveryScan(opts: {
 
   const existingKeys = new Set(
     (opts.existing ?? [])
-      .filter((c) => c.status !== 'DISMISSED')
+      .filter((c) => c.status !== 'DISMISSED' && c.status !== 'REJECTED')
       .map((c) => `${c.method}::${c.proposed_indicator}`),
   )
 
@@ -421,6 +421,7 @@ export function runDiscoveryScan(opts: {
     createdRows.push({
       candidate_id: newId('CND'),
       scan_id: scanId,
+      approach: 'data',
       method: c.method,
       scenario: c.scenario,
       proposed_indicator: c.proposed_indicator,
@@ -431,8 +432,8 @@ export function runDiscoveryScan(opts: {
       relative_score: c.score / Math.max(max, 1e-9),
       severity: c.severity,
       product: c.product,
-      evidence: c.evidence,
-      status: 'PENDING_RO',
+      evidence: { ...c.evidence, approach: 'data' },
+      status: 'DISCOVERED',
       review_note: null,
       reviewed_by: null,
       reviewed_at: null,
@@ -453,6 +454,7 @@ export function runDiscoveryScan(opts: {
     actor: opts.actor ?? 'desk-sim',
     candidates_new: createdRows.length,
     methods: [...byMethod.keys()],
+    approach: 'data',
   }
 
   return { scan, candidates: createdRows, created: createdRows.length }
@@ -491,40 +493,46 @@ export function applyReview(
 ): DiscoveryCandidate {
   const reviewed_at = new Date().toISOString()
   const note = opts.note?.trim() || null
+  const base = { review_note: note, reviewed_by: opts.reviewer, reviewed_at }
   if (action === 'DISMISS') {
-    return {
-      ...c,
-      status: 'DISMISSED',
-      review_note: note,
-      reviewed_by: opts.reviewer,
-      reviewed_at,
-    }
+    return { ...c, ...base, status: 'REJECTED' }
   }
   if (action === 'ASK_MORE_INFO') {
-    return {
-      ...c,
-      status: 'ASK_MORE_INFO',
-      review_note: note,
-      reviewed_by: opts.reviewer,
-      reviewed_at,
-    }
+    return { ...c, ...base, status: 'INDETERMINATE' }
+  }
+  if (action === 'START_REVIEW') {
+    return { ...c, ...base, status: 'UNDER_REVIEW' }
   }
   if (action === 'APPROVE_FOR_VALIDATION') {
+    return { ...c, ...base, status: 'APPROVED_FOR_VALIDATION' }
+  }
+  if (action === 'RUN_BACKTEST') {
     return {
       ...c,
+      ...base,
       status: 'APPROVED_FOR_VALIDATION',
-      review_note: note,
-      reviewed_by: opts.reviewer,
-      reviewed_at,
+      evidence: {
+        ...c.evidence,
+        backtest: {
+          at: reviewed_at,
+          result: 'PASS_SHADOW',
+          note: note || 'Historical backtest / shadow stub (read-only)',
+        },
+      },
     }
   }
-  // APPROVE_FOR_MONITORING — promote proposed ids (still simulated / no auto-deploy).
+  if (action === 'MARK_VALIDATED') {
+    return { ...c, ...base, status: 'VALIDATED' }
+  }
+  if (action === 'MARK_READY') {
+    return { ...c, ...base, status: 'READY_FOR_PRODUCTION' }
+  }
+  // APPROVE_FOR_MONITORING — promote into simulated Monitor 2.0 (no auto PE change).
   return {
     ...c,
-    status: 'IN_MONITORING',
-    review_note: note ?? 'Promoted to simulated monitoring (maker≠checker desk demo).',
-    reviewed_by: opts.reviewer,
-    reviewed_at,
+    ...base,
+    status: 'DEPLOYED',
+    review_note: note ?? 'Deployed to simulated Monitor 2.0 (maker≠checker; no PE mutation).',
     skill_code: c.proposed_skill_code,
     monitor_id: c.proposed_monitor_id,
   }
@@ -538,4 +546,12 @@ export const METHOD_LABEL: Record<DiscoveryMethod, { en: string; zh: string }> =
   subgroup: { en: 'Subgroup slice', zh: '子群切片' },
   sequence: { en: 'Lead-lag sequence', zh: '领先—滞后' },
   corr_network: { en: 'Corr. network', zh: '相关网络' },
+  scenario_reverse: { en: 'Scenario reverse', zh: '场景反推' },
+  coverage_gap: { en: 'Coverage gap', zh: '覆盖缺口' },
+  synthetic_sim: { en: 'Synthetic sim', zh: '合成模拟' },
 }
+
+export const APPROACH_LABEL = {
+  data: { en: 'Data-driven', zh: '数据驱动' },
+  knowledge: { en: 'Knowledge-driven', zh: '知识驱动' },
+} as const
