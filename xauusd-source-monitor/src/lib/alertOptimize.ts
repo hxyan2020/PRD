@@ -2944,3 +2944,92 @@ export function appendFollowUpsToReport(
   }
   return lines.join('\n')
 }
+
+/** Audit trail: pipeline steps + human ops (留痕). */
+export type AoAuditKind = 'system' | 'human' | 'step'
+
+export type AoAuditEntry = {
+  id: string
+  at: number
+  kind: AoAuditKind
+  /** Short action code, e.g. ingest_csv / step_retrieve / compress */
+  action: string
+  detail?: string
+}
+
+export const AO_AUDIT_MAX = 500
+
+export function makeAoAuditEntry(
+  kind: AoAuditKind,
+  action: string,
+  detail?: string,
+): AoAuditEntry {
+  return {
+    id: `ao_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+    at: Date.now(),
+    kind,
+    action,
+    detail: detail?.slice(0, 800),
+  }
+}
+
+export function pushAoAudit(
+  prev: AoAuditEntry[],
+  kind: AoAuditKind,
+  action: string,
+  detail?: string,
+): AoAuditEntry[] {
+  const next = [...prev, makeAoAuditEntry(kind, action, detail)]
+  return next.length > AO_AUDIT_MAX ? next.slice(next.length - AO_AUDIT_MAX) : next
+}
+
+function auditKindLabel(kind: AoAuditKind, zh: boolean): string {
+  if (kind === 'human') return zh ? '人工' : 'human'
+  if (kind === 'step') return zh ? '步骤' : 'step'
+  return zh ? '系统' : 'system'
+}
+
+export function formatAoAuditTimestamp(at: number, lang: AppLang): string {
+  try {
+    return new Date(at).toLocaleString(lang === 'en' ? 'en-SG' : lang === 'zh-Hant' ? 'zh-TW' : 'zh-CN', {
+      hour12: false,
+    })
+  } catch {
+    return new Date(at).toISOString()
+  }
+}
+
+/** Plain-text / markdown audit log for UI + export. */
+export function formatAoAuditLog(entries: AoAuditEntry[], lang: AppLang): string {
+  const zh = lang !== 'en'
+  if (!entries.length) {
+    return zh ? '（尚无操作留痕）' : '(no audit entries yet)'
+  }
+  return entries
+    .map((e) => {
+      const ts = formatAoAuditTimestamp(e.at, lang)
+      const kind = auditKindLabel(e.kind, zh)
+      const detail = e.detail ? ` — ${e.detail}` : ''
+      return `[${ts}] [${kind}] ${e.action}${detail}`
+    })
+    .join('\n')
+}
+
+export function appendAuditToReport(
+  reportMarkdown: string,
+  entries: AoAuditEntry[],
+  lang: AppLang,
+): string {
+  if (!entries.length) return reportMarkdown
+  const zh = lang !== 'en'
+  return [
+    reportMarkdown,
+    '',
+    zh ? '## 操作留痕日志' : '## Audit trail',
+    '',
+    '```',
+    formatAoAuditLog(entries, lang),
+    '```',
+    '',
+  ].join('\n')
+}

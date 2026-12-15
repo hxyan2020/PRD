@@ -6,6 +6,7 @@ import {
   analyzeAlertOptimize,
   analyzeLocally,
   answerUploadedDataQuestion,
+  appendAuditToReport,
   appendFollowUpsToReport,
   applyRetrieveConditions,
   assessQuestionScope,
@@ -20,14 +21,19 @@ import {
   exceedsAoSizeWarn,
   extractAlertNames,
   followUpAlertOptimize,
+  formatAoAuditLog,
   formatAoBytes,
   initialStatusSteps,
   needsLargeDataOptimize,
   parseCsvFile,
   parseCsvText,
   parseJsonPayload,
+  makeAoAuditEntry,
+  pushAoAudit,
   totalRowCount,
   type AnalysisResult,
+  type AoAuditEntry,
+  type AoAuditKind,
   type AoCompressOptionId,
   type AoFollowUpTurn,
   type ChartSpec,
@@ -205,6 +211,7 @@ export function AlertOptimizePage() {
   const [largeDataAck, setLargeDataAck] = useState(false)
   const [compressBusy, setCompressBusy] = useState(false)
   const [compressNote, setCompressNote] = useState('')
+  const [auditLog, setAuditLog] = useState<AoAuditEntry[]>([])
 
   const workingDatasets = filteredDatasets ?? datasets
   const alertNameOptions = useMemo(() => extractAlertNames(workingDatasets), [workingDatasets])
@@ -229,9 +236,20 @@ export function AlertOptimizePage() {
     if (!datasets.length) setCompressNote('')
   }, [datasets])
 
-  const setStep = useCallback((id: string, patch: Partial<StatusStep>) => {
-    setSteps((prev) => prev.map((s) => (s.id === id ? { ...s, ...patch } : s)))
+  const appendAudit = useCallback((kind: AoAuditKind, action: string, detail?: string) => {
+    setAuditLog((prev) => pushAoAudit(prev, kind, action, detail))
   }, [])
+
+  const setStep = useCallback(
+    (id: string, patch: Partial<StatusStep>) => {
+      setSteps((prev) => prev.map((s) => (s.id === id ? { ...s, ...patch } : s)))
+      if (patch.state) {
+        const detail = [patch.state, patch.detail].filter(Boolean).join(' · ')
+        setAuditLog((prev) => pushAoAudit(prev, 'step', `step_${id}`, detail))
+      }
+    },
+    [],
+  )
 
   const refreshAutoTools = useCallback(
     (list: IngestedDataset[]) => {
@@ -248,6 +266,7 @@ export function AlertOptimizePage() {
   }, [datasets, refreshAutoTools])
 
   const switchMode = (next: DeskMode) => {
+    appendAudit('human', 'switch_mode', `${mode} → ${next}`)
     setMode(next)
     setResult(null)
     setFollowUps([])
@@ -264,9 +283,15 @@ export function AlertOptimizePage() {
         next.push(await parseCsvFile(file, file.name))
       } catch (e) {
         setError(e instanceof Error ? e.message : String(e))
+        appendAudit('system', 'ingest_csv_error', `${file.name}: ${e instanceof Error ? e.message : String(e)}`)
       }
     }
     if (!next.length) return
+    appendAudit(
+      'human',
+      'ingest_csv',
+      next.map((d) => `${d.name} (${d.rowCount}×${d.columns.length})`).join('; '),
+    )
     setDatasets((d) => [...d, ...next])
     setResult(null)
   }
@@ -276,6 +301,7 @@ export function AlertOptimizePage() {
     const list = Array.from(files)
     const bytes = list.reduce((n, f) => n + (f.size || 0), 0)
     if (exceedsAoSizeWarn(bytes)) {
+      appendAudit('system', 'size_warn_prompt', `files ${formatAoBytes(bytes)}`)
       setSizeWarn({ kind: 'files', files: list, bytes })
       return
     }
@@ -284,7 +310,9 @@ export function AlertOptimizePage() {
 
   const ingestPastedCsv = (text: string, name: string) => {
     setError('')
-    setDatasets((d) => [...d, parseCsvText(text, name)])
+    const ds = parseCsvText(text, name)
+    appendAudit('human', 'ingest_paste', `${ds.name} (${ds.rowCount}×${ds.columns.length})`)
+    setDatasets((d) => [...d, ds])
     setCsvPaste('')
     setResult(null)
   }
@@ -295,6 +323,7 @@ export function AlertOptimizePage() {
     const name = csvPasteName.trim() || 'pasted.csv'
     const bytes = new TextEncoder().encode(text).length
     if (exceedsAoSizeWarn(bytes)) {
+      appendAudit('system', 'size_warn_prompt', `paste ${formatAoBytes(bytes)}`)
       setSizeWarn({ kind: 'paste', text, name, bytes })
       return
     }
@@ -316,6 +345,11 @@ export function AlertOptimizePage() {
         sizeWarnBytes,
       } = await fetchViaProxy(url, apiHeaders, { acceptLarge })
       if (needsConfirm) {
+        appendAudit(
+          'system',
+          'size_warn_prompt',
+          `api ${formatAoBytes(sizeWarnBytes || AO_SIZE_WARN_BYTES + 1)}`,
+        )
         setSizeWarn({
           kind: 'api',
           acceptLarge: true,
@@ -325,6 +359,7 @@ export function AlertOptimizePage() {
       }
       if (err) {
         setError(err)
+        appendAudit('system', 'ingest_api_error', err)
         return
       }
       let ds: IngestedDataset
@@ -348,11 +383,17 @@ export function AlertOptimizePage() {
           t('aoSizeWarnIssue').replace('{size}', formatAoBytes(sizeWarnBytes)),
         )
       }
+      appendAudit(
+        'human',
+        'ingest_api',
+        `${ds.name} ← ${url.slice(0, 120)} (${ds.rowCount}×${ds.columns.length})`,
+      )
       setDatasets((d) => [...d, ds])
       setApiUrl('')
       setResult(null)
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
+      appendAudit('system', 'ingest_api_error', e instanceof Error ? e.message : String(e))
     }
   }
 
@@ -362,12 +403,18 @@ export function AlertOptimizePage() {
   }
 
   const removeDataset = (id: string) => {
+    const hit = datasets.find((d) => d.id === id)
+    appendAudit('human', 'remove_dataset', hit ? `${hit.name} (${hit.id})` : id)
     setDatasets((d) => d.filter((x) => x.id !== id))
     setResult(null)
   }
 
   const toggleDirection = (id: OptimizeDirectionId) => {
-    setDirections((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]))
+    setDirections((prev) => {
+      const on = !prev.includes(id)
+      appendAudit('human', 'toggle_direction', `${id} → ${on ? 'on' : 'off'}`)
+      return on ? [...prev, id] : prev.filter((x) => x !== id)
+    })
   }
 
   const patchCond = (id: string, patch: Partial<RetrieveCondition>) => {
@@ -377,9 +424,16 @@ export function AlertOptimizePage() {
   const applyRetrieve = () => {
     if (largeDataPending) {
       setError(t('aoCompressNeedPick'))
+      appendAudit('system', 'retrieve_blocked', t('aoCompressNeedPick'))
       return
     }
     const next = applyRetrieveConditions(datasets, retrieveConds)
+    const n = retrieveConds.filter((c) => c.enabled).length
+    appendAudit(
+      'human',
+      'retrieve_apply',
+      `${n} condition(s) · rows ${totalRowCount(datasets)} → ${totalRowCount(next)}`,
+    )
     setFilteredDatasets(next)
     setProfiles(buildDatasetTableProfiles(next, appLang))
     setRetrieveSkipped(false)
@@ -390,7 +444,13 @@ export function AlertOptimizePage() {
     setCompressBusy(true)
     setError('')
     try {
+      const beforeRows = totalRowCount(datasets)
       const { datasets: next, note } = compressDatasetsForContinue(datasets, id, appLang)
+      appendAudit(
+        'human',
+        'compress_option',
+        `${id} · rows ${beforeRows} → ${totalRowCount(next)} · ${note}`,
+      )
       if (id === 'continue_full') {
         setLargeDataAck(true)
         setCompressNote(note)
@@ -401,16 +461,17 @@ export function AlertOptimizePage() {
         setResult(null)
         setFollowUps([])
         setCompressNote(note)
-        // datasets effect sets largeDataAck from needsLargeDataOptimize(next)
       }
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
+      appendAudit('system', 'compress_error', e instanceof Error ? e.message : String(e))
     } finally {
       setCompressBusy(false)
     }
   }
 
   const resetRetrieve = () => {
+    appendAudit('human', 'retrieve_reset', 'cleared filters / working set')
     setFilteredDatasets(null)
     setProfiles(buildDatasetTableProfiles(datasets, appLang))
     setRetrieveConds((prev) => prev.map((c) => ({ ...c, enabled: false })))
@@ -418,6 +479,7 @@ export function AlertOptimizePage() {
   }
 
   const skipRetrieve = () => {
+    appendAudit('human', 'retrieve_skip', 'using full uploaded tables')
     setFilteredDatasets(null)
     setProfiles(buildDatasetTableProfiles(datasets, appLang))
     setRetrieveConds((prev) => prev.map((c) => ({ ...c, enabled: false })))
@@ -448,6 +510,7 @@ export function AlertOptimizePage() {
     }
     if (largeDataPending) {
       setError(t('aoCompressNeedPick'))
+      appendAudit('system', 'ask_blocked', t('aoCompressNeedPick'))
       return
     }
     if (!q) {
@@ -456,6 +519,11 @@ export function AlertOptimizePage() {
     }
     if (preset) setAskDraft(preset)
     const conversationStarted = followUps.some((t) => t.role === 'assistant')
+    appendAudit(
+      'human',
+      conversationStarted ? 'ask_followup' : preset ? 'ask_suggested' : 'ask_question',
+      q.slice(0, 240),
+    )
     setAskBusy(true)
     setError('')
     setRunning(true)
@@ -494,6 +562,7 @@ export function AlertOptimizePage() {
           { role: 'user', content: q, at: Date.now() },
           { role: 'assistant', content: grounded.answer, at: Date.now() + 1 },
         ])
+        appendAudit('system', 'ask_refused', scope.reason || t('aoOutOfScopeShort'))
         setAskDraft('')
         return
       }
@@ -569,10 +638,12 @@ export function AlertOptimizePage() {
         { role: 'user', content: q, at: Date.now() },
         { role: 'assistant', content: reply, at: Date.now() + 1 },
       ])
+      appendAudit('system', 'ask_answered', `chars=${reply.length}`)
       setStep('draft', { state: 'done' })
       setAskDraft('')
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
+      appendAudit('system', 'ask_error', e instanceof Error ? e.message : String(e))
       setStep('draft', { state: 'error', detail: String(e) })
     } finally {
       setAskBusy(false)
@@ -584,6 +655,7 @@ export function AlertOptimizePage() {
     const pending = sizeWarn
     setSizeWarn(null)
     if (!pending) return
+    appendAudit('human', 'size_warn_accept', `${pending.kind} · ${formatAoBytes(pending.bytes)}`)
     if (pending.kind === 'files') {
       await ingestCsvFiles(pending.files)
       return
@@ -602,6 +674,9 @@ export function AlertOptimizePage() {
   }
 
   const dismissSizeWarn = () => {
+    if (sizeWarn) {
+      appendAudit('human', 'size_warn_dismiss', `${sizeWarn.kind} · ${formatAoBytes(sizeWarn.bytes)}`)
+    }
     setSizeWarn(null)
   }
 
@@ -609,9 +684,15 @@ export function AlertOptimizePage() {
     const active = workingDatasets
     if (!opts?.skipSizeWarn && needsLargeDataOptimize(active) && !largeDataAck) {
       setError(t('aoCompressNeedPick'))
+      appendAudit('system', 'analyze_blocked', t('aoCompressNeedPick'))
       return
     }
 
+    appendAudit(
+      'human',
+      'analyze_start',
+      `mode=${mode} · datasets=${active.length} · rows=${totalRowCount(active)}`,
+    )
     setRunning(true)
     setResult(null)
     setFollowUps([])
@@ -689,9 +770,11 @@ export function AlertOptimizePage() {
             })
           : analyzeLocally({ datasets: active, question: askText, lang: appLang })
       setResult(local)
+      appendAudit('system', 'analyze_done', `answer_chars=${local.answer.length}`)
       setStep('draft', { state: 'done' })
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
+      appendAudit('system', 'analyze_error', e instanceof Error ? e.message : String(e))
       setSteps((prev) =>
         prev.map((s) =>
           s.state === 'running' ? { ...s, state: 'error', detail: String(e) } : s,
@@ -703,13 +786,30 @@ export function AlertOptimizePage() {
   }
 
   const fullReport = useMemo(() => {
-    if (!result) return ''
-    return appendFollowUpsToReport(result.reportMarkdown, followUps, appLang)
-  }, [result, followUps, appLang])
+    if (!result && !auditLog.length) return ''
+    if (!result) return appendAuditToReport('', auditLog, appLang).trim()
+    const withChat = appendFollowUpsToReport(result.reportMarkdown, followUps, appLang)
+    return appendAuditToReport(withChat, auditLog, appLang)
+  }, [result, followUps, auditLog, appLang])
+
+  const auditLogText = useMemo(() => formatAoAuditLog(auditLog, appLang), [auditLog, appLang])
+
+  const copyAuditLog = async () => {
+    if (!auditLogText) return
+    try {
+      await navigator.clipboard.writeText(auditLogText)
+      appendAudit('human', 'audit_copy', `${auditLog.length} entries`)
+      setCopyFlash(true)
+      window.setTimeout(() => setCopyFlash(false), 1600)
+    } catch {
+      setError(t('aoCopyFail'))
+    }
+  }
 
   const sendFollowUp = async () => {
     if (!followUpDraft.trim() || followBusy) return
     const q = followUpDraft.trim()
+    appendAudit('human', 'report_followup', q.slice(0, 240))
     setFollowBusy(true)
     setError('')
     try {
@@ -728,6 +828,7 @@ export function AlertOptimizePage() {
           { role: 'user', content: q, at: Date.now() },
           { role: 'assistant', content: refused.answer, at: Date.now() + 1 },
         ])
+        appendAudit('system', 'report_followup_refused', t('aoOutOfScopeShort'))
         setFollowUpDraft('')
         return
       }
@@ -776,9 +877,11 @@ export function AlertOptimizePage() {
         { role: 'user', content: q, at: Date.now() },
         { role: 'assistant', content: reply, at: Date.now() + 1 },
       ])
+      appendAudit('system', 'report_followup_answered', `chars=${reply.length}`)
       setFollowUpDraft('')
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
+      appendAudit('system', 'report_followup_error', e instanceof Error ? e.message : String(e))
     } finally {
       setFollowBusy(false)
     }
@@ -788,6 +891,7 @@ export function AlertOptimizePage() {
     if (!fullReport) return
     try {
       await navigator.clipboard.writeText(fullReport)
+      appendAudit('human', 'export_copy', `chars=${fullReport.length}`)
       setCopyFlash(true)
       setTimeout(() => setCopyFlash(false), 1600)
     } catch {
@@ -803,6 +907,7 @@ export function AlertOptimizePage() {
     a.download = `${mode === 'alert_optimize' ? 'alert-optimize' : 'general-analysis'}-${new Date().toISOString().slice(0, 10)}.md`
     a.click()
     URL.revokeObjectURL(a.href)
+    appendAudit('human', 'export_download', a.download)
   }
 
   const renderAssistantBody = (text: string) => {
@@ -1408,6 +1513,36 @@ export function AlertOptimizePage() {
             </li>
           ))}
         </ol>
+      </section>
+
+      <section className="panel ao-audit">
+        <h2>{t('aoAuditTitle')}</h2>
+        <p className="sub">{t('aoAuditSub')}</p>
+        <pre className="ao-audit-log" aria-live="polite">
+          {auditLogText}
+        </pre>
+        <div className="copilot-actions">
+          <button
+            type="button"
+            className="archive-btn"
+            disabled={!auditLog.length}
+            onClick={() => void copyAuditLog()}
+          >
+            {copyFlash ? t('aoCopied') : t('aoAuditCopy')}
+          </button>
+          <button
+            type="button"
+            className="archive-btn"
+            disabled={!auditLog.length}
+            onClick={() => {
+              setAuditLog([
+                makeAoAuditEntry('human', 'audit_clear', `${auditLog.length} entries cleared`),
+              ])
+            }}
+          >
+            {t('aoAuditClear')}
+          </button>
+        </div>
       </section>
 
       {result ? (

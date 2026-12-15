@@ -21,6 +21,9 @@ import {
   buildLargeDataCompressOptions,
   compressDatasetsForContinue,
   needsLargeDataOptimize,
+  pushAoAudit,
+  formatAoAuditLog,
+  appendAuditToReport,
 } from '../src/lib/alertOptimize.ts'
 
 const fails: string[] = []
@@ -183,6 +186,21 @@ if (!page.includes('aoContinueAsk') || !page.includes('aoAskContinueSub')) {
 }
 if (!page.includes('aoCompressTitle') || !page.includes('applyCompressOption')) {
   fails.push('page missing large-data compress options UI')
+}
+if (!page.includes('aoAuditTitle') || !page.includes('appendAudit') || !page.includes('auditLog')) {
+  fails.push('page missing audit trail log UI')
+}
+
+let audit = pushAoAudit([], 'human', 'ingest_csv', 'demo.csv 5×3')
+audit = pushAoAudit(audit, 'step', 'step_retrieve', 'done · skipped')
+audit = pushAoAudit(audit, 'human', 'ask_question', '表头有哪些？')
+const auditText = formatAoAuditLog(audit, 'zh-Hans')
+if (!/人工|ingest_csv/.test(auditText) || !/步骤|step_retrieve/.test(auditText)) {
+  fails.push('formatAoAuditLog missing human/step lines')
+}
+const withAudit = appendAuditToReport('# report', audit, 'zh-Hans')
+if (!/操作留痕日志/.test(withAudit) || !/ingest_csv/.test(withAudit)) {
+  fails.push('appendAuditToReport missing audit section')
 }
 
 const fatRows = Array.from({ length: 4500 }, (_, i) =>
