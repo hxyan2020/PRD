@@ -23,6 +23,295 @@ export const AO_PREPROCESS = {
   previewChars: 800,
 } as const
 
+/**
+ * Soft size hint only — not a hard ingest/analysis quota.
+ * Above this, UI asks the user to refine retrieve filters; they may still continue.
+ */
+export const AO_SIZE_WARN_BYTES = 100 * 1024 * 1024
+
+export function formatAoBytes(n: number): string {
+  if (!Number.isFinite(n) || n < 0) return '0 B'
+  if (n < 1024) return `${Math.round(n)} B`
+  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`
+  return `${(n / (1024 * 1024)).toFixed(2)} MB`
+}
+
+export function exceedsAoSizeWarn(bytes: number): boolean {
+  return Number.isFinite(bytes) && bytes > AO_SIZE_WARN_BYTES
+}
+
+/** True when we should pause and offer compress-to-continue options. */
+export function needsLargeDataOptimize(datasets: IngestedDataset[]): boolean {
+  if (!datasets.length) return false
+  const bytes = estimateDatasetsBytes(datasets)
+  if (exceedsAoSizeWarn(bytes)) return true
+  const workRows = datasets.reduce((n, d) => n + d.rowCount, 0)
+  if (workRows > AO_PREPROCESS.sampleRows) return true
+  const rawRows = datasets.reduce(
+    (n, d) => n + (d.preprocess?.originalRowCount || d.rowCount),
+    0,
+  )
+  // Auto-preprocess may already have sampled; still ask the user to pick an optimize
+  // option once before retrieve/ask, unless they already applied user_compress_*.
+  const alreadyUserCompressed = datasets.every((d) =>
+    (d.preprocess?.methods || []).some((m) => m.startsWith('user_compress_')),
+  )
+  if (rawRows > AO_PREPROCESS.sampleRows && !alreadyUserCompressed) return true
+  return false
+}
+
+export type AoCompressOptionId =
+  | 'sample_3k'
+  | 'sample_1k'
+  | 'recent_time'
+  | 'key_columns'
+  | 'drop_sparse'
+  | 'continue_full'
+
+export type AoCompressOption = {
+  id: AoCompressOptionId
+  label: string
+  detail: string
+  /** Rough expected working-set size after apply (hint only). */
+  effectHint: string
+}
+
+function findTimeCol(columns: string[]): string | undefined {
+  return columns.find((c) => TIME_COL.test(c))
+}
+
+function parseRowTime(v: string): number {
+  const t = Date.parse(v)
+  if (Number.isFinite(t)) return t
+  const n = Number(v)
+  if (Number.isFinite(n)) {
+    // Heuristic: seconds vs ms
+    return n < 1e12 ? n * 1000 : n
+  }
+  return Number.NaN
+}
+
+function reservoirSampleRows(
+  rows: Record<string, string>[],
+  cap: number,
+): Record<string, string>[] {
+  if (rows.length <= cap) return rows.slice()
+  const bag: Record<string, string>[] = []
+  for (let i = 0; i < rows.length; i++) {
+    reservoirPush(bag, rows[i]!, i + 1, cap)
+  }
+  return bag
+}
+
+function keepRecentByTime(
+  rows: Record<string, string>[],
+  timeCol: string,
+  cap: number,
+): Record<string, string>[] {
+  if (rows.length <= cap) return rows.slice()
+  const indexed = rows.map((r, i) => ({ r, i, t: parseRowTime(r[timeCol] || '') }))
+  const dated = indexed.filter((x) => Number.isFinite(x.t))
+  if (dated.length < Math.min(20, rows.length * 0.2)) {
+    // Time unusable — fall back to last N physical rows
+    return rows.slice(-cap)
+  }
+  dated.sort((a, b) => b.t - a.t || b.i - a.i)
+  return dated.slice(0, cap).map((x) => x.r)
+}
+
+function dropSparseColumns(
+  columns: string[],
+  rows: Record<string, string>[],
+  emptyPct = 0.8,
+): string[] {
+  if (!rows.length) return columns.slice()
+  return columns.filter((c) => {
+    if (PRIORITY_COL.test(c) || TIME_COL.test(c) || ALERT_NAME_COLS.test(c)) return true
+    let empty = 0
+    for (const r of rows) {
+      if (!(r[c] || '').trim()) empty++
+    }
+    return empty / rows.length < emptyPct
+  })
+}
+
+/** Options shown when data is too large — user must pick one to compress (or continue full). */
+export function buildLargeDataCompressOptions(
+  datasets: IngestedDataset[],
+  lang: AppLang,
+): AoCompressOption[] {
+  const zh = lang !== 'en'
+  const rows = datasets.reduce((n, d) => n + d.rowCount, 0)
+  const cols = [...new Set(datasets.flatMap((d) => d.columns))]
+  const bytes = estimateDatasetsBytes(datasets)
+  const hasTime = datasets.some((d) => findTimeCol(d.columns))
+  const out: AoCompressOption[] = [
+    {
+      id: 'sample_3k',
+      label: zh ? '均匀抽样至约 3,000 行' : 'Uniform sample ≈ 3,000 rows',
+      detail: zh
+        ? '对各表做水库抽样，保留代表性行，适合快速问答与阈值粗调。'
+        : 'Reservoir-sample each table for representative rows — good for quick Q&A and coarse threshold tuning.',
+      effectHint: zh
+        ? `当前约 ${rows.toLocaleString()} 行 → ≤ 3,000 行／表`
+        : `~${rows.toLocaleString()} rows → ≤ 3,000 / table`,
+    },
+    {
+      id: 'sample_1k',
+      label: zh ? '更强压缩：抽样至约 1,000 行' : 'Stronger: sample ≈ 1,000 rows',
+      detail: zh
+        ? '更小工作集，速度更快；极端尾部可能被抽稀。'
+        : 'Smaller working set, faster; extreme tails may thin out.',
+      effectHint: zh
+        ? `当前约 ${rows.toLocaleString()} 行 → ≤ 1,000 行／表`
+        : `~${rows.toLocaleString()} rows → ≤ 1,000 / table`,
+    },
+  ]
+  if (hasTime) {
+    out.push({
+      id: 'recent_time',
+      label: zh ? '只保留最近时段（按时间列）' : 'Keep most recent by time column',
+      detail: zh
+        ? '按检测到的时间列保留最新约 3,000 行，偏近期行情／告警。'
+        : 'Keep the newest ≈ 3,000 rows by detected time column — bias to recent market/alerts.',
+      effectHint: zh ? '每表保留时间序最近 ≤ 3,000 行' : '≤ 3,000 newest rows / table',
+    })
+  }
+  out.push({
+    id: 'key_columns',
+    label: zh ? '只保留关键列再抽样' : 'Keep key columns, then sample',
+    detail: zh
+      ? '优先保留告警／阈值／数值／标注／时间等列，再抽样到约 3,000 行。'
+      : 'Prefer alert/threshold/value/label/time columns, then sample to ≈ 3,000 rows.',
+    effectHint: zh
+      ? `列 ${cols.length} → 优先列；行 → ≤ 3,000`
+      : `${cols.length} cols → priority cols; rows → ≤ 3,000`,
+  })
+  out.push({
+    id: 'drop_sparse',
+    label: zh ? '去掉高缺失列后再抽样' : 'Drop sparse columns, then sample',
+    detail: zh
+      ? '删除空值比例过高的非关键列，再均匀抽样，减小宽度与体积。'
+      : 'Drop non-key columns with very high empty rates, then uniform sample.',
+    effectHint: zh ? '瘦表 + ≤ 3,000 行／表' : 'Slimmer table + ≤ 3,000 rows / table',
+  })
+  out.push({
+    id: 'continue_full',
+    label: zh ? '不压缩，仍用完整数据继续' : 'Continue with full data (no compress)',
+    detail: zh
+      ? `体积约 ${formatAoBytes(bytes)} — 可能变慢或内存压力大，仅在你接受风险时选择。`
+      : `About ${formatAoBytes(bytes)} — may be slow or memory-heavy; only if you accept the risk.`,
+    effectHint: zh ? '不改行数／列数' : 'No row/column reduction',
+  })
+  return out
+}
+
+/** Apply a user-chosen compress option; returns new datasets (immutable). */
+export function compressDatasetsForContinue(
+  datasets: IngestedDataset[],
+  optionId: AoCompressOptionId,
+  lang: AppLang,
+): { datasets: IngestedDataset[]; note: string } {
+  const zh = lang !== 'en'
+  if (optionId === 'continue_full') {
+    return {
+      datasets,
+      note: zh ? '用户选择不压缩，继续使用完整工作集。' : 'User continued with full working set (no compress).',
+    }
+  }
+
+  const cap = optionId === 'sample_1k' ? 1_000 : 3_000
+  const next = datasets.map((ds) => {
+    const originalRowCount = ds.preprocess?.originalRowCount || ds.rowCount
+    const originalColCount = ds.preprocess?.originalColCount || ds.columns.length
+    let columns = ds.columns.slice()
+    let rows = ds.rows.slice()
+    const methods: string[] = [...(ds.preprocess?.methods || [])]
+    const notes: string[] = [...(ds.preprocess?.notes || [])]
+
+    if (optionId === 'key_columns') {
+      const pick = prioritizeColumns(columns, Math.min(24, AO_PREPROCESS.workColumns))
+      columns = pick.kept
+      rows = projectRows(rows, columns)
+      methods.push('user_compress_key_columns', ...pick.methods)
+      notes.push(...pick.notes)
+    } else if (optionId === 'drop_sparse') {
+      columns = dropSparseColumns(columns, rows)
+      rows = projectRows(rows, columns)
+      methods.push('user_compress_drop_sparse')
+      notes.push(
+        zh
+          ? `用户压缩：去掉高缺失列后保留 ${columns.length}/${originalColCount} 列`
+          : `User compress: kept ${columns.length}/${originalColCount} cols after dropping sparse ones`,
+      )
+    }
+
+    if (optionId === 'recent_time') {
+      const tCol = findTimeCol(columns)
+      if (tCol) {
+        rows = keepRecentByTime(rows, tCol, cap)
+        methods.push('user_compress_recent_time')
+        notes.push(
+          zh
+            ? `用户压缩：按 \`${tCol}\` 保留最近 ${rows.length.toLocaleString()} 行`
+            : `User compress: kept newest ${rows.length.toLocaleString()} rows by \`${tCol}\``,
+        )
+      } else {
+        rows = reservoirSampleRows(rows, cap)
+        methods.push('user_compress_sample_fallback')
+        notes.push(
+          zh
+            ? '用户压缩：未找到可用时间列，已回退均匀抽样'
+            : 'User compress: no usable time column — fell back to uniform sample',
+        )
+      }
+    } else {
+      rows = reservoirSampleRows(rows, cap)
+      methods.push(optionId === 'sample_1k' ? 'user_compress_sample_1k' : 'user_compress_sample_3k')
+      notes.push(
+        zh
+          ? `用户压缩：均匀抽样至 ${rows.length.toLocaleString()} 行（上限 ${cap.toLocaleString()}）`
+          : `User compress: uniform sample to ${rows.length.toLocaleString()} rows (cap ${cap.toLocaleString()})`,
+      )
+    }
+
+    const rawPreview = [
+      columns.join(','),
+      ...rows.slice(0, 5).map((r) => columns.map((c) => r[c] || '').join(',')),
+    ].join('\n')
+
+    return {
+      ...ds,
+      columns,
+      rows,
+      rowCount: rows.length,
+      rawPreview: rawPreview.slice(0, AO_PREPROCESS.previewChars),
+      issues: [
+        ...ds.issues,
+        zh
+          ? `已按优化项压缩：${optionId}（原始 ${originalRowCount.toLocaleString()} 行 → ${rows.length.toLocaleString()} 行）`
+          : `Compressed via ${optionId} (raw ${originalRowCount.toLocaleString()} → ${rows.length.toLocaleString()} rows)`,
+      ],
+      preprocess: {
+        triggered: true,
+        originalRowCount,
+        scannedRowCount: ds.preprocess?.scannedRowCount || originalRowCount,
+        keptRowCount: rows.length,
+        originalColCount,
+        keptColCount: columns.length,
+        methods: [...new Set(methods)],
+        columnStats: ds.preprocess?.columnStats?.filter((s) => columns.includes(s.name)) || [],
+        notes,
+      },
+    }
+  })
+
+  const note = zh
+    ? `已应用压缩「${optionId}」，工作集已缩小，可继续检索／提问。`
+    : `Applied compress “${optionId}”; working set reduced — continue retrieve / ask.`
+  return { datasets: next, note }
+}
+
 /** @deprecated Use AO_PREPROCESS — kept so older imports/smoke keep compiling. */
 export const AO_LIMITS = {
   sampleRows: AO_PREPROCESS.sampleRows,
@@ -88,6 +377,132 @@ export const OPTIMIZE_DIRECTIONS: {
 
 export type DataSourceKind = 'csv' | 'api' | 'json'
 
+/** API pull cadence — user must set explicitly (manual = on-demand only). */
+export type AoApiPullFrequency =
+  | 'manual'
+  | '1m'
+  | '5m'
+  | '15m'
+  | '30m'
+  | '1h'
+  | '6h'
+  | '24h'
+
+export const AO_API_FREQUENCY_OPTIONS: {
+  id: AoApiPullFrequency
+  en: string
+  zh: string
+  ms: number | null
+}[] = [
+  { id: 'manual', en: 'Manual only', zh: '仅手动拉取', ms: null },
+  { id: '1m', en: 'Every 1 minute', zh: '每 1 分钟', ms: 60_000 },
+  { id: '5m', en: 'Every 5 minutes', zh: '每 5 分钟', ms: 5 * 60_000 },
+  { id: '15m', en: 'Every 15 minutes', zh: '每 15 分钟', ms: 15 * 60_000 },
+  { id: '30m', en: 'Every 30 minutes', zh: '每 30 分钟', ms: 30 * 60_000 },
+  { id: '1h', en: 'Every 1 hour', zh: '每 1 小时', ms: 60 * 60_000 },
+  { id: '6h', en: 'Every 6 hours', zh: '每 6 小时', ms: 6 * 60 * 60_000 },
+  { id: '24h', en: 'Every 24 hours', zh: '每 24 小时', ms: 24 * 60 * 60_000 },
+]
+
+export type AoApiSourceConfig = {
+  id: string
+  url: string
+  name: string
+  headersJson: string
+  /** Empty until user confirms a frequency. */
+  frequency: AoApiPullFrequency | ''
+  /**
+   * Field allowlist (comma / space / newline separated).
+   * Empty = keep all fields (user should still confirm intentionally).
+   */
+  fieldFilter: string
+  /** True once user saved/confirmed filter (even if empty = all fields). */
+  fieldFilterConfirmed: boolean
+  lastColumns?: string[]
+  datasetId?: string
+  lastFetchedAt?: number
+  lastError?: string
+}
+
+export function aoApiFrequencyMs(freq: AoApiPullFrequency | ''): number | null {
+  if (!freq) return null
+  return AO_API_FREQUENCY_OPTIONS.find((o) => o.id === freq)?.ms ?? null
+}
+
+export function aoApiFrequencyLabel(freq: AoApiPullFrequency | '', lang: AppLang): string {
+  if (!freq) return lang === 'en' ? '(unset)' : '（未设置）'
+  const row = AO_API_FREQUENCY_OPTIONS.find((o) => o.id === freq)
+  if (!row) return freq
+  return lang === 'en' ? row.en : row.zh
+}
+
+/** Parse allowlist; null means “all fields”. */
+export function parseAoApiFieldFilter(raw: string): string[] | null {
+  const parts = raw
+    .split(/[,，;\s\n]+/)
+    .map((s) => s.trim())
+    .filter(Boolean)
+  return parts.length ? [...new Set(parts)] : null
+}
+
+/** Project dataset to allowlisted fields (case-insensitive match on headers). */
+export function applyAoApiFieldFilter(
+  dataset: IngestedDataset,
+  fieldFilter: string,
+): IngestedDataset {
+  const allow = parseAoApiFieldFilter(fieldFilter)
+  if (!allow?.length) return dataset
+  const lower = new Map(dataset.columns.map((c) => [c.toLowerCase(), c]))
+  const kept: string[] = []
+  const missing: string[] = []
+  for (const a of allow) {
+    const hit = lower.get(a.toLowerCase())
+    if (hit) kept.push(hit)
+    else missing.push(a)
+  }
+  if (!kept.length) {
+    return {
+      ...dataset,
+      issues: [
+        ...dataset.issues,
+        `API field filter matched no columns (wanted: ${allow.join(', ')})`,
+      ],
+    }
+  }
+  const rows = dataset.rows.map((r) => {
+    const next: Record<string, string> = {}
+    for (const c of kept) next[c] = r[c] ?? ''
+    return next
+  })
+  const issues = [...dataset.issues]
+  if (missing.length) {
+    issues.push(`API field filter missing columns: ${missing.join(', ')}`)
+  }
+  issues.push(`API field filter kept ${kept.length}/${dataset.columns.length} columns`)
+  return {
+    ...dataset,
+    columns: kept,
+    rows,
+    rowCount: rows.length,
+    issues,
+    preprocess: dataset.preprocess
+      ? {
+          ...dataset.preprocess,
+          keptColCount: kept.length,
+          methods: [...new Set([...(dataset.preprocess.methods || []), 'api_field_filter'])],
+          notes: [
+            ...(dataset.preprocess.notes || []),
+            `API field filter: ${kept.join(', ')}`,
+          ],
+        }
+      : dataset.preprocess,
+  }
+}
+
+export function apiSourceSettingsReady(cfg: Pick<AoApiSourceConfig, 'frequency' | 'fieldFilterConfirmed'>): boolean {
+  return Boolean(cfg.frequency) && cfg.fieldFilterConfirmed
+}
+
 export type IngestedDataset = {
   id: string
   name: string
@@ -103,6 +518,8 @@ export type IngestedDataset = {
   slot?: AlertDataSlot
   /** Giant-data preprocess agent output (sample + aggregates). */
   preprocess?: PreprocessMeta
+  /** Link back to editable API pull settings. */
+  apiSourceId?: string
 }
 
 export type ColumnProfile = {
@@ -118,6 +535,71 @@ export type ColumnProfile = {
   p50?: number
   p90?: number
   p99?: number
+}
+
+/** Inferred role of a free-form table (replaces fixed three-slot UX). */
+export type TablePurposeKind =
+  | 'alert_logs'
+  | 'underlying'
+  | 'human_labels'
+  | 'time_series'
+  | 'generic'
+
+export type DatasetRowPreview = {
+  headers: string[]
+  /** First up to 5 working-set rows (always after ingest). */
+  top: Record<string, string>[]
+  /** Last up to 5 working-set rows (always after ingest). */
+  bottom: Record<string, string>[]
+}
+
+export type DatasetTableProfile = {
+  datasetId: string
+  name: string
+  kind: DataSourceKind
+  sourceLabel: string
+  purposeKind: TablePurposeKind
+  purpose: string
+  headers: string[]
+  rowCount: number
+  originalRowCount: number
+  columnCount: number
+  /** Human-readable capacity (bytes est + raw→work rows). */
+  capacityLabel: string
+  capacityBytesEst: number
+  missingOverallPct: number
+  missing: { column: string; empty: number; total: number; pct: number }[]
+  columns: ColumnProfile[]
+  summaryLines: string[]
+  /** Always present after upload: top 5 + bottom 5 working-set rows. */
+  rowPreview: DatasetRowPreview
+}
+
+export type RetrieveOp =
+  | 'eq'
+  | 'neq'
+  | 'contains'
+  | 'gt'
+  | 'gte'
+  | 'lt'
+  | 'lte'
+  | 'between'
+  | 'in'
+  | 'empty'
+  | 'not_empty'
+
+export type RetrieveCondition = {
+  id: string
+  datasetId: string
+  column: string
+  op: RetrieveOp
+  value: string
+  valueTo?: string
+  enabled: boolean
+  fieldKind: 'numeric' | 'categorical' | 'text' | 'time' | 'boolean'
+  /** Suggested categorical values (top-N). */
+  suggestions?: string[]
+  hint?: string
 }
 
 export type ChartSpec = {
@@ -758,19 +1240,522 @@ export function profileColumns(dataset: IngestedDataset): ColumnProfile[] {
   })
 }
 
+const TIME_COL =
+  /^(ts|time|timestamp|datetime|date|created[_\s-]?at|updated[_\s-]?at|fired[_\s-]?at|event[_\s-]?time|时间|時間|日期|触发时间|觸發時間)$/i
+const BOOLISH_COL =
+  /^(valid|is[_\s-]?valid|label|human[_\s-]?label|effective|ok|pass|是否有效|有效|标注|人工标注|误报|誤報)$/i
+const VALUE_COL =
+  /^(value|trigger[_\s-]?value|metric[_\s-]?value|bps|gap|depth|spread|threshold|阈值|閥值|数值|數值)$/i
+const ALERT_NAME_COLS =
+  /^(alert[_\s-]?name|alert|rule|rule[_\s-]?name|name|告警名|告警名称|规则|规则名|metric|指标)$/i
+const LABEL_VALID_COLS =
+  /^(valid|is[_\s-]?valid|label|human[_\s-]?label|effective|是否有效|有效|标注|人工标注)$/i
+
+function estimateDatasetBytes(ds: IngestedDataset): number {
+  if (ds.rawPreview && ds.rawPreview.length > 200) {
+    const ratio =
+      (ds.preprocess?.originalRowCount || ds.rowCount) / Math.max(1, ds.rowCount)
+    return Math.max(ds.rawPreview.length, Math.round(ds.rawPreview.length * Math.min(ratio, 50)))
+  }
+  const header = ds.columns.join(',').length + 1
+  const sample = ds.rows
+    .slice(0, 40)
+    .map((r) => ds.columns.map((c) => r[c] || '').join(','))
+    .join('\n')
+  const avg = sample.length / Math.max(1, Math.min(40, ds.rows.length))
+  const orig = ds.preprocess?.originalRowCount || ds.rowCount
+  return Math.round(header + avg * orig)
+}
+
+function formatBytes(n: number): string {
+  return formatAoBytes(n)
+}
+
+/** Best-effort byte estimate across datasets (raw preview / row samples). */
+export function estimateDatasetsBytes(datasets: IngestedDataset[]): number {
+  return datasets.reduce((n, d) => n + estimateDatasetBytes(d), 0)
+}
+
+/** Infer what a free-form table is for from headers + name (no fixed slots). */
+export function inferTablePurpose(
+  columns: string[],
+  name: string,
+  lang: AppLang,
+): { kind: TablePurposeKind; purpose: string } {
+  const zh = lang !== 'en'
+  const blob = [...columns, name].join(' ').toLowerCase()
+  const hasAlert = columns.some((c) => ALERT_NAME_COLS.test(c)) || /alert|告警|报警|rule|severity/.test(blob)
+  const hasLabel = columns.some((c) => LABEL_VALID_COLS.test(c) || BOOLISH_COL.test(c))
+  const hasValue = columns.some((c) => VALUE_COL.test(c))
+  const hasTime = columns.some((c) => TIME_COL.test(c))
+  const hasUnderlying =
+    /depth|spread|mark|index|funding|price|mid|bid|ask|底层|底層|行情|盘口|盤口/.test(blob)
+
+  if (hasLabel && (hasAlert || /label|标注|標註|valid|误报/.test(blob))) {
+    return {
+      kind: 'human_labels',
+      purpose: zh
+        ? '人工标注表 — 含有效／误报等标注字段，用于核对告警是否成立。'
+        : 'Human-label table — valid/FP-style fields for checking whether alerts were real.',
+    }
+  }
+  if (hasAlert && (hasValue || hasTime || /severity|trigger|fire|触发/.test(blob))) {
+    return {
+      kind: 'alert_logs',
+      purpose: zh
+        ? '告警日志表 — 含规则／告警名与触发相关字段，记录告警历史。'
+        : 'Alert-log table — rule/alert name plus fire-related fields (history of alerts).',
+    }
+  }
+  if (hasUnderlying || (hasValue && hasTime && !hasAlert)) {
+    return {
+      kind: 'underlying',
+      purpose: zh
+        ? '底层／行情指标表 — 含价格、深度、价差或阈值配置类字段。'
+        : 'Underlying / market-metrics table — price, depth, spread, or threshold-config fields.',
+    }
+  }
+  if (hasTime && columns.length >= 2) {
+    return {
+      kind: 'time_series',
+      purpose: zh
+        ? '时序表 — 含时间列与度量字段，可按时间切片检索。'
+        : 'Time-series table — timestamp plus measures; sliceable by time.',
+    }
+  }
+  return {
+    kind: 'generic',
+    purpose: zh
+      ? '通用数据表 — 按表头与样本自动画像；可用检索工具按列过滤。'
+      : 'Generic table — profiled from headers/samples; filterable via the retrieve tool.',
+  }
+}
+
+function classifyColumnField(
+  col: ColumnProfile,
+  rowCount: number,
+): RetrieveCondition['fieldKind'] {
+  if (TIME_COL.test(col.name)) return 'time'
+  if (BOOLISH_COL.test(col.name) || (col.unique <= 3 && col.numericCount < col.nonEmpty * 0.5)) {
+    const samples = col.sample.map((s) => s.toLowerCase())
+    if (
+      samples.some((s) =>
+        /^(true|false|yes|no|y|n|0|1|有效|无效|無效|误报|誤報|pass|fail)$/.test(s),
+      )
+    ) {
+      return 'boolean'
+    }
+  }
+  const numericRatio = col.numericCount / Math.max(1, col.nonEmpty)
+  if (numericRatio >= 0.7 && col.nonEmpty >= Math.max(3, Math.floor(rowCount * 0.3))) {
+    return 'numeric'
+  }
+  if (col.unique >= 2 && col.unique <= 24 && col.unique <= Math.max(2, col.nonEmpty * 0.5)) {
+    return 'categorical'
+  }
+  return 'text'
+}
+
+const ROW_PREVIEW_N = 5
+
+/** Always keep top-N and bottom-N working-set rows for post-ingest preview. */
+export function peekDatasetRows(
+  dataset: IngestedDataset,
+  n: number = ROW_PREVIEW_N,
+): DatasetRowPreview {
+  const headers = dataset.columns.slice()
+  const rows = dataset.rows
+  if (!rows.length) {
+    return { headers, top: [], bottom: [] }
+  }
+  const take = Math.max(1, Math.min(n, rows.length))
+  const top = rows.slice(0, take).map((r) => {
+    const out: Record<string, string> = {}
+    for (const h of headers) out[h] = r[h] ?? ''
+    return out
+  })
+  const bottom = rows.slice(Math.max(0, rows.length - take)).map((r) => {
+    const out: Record<string, string> = {}
+    for (const h of headers) out[h] = r[h] ?? ''
+    return out
+  })
+  return { headers, top, bottom }
+}
+
+/** Auto profile after ingest: headers, purpose, rows, capacity, missing, … */
+export function buildDatasetTableProfile(
+  dataset: IngestedDataset,
+  lang: AppLang,
+): DatasetTableProfile {
+  const zh = lang !== 'en'
+  const columns = profileColumns(dataset)
+  const { kind: purposeKind, purpose } = inferTablePurpose(dataset.columns, dataset.name, lang)
+  const originalRowCount = dataset.preprocess?.originalRowCount || dataset.rowCount
+  const capacityBytesEst = estimateDatasetBytes(dataset)
+  const missing = columns
+    .map((c) => {
+      const total = c.empty + c.nonEmpty
+      const pct = total ? Math.round((c.empty / total) * 100) : 0
+      return { column: c.name, empty: c.empty, total, pct }
+    })
+    .filter((m) => m.empty > 0)
+    .sort((a, b) => b.pct - a.pct)
+  const missingCells = missing.reduce((n, m) => n + m.empty, 0)
+  const totalCells = Math.max(1, dataset.rowCount * Math.max(1, dataset.columns.length))
+  const missingOverallPct = Math.round((missingCells / totalCells) * 100)
+  const capacityLabel = zh
+    ? `${formatBytes(capacityBytesEst)} · 原始 ${originalRowCount.toLocaleString()} 行 → 工作集 ${dataset.rowCount.toLocaleString()} 行 × ${dataset.columns.length} 列`
+    : `${formatBytes(capacityBytesEst)} · raw ${originalRowCount.toLocaleString()} rows → work ${dataset.rowCount.toLocaleString()} × ${dataset.columns.length} cols`
+  const rowPreview = peekDatasetRows(dataset, ROW_PREVIEW_N)
+
+  const summaryLines = [
+    zh
+      ? `**表头（${dataset.columns.length}）**：${dataset.columns.join(' · ') || '（无）'}`
+      : `**Headers (${dataset.columns.length})**: ${dataset.columns.join(' · ') || '(none)'}`,
+    zh ? `**表用途**：${purpose}` : `**Purpose**: ${purpose}`,
+    zh
+      ? `**行数**：工作集 **${dataset.rowCount.toLocaleString()}**；原始扫描 **${originalRowCount.toLocaleString()}**`
+      : `**Rows**: working set **${dataset.rowCount.toLocaleString()}**; raw scan **${originalRowCount.toLocaleString()}**`,
+    zh ? `**数据容量**：${capacityLabel}` : `**Capacity**: ${capacityLabel}`,
+    missing.length
+      ? zh
+        ? `**缺失**：整体空单元格约 **${missingOverallPct}%**；缺失最多的列：${missing
+            .slice(0, 5)
+            .map((m) => `${m.column}(${m.pct}%)`)
+            .join('、')}`
+        : `**Missing**: ~**${missingOverallPct}%** empty cells; worst columns: ${missing
+            .slice(0, 5)
+            .map((m) => `${m.column}(${m.pct}%)`)
+            .join(', ')}`
+      : zh
+        ? '**缺失**：未发现空值列。'
+        : '**Missing**: no empty columns detected.',
+    zh
+      ? `**行预览**：始终展示前 **${rowPreview.top.length}** 行 + 后 **${rowPreview.bottom.length}** 行。`
+      : `**Row preview**: always show top **${rowPreview.top.length}** + bottom **${rowPreview.bottom.length}** rows.`,
+  ]
+
+  return {
+    datasetId: dataset.id,
+    name: dataset.name,
+    kind: dataset.kind,
+    sourceLabel: dataset.sourceLabel,
+    purposeKind,
+    purpose,
+    headers: dataset.columns.slice(),
+    rowCount: dataset.rowCount,
+    originalRowCount,
+    columnCount: dataset.columns.length,
+    capacityLabel,
+    capacityBytesEst,
+    missingOverallPct,
+    missing,
+    columns,
+    summaryLines,
+    rowPreview,
+  }
+}
+
+export function buildDatasetTableProfiles(
+  datasets: IngestedDataset[],
+  lang: AppLang,
+): DatasetTableProfile[] {
+  return datasets.map((d) => buildDatasetTableProfile(d, lang))
+}
+
+/** Auto-generate retrieve conditions from headers + column features. */
+export function buildRetrieveConditions(
+  dataset: IngestedDataset,
+  lang: AppLang,
+): RetrieveCondition[] {
+  const zh = lang !== 'en'
+  const profiles = profileColumns(dataset)
+  const out: RetrieveCondition[] = []
+  let n = 0
+  for (const col of profiles) {
+    if (!col.name) continue
+    const fieldKind = classifyColumnField(col, dataset.rowCount)
+    const id = `${dataset.id}_c${n++}`
+    if (fieldKind === 'numeric' && col.min != null && col.max != null) {
+      const lo = col.p50 != null ? col.min : col.min
+      const hi = col.p90 != null ? col.p90 : col.max
+      out.push({
+        id,
+        datasetId: dataset.id,
+        column: col.name,
+        op: 'between',
+        value: String(Number(lo.toPrecision(6))),
+        valueTo: String(Number(hi.toPrecision(6))),
+        enabled: false,
+        fieldKind,
+        hint: zh
+          ? `数值列 · 建议区间 min…P90（${col.min}…${col.p90 ?? col.max}）`
+          : `Numeric · suggested min…P90 (${col.min}…${col.p90 ?? col.max})`,
+      })
+      continue
+    }
+    if (fieldKind === 'categorical' || fieldKind === 'boolean') {
+      const counts = new Map<string, number>()
+      for (const r of dataset.rows) {
+        const v = (r[col.name] || '').trim()
+        if (!v) continue
+        counts.set(v, (counts.get(v) || 0) + 1)
+      }
+      const top = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 12)
+      const suggestions = top.map(([k]) => k)
+      out.push({
+        id,
+        datasetId: dataset.id,
+        column: col.name,
+        op: suggestions.length <= 6 ? 'in' : 'eq',
+        value: suggestions[0] || '',
+        enabled: false,
+        fieldKind,
+        suggestions,
+        hint: zh
+          ? `类别列 · ${col.unique} 个取值；可多选（逗号分隔）`
+          : `Categorical · ${col.unique} values; multi-select via commas`,
+      })
+      continue
+    }
+    if (fieldKind === 'time') {
+      const samples = col.sample.filter(Boolean).sort()
+      out.push({
+        id,
+        datasetId: dataset.id,
+        column: col.name,
+        op: 'between',
+        value: samples[0] || '',
+        valueTo: samples[samples.length - 1] || '',
+        enabled: false,
+        fieldKind,
+        hint: zh ? '时间列 · 按字符串区间过滤（ISO／日志时间）' : 'Time · string-range filter (ISO / log timestamps)',
+      })
+      continue
+    }
+    if (col.empty > 0) {
+      out.push({
+        id: `${id}_miss`,
+        datasetId: dataset.id,
+        column: col.name,
+        op: 'not_empty',
+        value: '',
+        enabled: false,
+        fieldKind: 'text',
+        hint: zh
+          ? `文本列 · 空值 ${col.empty}；可筛非空`
+          : `Text · ${col.empty} empty; filter non-empty`,
+      })
+    }
+    if (col.sample[0]) {
+      out.push({
+        id,
+        datasetId: dataset.id,
+        column: col.name,
+        op: 'contains',
+        value: col.sample[0].slice(0, 40),
+        enabled: false,
+        fieldKind: 'text',
+        hint: zh ? '文本列 · 包含匹配' : 'Text · contains match',
+      })
+    }
+  }
+  return out.slice(0, 48)
+}
+
+function cellMatches(raw: string, cond: RetrieveCondition): boolean {
+  const v = (raw || '').trim()
+  const target = (cond.value || '').trim()
+  switch (cond.op) {
+    case 'empty':
+      return !v
+    case 'not_empty':
+      return Boolean(v)
+    case 'eq':
+      return v.toLowerCase() === target.toLowerCase()
+    case 'neq':
+      return v.toLowerCase() !== target.toLowerCase()
+    case 'contains':
+      return v.toLowerCase().includes(target.toLowerCase())
+    case 'in': {
+      const parts = target.split(/[,|]/).map((s) => s.trim().toLowerCase()).filter(Boolean)
+      return parts.includes(v.toLowerCase())
+    }
+    case 'gt':
+    case 'gte':
+    case 'lt':
+    case 'lte':
+    case 'between': {
+      const num = Number(String(v).replace(/,/g, ''))
+      const a = Number(String(target).replace(/,/g, ''))
+      if (cond.op === 'between') {
+        const b = Number(String(cond.valueTo || '').replace(/,/g, ''))
+        if (!Number.isFinite(num)) {
+          // lexical fallback for time/text ranges
+          if (!v) return false
+          const lo = target
+          const hi = (cond.valueTo || '').trim()
+          return (!lo || v >= lo) && (!hi || v <= hi)
+        }
+        const lo = Number.isFinite(a) ? a : -Infinity
+        const hi = Number.isFinite(b) ? b : Infinity
+        return num >= lo && num <= hi
+      }
+      if (!Number.isFinite(num) || !Number.isFinite(a)) return false
+      if (cond.op === 'gt') return num > a
+      if (cond.op === 'gte') return num >= a
+      if (cond.op === 'lt') return num < a
+      return num <= a
+    }
+    default:
+      return true
+  }
+}
+
+/** Apply enabled retrieve conditions (AND within a dataset). */
+export function applyRetrieveConditions(
+  datasets: IngestedDataset[],
+  conditions: RetrieveCondition[],
+): IngestedDataset[] {
+  const byDs = new Map<string, RetrieveCondition[]>()
+  for (const c of conditions) {
+    if (!c.enabled) continue
+    const list = byDs.get(c.datasetId) || []
+    list.push(c)
+    byDs.set(c.datasetId, list)
+  }
+  if (!byDs.size) return datasets
+  return datasets.map((ds) => {
+    const conds = byDs.get(ds.id)
+    if (!conds?.length) return ds
+    const rows = ds.rows.filter((row) =>
+      conds.every((c) => cellMatches(row[c.column] || '', c)),
+    )
+    return {
+      ...ds,
+      rows,
+      rowCount: rows.length,
+      issues:
+        rows.length === ds.rows.length
+          ? ds.issues
+          : [...ds.issues, `retrieve: ${ds.rows.length} → ${rows.length} rows`],
+    }
+  })
+}
+
 function pickChartColumns(profiles: ColumnProfile[]): ColumnProfile[] {
   return profiles
     .filter((p) => p.numericCount >= Math.max(3, Math.floor(p.nonEmpty * 0.5)))
     .sort((a, b) => b.numericCount - a.numericCount)
-    .slice(0, 3)
+    .slice(0, 4)
 }
 
-export function buildCharts(datasets: IngestedDataset[]): ChartSpec[] {
+function numericValues(ds: IngestedDataset, col: string): number[] {
+  const out: number[] = []
+  for (const r of ds.rows) {
+    const n = Number(String(r[col] || '').replace(/,/g, ''))
+    if (Number.isFinite(n)) out.push(n)
+  }
+  return out
+}
+
+function buildHistogram(values: number[], buckets = 8): { labels: string[]; values: number[] } {
+  if (values.length < 4) return { labels: [], values: [] }
+  let min = values[0]!
+  let max = values[0]!
+  for (const v of values) {
+    if (v < min) min = v
+    if (v > max) max = v
+  }
+  if (min === max) {
+    return { labels: [String(min)], values: [values.length] }
+  }
+  const width = (max - min) / buckets
+  const counts = Array.from({ length: buckets }, () => 0)
+  for (const v of values) {
+    let i = Math.floor((v - min) / width)
+    if (i >= buckets) i = buckets - 1
+    if (i < 0) i = 0
+    counts[i]!++
+  }
+  const labels = counts.map((_, i) => {
+    const a = min + i * width
+    const b = min + (i + 1) * width
+    const fmt = (x: number) =>
+      Math.abs(x) >= 100 ? x.toFixed(0) : Math.abs(x) >= 1 ? x.toFixed(1) : x.toFixed(2)
+    return `${fmt(a)}–${fmt(b)}`
+  })
+  return { labels, values: counts }
+}
+
+/** Before/after row-count bar for retrieve / compress steps. */
+export function buildCompareRowsChart(args: {
+  id: string
+  title: string
+  beforeLabel: string
+  afterLabel: string
+  before: number
+  after: number
+}): ChartSpec {
+  return {
+    id: args.id,
+    title: args.title,
+    kind: 'bar',
+    labels: [args.beforeLabel, args.afterLabel],
+    values: [args.before, args.after],
+  }
+}
+
+/**
+ * Charts for every analysis step that can be visualized:
+ * dataset sizes, missing %, category counts, numeric series + histograms.
+ */
+export function buildCharts(datasets: IngestedDataset[], lang: AppLang = 'zh-Hans'): ChartSpec[] {
+  const zh = lang !== 'en'
   const charts: ChartSpec[] = []
+  if (!datasets.length) return charts
+
+  if (datasets.length >= 1) {
+    charts.push({
+      id: 'ao_dataset_rows',
+      title: zh ? '各表行数' : 'Rows per table',
+      kind: 'bar',
+      labels: datasets.map((d) => d.name.slice(0, 16)),
+      values: datasets.map((d) => d.rowCount),
+    })
+    charts.push({
+      id: 'ao_dataset_cols',
+      title: zh ? '各表列数' : 'Columns per table',
+      kind: 'bar',
+      labels: datasets.map((d) => d.name.slice(0, 16)),
+      values: datasets.map((d) => d.columns.length),
+    })
+  }
+
   for (const ds of datasets) {
     const profiles = profileColumns(ds)
+    const missing = profiles
+      .map((p) => {
+        const total = p.empty + p.nonEmpty
+        const pct = total ? Math.round((p.empty / total) * 100) : 0
+        return { name: p.name, pct, empty: p.empty }
+      })
+      .filter((m) => m.empty > 0)
+      .sort((a, b) => b.pct - a.pct)
+      .slice(0, 10)
+    if (missing.length >= 2) {
+      charts.push({
+        id: `${ds.id}_missing_pct`,
+        title: zh ? `${ds.name} · 缺失率%` : `${ds.name} · missing %`,
+        kind: 'bar',
+        labels: missing.map((m) => m.name.slice(0, 14)),
+        values: missing.map((m) => m.pct),
+      })
+    }
+
     const numeric = pickChartColumns(profiles)
     for (const col of numeric) {
+      const vals = numericValues(ds, col.name)
       const pairs = ds.rows
         .map((r, i) => {
           const n = Number(String(r[col.name] || '').replace(/,/g, ''))
@@ -782,20 +1767,32 @@ export function buildCharts(datasets: IngestedDataset[]): ChartSpec[] {
         })
         .filter(Boolean) as { label: string; value: number }[]
       const sample = pairs.slice(0, 24)
-      if (sample.length < 2) continue
-      charts.push({
-        id: `${ds.id}_${col.name}`,
-        title: `${ds.name} · ${col.name}`,
-        kind: sample.length >= 8 ? 'line' : 'bar',
-        labels: sample.map((p) => p.label),
-        values: sample.map((p) => p.value),
-      })
+      if (sample.length >= 2) {
+        charts.push({
+          id: `${ds.id}_${col.name}`,
+          title: `${ds.name} · ${col.name}`,
+          kind: sample.length >= 8 ? 'line' : 'bar',
+          labels: sample.map((p) => p.label),
+          values: sample.map((p) => p.value),
+        })
+      }
+      const hist = buildHistogram(vals, 8)
+      if (hist.values.length >= 2 && hist.values.some((v) => v > 0)) {
+        charts.push({
+          id: `${ds.id}_hist_${col.name}`,
+          title: zh ? `${ds.name} · ${col.name} 分布` : `${ds.name} · ${col.name} distribution`,
+          kind: 'bar',
+          labels: hist.labels,
+          values: hist.values,
+        })
+      }
     }
-    // Category frequency for a low-cardinality string column
-    const cat = profiles
-      .filter((p) => p.unique >= 2 && p.unique <= 12 && p.numericCount < p.nonEmpty * 0.4)
-      .sort((a, b) => a.unique - b.unique)[0]
-    if (cat) {
+
+    const cats = profiles
+      .filter((p) => p.unique >= 2 && p.unique <= 16 && p.numericCount < p.nonEmpty * 0.4)
+      .sort((a, b) => a.unique - b.unique)
+      .slice(0, 2)
+    for (const cat of cats) {
       const counts = new Map<string, number>()
       for (const r of ds.rows) {
         const v = (r[cat.name] || '').trim() || '(empty)'
@@ -805,7 +1802,9 @@ export function buildCharts(datasets: IngestedDataset[]): ChartSpec[] {
       if (entries.length >= 2) {
         charts.push({
           id: `${ds.id}_cat_${cat.name}`,
-          title: `${ds.name} · ${cat.name} (count)`,
+          title: zh
+            ? `${ds.name} · ${cat.name}（计数）`
+            : `${ds.name} · ${cat.name} (count)`,
           kind: 'bar',
           labels: entries.map(([k]) => k.slice(0, 18)),
           values: entries.map(([, v]) => v),
@@ -813,14 +1812,8 @@ export function buildCharts(datasets: IngestedDataset[]): ChartSpec[] {
       }
     }
   }
-  return charts.slice(0, 6)
+  return charts.slice(0, 14)
 }
-
-const ALERT_NAME_COLS =
-  /^(alert[_\s-]?name|alert|rule|rule[_\s-]?name|name|告警名|告警名称|规则|规则名|metric|指标)$/i
-
-const LABEL_VALID_COLS =
-  /^(valid|is[_\s-]?valid|label|human[_\s-]?label|effective|是否有效|有效|标注|人工标注)$/i
 
 export function slotLabel(slot: AlertDataSlot, lang: AppLang): string {
   const zh = lang !== 'en'
@@ -1328,7 +2321,7 @@ export function analyzeLocally(args: {
   }
 
   const { preprocessNotes, optimizeSuggestions } = formatPreprocessNotes(args.datasets, args.lang)
-  const charts = buildCharts(args.datasets)
+  const charts = buildCharts(args.datasets, args.lang)
   const assumptions: string[] = [
     zh
       ? 'CSV 首行视为表头；数值列按可解析数字统计；API JSON 优先取 data/rows/items 等数组字段。'
@@ -1432,7 +2425,43 @@ export function analyzeLocally(args: {
   }
 }
 
-/** 告警优化 — three slots + optional alert name + multi-select directions. */
+/** Infer slot-like buckets from free-form tables (purpose / legacy slot tag). */
+function bucketDatasetsByPurpose(
+  datasets: IngestedDataset[],
+  lang: AppLang,
+): {
+  underlying: IngestedDataset[]
+  alert_logs: IngestedDataset[]
+  human_labels: IngestedDataset[]
+  other: IngestedDataset[]
+} {
+  const underlying: IngestedDataset[] = []
+  const alert_logs: IngestedDataset[] = []
+  const human_labels: IngestedDataset[] = []
+  const other: IngestedDataset[] = []
+  for (const d of datasets) {
+    if (d.slot === 'underlying') {
+      underlying.push(d)
+      continue
+    }
+    if (d.slot === 'alert_logs') {
+      alert_logs.push(d)
+      continue
+    }
+    if (d.slot === 'human_labels') {
+      human_labels.push(d)
+      continue
+    }
+    const { kind } = inferTablePurpose(d.columns, d.name, lang)
+    if (kind === 'underlying' || kind === 'time_series') underlying.push(d)
+    else if (kind === 'alert_logs') alert_logs.push(d)
+    else if (kind === 'human_labels') human_labels.push(d)
+    else other.push(d)
+  }
+  return { underlying, alert_logs, human_labels, other }
+}
+
+/** 告警优化 — free-form CSV/API + optional alert name + multi-select directions. */
 export function analyzeAlertOptimize(args: {
   datasets: IngestedDataset[]
   alertName: string
@@ -1442,22 +2471,23 @@ export function analyzeAlertOptimize(args: {
 }): AnalysisResult {
   const zh = args.lang !== 'en'
   const scoped = filterByAlertName(args.datasets, args.alertName)
-  const { readback, dataIssues } = profileDatasets(scoped, zh)
+  const tableProfiles = buildDatasetTableProfiles(scoped, args.lang)
+  const { readback: baseReadback, dataIssues } = profileDatasets(scoped, zh)
+  const readback = [
+    ...tableProfiles.flatMap((p) => p.summaryLines),
+    ...baseReadback,
+  ]
 
-  const bySlot = {
-    underlying: scoped.filter((d) => d.slot === 'underlying'),
-    alert_logs: scoped.filter((d) => d.slot === 'alert_logs'),
-    human_labels: scoped.filter((d) => d.slot === 'human_labels'),
-  }
-  const hasUnderlying = bySlot.underlying.some((d) => d.rowCount > 0)
+  const bySlot = bucketDatasetsByPurpose(scoped, args.lang)
+  // Untagged generic tables still participate in threshold math via "other".
+  const hasUnderlying =
+    bySlot.underlying.some((d) => d.rowCount > 0) || bySlot.other.some((d) => d.rowCount > 0)
   const hasLogs = bySlot.alert_logs.some((d) => d.rowCount > 0)
   const hasLabels = bySlot.human_labels.some((d) => d.rowCount > 0)
 
-  if (!hasUnderlying) {
-    assumptionsNoteMissing(zh, dataIssues, 'underlying')
+  if (!scoped.some((d) => d.rowCount > 0)) {
+    dataIssues.push(zh ? '未提供任何可用数据行。' : 'No usable data rows provided.')
   }
-  if (!hasLogs) assumptionsNoteMissing(zh, dataIssues, 'alert_logs')
-  if (!hasLabels) assumptionsNoteMissing(zh, dataIssues, 'human_labels')
 
   for (const ds of bySlot.human_labels) {
     const s = summarizeLabels(ds, zh)
@@ -1465,7 +2495,7 @@ export function analyzeAlertOptimize(args: {
   }
 
   const { preprocessNotes, optimizeSuggestions } = formatPreprocessNotes(scoped, args.lang)
-  const charts = buildCharts(scoped)
+  const charts = buildCharts(scoped, args.lang)
   const dirs =
     args.directions.length > 0
       ? args.directions
@@ -1473,26 +2503,28 @@ export function analyzeAlertOptimize(args: {
 
   const pathSteps = zh
     ? [
-        '摄入：底层数据／告警日志／人工标注（至少一项）',
+        '摄入：任意 CSV／API（可多表）',
+        '自动画像：表头／用途／行数／容量／缺失',
+        '检索工具：按表头与特征生成条件并过滤',
         '预处理 Agent：巨型数据 → 抽样 + min/max/P50/P90/P99',
         args.alertName ? `锁定告警名称：${args.alertName}` : '未指定告警名称 — 按全体规则汇总',
         `选定优化方向：${dirs.map((d) => directionLabel(d, args.lang)).join('、')}`,
-        '画像字段质量并画图',
-        '按方向输出建议，并说明预处理与优化建议',
+        '按方向输出建议',
       ]
     : [
-        'Ingest: underlying / alert logs / human labels (≥1)',
+        'Ingest: any CSV / API (multi-table OK)',
+        'Auto profile: headers / purpose / rows / capacity / missing',
+        'Retrieve tool: conditions from headers + features',
         'Preprocess agent: giant data → sample + min/max/P50/P90/P99',
         args.alertName ? `Focus alert: ${args.alertName}` : 'No alert name — aggregate across rules',
         `Directions: ${dirs.map((d) => directionLabel(d, 'en')).join(', ')}`,
-        'Profile quality + charts',
-        'Emit direction recommendations; declare preprocess + optimization suggestions',
+        'Emit direction recommendations',
       ]
 
   const assumptions: string[] = [
     zh
-      ? '三槽位均可选，但至少一项有数据才继续；缺槽会在「数据问题」中标明，结论标为暂定。'
-      : 'All three slots are optional, but ≥1 dataset is required; missing slots are flagged and conclusions stay provisional.',
+      ? '任意 CSV／API 均可摄入（可多表）；表用途由列名自动推断，无需按固定栏位上传。'
+      : 'Any CSV/API tables are accepted (multi-table OK); purpose is inferred from headers — no fixed upload slots.',
     zh
       ? '告警名称按下拉所选过滤（匹配 alert/rule/告警名 等列）；未选则分析全体。'
       : 'Alert name filters rows via alert/rule/name columns when set; otherwise all rows are used.',
@@ -1504,13 +2536,15 @@ export function analyzeAlertOptimize(args: {
       : 'Every row participates in the preprocess scan; percentiles come from the full-scan reservoir, row-level reasoning uses the working-set sample.',
   ]
 
+  const logs = bySlot.alert_logs.length ? bySlot.alert_logs : bySlot.other
+  const underlying = bySlot.underlying.length ? bySlot.underlying : bySlot.other
   const ctx = {
     hasUnderlying,
-    hasLogs,
+    hasLogs: hasLogs || bySlot.other.some((d) => d.rowCount > 0),
     hasLabels,
     alertName: args.alertName.trim(),
-    logs: bySlot.alert_logs,
-    underlying: bySlot.underlying,
+    logs,
+    underlying,
     labels: bySlot.human_labels,
     lang: args.lang,
   }
@@ -1521,6 +2555,11 @@ export function analyzeAlertOptimize(args: {
       ? `按排查路径完成告警优化审阅（有效集 **${scoped.filter((d) => d.rowCount).length}**；原始约 **${rawRows.toLocaleString()}** 行 → 工作集 **${workRows.toLocaleString()}** 行）。`
       : `Completed alert-optimize review (**${scoped.filter((d) => d.rowCount).length}** active sets; raw ~**${rawRows.toLocaleString()}** → working set **${workRows.toLocaleString()}** rows).`,
   ]
+  answerParts.push(
+    zh
+      ? '**表画像：** 见上方「表头／用途／行数／容量／缺失」；检索条件可在分析前收窄行集。'
+      : '**Table profile:** see headers/purpose/rows/capacity/missing above; retrieve conditions can narrow rows before analysis.',
+  )
   answerParts.push(
     zh
       ? '**预处理说明：** 见「数据预处理（Agent）」；阈值／误报建议会结合扫描得到的分位数与抽样行。'
@@ -1535,13 +2574,6 @@ export function analyzeAlertOptimize(args: {
   }
   for (const id of dirs) {
     answerParts.push(directionGuidance(id, zh, ctx))
-  }
-  if (!hasUnderlying || !hasLogs || !hasLabels) {
-    answerParts.push(
-      zh
-        ? '当前并非三槽齐全 — 建议补齐缺失源后再固化阈值／窗口／频率变更（业务确认）。'
-        : 'Not all three slots are present — backfill missing sources before locking threshold/window/cadence changes (business sign-off).',
-    )
   }
 
   const answer = answerParts.join('\n\n')
@@ -1568,49 +2600,425 @@ export function analyzeAlertOptimize(args: {
   }
 }
 
-function assumptionsNoteMissing(
-  zh: boolean,
-  dataIssues: string[],
-  slot: AlertDataSlot,
-) {
-  const label = slotLabel(slot, zh ? 'zh-Hans' : 'en')
-  dataIssues.push(
-    zh ? `未提供「${label}」— 相关结论将受限。` : `Missing “${label}” — related conclusions are limited.`,
-  )
-}
-
 export function initialStatusSteps(
   lang: AppLang,
   mode: DeskMode = 'general',
 ): StatusStep[] {
   const zh = lang !== 'en'
-  if (mode === 'alert_optimize') {
-    return [
-      { id: 'ingest', label: zh ? '摄入三槽数据源' : 'Ingest three data slots', state: 'pending' },
-      {
-        id: 'preprocess',
-        label: zh ? '预处理巨型数据（抽样／分位数）' : 'Preprocess giant data (sample / percentiles)',
-        state: 'pending',
-      },
-      { id: 'scope', label: zh ? '锁定告警名称与优化方向' : 'Scope alert name & directions', state: 'pending' },
-      { id: 'profile', label: zh ? '画像字段与质量' : 'Profile fields & quality', state: 'pending' },
-      { id: 'chart', label: zh ? '构建图表' : 'Build charts', state: 'pending' },
-      { id: 'path', label: zh ? '沿排查路径推理' : 'Reason along investigation path', state: 'pending' },
-      { id: 'draft', label: zh ? '整理结论、预处理说明与优化建议' : 'Draft answer, preprocess notes & suggestions', state: 'pending' },
-    ]
-  }
+  // Shared path: ingest → profile → optional retrieve → grounded Q&A
+  void mode
   return [
-    { id: 'ingest', label: zh ? '摄入 CSV／API 数据' : 'Ingest CSV / API data', state: 'pending' },
+    { id: 'ingest', label: zh ? '① 摄入 CSV／API 数据' : '① Ingest CSV / API data', state: 'pending' },
     {
-      id: 'preprocess',
-      label: zh ? '预处理巨型数据（抽样／分位数）' : 'Preprocess giant data (sample / percentiles)',
+      id: 'profile',
+      label: zh ? '① 自动画像（表头／用途／容量／缺失）' : '① Auto profile (headers / purpose / capacity / missing)',
       state: 'pending',
     },
-    { id: 'profile', label: zh ? '画像字段与质量' : 'Profile fields & quality', state: 'pending' },
-    { id: 'chart', label: zh ? '构建图表' : 'Build charts', state: 'pending' },
-    { id: 'reason', label: zh ? '审阅问题并推理' : 'Review question & reason', state: 'pending' },
-    { id: 'draft', label: zh ? '整理结论、预处理说明与优化建议' : 'Draft answer, preprocess notes & suggestions', state: 'pending' },
+    {
+      id: 'retrieve',
+      label: zh ? '② 检索过滤（可跳过）' : '② Retrieve filters (skippable)',
+      state: 'pending',
+    },
+    {
+      id: 'question',
+      label: zh ? '③ 就已上传数据提问' : '③ Ask about uploaded data',
+      state: 'pending',
+    },
+    {
+      id: 'draft',
+      label: zh ? '基于数据作答（不超范围、不编造）' : 'Answer from data only (no inventing)',
+      state: 'pending',
+    },
   ]
+}
+
+const META_QUESTION =
+  /表头|欄位|字段|列名|行数|行數|多少\s*行|有几行|有幾行|容量|缺失|空值|用途|这张表|這張表|数据表|數據表|header|columns?|row\s*count|how many rows|missing|null\s*rate|empty\s*rate|purpose|schema|profile|summary|概览|概覽|字段统计|欄位統計|分布|列分布/i
+
+export type AoSuggestedQuestion = {
+  id: string
+  /** Short chip label shown before the user types. */
+  label: string
+  /** Full question filled into the ask box / sent on select. */
+  question: string
+}
+
+/**
+ * Common questions shown before free-form ask — grounded on uploaded headers when present.
+ * Core options: threshold vs real risk, quote/depth anomalies, MM quality.
+ */
+export function buildSuggestedQuestions(
+  datasets: IngestedDataset[],
+  lang: AppLang,
+): AoSuggestedQuestion[] {
+  const zh = lang !== 'en'
+  if (!datasets.length) return []
+
+  const cols = [...new Set(datasets.flatMap((d) => d.columns))]
+  const purposes = new Set(
+    datasets.map((d) => inferTablePurpose(d.columns, d.name, lang).kind),
+  )
+  const alertCol =
+    pickCol(cols, ALERT_NAME_COLS) ||
+    pickCol(cols, /alert|rule|告警|规则/i)
+  const thrCol = pickCol(cols, /threshold|阈值|閥值|门限|門限/i)
+  const valCol = pickCol(cols, VALUE_COL) || pickCol(cols, /trigger|value|bps|gap|metric/i)
+  const labelCol = pickCol(cols, LABEL_VALID_COLS) || pickCol(cols, BOOLISH_COL)
+  const depthCol = pickCol(cols, /depth|深度/i)
+  const spreadCol = pickCol(cols, /spread|价差|價差|quote|报价|報價|bid|ask/i)
+  const timeCol = pickCol(cols, TIME_COL)
+  const headerHint = cols.slice(0, 6).join('、')
+
+  const out: AoSuggestedQuestion[] = []
+
+  out.push({
+    id: 'threshold_real_risk',
+    label: zh ? '告警阈值优化' : 'Alert threshold',
+    question: zh
+      ? [
+          '【告警阈值优化】根据已上传表（表头：',
+          headerHint,
+          '），我设置的阈值有没有捕捉到真实风险？',
+          thrCol ? `请对照列 \`${thrCol}\`` : '',
+          valCol ? ` 与触发／观测列 \`${valCol}\`` : '',
+          alertCol ? `，按 \`${alertCol}\` 分组` : '',
+          labelCol ? `，并结合标注列 \`${labelCol}\`` : '',
+          ' 说明阈值是否过紧／过松，依据表内数据回答，勿编造。',
+        ].join('')
+      : [
+          '[Alert threshold] Using the uploaded tables (headers: ',
+          cols.slice(0, 6).join(', '),
+          '), did my configured threshold catch real risk?',
+          thrCol ? ` Compare \`${thrCol}\`` : '',
+          valCol ? ` vs fire/observed \`${valCol}\`` : '',
+          alertCol ? `, group by \`${alertCol}\`` : '',
+          labelCol ? `, with labels in \`${labelCol}\`` : '',
+          '. Answer only from the data; do not invent.',
+        ].join(''),
+  })
+
+  out.push({
+    id: 'quote_depth_anomaly',
+    label: zh ? '报价／深度异常' : 'Quote / depth anomaly',
+    question: zh
+      ? [
+          '【报价／深度异常】请用已上传的历史数据发现异常点：',
+          depthCol ? `深度相关列 \`${depthCol}\`` : '深度／盘口相关字段',
+          spreadCol ? `、报价／价差列 \`${spreadCol}\`` : valCol ? `、数值列 \`${valCol}\`` : '',
+          timeCol ? `，按时间列 \`${timeCol}\` 看尖刺／断点／离群` : '，找出尖刺、断点或离群值',
+          '。只依据表内行回答，列出可核对的异常样本。',
+        ].join('')
+      : [
+          '[Quote / depth anomaly] Find anomaly points in the uploaded history: ',
+          depthCol ? `depth column \`${depthCol}\`` : 'depth / book fields',
+          spreadCol ? `, quote/spread \`${spreadCol}\`` : valCol ? `, numeric \`${valCol}\`` : '',
+          timeCol ? `, using time \`${timeCol}\` for spikes/gaps/outliers` : ' — spikes, gaps, outliers',
+          '. Cite rows from the table only; do not invent.',
+        ].join(''),
+  })
+
+  out.push({
+    id: 'mm_quality',
+    label: zh ? '做市质量达标？' : 'MM quality OK?',
+    question: zh
+      ? [
+          '【做市质量】根据已上传数据，做市质量有没有达标？',
+          '请结合表头 ',
+          headerHint,
+          ' 中与价差／深度／报价／有效性相关的列',
+          spreadCol ? `（如 \`${spreadCol}\`` : '',
+          depthCol ? `${spreadCol ? '、' : '（如 '}\`${depthCol}\`` : '',
+          spreadCol || depthCol ? '）' : '',
+          labelCol ? `，以及标注 \`${labelCol}\`` : '',
+          '，用表内统计说明是否达标；缺列则明确说缺什么，勿编造。',
+        ].join('')
+      : [
+          '[Market-making quality] Based on the uploaded data, is MM quality on target? ',
+          'Use headers ',
+          cols.slice(0, 6).join(', '),
+          ' (spread/depth/quote/validity)',
+          spreadCol ? ` e.g. \`${spreadCol}\`` : '',
+          depthCol ? `, \`${depthCol}\`` : '',
+          labelCol ? `, labels \`${labelCol}\`` : '',
+          '. State gaps explicitly; do not invent metrics.',
+        ].join(''),
+  })
+
+  // Extra chips when data shape clearly fits
+  if (purposes.has('human_labels') || labelCol) {
+    out.push({
+      id: 'fp_check',
+      label: zh ? '误报／有效核对' : 'FP / valid check',
+      question: zh
+        ? `结合标注列${labelCol ? ` \`${labelCol}\`` : ''}与告警字段${alertCol ? ` \`${alertCol}\`` : ''}，当前误报与有效告警各占多少？阈值是否需要上调？只依据上传表回答。`
+        : `Using labels${labelCol ? ` \`${labelCol}\`` : ''} and alert fields${alertCol ? ` \`${alertCol}\`` : ''}, what are FP vs valid shares, and should thresholds rise? Answer from uploaded tables only.`,
+    })
+  }
+
+  out.push({
+    id: 'table_overview',
+    label: zh ? '表头／缺失概览' : 'Headers / missing',
+    question: zh
+      ? '这张表的表头有哪些？用途是什么？行数与缺失最多的列分别是什么？'
+      : 'What are the headers and purpose of this table? Row count and columns with the most missing values?',
+  })
+
+  // Prefer domain chips first; keep overview last (already). Cap at 5.
+  return out.slice(0, 5)
+}
+
+export type QuestionScopeResult = {
+  inScope: boolean
+  matched: string[]
+  reason: string
+}
+
+const AO_OFF_TOPIC =
+  /比特币|比特幣|\bbtc\b|\beth\b|写一首诗|寫一首詩|天气预报|天氣預報|彩票|星座运势|星座運勢|无关八卦/i
+
+const AO_FOLLOW_UP_REF =
+  /那|这个|這個|上面|刚才|剛才|继续|繼續|为什么|為什麼|为何|為何|详细|詳細|展开|展開|同上|再讲|再说|再看|呢\s*[？?]?$|吗\s*[？?]?$|what about|why\b|how about|and then|more detail|explain|based on|根据上面|基於上面|基于上面|刚才说的|剛才說的|上一问|上一問/i
+
+export type AssessScopeOpts = {
+  /** True after at least one in-thread answer — allow short referential follow-ups. */
+  conversationStarted?: boolean
+}
+
+/** Question must be about uploaded tables — otherwise refuse (no inventing). */
+export function assessQuestionScope(
+  question: string,
+  datasets: IngestedDataset[],
+  lang: AppLang,
+  opts?: AssessScopeOpts,
+): QuestionScopeResult {
+  const zh = lang !== 'en'
+  const q = question.trim()
+  if (!datasets.length) {
+    return {
+      inScope: false,
+      matched: [],
+      reason: zh ? '尚未上传任何数据，无法作答。' : 'No datasets uploaded yet.',
+    }
+  }
+  if (!q) {
+    return {
+      inScope: false,
+      matched: [],
+      reason: zh ? '请先输入与已上传数据相关的问题。' : 'Enter a question about the uploaded data.',
+    }
+  }
+  if (AO_OFF_TOPIC.test(q)) {
+    return {
+      inScope: false,
+      matched: [],
+      reason: zh
+        ? '问题与已上传数据无关，无法作答。'
+        : 'Question is unrelated to the uploaded data.',
+    }
+  }
+  if (META_QUESTION.test(q)) {
+    return {
+      inScope: true,
+      matched: ['meta'],
+      reason: zh ? '问题涉及表结构／质量／概览。' : 'Question covers table structure / quality / overview.',
+    }
+  }
+  if (opts?.conversationStarted && AO_FOLLOW_UP_REF.test(q)) {
+    return {
+      inScope: true,
+      matched: ['follow_up'],
+      reason: zh
+        ? '追问承接上一轮数据问答，继续依据已上传表回答。'
+        : 'Follow-up continues the prior data Q&A; still grounded on uploaded tables.',
+    }
+  }
+
+  const matched = new Set<string>()
+  const qNorm = q.toLowerCase()
+  for (const ds of datasets) {
+    if (ds.name && qNorm.includes(ds.name.toLowerCase())) matched.add(ds.name)
+    for (const col of ds.columns) {
+      if (!col) continue
+      const c = col.toLowerCase()
+      if (c.length >= 2 && qNorm.includes(c)) matched.add(col)
+      // camel/snake fragment
+      const parts = col.split(/[_\s-]+/).filter((p) => p.length >= 3)
+      for (const p of parts) {
+        if (qNorm.includes(p.toLowerCase())) matched.add(col)
+      }
+    }
+    for (const row of ds.rows.slice(0, 80)) {
+      for (const col of ds.columns.slice(0, 12)) {
+        const v = (row[col] || '').trim()
+        if (v.length >= 3 && v.length <= 64 && qNorm.includes(v.toLowerCase())) {
+          matched.add(`${col}=${v}`)
+        }
+      }
+    }
+    const purpose = inferTablePurpose(ds.columns, ds.name, lang)
+    if (purpose.kind !== 'generic' && qNorm.includes(purpose.kind.replace('_', ' '))) {
+      matched.add(purpose.kind)
+    }
+  }
+
+  // Alert-optimize / MM domain words only count when data has related columns/purpose
+  const domainHit =
+    /阈值|threshold|误报|false\s*pos|告警|alert|规则|rule|标注|label|valid|bps|depth|spread|报价|報價|做市|异常|異常|真实风险|真實風險|达标|達標|盘口|盤口/i.test(
+      q,
+    ) &&
+    datasets.some((d) => {
+      const blob = d.columns.join(' ').toLowerCase()
+      return /alert|rule|threshold|valid|label|bps|depth|spread|bid|ask|mid|price|quote|告警|阈值|标注|深度|价差|價差|报价|報價|做市/.test(
+        blob,
+      )
+    })
+  if (domainHit) matched.add('domain')
+
+  // Canned suggested topics stay in-scope once any table is uploaded (still answered from data only)
+  if (
+    /捕捉到真实风险|捕捉到真實風險|历史数据发现异常|歷史數據發現異常|做市质量|做市質量|告警阈值优化|告警閾值優化|报价.*深度|報價.*深度/i.test(
+      q,
+    )
+  ) {
+    matched.add('suggested')
+  }
+
+  if (matched.size) {
+    return {
+      inScope: true,
+      matched: [...matched].slice(0, 12),
+      reason: zh
+        ? `问题命中已上传字段／样本：${[...matched].slice(0, 6).join('、')}`
+        : `Question matches uploaded fields/samples: ${[...matched].slice(0, 6).join(', ')}`,
+    }
+  }
+
+  return {
+    inScope: false,
+    matched: [],
+    reason: zh
+      ? '问题超出已上传数据范围。请围绕表头、字段值、行数／缺失／用途提问；不要问无关主题。'
+      : 'Out of scope for uploaded data. Ask about headers, field values, rows/missing/purpose — not unrelated topics.',
+  }
+}
+
+function groundedStatsAnswer(
+  question: string,
+  datasets: IngestedDataset[],
+  lang: AppLang,
+): string {
+  const zh = lang !== 'en'
+  const profiles = buildDatasetTableProfiles(datasets, lang)
+  const parts: string[] = [
+    zh
+      ? '以下仅依据已上传数据（不编造未出现的字段／数值）：'
+      : 'Answer grounded only in uploaded data (no invented fields/values):',
+  ]
+  for (const p of profiles) {
+    parts.push(`### ${p.name}`)
+    for (const line of p.summaryLines) parts.push(`- ${line}`)
+  }
+
+  // If a specific column is named, add its profile
+  const qNorm = question.toLowerCase()
+  for (const ds of datasets) {
+    const cols = profileColumns(ds)
+    for (const c of cols) {
+      if (!qNorm.includes(c.name.toLowerCase())) continue
+      parts.push(
+        zh
+          ? `- **${c.name}**：非空 ${c.nonEmpty}／空 ${c.empty}；唯一值 ${c.unique}${c.min != null ? `；min ${c.min} max ${c.max} p50 ${c.p50} p90 ${c.p90}` : ''}`
+          : `- **${c.name}**: non-empty ${c.nonEmpty} / empty ${c.empty}; unique ${c.unique}${c.min != null ? `; min ${c.min} max ${c.max} p50 ${c.p50} p90 ${c.p90}` : ''}`,
+      )
+      if (c.sample.length) {
+        parts.push(
+          zh
+            ? `  - 样本：${c.sample.slice(0, 5).join(' · ')}`
+            : `  - samples: ${c.sample.slice(0, 5).join(' · ')}`,
+        )
+      }
+    }
+  }
+
+  parts.push(
+    zh
+      ? '\n_若还需要某一列的具体过滤结果，请先在检索工具勾选条件，或把列名写进问题。_'
+      : '\n_For filtered column results, enable retrieve conditions or name the column in the question._',
+  )
+  return parts.join('\n')
+}
+
+/** Step-③ grounded Q&A: refuse out-of-scope; never invent. */
+export function answerUploadedDataQuestion(args: {
+  question: string
+  datasets: IngestedDataset[]
+  lang: AppLang
+  priorResult?: AnalysisResult | null
+  conversationStarted?: boolean
+}): { ok: boolean; outOfScope: boolean; answer: string; scope: QuestionScopeResult } {
+  const zh = args.lang !== 'en'
+  const scope = assessQuestionScope(args.question, args.datasets, args.lang, {
+    conversationStarted: args.conversationStarted,
+  })
+  if (!scope.inScope) {
+    return {
+      ok: false,
+      outOfScope: true,
+      scope,
+      answer: zh
+        ? [
+            '**超出已上传数据范围** — 我不会编造答案。',
+            scope.reason,
+            '',
+            '可以这样问：',
+            '- 这张表的表头有哪些？用途是什么？',
+            '- 某列（写出列名）缺失多少／分布如何？',
+            '- 按已有字段统计行数、取值或异常。',
+          ].join('\n')
+        : [
+            '**Out of scope for uploaded data** — I will not invent an answer.',
+            scope.reason,
+            '',
+            'Try asking:',
+            '- What are the headers / purpose of this table?',
+            '- For a named column: missing rate / distribution?',
+            '- Counts or values grounded in existing fields.',
+          ].join('\n'),
+    }
+  }
+
+  const base = groundedStatsAnswer(args.question, args.datasets, args.lang)
+  // Optional: only reuse prior bullets that mention matched columns — never free invent
+  let prior = ''
+  if (args.priorResult?.answer) {
+    const lines = args.priorResult.answer.split('\n').filter((l) => l.trim())
+    const hits = lines.filter((l) =>
+      scope.matched.some((m) => l.toLowerCase().includes(String(m).toLowerCase().split('=')[0]!)),
+    )
+    if (hits.length) {
+      prior =
+        (zh ? '\n\n**与问题相关的既有分析摘录（仅保留命中字段的句子）：**\n' : '\n\n**Prior analysis lines that mention matched fields:**\n') +
+        hits.slice(0, 8).map((h) => (h.startsWith('-') ? h : `- ${h}`)).join('\n')
+    }
+  }
+
+  return {
+    ok: true,
+    outOfScope: false,
+    scope,
+    answer: base + prior,
+  }
+}
+
+/** System/user guardrail text for LLM path — must stay on uploaded data. */
+export function aoGroundedAskPrompt(lang: AppLang): string {
+  if (lang === 'en') {
+    return 'Answer ONLY using the uploaded dataset context. If the question is outside that data, say it is out of scope and refuse. Never invent columns, numbers, or events not present in the context.'
+  }
+  if (lang === 'zh-Hant') {
+    return '只能依據已上傳數據上下文作答。若問題超出該數據範圍，明確說明超出範圍並拒絕回答。禁止編造未出現的欄位、數值或事件。'
+  }
+  return '只能依据已上传数据上下文作答。若问题超出该数据范围，明确说明超出范围并拒绝回答。禁止编造未出现的字段、数值或事件。'
 }
 
 /** Compact context string for LLM / local follow-up (keeps token & memory bounded). */
@@ -1662,11 +3070,21 @@ export function followUpAlertOptimize(args: {
   mode: DeskMode
   alertName?: string
   directions?: OptimizeDirectionId[]
+  conversationStarted?: boolean
 }): string {
   const zh = args.lang !== 'en'
+  const grounded = answerUploadedDataQuestion({
+    question: args.question,
+    datasets: args.datasets,
+    lang: args.lang,
+    priorResult: args.result,
+    conversationStarted: args.conversationStarted ?? true,
+  })
+  if (grounded.outOfScope) return grounded.answer
+
   const q = args.question.trim()
   const qLower = q.toLowerCase()
-  const parts: string[] = []
+  const parts: string[] = [grounded.answer, '']
 
   if (/阈值|threshold|上调|下调|p75|p90|分位/i.test(q)) {
     const thr = buildThresholdOptimizeBullets({
@@ -1767,4 +3185,93 @@ export function appendFollowUpsToReport(
     lines.push('')
   }
   return lines.join('\n')
+}
+
+/** Audit trail: pipeline steps + human ops (留痕). */
+export type AoAuditKind = 'system' | 'human' | 'step'
+
+export type AoAuditEntry = {
+  id: string
+  at: number
+  kind: AoAuditKind
+  /** Short action code, e.g. ingest_csv / step_retrieve / compress */
+  action: string
+  detail?: string
+}
+
+export const AO_AUDIT_MAX = 500
+
+export function makeAoAuditEntry(
+  kind: AoAuditKind,
+  action: string,
+  detail?: string,
+): AoAuditEntry {
+  return {
+    id: `ao_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+    at: Date.now(),
+    kind,
+    action,
+    detail: detail?.slice(0, 800),
+  }
+}
+
+export function pushAoAudit(
+  prev: AoAuditEntry[],
+  kind: AoAuditKind,
+  action: string,
+  detail?: string,
+): AoAuditEntry[] {
+  const next = [...prev, makeAoAuditEntry(kind, action, detail)]
+  return next.length > AO_AUDIT_MAX ? next.slice(next.length - AO_AUDIT_MAX) : next
+}
+
+function auditKindLabel(kind: AoAuditKind, zh: boolean): string {
+  if (kind === 'human') return zh ? '人工' : 'human'
+  if (kind === 'step') return zh ? '步骤' : 'step'
+  return zh ? '系统' : 'system'
+}
+
+export function formatAoAuditTimestamp(at: number, lang: AppLang): string {
+  try {
+    return new Date(at).toLocaleString(lang === 'en' ? 'en-SG' : lang === 'zh-Hant' ? 'zh-TW' : 'zh-CN', {
+      hour12: false,
+    })
+  } catch {
+    return new Date(at).toISOString()
+  }
+}
+
+/** Plain-text / markdown audit log for UI + export. */
+export function formatAoAuditLog(entries: AoAuditEntry[], lang: AppLang): string {
+  const zh = lang !== 'en'
+  if (!entries.length) {
+    return zh ? '（尚无操作留痕）' : '(no audit entries yet)'
+  }
+  return entries
+    .map((e) => {
+      const ts = formatAoAuditTimestamp(e.at, lang)
+      const kind = auditKindLabel(e.kind, zh)
+      const detail = e.detail ? ` — ${e.detail}` : ''
+      return `[${ts}] [${kind}] ${e.action}${detail}`
+    })
+    .join('\n')
+}
+
+export function appendAuditToReport(
+  reportMarkdown: string,
+  entries: AoAuditEntry[],
+  lang: AppLang,
+): string {
+  if (!entries.length) return reportMarkdown
+  const zh = lang !== 'en'
+  return [
+    reportMarkdown,
+    '',
+    zh ? '## 操作留痕日志' : '## Audit trail',
+    '',
+    '```',
+    formatAoAuditLog(entries, lang),
+    '```',
+    '',
+  ].join('\n')
 }

@@ -1,26 +1,57 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocale } from '../i18n/locale'
 import {
+  AO_API_FREQUENCY_OPTIONS,
+  AO_SIZE_WARN_BYTES,
   OPTIMIZE_DIRECTIONS,
   analyzeAlertOptimize,
   analyzeLocally,
+  answerUploadedDataQuestion,
+  appendAuditToReport,
   appendFollowUpsToReport,
+  applyAoApiFieldFilter,
+  applyRetrieveConditions,
+  apiSourceSettingsReady,
+  assessQuestionScope,
+  aoApiFrequencyLabel,
+  aoApiFrequencyMs,
+  aoGroundedAskPrompt,
   buildAoFollowUpContext,
+  buildCharts,
+  buildCompareRowsChart,
+  buildDatasetTableProfiles,
+  buildLargeDataCompressOptions,
+  buildRetrieveConditions,
+  buildSuggestedQuestions,
+  compressDatasetsForContinue,
+  estimateDatasetsBytes,
+  exceedsAoSizeWarn,
   extractAlertNames,
   followUpAlertOptimize,
+  formatAoAuditLog,
+  formatAoBytes,
   initialStatusSteps,
+  needsLargeDataOptimize,
   parseCsvFile,
   parseCsvText,
   parseJsonPayload,
-  slotLabel,
+  makeAoAuditEntry,
+  pushAoAudit,
   totalRowCount,
-  type AlertDataSlot,
   type AnalysisResult,
+  type AoApiPullFrequency,
+  type AoApiSourceConfig,
+  type AoAuditEntry,
+  type AoAuditKind,
+  type AoCompressOptionId,
   type AoFollowUpTurn,
   type ChartSpec,
+  type DatasetTableProfile,
   type DeskMode,
   type IngestedDataset,
   type OptimizeDirectionId,
+  type AoSuggestedQuestion,
+  type RetrieveCondition,
   type StatusStep,
 } from '../lib/alertOptimize'
 import { hasLlmCredentials, PERM_VERCEL_ORIGIN, runLlm } from '../copilot/engine/llm'
@@ -28,43 +59,70 @@ import { loadSettings } from '../copilot/storage'
 
 function MiniChart({ chart }: { chart: ChartSpec }) {
   const w = 360
-  const h = 140
-  const pad = 28
+  const h = 150
+  const padL = 36
+  const padR = 12
+  const padT = 10
+  const padB = 28
   const max = Math.max(...chart.values, 1)
   const n = chart.values.length
+  const plotW = w - padL - padR
+  const plotH = h - padT - padB
   if (chart.kind === 'line' && n >= 2) {
     const pts = chart.values
       .map((v, i) => {
-        const x = pad + (i * (w - pad * 2)) / Math.max(1, n - 1)
-        const y = h - pad - (v / max) * (h - pad * 2)
+        const x = padL + (i * plotW) / Math.max(1, n - 1)
+        const y = padT + plotH - (v / max) * plotH
         return `${x},${y}`
       })
       .join(' ')
     return (
       <svg className="ao-chart" viewBox={`0 0 ${w} ${h}`} role="img" aria-label={chart.title}>
+        <line
+          x1={padL}
+          y1={padT + plotH}
+          x2={padL + plotW}
+          y2={padT + plotH}
+          stroke="currentColor"
+          opacity={0.25}
+        />
+        <text x={4} y={padT + 8} className="ao-chart-axis" fill="currentColor">
+          {max >= 100 ? Math.round(max) : max.toFixed(1)}
+        </text>
         <polyline fill="none" stroke="currentColor" strokeWidth="2" points={pts} />
         {chart.values.map((v, i) => {
-          const x = pad + (i * (w - pad * 2)) / Math.max(1, n - 1)
-          const y = h - pad - (v / max) * (h - pad * 2)
+          const x = padL + (i * plotW) / Math.max(1, n - 1)
+          const y = padT + plotH - (v / max) * plotH
           return <circle key={i} cx={x} cy={y} r="2.5" fill="currentColor" />
         })}
       </svg>
     )
   }
-  const barW = (w - pad * 2) / Math.max(1, n)
+  const barW = plotW / Math.max(1, n)
   return (
     <svg className="ao-chart" viewBox={`0 0 ${w} ${h}`} role="img" aria-label={chart.title}>
+      <line
+        x1={padL}
+        y1={padT + plotH}
+        x2={padL + plotW}
+        y2={padT + plotH}
+        stroke="currentColor"
+        opacity={0.25}
+      />
+      <text x={4} y={padT + 8} className="ao-chart-axis" fill="currentColor">
+        {max >= 100 ? Math.round(max) : max.toFixed(1)}
+      </text>
       {chart.values.map((v, i) => {
-        const bh = (v / max) * (h - pad * 2)
-        const x = pad + i * barW + 2
-        const y = h - pad - bh
+        const bh = (v / max) * plotH
+        const x = padL + i * barW + 2
+        const y = padT + plotH - bh
         return (
           <rect
             key={i}
             x={x}
             y={y}
             width={Math.max(2, barW - 4)}
-            height={bh}
+            height={Math.max(0, bh)}
             rx="2"
             fill="currentColor"
             opacity={0.75}
@@ -75,11 +133,44 @@ function MiniChart({ chart }: { chart: ChartSpec }) {
   )
 }
 
-async function fetchViaProxy(url: string, headersJson: string): Promise<{
+function ChartsGallery({
+  charts,
+  emptyLabel,
+}: {
+  charts: ChartSpec[]
+  emptyLabel: string
+}) {
+  if (!charts.length) {
+    return <p className="ao-muted">{emptyLabel}</p>
+  }
+  return (
+    <div className="ao-charts">
+      {charts.map((c) => (
+        <figure key={c.id} className="ao-chart-card">
+          <figcaption>{c.title}</figcaption>
+          <MiniChart chart={c} />
+          <p className="ao-muted ao-chart-labels">
+            {c.labels.slice(0, 6).join(' · ')}
+            {c.labels.length > 6 ? '…' : ''}
+          </p>
+        </figure>
+      ))}
+    </div>
+  )
+}
+
+async function fetchViaProxy(
+  url: string,
+  headersJson: string,
+  opts?: { acceptLarge?: boolean },
+): Promise<{
   text: string
   json: unknown
   truncated?: boolean
   error?: string
+  needsConfirm?: boolean
+  sizeWarnBytes?: number
+  contentLength?: number
 }> {
   const settings = loadSettings()
   const base = (settings.proxyBase || PERM_VERCEL_ORIGIN).replace(/\/$/, '')
@@ -101,7 +192,12 @@ async function fetchViaProxy(url: string, headersJson: string): Promise<{
       'content-type': 'application/json',
       ...(deskToken ? { 'x-desk-token': deskToken } : {}),
     },
-    body: JSON.stringify({ action: 'fetch', url, headers }),
+    body: JSON.stringify({
+      action: 'fetch',
+      url,
+      headers,
+      acceptLarge: Boolean(opts?.acceptLarge),
+    }),
   })
   const body = (await r.json()) as {
     ok?: boolean
@@ -109,54 +205,66 @@ async function fetchViaProxy(url: string, headersJson: string): Promise<{
     json?: unknown
     truncated?: boolean
     error?: string
+    needsConfirm?: boolean
+    sizeWarn?: { bytes?: number }
+    contentLength?: number
+  }
+  if (body.needsConfirm) {
+    return {
+      text: '',
+      json: null,
+      needsConfirm: true,
+      sizeWarnBytes: Number(body.sizeWarn?.bytes || body.contentLength || 0),
+      contentLength: body.contentLength,
+    }
   }
   if (!r.ok || body.ok === false) {
     return { text: '', json: null, error: body.error || `HTTP ${r.status}` }
   }
-  return { text: body.text || '', json: body.json ?? null, truncated: Boolean(body.truncated) }
+  return {
+    text: body.text || '',
+    json: body.json ?? null,
+    truncated: Boolean(body.truncated),
+    sizeWarnBytes: body.sizeWarn?.bytes,
+    contentLength: body.contentLength,
+  }
 }
 
-type SlotDraft = { paste: string; pasteName: string; apiUrl: string; apiHeaders: string; apiName: string }
-
-const EMPTY_SLOT: SlotDraft = {
-  paste: '',
-  pasteName: '',
-  apiUrl: '',
-  apiHeaders: '{}',
-  apiName: '',
-}
-
-const SLOTS: AlertDataSlot[] = ['underlying', 'alert_logs', 'human_labels']
+type SizeWarnPending =
+  | { kind: 'files'; files: File[]; bytes: number }
+  | { kind: 'paste'; text: string; name: string; bytes: number }
+  | { kind: 'api'; acceptLarge: boolean; bytes: number; apiConfigId?: string }
+  | { kind: 'analyze'; bytes: number }
 
 export function AlertOptimizePage() {
   const { t, lang } = useLocale()
   const appLang = lang
 
   const [mode, setMode] = useState<DeskMode>('alert_optimize')
-
-  // —— 通用分析 ——
   const [datasets, setDatasets] = useState<IngestedDataset[]>([])
   const [csvPaste, setCsvPaste] = useState('')
   const [csvPasteName, setCsvPasteName] = useState('pasted.csv')
   const [apiUrl, setApiUrl] = useState('')
   const [apiHeaders, setApiHeaders] = useState('{}')
   const [apiName, setApiName] = useState('V Exchange API')
-  const [question, setQuestion] = useState('')
+  /** New API source: user must set frequency + confirm field filter before pull. */
+  const [apiFrequency, setApiFrequency] = useState<AoApiPullFrequency | ''>('')
+  const [apiFieldFilter, setApiFieldFilter] = useState('')
+  const [apiFieldFilterConfirmed, setApiFieldFilterConfirmed] = useState(false)
+  const [apiSources, setApiSources] = useState<AoApiSourceConfig[]>([])
+  const [apiPullBusyId, setApiPullBusyId] = useState<string | null>(null)
+  /** Step-③ ask box (must stay about uploaded data). */
+  const [askDraft, setAskDraft] = useState('')
 
-  // —— 告警优化 ——
-  const [slotSets, setSlotSets] = useState<Record<AlertDataSlot, IngestedDataset[]>>({
-    underlying: [],
-    alert_logs: [],
-    human_labels: [],
-  })
-  const [slotDrafts, setSlotDrafts] = useState<Record<AlertDataSlot, SlotDraft>>({
-    underlying: { ...EMPTY_SLOT, pasteName: 'underlying.csv', apiName: 'Underlying API' },
-    alert_logs: { ...EMPTY_SLOT, pasteName: 'alert-logs.csv', apiName: 'Alert logs API' },
-    human_labels: { ...EMPTY_SLOT, pasteName: 'labels.csv', apiName: 'Labels API' },
-  })
   const [alertName, setAlertName] = useState('')
   const [directions, setDirections] = useState<OptimizeDirectionId[]>(['threshold'])
   const [notes, setNotes] = useState('')
+
+  const [profiles, setProfiles] = useState<DatasetTableProfile[]>([])
+  const [retrieveConds, setRetrieveConds] = useState<RetrieveCondition[]>([])
+  const [filteredDatasets, setFilteredDatasets] = useState<IngestedDataset[] | null>(null)
+  const [retrieveSkipped, setRetrieveSkipped] = useState(false)
+  const [askBusy, setAskBusy] = useState(false)
 
   const [steps, setSteps] = useState<StatusStep[]>(() => initialStatusSteps(appLang, 'alert_optimize'))
   const [running, setRunning] = useState(false)
@@ -166,18 +274,74 @@ export function AlertOptimizePage() {
   const [followBusy, setFollowBusy] = useState(false)
   const [copyFlash, setCopyFlash] = useState(false)
   const [error, setError] = useState('')
+  const [sizeWarn, setSizeWarn] = useState<SizeWarnPending | null>(null)
+  /** User resolved large-data compress step (or continued full). */
+  const [largeDataAck, setLargeDataAck] = useState(false)
+  const [compressBusy, setCompressBusy] = useState(false)
+  const [compressNote, setCompressNote] = useState('')
+  const [auditLog, setAuditLog] = useState<AoAuditEntry[]>([])
+  const [compareChart, setCompareChart] = useState<ChartSpec | null>(null)
+  const apiSourcesRef = useRef(apiSources)
+  apiSourcesRef.current = apiSources
 
-  const alertDatasets = useMemo(
-    () => [...slotSets.underlying, ...slotSets.alert_logs, ...slotSets.human_labels],
-    [slotSets],
+  const workingDatasets = filteredDatasets ?? datasets
+  const alertNameOptions = useMemo(() => extractAlertNames(workingDatasets), [workingDatasets])
+  const stepCharts = useMemo(
+    () => buildCharts(workingDatasets, appLang),
+    [workingDatasets, appLang],
   )
-  const alertNameOptions = useMemo(() => extractAlertNames(alertDatasets), [alertDatasets])
+  const suggestedQuestions = useMemo(
+    () => buildSuggestedQuestions(workingDatasets, appLang),
+    [workingDatasets, appLang],
+  )
+  const enabledRetrieveCount = useMemo(
+    () => retrieveConds.filter((c) => c.enabled).length,
+    [retrieveConds],
+  )
+  const workingBytes = useMemo(() => estimateDatasetsBytes(workingDatasets), [workingDatasets])
+  const largeDataPending = needsLargeDataOptimize(workingDatasets) && !largeDataAck
+  const compressOptions = useMemo(
+    () => (largeDataPending ? buildLargeDataCompressOptions(workingDatasets, appLang) : []),
+    [largeDataPending, workingDatasets, appLang],
+  )
 
-  const setStep = useCallback((id: string, patch: Partial<StatusStep>) => {
-    setSteps((prev) => prev.map((s) => (s.id === id ? { ...s, ...patch } : s)))
+  useEffect(() => {
+    // Fresh / still-large uploads need a compress pick; slim working sets auto-ack.
+    setLargeDataAck(!needsLargeDataOptimize(datasets))
+    if (!datasets.length) setCompressNote('')
+  }, [datasets])
+
+  const appendAudit = useCallback((kind: AoAuditKind, action: string, detail?: string) => {
+    setAuditLog((prev) => pushAoAudit(prev, kind, action, detail))
   }, [])
 
+  const setStep = useCallback(
+    (id: string, patch: Partial<StatusStep>) => {
+      setSteps((prev) => prev.map((s) => (s.id === id ? { ...s, ...patch } : s)))
+      if (patch.state) {
+        const detail = [patch.state, patch.detail].filter(Boolean).join(' · ')
+        setAuditLog((prev) => pushAoAudit(prev, 'step', `step_${id}`, detail))
+      }
+    },
+    [],
+  )
+
+  const refreshAutoTools = useCallback(
+    (list: IngestedDataset[]) => {
+      setProfiles(buildDatasetTableProfiles(list, appLang))
+      setRetrieveConds(list.flatMap((d) => buildRetrieveConditions(d, appLang)))
+      setFilteredDatasets(null)
+      setRetrieveSkipped(false)
+    },
+    [appLang],
+  )
+
+  useEffect(() => {
+    refreshAutoTools(datasets)
+  }, [datasets, refreshAutoTools])
+
   const switchMode = (next: DeskMode) => {
+    appendAudit('human', 'switch_mode', `${mode} → ${next}`)
     setMode(next)
     setResult(null)
     setFollowUps([])
@@ -186,66 +350,104 @@ export function AlertOptimizePage() {
     setSteps(initialStatusSteps(appLang, next))
   }
 
-  const tagSlot = (ds: IngestedDataset, slot: AlertDataSlot): IngestedDataset => ({
-    ...ds,
-    slot,
-    name: ds.name || slotLabel(slot, appLang),
-  })
-
-  const onCsvFiles = async (files: FileList | null, slot?: AlertDataSlot) => {
-    if (!files?.length) return
+  const ingestCsvFiles = async (files: File[]) => {
     setError('')
     const next: IngestedDataset[] = []
-    for (const file of Array.from(files)) {
+    for (const file of files) {
       try {
-        const ds = await parseCsvFile(file, file.name)
-        next.push(slot ? tagSlot(ds, slot) : ds)
+        next.push(await parseCsvFile(file, file.name))
       } catch (e) {
         setError(e instanceof Error ? e.message : String(e))
+        appendAudit('system', 'ingest_csv_error', `${file.name}: ${e instanceof Error ? e.message : String(e)}`)
       }
     }
     if (!next.length) return
-    if (slot) {
-      setSlotSets((s) => ({ ...s, [slot]: [...s[slot], ...next] }))
-    } else {
-      setDatasets((d) => [...d, ...next])
-    }
+    appendAudit(
+      'human',
+      'ingest_csv',
+      next.map((d) => `${d.name} (${d.rowCount}×${d.columns.length})`).join('; '),
+    )
+    setDatasets((d) => [...d, ...next])
+    setResult(null)
   }
 
-  const addPastedCsv = (slot?: AlertDataSlot) => {
-    if (slot) {
-      const draft = slotDrafts[slot]
-      const text = draft.paste.trim()
-      if (!text) return
-      setError('')
-      const name = draft.pasteName.trim() || `${slot}.csv`
-      setSlotSets((s) => ({
-        ...s,
-        [slot]: [...s[slot], tagSlot(parseCsvText(text, name), slot)],
-      }))
-      setSlotDrafts((d) => ({ ...d, [slot]: { ...d[slot], paste: '' } }))
+  const onCsvFiles = async (files: FileList | null) => {
+    if (!files?.length) return
+    const list = Array.from(files)
+    const bytes = list.reduce((n, f) => n + (f.size || 0), 0)
+    if (exceedsAoSizeWarn(bytes)) {
+      appendAudit('system', 'size_warn_prompt', `files ${formatAoBytes(bytes)}`)
+      setSizeWarn({ kind: 'files', files: list, bytes })
       return
     }
-    const text = csvPaste.trim()
-    if (!text) return
-    setError('')
-    const name = csvPasteName.trim() || 'pasted.csv'
-    setDatasets((d) => [...d, parseCsvText(text, name)])
-    setCsvPaste('')
+    await ingestCsvFiles(list)
   }
 
-  const addApi = async (slot?: AlertDataSlot) => {
-    const url = (slot ? slotDrafts[slot].apiUrl : apiUrl).trim()
-    if (!url) return
+  const ingestPastedCsv = (text: string, name: string) => {
     setError('')
-    const headersJson = slot ? slotDrafts[slot].apiHeaders : apiHeaders
-    const nameHint = slot
-      ? slotDrafts[slot].apiName.trim() || slotLabel(slot, appLang)
-      : apiName.trim() || 'API'
+    const ds = parseCsvText(text, name)
+    appendAudit('human', 'ingest_paste', `${ds.name} (${ds.rowCount}×${ds.columns.length})`)
+    setDatasets((d) => [...d, ds])
+    setCsvPaste('')
+    setResult(null)
+  }
+
+  const addPastedCsv = () => {
+    const text = csvPaste.trim()
+    if (!text) return
+    const name = csvPasteName.trim() || 'pasted.csv'
+    const bytes = new TextEncoder().encode(text).length
+    if (exceedsAoSizeWarn(bytes)) {
+      appendAudit('system', 'size_warn_prompt', `paste ${formatAoBytes(bytes)}`)
+      setSizeWarn({ kind: 'paste', text, name, bytes })
+      return
+    }
+    ingestPastedCsv(text, name)
+  }
+
+  const ingestApiFromConfig = async (
+    cfg: AoApiSourceConfig,
+    opts?: { acceptLarge?: boolean; replaceDatasetId?: string },
+  ) => {
+    const url = cfg.url.trim()
+    if (!url) return
+    if (!apiSourceSettingsReady(cfg)) {
+      setError(t('aoApiNeedSettings'))
+      appendAudit('system', 'api_settings_required', url.slice(0, 120))
+      return
+    }
+    setError('')
+    setApiPullBusyId(cfg.id)
+    const nameHint = cfg.name.trim() || 'API'
     try {
-      const { text, json, error: err, truncated } = await fetchViaProxy(url, headersJson)
+      const {
+        text,
+        json,
+        error: err,
+        truncated,
+        needsConfirm,
+        sizeWarnBytes,
+      } = await fetchViaProxy(url, cfg.headersJson, { acceptLarge: Boolean(opts?.acceptLarge) })
+      if (needsConfirm) {
+        appendAudit(
+          'system',
+          'size_warn_prompt',
+          `api ${formatAoBytes(sizeWarnBytes || AO_SIZE_WARN_BYTES + 1)}`,
+        )
+        setSizeWarn({
+          kind: 'api',
+          acceptLarge: true,
+          bytes: sizeWarnBytes || AO_SIZE_WARN_BYTES + 1,
+          apiConfigId: cfg.id,
+        })
+        return
+      }
       if (err) {
         setError(err)
+        appendAudit('system', 'ingest_api_error', err)
+        setApiSources((prev) =>
+          prev.map((s) => (s.id === cfg.id ? { ...s, lastError: err } : s)),
+        )
         return
       }
       let ds: IngestedDataset
@@ -259,36 +461,506 @@ export function AlertOptimizePage() {
         ds = parseJsonPayload({ raw: text.slice(0, 200_000) }, nameHint || 'API', url)
         ds.issues.push(t('aoApiNonJson'))
       }
+      const allColumns = ds.columns.slice()
+      ds = applyAoApiFieldFilter(ds, cfg.fieldFilter)
+      ds.apiSourceId = cfg.id
       if (truncated) {
         ds.issues.push(
           'Preprocess: upstream proxy streamed a memory-safe window; agent full-scanned every row in that window',
         )
       }
-      if (slot) {
-        setSlotSets((s) => ({ ...s, [slot]: [...s[slot], tagSlot(ds, slot)] }))
-        setSlotDrafts((d) => ({ ...d, [slot]: { ...d[slot], apiUrl: '' } }))
-      } else {
-        setDatasets((d) => [...d, ds])
-        setApiUrl('')
+      if (sizeWarnBytes && exceedsAoSizeWarn(sizeWarnBytes)) {
+        ds.issues.push(
+          t('aoSizeWarnIssue').replace('{size}', formatAoBytes(sizeWarnBytes)),
+        )
       }
+      const replaceId = opts?.replaceDatasetId || cfg.datasetId
+      appendAudit(
+        'human',
+        replaceId ? 'api_repull' : 'ingest_api',
+        `${ds.name} ← ${url.slice(0, 100)} · freq=${cfg.frequency || '—'} · fields=${cfg.fieldFilter.trim() || '*'} · ${ds.rowCount}×${ds.columns.length}`,
+      )
+      setDatasets((prev) => {
+        if (replaceId) {
+          const idx = prev.findIndex((d) => d.id === replaceId)
+          if (idx >= 0) {
+            const copy = prev.slice()
+            ds = { ...ds, id: replaceId }
+            copy[idx] = ds
+            return copy
+          }
+        }
+        const existing = prev.find((d) => d.apiSourceId === cfg.id)
+        if (existing) {
+          return prev.map((d) => (d.apiSourceId === cfg.id ? { ...ds, id: existing.id } : d))
+        }
+        return [...prev, ds]
+      })
+      setApiSources((prev) => {
+        const has = prev.some((s) => s.id === cfg.id)
+        const base = has ? prev : [...prev, cfg]
+        return base.map((s) =>
+          s.id === cfg.id
+            ? {
+                ...s,
+                datasetId: replaceId || s.datasetId || ds.id,
+                lastColumns: allColumns,
+                lastFetchedAt: Date.now(),
+                lastError: undefined,
+              }
+            : s,
+        )
+      })
+      setResult(null)
+      setFollowUps([])
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e))
+      const msg = e instanceof Error ? e.message : String(e)
+      setError(msg)
+      appendAudit('system', 'ingest_api_error', msg)
+      setApiSources((prev) =>
+        prev.map((s) => (s.id === cfg.id ? { ...s, lastError: msg } : s)),
+      )
+    } finally {
+      setApiPullBusyId(null)
     }
   }
 
-  const removeDataset = (id: string, slot?: AlertDataSlot) => {
-    if (slot) {
-      setSlotSets((s) => ({ ...s, [slot]: s[slot].filter((x) => x.id !== id) }))
-    } else {
-      setDatasets((d) => d.filter((x) => x.id !== id))
+  const addApi = async () => {
+    const url = apiUrl.trim()
+    if (!url) return
+    const draft: AoApiSourceConfig = {
+      id: `apisrc_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      url,
+      name: apiName.trim() || 'API',
+      headersJson: apiHeaders,
+      frequency: apiFrequency,
+      fieldFilter: apiFieldFilter,
+      fieldFilterConfirmed: apiFieldFilterConfirmed,
     }
+    if (!apiSourceSettingsReady(draft)) {
+      setError(t('aoApiNeedSettings'))
+      appendAudit('system', 'api_settings_required', url.slice(0, 120))
+      return
+    }
+    setApiSources((prev) => {
+      const same = prev.find((s) => s.url === url)
+      if (same) {
+        return prev.map((s) =>
+          s.id === same.id
+            ? {
+                ...s,
+                name: draft.name,
+                headersJson: draft.headersJson,
+                frequency: draft.frequency,
+                fieldFilter: draft.fieldFilter,
+                fieldFilterConfirmed: draft.fieldFilterConfirmed,
+              }
+            : s,
+        )
+      }
+      return [...prev, draft]
+    })
+    appendAudit(
+      'human',
+      'api_settings_set',
+      `freq=${draft.frequency} · fields=${draft.fieldFilter.trim() || '(all)'} · ${url.slice(0, 100)}`,
+    )
+    const existing = apiSources.find((s) => s.url === url)
+    const cfg = existing
+      ? {
+          ...existing,
+          name: draft.name,
+          headersJson: draft.headersJson,
+          frequency: draft.frequency,
+          fieldFilter: draft.fieldFilter,
+          fieldFilterConfirmed: draft.fieldFilterConfirmed,
+        }
+      : draft
+    await ingestApiFromConfig(cfg, { acceptLarge: false })
+  }
+
+  const patchApiSource = (id: string, patch: Partial<AoApiSourceConfig>) => {
+    setApiSources((prev) => prev.map((s) => (s.id === id ? { ...s, ...patch } : s)))
+  }
+
+  const saveApiSourceSettings = async (id: string, alsoPull: boolean) => {
+    const cfg = apiSources.find((s) => s.id === id)
+    if (!cfg) return
+    if (!cfg.frequency) {
+      setError(t('aoApiNeedFrequency'))
+      return
+    }
+    const next: AoApiSourceConfig = { ...cfg, fieldFilterConfirmed: true }
+    setApiSources((prev) => prev.map((s) => (s.id === id ? next : s)))
+    appendAudit(
+      'human',
+      'api_settings_edit',
+      `${cfg.name} · freq=${next.frequency} · fields=${next.fieldFilter.trim() || '(all)'}`,
+    )
+    setError('')
+    if (alsoPull) {
+      await ingestApiFromConfig(next, {
+        acceptLarge: false,
+        replaceDatasetId: next.datasetId,
+      })
+    }
+  }
+
+  // Scheduled API pulls from user-confirmed frequency settings
+  useEffect(() => {
+    const timers: number[] = []
+    for (const src of apiSources) {
+      const ms = aoApiFrequencyMs(src.frequency)
+      if (!ms || !apiSourceSettingsReady(src)) continue
+      const handle = window.setInterval(() => {
+        const live = apiSourcesRef.current.find((s) => s.id === src.id)
+        if (!live || apiPullBusyId) return
+        void ingestApiFromConfig(live, {
+          acceptLarge: true,
+          replaceDatasetId: live.datasetId,
+        })
+      }, ms)
+      timers.push(handle)
+    }
+    return () => {
+      for (const h of timers) window.clearInterval(h)
+    }
+    // Re-bind when frequency list identity changes
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [apiSources.map((s) => `${s.id}:${s.frequency}:${s.fieldFilterConfirmed}`).join('|')])
+
+  const removeDataset = (id: string) => {
+    const hit = datasets.find((d) => d.id === id)
+    appendAudit('human', 'remove_dataset', hit ? `${hit.name} (${hit.id})` : id)
+    setDatasets((d) => d.filter((x) => x.id !== id))
+    if (hit?.apiSourceId) {
+      setApiSources((prev) =>
+        prev.map((s) => (s.id === hit.apiSourceId ? { ...s, datasetId: undefined } : s)),
+      )
+    }
+    setResult(null)
   }
 
   const toggleDirection = (id: OptimizeDirectionId) => {
-    setDirections((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]))
+    setDirections((prev) => {
+      const on = !prev.includes(id)
+      appendAudit('human', 'toggle_direction', `${id} → ${on ? 'on' : 'off'}`)
+      return on ? [...prev, id] : prev.filter((x) => x !== id)
+    })
   }
 
-  const runAnalyze = async () => {
+  const patchCond = (id: string, patch: Partial<RetrieveCondition>) => {
+    setRetrieveConds((prev) => prev.map((c) => (c.id === id ? { ...c, ...patch } : c)))
+  }
+
+  const applyRetrieve = () => {
+    if (largeDataPending) {
+      setError(t('aoCompressNeedPick'))
+      appendAudit('system', 'retrieve_blocked', t('aoCompressNeedPick'))
+      return
+    }
+    const before = totalRowCount(datasets)
+    const next = applyRetrieveConditions(datasets, retrieveConds)
+    const after = totalRowCount(next)
+    const n = retrieveConds.filter((c) => c.enabled).length
+    appendAudit(
+      'human',
+      'retrieve_apply',
+      `${n} condition(s) · rows ${before} → ${after}`,
+    )
+    setFilteredDatasets(next)
+    setProfiles(buildDatasetTableProfiles(next, appLang))
+    setRetrieveSkipped(false)
+    setCompareChart(
+      buildCompareRowsChart({
+        id: `retrieve_${Date.now()}`,
+        title: t('aoChartRetrieveCompare'),
+        beforeLabel: t('aoChartBefore'),
+        afterLabel: t('aoChartAfter'),
+        before,
+        after,
+      }),
+    )
+  }
+
+  const applyCompressOption = (id: AoCompressOptionId) => {
+    if (!datasets.length || compressBusy) return
+    setCompressBusy(true)
+    setError('')
+    try {
+      const beforeRows = totalRowCount(datasets)
+      const { datasets: next, note } = compressDatasetsForContinue(datasets, id, appLang)
+      const afterRows = totalRowCount(next)
+      appendAudit(
+        'human',
+        'compress_option',
+        `${id} · rows ${beforeRows} → ${afterRows} · ${note}`,
+      )
+      if (id !== 'continue_full') {
+        setCompareChart(
+          buildCompareRowsChart({
+            id: `compress_${Date.now()}`,
+            title: t('aoChartCompressCompare'),
+            beforeLabel: t('aoChartBefore'),
+            afterLabel: t('aoChartAfter'),
+            before: beforeRows,
+            after: afterRows,
+          }),
+        )
+      }
+      if (id === 'continue_full') {
+        setLargeDataAck(true)
+        setCompressNote(note)
+      } else {
+        setDatasets(next)
+        setFilteredDatasets(null)
+        setRetrieveSkipped(false)
+        setResult(null)
+        setFollowUps([])
+        setCompressNote(note)
+      }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+      appendAudit('system', 'compress_error', e instanceof Error ? e.message : String(e))
+    } finally {
+      setCompressBusy(false)
+    }
+  }
+
+  const resetRetrieve = () => {
+    appendAudit('human', 'retrieve_reset', 'cleared filters / working set')
+    setFilteredDatasets(null)
+    setProfiles(buildDatasetTableProfiles(datasets, appLang))
+    setRetrieveConds((prev) => prev.map((c) => ({ ...c, enabled: false })))
+    setRetrieveSkipped(false)
+    setCompareChart(null)
+  }
+
+  const skipRetrieve = () => {
+    appendAudit('human', 'retrieve_skip', 'using full uploaded tables')
+    setFilteredDatasets(null)
+    setProfiles(buildDatasetTableProfiles(datasets, appLang))
+    setRetrieveConds((prev) => prev.map((c) => ({ ...c, enabled: false })))
+    setRetrieveSkipped(true)
+    setCompareChart(null)
+  }
+
+  const priorFromChat = (): AnalysisResult | null => {
+    if (result) return result
+    const lastAssistant = [...followUps].reverse().find((t) => t.role === 'assistant')
+    if (!lastAssistant?.content) return null
+    return {
+      readback: [],
+      charts: [],
+      answer: lastAssistant.content,
+      dataIssues: [],
+      assumptions: [],
+      preprocessNotes: [],
+      optimizeSuggestions: [],
+      reportMarkdown: lastAssistant.content,
+    }
+  }
+
+  const askAboutData = async (preset?: string) => {
+    const q = (preset ?? askDraft).trim()
+    if (!workingDatasets.length) {
+      setError(t('aoNeedData'))
+      return
+    }
+    if (largeDataPending) {
+      setError(t('aoCompressNeedPick'))
+      appendAudit('system', 'ask_blocked', t('aoCompressNeedPick'))
+      return
+    }
+    if (!q) {
+      setError(t('aoNeedQuestion'))
+      return
+    }
+    if (preset) setAskDraft(preset)
+    const conversationStarted = followUps.some((t) => t.role === 'assistant')
+    appendAudit(
+      'human',
+      conversationStarted ? 'ask_followup' : preset ? 'ask_suggested' : 'ask_question',
+      q.slice(0, 240),
+    )
+    setAskBusy(true)
+    setError('')
+    setRunning(true)
+    setSteps(initialStatusSteps(appLang, mode).map((s) => ({ ...s, state: 'pending' as const })))
+    setStep('ingest', { state: 'done', detail: `${workingDatasets.length}` })
+    setStep('profile', { state: 'done' })
+    setStep('retrieve', {
+      state: 'done',
+      detail: retrieveSkipped
+        ? t('aoRetrieveSkipped')
+        : enabledRetrieveCount
+          ? t('aoRetrieveApplied').replace('{n}', String(enabledRetrieveCount))
+          : t('aoRetrieveReady'),
+    })
+    setStep('question', {
+      state: 'running',
+      detail: conversationStarted ? `${t('aoContinueAsk')}: ${q.slice(0, 60)}` : q.slice(0, 80),
+    })
+
+    try {
+      const scope = assessQuestionScope(q, workingDatasets, appLang, { conversationStarted })
+      const prior = priorFromChat()
+      const grounded = answerUploadedDataQuestion({
+        question: q,
+        datasets: workingDatasets,
+        lang: appLang,
+        priorResult: prior,
+        conversationStarted,
+      })
+      // Only hard-refuse when scope says out (including off-topic).
+      if (!scope.inScope || grounded.outOfScope) {
+        setStep('question', { state: 'error', detail: t('aoOutOfScopeShort') })
+        setStep('draft', { state: 'done', detail: t('aoOutOfScopeShort') })
+        setFollowUps((prev) => [
+          ...prev,
+          { role: 'user', content: q, at: Date.now() },
+          { role: 'assistant', content: grounded.answer, at: Date.now() + 1 },
+        ])
+        appendAudit('system', 'ask_refused', scope.reason || t('aoOutOfScopeShort'))
+        setAskDraft('')
+        return
+      }
+
+      setStep('question', { state: 'done', detail: scope.matched.slice(0, 4).join(', ') })
+      setStep('draft', { state: 'running' })
+
+      const settings = loadSettings()
+      let reply: string
+      if (settings.provider === 'rules' || !hasLlmCredentials(settings)) {
+        reply =
+          prior && conversationStarted
+            ? followUpAlertOptimize({
+                question: q,
+                result: prior,
+                datasets: workingDatasets,
+                lang: appLang,
+                mode,
+                alertName: mode === 'alert_optimize' ? alertName : undefined,
+                directions: mode === 'alert_optimize' ? directions : undefined,
+                conversationStarted: true,
+              })
+            : grounded.answer
+      } else {
+        const ctxBase =
+          prior ||
+          analyzeLocally({ datasets: workingDatasets, question: q, lang: appLang })
+        const threadDigest = followUps
+          .slice(-6)
+          .map((m) => `${m.role === 'user' ? 'User' : 'Assistant'}: ${m.content.slice(0, 500)}`)
+          .join('\n')
+        const ctx = [
+          buildAoFollowUpContext({
+            mode,
+            result: ctxBase,
+            datasets: workingDatasets,
+            alertName: mode === 'alert_optimize' ? alertName : undefined,
+            directions: mode === 'alert_optimize' ? directions : undefined,
+            question: q,
+            lang: appLang,
+          }),
+          threadDigest
+            ? `\n## Prior Q&A turns\n${threadDigest}`
+            : '',
+        ]
+          .filter(Boolean)
+          .join('\n')
+        reply = await runLlm({
+          settings,
+          lang: appLang,
+          userPrompt: [
+            aoGroundedAskPrompt(appLang),
+            conversationStarted
+              ? appLang === 'en'
+                ? 'This is a follow-up. Continue from the prior turns; stay on uploaded data only.'
+                : '这是追问：请承接上一轮问答继续回答，仍只能依据已上传数据。'
+              : '',
+            '',
+            q,
+          ]
+            .filter(Boolean)
+            .join('\n'),
+          skillContext: conversationStarted
+            ? '(alert-optimize grounded follow-up)'
+            : '(alert-optimize grounded ask)',
+          kbContext: ctx,
+          priorMessages: followUps.slice(-10).map((m) => ({ role: m.role, content: m.content })),
+        })
+      }
+
+      setFollowUps((prev) => [
+        ...prev,
+        { role: 'user', content: q, at: Date.now() },
+        { role: 'assistant', content: reply, at: Date.now() + 1 },
+      ])
+      appendAudit('system', 'ask_answered', `chars=${reply.length}`)
+      setStep('draft', { state: 'done' })
+      setAskDraft('')
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+      appendAudit('system', 'ask_error', e instanceof Error ? e.message : String(e))
+      setStep('draft', { state: 'error', detail: String(e) })
+    } finally {
+      setAskBusy(false)
+      setRunning(false)
+    }
+  }
+
+  const confirmSizeWarn = async () => {
+    const pending = sizeWarn
+    setSizeWarn(null)
+    if (!pending) return
+    appendAudit('human', 'size_warn_accept', `${pending.kind} · ${formatAoBytes(pending.bytes)}`)
+    if (pending.kind === 'files') {
+      await ingestCsvFiles(pending.files)
+      return
+    }
+    if (pending.kind === 'paste') {
+      ingestPastedCsv(pending.text, pending.name)
+      return
+    }
+    if (pending.kind === 'api') {
+      const cfg =
+        (pending.apiConfigId && apiSources.find((s) => s.id === pending.apiConfigId)) ||
+        apiSources.find((s) => s.url === apiUrl.trim()) ||
+        apiSources[apiSources.length - 1]
+      if (cfg) {
+        await ingestApiFromConfig(cfg, {
+          acceptLarge: true,
+          replaceDatasetId: cfg.datasetId,
+        })
+      }
+      return
+    }
+    if (pending.kind === 'analyze') {
+      await runAnalyze({ skipSizeWarn: true })
+    }
+  }
+
+  const dismissSizeWarn = () => {
+    if (sizeWarn) {
+      appendAudit('human', 'size_warn_dismiss', `${sizeWarn.kind} · ${formatAoBytes(sizeWarn.bytes)}`)
+    }
+    setSizeWarn(null)
+  }
+
+  const runAnalyze = async (opts?: { skipSizeWarn?: boolean }) => {
+    const active = workingDatasets
+    if (!opts?.skipSizeWarn && needsLargeDataOptimize(active) && !largeDataAck) {
+      setError(t('aoCompressNeedPick'))
+      appendAudit('system', 'analyze_blocked', t('aoCompressNeedPick'))
+      return
+    }
+
+    appendAudit(
+      'human',
+      'analyze_start',
+      `mode=${mode} · datasets=${active.length} · rows=${totalRowCount(active)}`,
+    )
     setRunning(true)
     setResult(null)
     setFollowUps([])
@@ -299,119 +971,78 @@ export function AlertOptimizePage() {
     const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
     try {
-      if (mode === 'alert_optimize') {
-        setStep('ingest', { state: 'running' })
-        await sleep(280)
-        if (!alertDatasets.length) {
-          setStep('ingest', { state: 'error', detail: t('aoNeedOneSlot') })
-          setError(t('aoNeedOneSlot'))
-          setRunning(false)
-          return
-        }
-        const rows = totalRowCount(alertDatasets)
-        const rawRows = alertDatasets.reduce(
-          (n, d) => n + (d.preprocess?.originalRowCount || d.rowCount),
-          0,
-        )
-        setStep('ingest', {
-          state: 'done',
-          detail: `${alertDatasets.length} · raw ${rawRows} → work ${rows}`,
-        })
-
-        setStep('preprocess', { state: 'running' })
-        await sleep(280)
-        const ppHit = alertDatasets.filter((d) => d.preprocess?.triggered).length
-        setStep('preprocess', {
-          state: 'done',
-          detail: ppHit
-            ? t('aoPreprocessHit').replace('{n}', String(ppHit))
-            : t('aoPreprocessSkip'),
-        })
-
-        setStep('scope', { state: 'running' })
-        await sleep(240)
-        setStep('scope', {
-          state: 'done',
-          detail: [
-            alertName.trim() || t('aoAlertNameAny'),
-            directions.length
-              ? `${directions.length} dir`
-              : t('aoDirectionsDefault'),
-          ].join(' · '),
-        })
-
-        setStep('profile', { state: 'running' })
-        await sleep(280)
-        setStep('profile', { state: 'done' })
-
-        setStep('chart', { state: 'running' })
-        await sleep(260)
-        setStep('chart', { state: 'done' })
-
-        setStep('path', { state: 'running' })
-        await sleep(360)
-        const local = analyzeAlertOptimize({
-          datasets: alertDatasets,
-          alertName,
-          directions,
-          notes,
-          lang: appLang,
-        })
-        setStep('path', { state: 'done' })
-
-        setStep('draft', { state: 'running' })
-        await sleep(220)
-        setResult(local)
-        setStep('draft', { state: 'done' })
-      } else {
-        setStep('ingest', { state: 'running' })
-        await sleep(280)
-        if (!datasets.length) {
-          setStep('ingest', { state: 'error', detail: t('aoNeedData') })
-          setError(t('aoNeedData'))
-          setRunning(false)
-          return
-        }
-        const rows = totalRowCount(datasets)
-        const rawRows = datasets.reduce(
-          (n, d) => n + (d.preprocess?.originalRowCount || d.rowCount),
-          0,
-        )
-        setStep('ingest', {
-          state: 'done',
-          detail: `${datasets.length} · raw ${rawRows} → work ${rows}`,
-        })
-
-        setStep('preprocess', { state: 'running' })
-        await sleep(280)
-        const ppHit = datasets.filter((d) => d.preprocess?.triggered).length
-        setStep('preprocess', {
-          state: 'done',
-          detail: ppHit
-            ? t('aoPreprocessHit').replace('{n}', String(ppHit))
-            : t('aoPreprocessSkip'),
-        })
-
-        setStep('profile', { state: 'running' })
-        await sleep(320)
-        setStep('profile', { state: 'done' })
-
-        setStep('chart', { state: 'running' })
-        await sleep(280)
-        setStep('chart', { state: 'done' })
-
-        setStep('reason', { state: 'running' })
-        await sleep(360)
-        const local = analyzeLocally({ datasets, question, lang: appLang })
-        setStep('reason', { state: 'done' })
-
-        setStep('draft', { state: 'running' })
-        await sleep(240)
-        setResult(local)
-        setStep('draft', { state: 'done' })
+      setStep('ingest', { state: 'running' })
+      await sleep(220)
+      if (!active.length) {
+        setStep('ingest', { state: 'error', detail: t('aoNeedData') })
+        setError(t('aoNeedData'))
+        setRunning(false)
+        return
       }
+      const rows = totalRowCount(active)
+      const rawRows = active.reduce(
+        (n, d) => n + (d.preprocess?.originalRowCount || d.rowCount),
+        0,
+      )
+      setStep('ingest', {
+        state: 'done',
+        detail: `${active.length} · raw ${rawRows} → work ${rows}`,
+      })
+
+      setStep('profile', { state: 'running' })
+      await sleep(200)
+      const nextProfiles = buildDatasetTableProfiles(active, appLang)
+      setProfiles(nextProfiles)
+      setStep('profile', {
+        state: 'done',
+        detail: nextProfiles.map((p) => p.purposeKind).join(', '),
+      })
+
+      setStep('retrieve', { state: 'running' })
+      await sleep(120)
+      setStep('retrieve', {
+        state: 'done',
+        detail: retrieveSkipped
+          ? t('aoRetrieveSkipped')
+          : enabledRetrieveCount
+            ? t('aoRetrieveApplied').replace('{n}', String(enabledRetrieveCount))
+            : t('aoRetrieveReady'),
+      })
+
+      const askText = (askDraft.trim() || notes.trim())
+      setStep('question', { state: 'running', detail: askText.slice(0, 80) || '—' })
+      await sleep(160)
+      if (askText) {
+        const scope = assessQuestionScope(askText, active, appLang)
+        if (!scope.inScope) {
+          setStep('question', { state: 'error', detail: t('aoOutOfScopeShort') })
+          setError(t('aoOutOfScopeShort'))
+          setRunning(false)
+          return
+        }
+        setStep('question', { state: 'done', detail: scope.matched.slice(0, 4).join(', ') })
+      } else {
+        setStep('question', { state: 'done', detail: t('aoQuestionOptionalForReport') })
+      }
+
+      setStep('draft', { state: 'running' })
+      await sleep(200)
+      const local =
+        mode === 'alert_optimize'
+          ? analyzeAlertOptimize({
+              datasets: active,
+              alertName,
+              directions,
+              notes: askText || notes,
+              lang: appLang,
+            })
+          : analyzeLocally({ datasets: active, question: askText, lang: appLang })
+      setResult(local)
+      appendAudit('system', 'analyze_done', `answer_chars=${local.answer.length}`)
+      setStep('draft', { state: 'done' })
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
+      appendAudit('system', 'analyze_error', e instanceof Error ? e.message : String(e))
       setSteps((prev) =>
         prev.map((s) =>
           s.state === 'running' ? { ...s, state: 'error', detail: String(e) } : s,
@@ -422,54 +1053,89 @@ export function AlertOptimizePage() {
     }
   }
 
-  const activeDatasets = mode === 'alert_optimize' ? alertDatasets : datasets
-
   const fullReport = useMemo(() => {
-    if (!result) return ''
-    return appendFollowUpsToReport(result.reportMarkdown, followUps, appLang)
-  }, [result, followUps, appLang])
+    if (!result && !auditLog.length) return ''
+    if (!result) return appendAuditToReport('', auditLog, appLang).trim()
+    const withChat = appendFollowUpsToReport(result.reportMarkdown, followUps, appLang)
+    return appendAuditToReport(withChat, auditLog, appLang)
+  }, [result, followUps, auditLog, appLang])
+
+  const auditLogText = useMemo(() => formatAoAuditLog(auditLog, appLang), [auditLog, appLang])
+
+  const copyAuditLog = async () => {
+    if (!auditLogText) return
+    try {
+      await navigator.clipboard.writeText(auditLogText)
+      appendAudit('human', 'audit_copy', `${auditLog.length} entries`)
+      setCopyFlash(true)
+      window.setTimeout(() => setCopyFlash(false), 1600)
+    } catch {
+      setError(t('aoCopyFail'))
+    }
+  }
 
   const sendFollowUp = async () => {
-    if (!result || !followUpDraft.trim() || followBusy) return
+    if (!followUpDraft.trim() || followBusy) return
     const q = followUpDraft.trim()
+    appendAudit('human', 'report_followup', q.slice(0, 240))
     setFollowBusy(true)
     setError('')
     try {
+      const conversationStarted = followUps.some((t) => t.role === 'assistant') || !!result
+      const scope = assessQuestionScope(q, workingDatasets, appLang, { conversationStarted })
+      if (!scope.inScope) {
+        const refused = answerUploadedDataQuestion({
+          question: q,
+          datasets: workingDatasets,
+          lang: appLang,
+          priorResult: result,
+          conversationStarted,
+        })
+        setFollowUps((prev) => [
+          ...prev,
+          { role: 'user', content: q, at: Date.now() },
+          { role: 'assistant', content: refused.answer, at: Date.now() + 1 },
+        ])
+        appendAudit('system', 'report_followup_refused', t('aoOutOfScopeShort'))
+        setFollowUpDraft('')
+        return
+      }
+
       const settings = loadSettings()
       let reply: string
-      if (settings.provider === 'rules' || !hasLlmCredentials(settings)) {
-        reply = followUpAlertOptimize({
-          question: q,
-          result,
-          datasets: activeDatasets,
-          lang: appLang,
-          mode,
-          alertName: mode === 'alert_optimize' ? alertName : undefined,
-          directions: mode === 'alert_optimize' ? directions : undefined,
-        })
+      if (settings.provider === 'rules' || !hasLlmCredentials(settings) || !result) {
+        reply = result
+          ? followUpAlertOptimize({
+              question: q,
+              result,
+              datasets: workingDatasets,
+              lang: appLang,
+              mode,
+              alertName: mode === 'alert_optimize' ? alertName : undefined,
+              directions: mode === 'alert_optimize' ? directions : undefined,
+              conversationStarted: true,
+            })
+          : answerUploadedDataQuestion({
+              question: q,
+              datasets: workingDatasets,
+              lang: appLang,
+              conversationStarted,
+            }).answer
       } else {
         const ctx = buildAoFollowUpContext({
           mode,
           result,
-          datasets: activeDatasets,
+          datasets: workingDatasets,
           alertName: mode === 'alert_optimize' ? alertName : undefined,
           directions: mode === 'alert_optimize' ? directions : undefined,
-          question: mode === 'general' ? question : notes,
+          question: askDraft || notes,
           lang: appLang,
         })
         reply = await runLlm({
           settings,
           lang: appLang,
-          userPrompt: [
-            appLang === 'en'
-              ? 'Continue interactive analysis of the alert-optimize / general-analysis desk result. Answer the user follow-up using only the provided context; if unknown, say so. Prefer concrete bullets with data support.'
-              : appLang === 'zh-Hant'
-                ? '繼續對告警優化／通用分析桌面結論做交互追問。僅依據所給上下文作答；不知道就說不知道。優先用帶數據支持的具體要點。'
-                : '继续对告警优化／通用分析桌面结论做交互追问。仅依据所给上下文作答；不知道就说不知道。优先用带数据支持的具体要点。',
-            '',
-            q,
-          ].join('\n'),
-          skillContext: '(alert-optimize desk follow-up)',
+          userPrompt: [aoGroundedAskPrompt(appLang), '', q].join('\n'),
+          skillContext: '(alert-optimize grounded follow-up)',
           kbContext: ctx,
           priorMessages: followUps.slice(-8).map((m) => ({ role: m.role, content: m.content })),
         })
@@ -479,9 +1145,11 @@ export function AlertOptimizePage() {
         { role: 'user', content: q, at: Date.now() },
         { role: 'assistant', content: reply, at: Date.now() + 1 },
       ])
+      appendAudit('system', 'report_followup_answered', `chars=${reply.length}`)
       setFollowUpDraft('')
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
+      appendAudit('system', 'report_followup_error', e instanceof Error ? e.message : String(e))
     } finally {
       setFollowBusy(false)
     }
@@ -491,6 +1159,7 @@ export function AlertOptimizePage() {
     if (!fullReport) return
     try {
       await navigator.clipboard.writeText(fullReport)
+      appendAudit('human', 'export_copy', `chars=${fullReport.length}`)
       setCopyFlash(true)
       setTimeout(() => setCopyFlash(false), 1600)
     } catch {
@@ -506,6 +1175,7 @@ export function AlertOptimizePage() {
     a.download = `${mode === 'alert_optimize' ? 'alert-optimize' : 'general-analysis'}-${new Date().toISOString().slice(0, 10)}.md`
     a.click()
     URL.revokeObjectURL(a.href)
+    appendAudit('human', 'export_download', a.download)
   }
 
   const renderAssistantBody = (text: string) => {
@@ -558,96 +1228,6 @@ export function AlertOptimizePage() {
     })
   }
 
-  const renderIngestControls = (opts: {
-    slot?: AlertDataSlot
-    paste: string
-    pasteName: string
-    onPaste: (v: string) => void
-    onPasteName: (v: string) => void
-    apiUrlVal: string
-    apiNameVal: string
-    apiHeadersVal: string
-    onApiUrl: (v: string) => void
-    onApiName: (v: string) => void
-    onApiHeaders: (v: string) => void
-  }) => (
-    <div className="ao-grid">
-      <div className="ao-field ao-csv-block">
-        <label className="ao-field">
-          <span>{t('aoCsvUpload')}</span>
-          <input
-            type="file"
-            accept=".csv,text/csv"
-            multiple
-            onChange={(e) => void onCsvFiles(e.target.files, opts.slot)}
-          />
-        </label>
-        <span>{t('aoCsvPaste')}</span>
-        <input
-          type="text"
-          value={opts.pasteName}
-          placeholder={t('aoCsvPasteNamePh')}
-          onChange={(e) => opts.onPasteName(e.target.value)}
-        />
-        <textarea
-          rows={4}
-          value={opts.paste}
-          onChange={(e) => opts.onPaste(e.target.value)}
-          placeholder={t('aoCsvPastePh')}
-          aria-label={t('aoCsvPaste')}
-        />
-        <button type="button" className="archive-btn" onClick={() => addPastedCsv(opts.slot)}>
-          {t('aoCsvPasteAdd')}
-        </button>
-      </div>
-      <div className="ao-field ao-api-block">
-        <span>{t('aoApiUrl')}</span>
-        <input
-          type="url"
-          value={opts.apiUrlVal}
-          placeholder="https://…"
-          onChange={(e) => opts.onApiUrl(e.target.value)}
-        />
-        <input
-          type="text"
-          value={opts.apiNameVal}
-          placeholder={t('aoApiNamePh')}
-          onChange={(e) => opts.onApiName(e.target.value)}
-        />
-        <textarea
-          rows={3}
-          value={opts.apiHeadersVal}
-          onChange={(e) => opts.onApiHeaders(e.target.value)}
-          placeholder='{"Authorization":"Bearer …"}'
-          aria-label={t('aoApiHeaders')}
-        />
-        <button type="button" className="archive-btn" onClick={() => void addApi(opts.slot)}>
-          {t('aoFetchApi')}
-        </button>
-      </div>
-    </div>
-  )
-
-  const renderDatasetList = (list: IngestedDataset[], slot?: AlertDataSlot) =>
-    list.length ? (
-      <ul className="ao-dataset-list">
-        {list.map((d) => (
-          <li key={d.id}>
-            <strong>{d.name}</strong>
-            <span className="ao-muted">
-              {' '}
-              · {d.kind} · {d.rowCount}×{d.columns.length} · {d.sourceLabel.slice(0, 48)}
-            </span>
-            <button type="button" className="archive-btn" onClick={() => removeDataset(d.id, slot)}>
-              {t('aoRemove')}
-            </button>
-          </li>
-        ))}
-      </ul>
-    ) : (
-      <p className="ao-muted">{t('aoNoDatasets')}</p>
-    )
-
   return (
     <div className="alert-optimize-page">
       <header className="investigate-head">
@@ -678,159 +1258,694 @@ export function AlertOptimizePage() {
         </button>
       </div>
       <p className="ao-muted ao-limits-hint">{t('aoLimitsHint')}</p>
+      {workingDatasets.length && exceedsAoSizeWarn(workingBytes) && !largeDataPending ? (
+        <p className="ao-size-banner" role="status">
+          {t('aoSizeBanner')
+            .replace('{size}', formatAoBytes(workingBytes))
+            .replace('{limit}', formatAoBytes(AO_SIZE_WARN_BYTES))}
+        </p>
+      ) : null}
 
-      {mode === 'alert_optimize' ? (
-        <>
-          <section className="panel ao-ingest">
-            <h2>{t('aoAlertSlotsTitle')}</h2>
-            <p className="sub">{t('aoAlertSlotsSub')}</p>
+      {sizeWarn ? (
+        <section className="panel ao-size-warn" role="alertdialog" aria-labelledby="ao-size-warn-title">
+          <h2 id="ao-size-warn-title">{t('aoSizeWarnTitle')}</h2>
+          <p>
+            {t('aoSizeWarnBody')
+              .replace('{size}', formatAoBytes(sizeWarn.bytes))
+              .replace('{limit}', formatAoBytes(AO_SIZE_WARN_BYTES))}
+          </p>
+          <p className="ao-muted">{t('aoSizeWarnHintCompress')}</p>
+          <div className="copilot-actions">
+            <button type="button" className="archive-btn primary-archive" onClick={() => void confirmSizeWarn()}>
+              {t('aoSizeWarnContinue')}
+            </button>
+            <button type="button" className="archive-btn" onClick={dismissSizeWarn}>
+              {t('aoSizeWarnRefine')}
+            </button>
+          </div>
+        </section>
+      ) : null}
 
-            {SLOTS.map((slot) => {
-              const draft = slotDrafts[slot]
-              return (
-                <div key={slot} className="ao-slot-block">
-                  <h3>{slotLabel(slot, appLang)}</h3>
-                  <p className="ao-muted ao-slot-hint">
-                    {slot === 'underlying'
-                      ? t('aoSlotUnderlyingHint')
-                      : slot === 'alert_logs'
-                        ? t('aoSlotLogsHint')
-                        : t('aoSlotLabelsHint')}
-                  </p>
-                  {renderIngestControls({
-                    slot,
-                    paste: draft.paste,
-                    pasteName: draft.pasteName,
-                    onPaste: (v) => setSlotDrafts((d) => ({ ...d, [slot]: { ...d[slot], paste: v } })),
-                    onPasteName: (v) =>
-                      setSlotDrafts((d) => ({ ...d, [slot]: { ...d[slot], pasteName: v } })),
-                    apiUrlVal: draft.apiUrl,
-                    apiNameVal: draft.apiName,
-                    apiHeadersVal: draft.apiHeaders,
-                    onApiUrl: (v) => setSlotDrafts((d) => ({ ...d, [slot]: { ...d[slot], apiUrl: v } })),
-                    onApiName: (v) =>
-                      setSlotDrafts((d) => ({ ...d, [slot]: { ...d[slot], apiName: v } })),
-                    onApiHeaders: (v) =>
-                      setSlotDrafts((d) => ({ ...d, [slot]: { ...d[slot], apiHeaders: v } })),
-                  })}
-                  {renderDatasetList(slotSets[slot], slot)}
-                </div>
-              )
-            })}
-          </section>
-
-          <section className="panel">
-            <h2>{t('aoScopeTitle')}</h2>
-            <p className="sub">{t('aoScopeSub')}</p>
-
-            <label className="ao-field">
-              <span>{t('aoAlertName')}</span>
-              <select
-                className="ao-select"
-                value={alertName}
-                onChange={(e) => setAlertName(e.target.value)}
+      {largeDataPending ? (
+        <section className="panel ao-compress" role="region" aria-labelledby="ao-compress-title">
+          <h2 id="ao-compress-title">{t('aoCompressTitle')}</h2>
+          <p>
+            {t('aoCompressBody')
+              .replace('{size}', formatAoBytes(workingBytes))
+              .replace('{rows}', String(totalRowCount(workingDatasets).toLocaleString()))
+              .replace('{limit}', formatAoBytes(AO_SIZE_WARN_BYTES))}
+          </p>
+          <p className="sub">{t('aoCompressSub')}</p>
+          <div className="ao-compress-list">
+            {compressOptions.map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                className="ao-compress-option"
+                disabled={compressBusy}
+                onClick={() => applyCompressOption(opt.id)}
               >
-                <option value="">{t('aoAlertNameAny')}</option>
-                {alertNameOptions.map((n) => (
-                  <option key={n} value={n}>
-                    {n}
-                  </option>
-                ))}
-              </select>
-            </label>
-            {!alertNameOptions.length ? (
-              <p className="ao-muted">{t('aoAlertNameEmpty')}</p>
-            ) : null}
+                <strong>{opt.label}</strong>
+                <span className="ao-muted">{opt.detail}</span>
+                <em className="ao-compress-effect">{opt.effectHint}</em>
+              </button>
+            ))}
+          </div>
+          {compressBusy ? <p className="ao-muted">{t('aoCompressWorking')}</p> : null}
+        </section>
+      ) : null}
+      {compressNote && !largeDataPending ? (
+        <section className="panel ao-compress-done">
+          <p className="ao-muted ao-compress-note" role="status">
+            {compressNote}
+          </p>
+          {compareChart ? (
+            <>
+              <h3 className="ao-charts-heading">{t('aoChartsCompress')}</h3>
+              <ChartsGallery charts={[compareChart]} emptyLabel={t('aoNoCharts')} />
+            </>
+          ) : null}
+        </section>
+      ) : null}
 
-            <fieldset className="ao-directions">
-              <legend>{t('aoDirections')}</legend>
-              <p className="sub">{t('aoDirectionsSub')}</p>
-              <div className="ao-direction-grid">
-                {OPTIMIZE_DIRECTIONS.map((d) => {
-                  const label = appLang === 'en' ? d.en : d.zh
-                  const checked = directions.includes(d.id)
-                  return (
-                    <label key={d.id} className={`ao-direction-chip${checked ? ' on' : ''}`}>
-                      <input
-                        type="checkbox"
-                        checked={checked}
-                        onChange={() => toggleDirection(d.id)}
-                      />
-                      <span>{label}</span>
-                    </label>
-                  )
-                })}
-              </div>
-            </fieldset>
-
+      <section className="panel ao-ingest">
+        <h2>{t('aoIngestTitle')}</h2>
+        <p className="sub">{t('aoIngestSub')}</p>
+        <div className="ao-grid">
+          <div className="ao-field ao-csv-block">
             <label className="ao-field">
-              <span>{t('aoNotes')}</span>
-              <textarea
-                className="ao-question"
-                rows={3}
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                placeholder={t('aoNotesPh')}
+              <span>{t('aoCsvUpload')}</span>
+              <input
+                type="file"
+                accept=".csv,text/csv"
+                multiple
+                onChange={(e) => void onCsvFiles(e.target.files)}
               />
             </label>
+            <span>{t('aoCsvPaste')}</span>
+            <input
+              type="text"
+              value={csvPasteName}
+              placeholder={t('aoCsvPasteNamePh')}
+              onChange={(e) => setCsvPasteName(e.target.value)}
+            />
+            <textarea
+              rows={4}
+              value={csvPaste}
+              onChange={(e) => setCsvPaste(e.target.value)}
+              placeholder={t('aoCsvPastePh')}
+              aria-label={t('aoCsvPaste')}
+            />
+            <button type="button" className="archive-btn" onClick={addPastedCsv}>
+              {t('aoCsvPasteAdd')}
+            </button>
+          </div>
+          <div className="ao-field ao-api-block">
+            <span>{t('aoApiUrl')}</span>
+            <input
+              type="url"
+              value={apiUrl}
+              placeholder="https://…"
+              onChange={(e) => setApiUrl(e.target.value)}
+            />
+            <input
+              type="text"
+              value={apiName}
+              placeholder={t('aoApiNamePh')}
+              onChange={(e) => setApiName(e.target.value)}
+            />
+            <textarea
+              rows={3}
+              value={apiHeaders}
+              onChange={(e) => setApiHeaders(e.target.value)}
+              placeholder='{"Authorization":"Bearer …"}'
+              aria-label={t('aoApiHeaders')}
+            />
+            {apiUrl.trim() ? (
+              <div className="ao-api-invite">
+                <p className="ao-muted">{t('aoApiInvite')}</p>
+                <label className="ao-field">
+                  <span>{t('aoApiFrequency')}</span>
+                  <select
+                    className="ao-select"
+                    value={apiFrequency}
+                    onChange={(e) =>
+                      setApiFrequency((e.target.value || '') as AoApiPullFrequency | '')
+                    }
+                  >
+                    <option value="">{t('aoApiFrequencyUnset')}</option>
+                    {AO_API_FREQUENCY_OPTIONS.map((o) => (
+                      <option key={o.id} value={o.id}>
+                        {appLang === 'en' ? o.en : o.zh}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="ao-field">
+                  <span>{t('aoApiFieldFilter')}</span>
+                  <textarea
+                    rows={2}
+                    value={apiFieldFilter}
+                    onChange={(e) => {
+                      setApiFieldFilter(e.target.value)
+                      setApiFieldFilterConfirmed(false)
+                    }}
+                    placeholder={t('aoApiFieldFilterPh')}
+                  />
+                </label>
+                <label className="ao-api-confirm">
+                  <input
+                    type="checkbox"
+                    checked={apiFieldFilterConfirmed}
+                    onChange={(e) => setApiFieldFilterConfirmed(e.target.checked)}
+                  />
+                  <span>
+                    {apiFieldFilter.trim()
+                      ? t('aoApiFieldFilterConfirm')
+                      : t('aoApiFieldFilterConfirmAll')}
+                  </span>
+                </label>
+              </div>
+            ) : null}
+            <button
+              type="button"
+              className="archive-btn"
+              disabled={
+                !apiUrl.trim() ||
+                !apiFrequency ||
+                !apiFieldFilterConfirmed ||
+                apiPullBusyId != null
+              }
+              onClick={() => void addApi()}
+            >
+              {apiPullBusyId ? t('aoApiPulling') : t('aoFetchApi')}
+            </button>
+          </div>
+        </div>
+        {datasets.length ? (
+          <ul className="ao-dataset-list">
+            {datasets.map((d) => (
+              <li key={d.id}>
+                <strong>{d.name}</strong>
+                <span className="ao-muted">
+                  {' '}
+                  · {d.kind} · {d.rowCount}×{d.columns.length} · {d.sourceLabel.slice(0, 48)}
+                </span>
+                <button type="button" className="archive-btn" onClick={() => removeDataset(d.id)}>
+                  {t('aoRemove')}
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="ao-muted">{t('aoNoDatasets')}</p>
+        )}
+        {error && !running ? <p className="ao-error">{error}</p> : null}
+      </section>
 
-            <div className="copilot-actions">
-              <button
-                type="button"
-                className="archive-btn primary-archive"
-                disabled={running}
-                onClick={() => void runAnalyze()}
-              >
-                {running ? t('aoAnalyzing') : t('aoAnalyze')}
-              </button>
+      {apiSources.length ? (
+        <section className="panel ao-api-settings">
+          <h2>{t('aoApiSettingsTitle')}</h2>
+          <p className="sub">{t('aoApiSettingsSub')}</p>
+          {apiSources.map((src) => (
+            <article key={src.id} className="ao-api-source-card">
+              <header>
+                <h3>{src.name}</h3>
+                <span className="ao-muted">{src.url.slice(0, 64)}</span>
+              </header>
+              <label className="ao-field">
+                <span>{t('aoApiFrequency')}</span>
+                <select
+                  className="ao-select"
+                  value={src.frequency}
+                  onChange={(e) =>
+                    patchApiSource(src.id, {
+                      frequency: (e.target.value || '') as AoApiPullFrequency | '',
+                    })
+                  }
+                >
+                  <option value="">{t('aoApiFrequencyUnset')}</option>
+                  {AO_API_FREQUENCY_OPTIONS.map((o) => (
+                    <option key={o.id} value={o.id}>
+                      {appLang === 'en' ? o.en : o.zh}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="ao-field">
+                <span>{t('aoApiFieldFilter')}</span>
+                <textarea
+                  rows={2}
+                  value={src.fieldFilter}
+                  onChange={(e) =>
+                    patchApiSource(src.id, {
+                      fieldFilter: e.target.value,
+                      fieldFilterConfirmed: false,
+                    })
+                  }
+                  placeholder={t('aoApiFieldFilterPh')}
+                />
+              </label>
+              {src.lastColumns?.length ? (
+                <p className="ao-muted ao-api-cols">
+                  {t('aoApiLastColumns')}: {src.lastColumns.slice(0, 16).join(', ')}
+                  {src.lastColumns.length > 16 ? '…' : ''}
+                </p>
+              ) : null}
+              <p className="ao-muted">
+                {t('aoApiCurrent')
+                  .replace('{freq}', aoApiFrequencyLabel(src.frequency, appLang))
+                  .replace(
+                    '{fields}',
+                    src.fieldFilterConfirmed
+                      ? src.fieldFilter.trim() || t('aoApiFieldsAll')
+                      : t('aoApiFieldsUnconfirmed'),
+                  )}
+                {src.lastFetchedAt
+                  ? ` · ${t('aoApiLastPull')}: ${new Date(src.lastFetchedAt).toLocaleString()}`
+                  : ''}
+                {src.lastError ? ` · ${src.lastError}` : ''}
+              </p>
+              <div className="copilot-actions">
+                <button
+                  type="button"
+                  className="archive-btn"
+                  disabled={!src.frequency || apiPullBusyId === src.id}
+                  onClick={() => void saveApiSourceSettings(src.id, false)}
+                >
+                  {t('aoApiSaveSettings')}
+                </button>
+                <button
+                  type="button"
+                  className="archive-btn primary-archive"
+                  disabled={!src.frequency || apiPullBusyId === src.id}
+                  onClick={() => void saveApiSourceSettings(src.id, true)}
+                >
+                  {apiPullBusyId === src.id ? t('aoApiPulling') : t('aoApiSaveAndPull')}
+                </button>
+                <button
+                  type="button"
+                  className="archive-btn"
+                  disabled={!apiSourceSettingsReady(src) || apiPullBusyId === src.id}
+                  onClick={() =>
+                    void ingestApiFromConfig(src, {
+                      acceptLarge: false,
+                      replaceDatasetId: src.datasetId,
+                    })
+                  }
+                >
+                  {t('aoApiPullNow')}
+                </button>
+              </div>
+            </article>
+          ))}
+        </section>
+      ) : null}
+
+      {profiles.length ? (
+        <section className="panel ao-profile">
+          <h2>{t('aoProfileTitle')}</h2>
+          <p className="sub">{t('aoProfileSub')}</p>
+          {filteredDatasets ? (
+            <p className="ao-muted">
+              {t('aoRetrieveActive')
+                .replace('{n}', String(enabledRetrieveCount))
+                .replace(
+                  '{rows}',
+                  String(totalRowCount(filteredDatasets)),
+                )}
+            </p>
+          ) : null}
+          {profiles.map((p) => (
+            <article key={p.datasetId} className="ao-profile-card">
+              <header>
+                <h3>{p.name}</h3>
+                <span className="ao-muted">
+                  {p.kind} · {p.purposeKind}
+                </span>
+              </header>
+              <ul className="ao-readback">
+                {p.summaryLines.map((line, i) => (
+                  <li
+                    key={i}
+                    dangerouslySetInnerHTML={{
+                      __html: line.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>'),
+                    }}
+                  />
+                ))}
+              </ul>
+              <div className="ao-header-chips" aria-label={t('aoHeadersLabel')}>
+                {p.headers.map((h) => (
+                  <code key={h}>{h}</code>
+                ))}
+              </div>
+              <div className="ao-row-preview">
+                <h4>{t('aoPreviewTop')}</h4>
+                <div className="ao-row-preview-scroll">
+                  <table className="ao-row-preview-table">
+                    <thead>
+                      <tr>
+                        {p.rowPreview.headers.map((h) => (
+                          <th key={`t-${h}`}>{h}</th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {p.rowPreview.top.length ? (
+                        p.rowPreview.top.map((row, ri) => (
+                          <tr key={`top-${ri}`}>
+                            {p.rowPreview.headers.map((h) => (
+                              <td key={`t-${ri}-${h}`}>{row[h] ?? ''}</td>
+                            ))}
+                          </tr>
+                        ))
+                      ) : (
+                        <tr>
+                          <td colSpan={Math.max(1, p.rowPreview.headers.length)} className="ao-muted">
+                            {t('aoPreviewEmpty')}
+                          </td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+                <h4>{t('aoPreviewBottom')}</h4>
+                <div className="ao-row-preview-scroll">
+                  <table className="ao-row-preview-table">
+                    <thead>
+                      <tr>
+                        {p.rowPreview.headers.map((h) => (
+                          <th key={`b-${h}`}>{h}</th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {p.rowPreview.bottom.length ? (
+                        p.rowPreview.bottom.map((row, ri) => (
+                          <tr key={`bot-${ri}`}>
+                            {p.rowPreview.headers.map((h) => (
+                              <td key={`b-${ri}-${h}`}>{row[h] ?? ''}</td>
+                            ))}
+                          </tr>
+                        ))
+                      ) : (
+                        <tr>
+                          <td colSpan={Math.max(1, p.rowPreview.headers.length)} className="ao-muted">
+                            {t('aoPreviewEmpty')}
+                          </td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </article>
+          ))}
+          <h3 className="ao-charts-heading">{t('aoChartsProfile')}</h3>
+          <ChartsGallery charts={stepCharts} emptyLabel={t('aoNoCharts')} />
+          {compareChart ? (
+            <>
+              <h3 className="ao-charts-heading">{t('aoChartsStepCompare')}</h3>
+              <ChartsGallery charts={[compareChart]} emptyLabel={t('aoNoCharts')} />
+            </>
+          ) : null}
+        </section>
+      ) : null}
+
+      {datasets.length && !largeDataPending ? (
+        <section className="panel ao-retrieve">
+          <h2>{t('aoRetrieveTitle')}</h2>
+          <p className="sub">{t('aoRetrieveSub')}</p>
+          {retrieveSkipped ? (
+            <p className="ao-muted">{t('aoRetrieveSkipped')}</p>
+          ) : null}
+          {retrieveConds.length ? (
+            <div className="ao-retrieve-list">
+              {retrieveConds.map((c) => (
+                <div key={c.id} className={`ao-retrieve-row${c.enabled ? ' on' : ''}`}>
+                  <label className="ao-retrieve-enable">
+                    <input
+                      type="checkbox"
+                      checked={c.enabled}
+                      onChange={(e) => patchCond(c.id, { enabled: e.target.checked })}
+                      disabled={retrieveSkipped}
+                    />
+                    <strong>{c.column}</strong>
+                  </label>
+                  <select
+                    className="ao-select ao-retrieve-op"
+                    value={c.op}
+                    disabled={retrieveSkipped}
+                    onChange={(e) =>
+                      patchCond(c.id, { op: e.target.value as RetrieveCondition['op'] })
+                    }
+                  >
+                    {(
+                      [
+                        'eq',
+                        'neq',
+                        'contains',
+                        'in',
+                        'gt',
+                        'gte',
+                        'lt',
+                        'lte',
+                        'between',
+                        'empty',
+                        'not_empty',
+                      ] as const
+                    ).map((op) => (
+                      <option key={op} value={op}>
+                        {op}
+                      </option>
+                    ))}
+                  </select>
+                  {c.op !== 'empty' && c.op !== 'not_empty' ? (
+                    <input
+                      type="text"
+                      list={c.suggestions?.length ? `${c.id}-sug` : undefined}
+                      value={c.value}
+                      disabled={retrieveSkipped}
+                      onChange={(e) => patchCond(c.id, { value: e.target.value })}
+                      placeholder={c.fieldKind}
+                    />
+                  ) : null}
+                  {c.op === 'between' ? (
+                    <input
+                      type="text"
+                      value={c.valueTo || ''}
+                      disabled={retrieveSkipped}
+                      onChange={(e) => patchCond(c.id, { valueTo: e.target.value })}
+                      placeholder="to"
+                    />
+                  ) : null}
+                  {c.suggestions?.length ? (
+                    <datalist id={`${c.id}-sug`}>
+                      {c.suggestions.map((s) => (
+                        <option key={s} value={s} />
+                      ))}
+                    </datalist>
+                  ) : null}
+                  {c.hint ? <span className="ao-muted ao-retrieve-hint">{c.hint}</span> : null}
+                </div>
+              ))}
             </div>
-            {error ? <p className="ao-error">{error}</p> : null}
-          </section>
-        </>
-      ) : (
-        <>
-          <section className="panel ao-ingest">
-            <h2>{t('aoIngestTitle')}</h2>
-            <p className="sub">{t('aoIngestSub')}</p>
-            {renderIngestControls({
-              paste: csvPaste,
-              pasteName: csvPasteName,
-              onPaste: setCsvPaste,
-              onPasteName: setCsvPasteName,
-              apiUrlVal: apiUrl,
-              apiNameVal: apiName,
-              apiHeadersVal: apiHeaders,
-              onApiUrl: setApiUrl,
-              onApiName: setApiName,
-              onApiHeaders: setApiHeaders,
-            })}
-            {renderDatasetList(datasets)}
-          </section>
+          ) : (
+            <p className="ao-muted">{t('aoRetrieveEmpty')}</p>
+          )}
+          <div className="copilot-actions">
+            <button
+              type="button"
+              className="archive-btn primary-archive"
+              onClick={applyRetrieve}
+              disabled={!retrieveConds.length || retrieveSkipped}
+            >
+              {t('aoRetrieveApply')}
+            </button>
+            <button type="button" className="archive-btn" onClick={skipRetrieve}>
+              {t('aoRetrieveSkip')}
+            </button>
+            <button type="button" className="archive-btn" onClick={resetRetrieve}>
+              {t('aoRetrieveReset')}
+            </button>
+          </div>
+          {compareChart && filteredDatasets ? (
+            <>
+              <h3 className="ao-charts-heading">{t('aoChartsRetrieve')}</h3>
+              <ChartsGallery charts={[compareChart, ...stepCharts.slice(0, 4)]} emptyLabel={t('aoNoCharts')} />
+            </>
+          ) : null}
+        </section>
+      ) : null}
 
-          <section className="panel">
-            <h2>{t('aoQuestionTitle')}</h2>
-            <p className="sub">{t('aoQuestionSub')}</p>
+      {datasets.length && !largeDataPending ? (
+        <section className="panel ao-ask">
+          <h2>{t('aoAskTitle')}</h2>
+          <p className="sub">
+            {followUps.some((t) => t.role === 'assistant') ? t('aoAskContinueSub') : t('aoAskSub')}
+          </p>
+          <h3 className="ao-charts-heading">{t('aoChartsAsk')}</h3>
+          <ChartsGallery charts={stepCharts.slice(0, 6)} emptyLabel={t('aoNoCharts')} />
+          {!followUps.length && suggestedQuestions.length ? (
+            <div className="ao-suggest">
+              <p className="ao-muted ao-suggest-label">{t('aoSuggestTitle')}</p>
+              <div className="ao-suggest-chips" role="list">
+                {suggestedQuestions.map((s: AoSuggestedQuestion) => (
+                  <button
+                    key={s.id}
+                    type="button"
+                    className="ao-suggest-chip"
+                    role="listitem"
+                    disabled={askBusy || running}
+                    title={s.question}
+                    onClick={() => void askAboutData(s.question)}
+                  >
+                    {s.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : null}
+          {followUps.length ? (
+            <div className="ao-followup-thread ao-ask-thread">
+              {followUps.map((turn, i) => (
+                <div key={`${turn.at}-${i}`} className={`ao-followup-turn ao-followup-${turn.role}`}>
+                  <div className="ao-followup-role">
+                    {turn.role === 'user' ? t('aoFollowUpYou') : t('aoFollowUpAssistant')}
+                  </div>
+                  <div className="ao-followup-body">
+                    {turn.role === 'assistant' ? (
+                      renderAssistantBody(turn.content)
+                    ) : (
+                      <p>{turn.content}</p>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : null}
+          {followUps.some((t) => t.role === 'assistant') && suggestedQuestions.length ? (
+            <div className="ao-suggest ao-suggest-follow">
+              <p className="ao-muted ao-suggest-label">{t('aoSuggestMore')}</p>
+              <div className="ao-suggest-chips" role="list">
+                {suggestedQuestions.slice(0, 3).map((s: AoSuggestedQuestion) => (
+                  <button
+                    key={`more-${s.id}`}
+                    type="button"
+                    className="ao-suggest-chip"
+                    role="listitem"
+                    disabled={askBusy || running}
+                    title={s.question}
+                    onClick={() => void askAboutData(s.question)}
+                  >
+                    {s.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : null}
+          <textarea
+            className="ao-question"
+            rows={followUps.length ? 3 : 4}
+            value={askDraft}
+            onChange={(e) => setAskDraft(e.target.value)}
+            placeholder={
+              followUps.some((t) => t.role === 'assistant') ? t('aoAskContinuePh') : t('aoAskPh')
+            }
+            disabled={askBusy}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+                e.preventDefault()
+                void askAboutData()
+              }
+            }}
+          />
+          <div className="copilot-actions">
+            <button
+              type="button"
+              className="archive-btn primary-archive"
+              disabled={askBusy || running || !askDraft.trim()}
+              onClick={() => void askAboutData()}
+            >
+              {askBusy
+                ? t('aoAskSending')
+                : followUps.some((t) => t.role === 'assistant')
+                  ? t('aoContinueAsk')
+                  : t('aoAskSend')}
+            </button>
+          </div>
+          {error && !result ? <p className="ao-error">{error}</p> : null}
+        </section>
+      ) : null}
+
+      {mode === 'alert_optimize' && datasets.length && !largeDataPending ? (
+        <section className="panel">
+          <h2>{t('aoScopeTitle')}</h2>
+          <p className="sub">{t('aoScopeSub')}</p>
+
+          <label className="ao-field">
+            <span>{t('aoAlertName')}</span>
+            <select
+              className="ao-select"
+              value={alertName}
+              onChange={(e) => setAlertName(e.target.value)}
+            >
+              <option value="">{t('aoAlertNameAny')}</option>
+              {alertNameOptions.map((n) => (
+                <option key={n} value={n}>
+                  {n}
+                </option>
+              ))}
+            </select>
+          </label>
+          {!alertNameOptions.length ? (
+            <p className="ao-muted">{t('aoAlertNameEmpty')}</p>
+          ) : null}
+
+          <fieldset className="ao-directions">
+            <legend>{t('aoDirections')}</legend>
+            <p className="sub">{t('aoDirectionsSub')}</p>
+            <div className="ao-direction-grid">
+              {OPTIMIZE_DIRECTIONS.map((d) => {
+                const label = appLang === 'en' ? d.en : d.zh
+                const checked = directions.includes(d.id)
+                return (
+                  <label key={d.id} className={`ao-direction-chip${checked ? ' on' : ''}`}>
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={() => toggleDirection(d.id)}
+                    />
+                    <span>{label}</span>
+                  </label>
+                )
+              })}
+            </div>
+          </fieldset>
+
+          <label className="ao-field">
+            <span>{t('aoNotes')}</span>
             <textarea
               className="ao-question"
-              rows={4}
-              value={question}
-              onChange={(e) => setQuestion(e.target.value)}
-              placeholder={t('aoQuestionPh')}
+              rows={3}
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              placeholder={t('aoNotesPh')}
             />
-            <div className="copilot-actions">
-              <button
-                type="button"
-                className="archive-btn primary-archive"
-                disabled={running}
-                onClick={() => void runAnalyze()}
-              >
-                {running ? t('aoAnalyzing') : t('aoAnalyze')}
-              </button>
-            </div>
-            {error ? <p className="ao-error">{error}</p> : null}
-          </section>
-        </>
-      )}
+          </label>
+
+          <div className="copilot-actions">
+            <button
+              type="button"
+              className="archive-btn"
+              disabled={running || askBusy}
+              onClick={() => void runAnalyze()}
+            >
+              {running ? t('aoAnalyzing') : t('aoAnalyze')}
+            </button>
+          </div>
+        </section>
+      ) : null}
 
       <section className={`panel thinking-panel${running ? ' thinking-live' : ''}`}>
         <h4>{t('aoLiveStatus')}</h4>
@@ -847,6 +1962,36 @@ export function AlertOptimizePage() {
         </ol>
       </section>
 
+      <section className="panel ao-audit">
+        <h2>{t('aoAuditTitle')}</h2>
+        <p className="sub">{t('aoAuditSub')}</p>
+        <pre className="ao-audit-log" aria-live="polite">
+          {auditLogText}
+        </pre>
+        <div className="copilot-actions">
+          <button
+            type="button"
+            className="archive-btn"
+            disabled={!auditLog.length}
+            onClick={() => void copyAuditLog()}
+          >
+            {copyFlash ? t('aoCopied') : t('aoAuditCopy')}
+          </button>
+          <button
+            type="button"
+            className="archive-btn"
+            disabled={!auditLog.length}
+            onClick={() => {
+              setAuditLog([
+                makeAoAuditEntry('human', 'audit_clear', `${auditLog.length} entries cleared`),
+              ])
+            }}
+          >
+            {t('aoAuditClear')}
+          </button>
+        </div>
+      </section>
+
       {result ? (
         <>
           <section className="panel">
@@ -861,22 +2006,11 @@ export function AlertOptimizePage() {
                 />
               ))}
             </ul>
-            {result.charts.length ? (
-              <div className="ao-charts">
-                {result.charts.map((c) => (
-                  <figure key={c.id} className="ao-chart-card">
-                    <figcaption>{c.title}</figcaption>
-                    <MiniChart chart={c} />
-                    <p className="ao-muted ao-chart-labels">
-                      {c.labels.slice(0, 6).join(' · ')}
-                      {c.labels.length > 6 ? '…' : ''}
-                    </p>
-                  </figure>
-                ))}
-              </div>
-            ) : (
-              <p className="ao-muted">{t('aoNoCharts')}</p>
-            )}
+            <h3 className="ao-charts-heading">{t('aoChartsAnswer')}</h3>
+            <ChartsGallery
+              charts={result.charts.length ? result.charts : stepCharts}
+              emptyLabel={t('aoNoCharts')}
+            />
           </section>
 
           <section className="panel">
@@ -919,26 +2053,6 @@ export function AlertOptimizePage() {
           <section className="panel ao-followup">
             <h2>{t('aoFollowUpTitle')}</h2>
             <p className="sub">{t('aoFollowUpSub')}</p>
-            {followUps.length ? (
-              <div className="ao-followup-thread">
-                {followUps.map((turn, i) => (
-                  <div key={`${turn.at}-${i}`} className={`ao-followup-turn ao-followup-${turn.role}`}>
-                    <div className="ao-followup-role">
-                      {turn.role === 'user' ? t('aoFollowUpYou') : t('aoFollowUpAssistant')}
-                    </div>
-                    <div className="ao-followup-body">
-                      {turn.role === 'assistant' ? (
-                        renderAssistantBody(turn.content)
-                      ) : (
-                        <p>{turn.content}</p>
-                      )}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <p className="ao-muted">{t('aoFollowUpEmpty')}</p>
-            )}
             <textarea
               className="ao-question"
               rows={3}
