@@ -293,23 +293,25 @@ export function RiskDiscoveryPage() {
           <a className="archive-btn" href={NOTEBOOK_HTML} target="_blank" rel="noreferrer">
             {t('riskDiscoveryNotebookHtml')}
           </a>
-          <a className="archive-btn" href={CRMP_DISCOVERY_URL} target="_blank" rel="noreferrer">
+          <a className="archive-btn rd-action-secondary" href={CRMP_DISCOVERY_URL} target="_blank" rel="noreferrer">
             {t('riskDiscoveryOpenExternal')}
           </a>
         </div>
       </header>
 
-      <div className="rd-desk-tabs" role="tablist" data-testid="rd-desk-tabs">
+      <div className="rd-desk-tabs" role="tablist" data-testid="rd-desk-tabs" aria-label={zh ? '发现分区' : 'Discovery sections'}>
         {tabs.map((tab) => (
           <button
             key={tab.id}
             type="button"
             role="tab"
+            aria-selected={deskTab === tab.id}
             className={deskTab === tab.id ? 'active' : ''}
             onClick={() => setDeskTab(tab.id)}
             data-testid={`rd-tab-${tab.id}`}
           >
-            {zh ? tab.zh : tab.en}
+            <span className="rd-tab-label-full">{zh ? tab.zh : tab.en}</span>
+            <span className="rd-tab-label-short">{zh ? tab.zh.split('·')[0].trim() : tab.en.split('·')[0].trim()}</span>
           </button>
         ))}
       </div>

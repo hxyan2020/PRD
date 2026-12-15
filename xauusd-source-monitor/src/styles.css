@@ -6744,6 +6744,14 @@ a.pa-chip-closed-src:hover {
   font-weight: 700;
 }
 
+.rd-tab-label-short {
+  display: none;
+}
+
+.rd-tab-label-full {
+  display: inline;
+}
+
 .rd-desk-tabs,
 .rd-approach-filters {
   display: flex;
@@ -6875,24 +6883,270 @@ a.pa-chip-closed-src:hover {
 
 @media (max-width: 900px) {
   .rd-pipeline,
+  .rd-pipeline-5,
+  .rd-pipeline-gov,
   .rd-stats,
   .rd-detail-grid,
   .rd-fields-grid,
   .rd-compare {
     grid-template-columns: 1fr 1fr;
   }
+
+  .rd-stats {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 
 @media (max-width: 720px) {
+  .risk-discovery-page {
+    gap: 10px;
+    padding-bottom: calc(72px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .risk-discovery-page .cardish {
+    padding: 0.85rem 0.9rem;
+    border-radius: 10px;
+  }
+
+  .risk-discovery-head {
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .risk-discovery-head h2 {
+    font-size: 1.25rem;
+    line-height: 1.25;
+  }
+
+  .risk-discovery-sub {
+    font-size: 0.86rem;
+    line-height: 1.45;
+    display: -webkit-box;
+    -webkit-line-clamp: 4;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  .risk-discovery-sim-badge {
+    font-size: 0.68rem;
+    letter-spacing: 0.03em;
+    line-height: 1.35;
+  }
+
   .risk-discovery-actions {
-    justify-content: flex-start;
+    justify-content: stretch;
+    width: 100%;
+  }
+
+  .risk-discovery-actions .archive-btn {
+    flex: 1 1 calc(50% - 8px);
+    min-height: 44px;
+    justify-content: center;
+    text-align: center;
+  }
+
+  /* Horizontal scroll chips — avoid wrapping into a tall pile */
+  .rd-desk-tabs,
+  .rd-approach-filters,
+  .rd-filters {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    gap: 8px;
+    padding: 2px 2px 8px;
+    margin: 0 -2px;
+  }
+
+  .rd-desk-tabs {
+    position: sticky;
+    top: 0;
+    z-index: 8;
+    background: linear-gradient(
+      to bottom,
+      var(--bg, #f3efe6) 70%,
+      rgba(243, 239, 230, 0.92)
+    );
+    padding-top: 6px;
+    margin-top: -2px;
+  }
+
+  .rd-desk-tabs::-webkit-scrollbar,
+  .rd-approach-filters::-webkit-scrollbar,
+  .rd-filters::-webkit-scrollbar {
+    display: none;
+  }
+
+  .rd-desk-tabs button,
+  .rd-approach-filters button,
+  .rd-filters button {
+    flex: 0 0 auto;
+    min-height: 40px;
+    padding: 8px 14px;
+    font-size: 0.8rem;
+    white-space: nowrap;
+  }
+
+  .rd-tab-label-full {
+    display: none;
+  }
+
+  .rd-tab-label-short {
+    display: inline;
+  }
+
+  .rd-action-secondary {
+    display: none;
+  }
+
+  .rd-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .rd-stat {
+    padding: 10px 12px;
+  }
+
+  .rd-stat-label {
+    font-size: 0.68rem;
+  }
+
+  .rd-stat strong {
+    font-size: 1.2rem;
   }
 
   .rd-pipeline,
-  .rd-stats,
+  .rd-pipeline-5,
+  .rd-pipeline-gov,
   .rd-detail-grid,
   .rd-fields-grid,
-  .rd-compare {
+  .rd-compare,
+  .rd-monitor-grid {
     grid-template-columns: 1fr;
+  }
+
+  .rd-pipeline,
+  .rd-pipeline-5,
+  .rd-pipeline-gov {
+    display: flex;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    gap: 8px;
+    scrollbar-width: none;
+    padding-bottom: 4px;
+  }
+
+  .rd-pipeline::-webkit-scrollbar,
+  .rd-pipeline-5::-webkit-scrollbar,
+  .rd-pipeline-gov::-webkit-scrollbar {
+    display: none;
+  }
+
+  .rd-pipeline li,
+  .rd-pipeline-5 li,
+  .rd-pipeline-gov li {
+    flex: 0 0 min(72vw, 220px);
+    font-size: 0.8rem;
+    padding: 10px 12px;
+  }
+
+  .rd-controls-row,
+  .rd-review-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  .rd-controls-row .archive-btn,
+  .rd-review-actions .archive-btn {
+    width: 100%;
+    min-height: 44px;
+    margin: 0;
+    justify-content: center;
+  }
+
+  .rd-review-actions .primary-archive {
+    grid-column: 1 / -1;
+  }
+
+  .rd-field input,
+  .rd-field select,
+  .rd-field textarea {
+    min-height: 44px;
+    font-size: 16px; /* prevent iOS zoom */
+    padding: 10px 12px;
+  }
+
+  .rd-field textarea {
+    min-height: 88px;
+  }
+
+  .rd-detail-head {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .rd-detail-head h3 {
+    font-size: 1rem;
+    word-break: break-word;
+  }
+
+  .rd-queue-list button {
+    padding: 12px;
+    gap: 6px;
+    min-height: 44px;
+  }
+
+  .rd-queue-scenario {
+    font-size: 0.84rem;
+    word-break: break-word;
+  }
+
+  .rd-evidence {
+    max-height: 120px;
+    font-size: 0.68rem;
+  }
+
+  .rd-table {
+    font-size: 0.78rem;
+    min-width: 520px;
+  }
+
+  .rd-table-wrap {
+    margin-left: -0.25rem;
+    margin-right: -0.25rem;
+    padding: 0 0.25rem;
+  }
+
+  .rd-compare article {
+    padding: 12px;
+  }
+
+  .rd-engine .archive-btn.primary-archive {
+    width: 100%;
+    min-height: 48px;
+  }
+}
+
+@media (max-width: 420px) {
+  .rd-stats {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .rd-controls-row,
+  .rd-review-actions {
+    grid-template-columns: 1fr;
+  }
+
+  .risk-discovery-actions .archive-btn {
+    flex: 1 1 100%;
+  }
+
+  .rd-desk-tabs button,
+  .rd-approach-filters button,
+  .rd-filters button {
+    padding: 8px 12px;
+    font-size: 0.76rem;
   }
 }
