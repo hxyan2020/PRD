@@ -24,6 +24,10 @@ import {
   pushAoAudit,
   formatAoAuditLog,
   appendAuditToReport,
+  applyAoApiFieldFilter,
+  apiSourceSettingsReady,
+  aoApiFrequencyMs,
+  parseAoApiFieldFilter,
 } from '../src/lib/alertOptimize.ts'
 
 const fails: string[] = []
@@ -189,6 +193,27 @@ if (!page.includes('aoCompressTitle') || !page.includes('applyCompressOption')) 
 }
 if (!page.includes('aoAuditTitle') || !page.includes('appendAudit') || !page.includes('auditLog')) {
   fails.push('page missing audit trail log UI')
+}
+if (
+  !page.includes('aoApiInvite') ||
+  !page.includes('aoApiFrequency') ||
+  !page.includes('aoApiFieldFilter') ||
+  !page.includes('aoApiSettingsTitle')
+) {
+  fails.push('page missing API frequency / field-filter settings UX')
+}
+if (!apiSourceSettingsReady({ frequency: '', fieldFilterConfirmed: true })) {
+  /* ok */
+} else fails.push('empty frequency must not be ready')
+if (!apiSourceSettingsReady({ frequency: '5m', fieldFilterConfirmed: true })) {
+  fails.push('confirmed 5m settings should be ready')
+}
+if (aoApiFrequencyMs('5m') !== 5 * 60_000) fails.push('5m ms wrong')
+if (aoApiFrequencyMs('manual') != null) fails.push('manual must have null interval')
+if (parseAoApiFieldFilter('a, b  c')?.join(',') !== 'a,b,c') fails.push('field filter parse broken')
+const filteredApi = applyAoApiFieldFilter(ds, 'alert_name,threshold')
+if (filteredApi.columns.join(',') !== 'alert_name,threshold') {
+  fails.push(`field filter kept ${filteredApi.columns.join(',')}`)
 }
 
 let audit = pushAoAudit([], 'human', 'ingest_csv', 'demo.csv 5×3')

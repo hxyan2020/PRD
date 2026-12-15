@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocale } from '../i18n/locale'
 import {
+  AO_API_FREQUENCY_OPTIONS,
   AO_SIZE_WARN_BYTES,
   OPTIMIZE_DIRECTIONS,
   analyzeAlertOptimize,
@@ -8,8 +9,12 @@ import {
   answerUploadedDataQuestion,
   appendAuditToReport,
   appendFollowUpsToReport,
+  applyAoApiFieldFilter,
   applyRetrieveConditions,
+  apiSourceSettingsReady,
   assessQuestionScope,
+  aoApiFrequencyLabel,
+  aoApiFrequencyMs,
   aoGroundedAskPrompt,
   buildAoFollowUpContext,
   buildDatasetTableProfiles,
@@ -32,6 +37,8 @@ import {
   pushAoAudit,
   totalRowCount,
   type AnalysisResult,
+  type AoApiPullFrequency,
+  type AoApiSourceConfig,
   type AoAuditEntry,
   type AoAuditKind,
   type AoCompressOptionId,
@@ -171,7 +178,7 @@ async function fetchViaProxy(
 type SizeWarnPending =
   | { kind: 'files'; files: File[]; bytes: number }
   | { kind: 'paste'; text: string; name: string; bytes: number }
-  | { kind: 'api'; acceptLarge: boolean; bytes: number }
+  | { kind: 'api'; acceptLarge: boolean; bytes: number; apiConfigId?: string }
   | { kind: 'analyze'; bytes: number }
 
 export function AlertOptimizePage() {
@@ -185,6 +192,12 @@ export function AlertOptimizePage() {
   const [apiUrl, setApiUrl] = useState('')
   const [apiHeaders, setApiHeaders] = useState('{}')
   const [apiName, setApiName] = useState('V Exchange API')
+  /** New API source: user must set frequency + confirm field filter before pull. */
+  const [apiFrequency, setApiFrequency] = useState<AoApiPullFrequency | ''>('')
+  const [apiFieldFilter, setApiFieldFilter] = useState('')
+  const [apiFieldFilterConfirmed, setApiFieldFilterConfirmed] = useState(false)
+  const [apiSources, setApiSources] = useState<AoApiSourceConfig[]>([])
+  const [apiPullBusyId, setApiPullBusyId] = useState<string | null>(null)
   /** Step-③ ask box (must stay about uploaded data). */
   const [askDraft, setAskDraft] = useState('')
 
@@ -212,6 +225,8 @@ export function AlertOptimizePage() {
   const [compressBusy, setCompressBusy] = useState(false)
   const [compressNote, setCompressNote] = useState('')
   const [auditLog, setAuditLog] = useState<AoAuditEntry[]>([])
+  const apiSourcesRef = useRef(apiSources)
+  apiSourcesRef.current = apiSources
 
   const workingDatasets = filteredDatasets ?? datasets
   const alertNameOptions = useMemo(() => extractAlertNames(workingDatasets), [workingDatasets])
@@ -330,11 +345,20 @@ export function AlertOptimizePage() {
     ingestPastedCsv(text, name)
   }
 
-  const ingestApi = async (acceptLarge: boolean) => {
-    const url = apiUrl.trim()
+  const ingestApiFromConfig = async (
+    cfg: AoApiSourceConfig,
+    opts?: { acceptLarge?: boolean; replaceDatasetId?: string },
+  ) => {
+    const url = cfg.url.trim()
     if (!url) return
+    if (!apiSourceSettingsReady(cfg)) {
+      setError(t('aoApiNeedSettings'))
+      appendAudit('system', 'api_settings_required', url.slice(0, 120))
+      return
+    }
     setError('')
-    const nameHint = apiName.trim() || 'API'
+    setApiPullBusyId(cfg.id)
+    const nameHint = cfg.name.trim() || 'API'
     try {
       const {
         text,
@@ -343,7 +367,7 @@ export function AlertOptimizePage() {
         truncated,
         needsConfirm,
         sizeWarnBytes,
-      } = await fetchViaProxy(url, apiHeaders, { acceptLarge })
+      } = await fetchViaProxy(url, cfg.headersJson, { acceptLarge: Boolean(opts?.acceptLarge) })
       if (needsConfirm) {
         appendAudit(
           'system',
@@ -354,12 +378,16 @@ export function AlertOptimizePage() {
           kind: 'api',
           acceptLarge: true,
           bytes: sizeWarnBytes || AO_SIZE_WARN_BYTES + 1,
+          apiConfigId: cfg.id,
         })
         return
       }
       if (err) {
         setError(err)
         appendAudit('system', 'ingest_api_error', err)
+        setApiSources((prev) =>
+          prev.map((s) => (s.id === cfg.id ? { ...s, lastError: err } : s)),
+        )
         return
       }
       let ds: IngestedDataset
@@ -373,6 +401,9 @@ export function AlertOptimizePage() {
         ds = parseJsonPayload({ raw: text.slice(0, 200_000) }, nameHint || 'API', url)
         ds.issues.push(t('aoApiNonJson'))
       }
+      const allColumns = ds.columns.slice()
+      ds = applyAoApiFieldFilter(ds, cfg.fieldFilter)
+      ds.apiSourceId = cfg.id
       if (truncated) {
         ds.issues.push(
           'Preprocess: upstream proxy streamed a memory-safe window; agent full-scanned every row in that window',
@@ -383,29 +414,170 @@ export function AlertOptimizePage() {
           t('aoSizeWarnIssue').replace('{size}', formatAoBytes(sizeWarnBytes)),
         )
       }
+      const replaceId = opts?.replaceDatasetId || cfg.datasetId
       appendAudit(
         'human',
-        'ingest_api',
-        `${ds.name} ← ${url.slice(0, 120)} (${ds.rowCount}×${ds.columns.length})`,
+        replaceId ? 'api_repull' : 'ingest_api',
+        `${ds.name} ← ${url.slice(0, 100)} · freq=${cfg.frequency || '—'} · fields=${cfg.fieldFilter.trim() || '*'} · ${ds.rowCount}×${ds.columns.length}`,
       )
-      setDatasets((d) => [...d, ds])
-      setApiUrl('')
+      setDatasets((prev) => {
+        if (replaceId) {
+          const idx = prev.findIndex((d) => d.id === replaceId)
+          if (idx >= 0) {
+            const copy = prev.slice()
+            ds = { ...ds, id: replaceId }
+            copy[idx] = ds
+            return copy
+          }
+        }
+        const existing = prev.find((d) => d.apiSourceId === cfg.id)
+        if (existing) {
+          return prev.map((d) => (d.apiSourceId === cfg.id ? { ...ds, id: existing.id } : d))
+        }
+        return [...prev, ds]
+      })
+      setApiSources((prev) => {
+        const has = prev.some((s) => s.id === cfg.id)
+        const base = has ? prev : [...prev, cfg]
+        return base.map((s) =>
+          s.id === cfg.id
+            ? {
+                ...s,
+                datasetId: replaceId || s.datasetId || ds.id,
+                lastColumns: allColumns,
+                lastFetchedAt: Date.now(),
+                lastError: undefined,
+              }
+            : s,
+        )
+      })
       setResult(null)
+      setFollowUps([])
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e))
-      appendAudit('system', 'ingest_api_error', e instanceof Error ? e.message : String(e))
+      const msg = e instanceof Error ? e.message : String(e)
+      setError(msg)
+      appendAudit('system', 'ingest_api_error', msg)
+      setApiSources((prev) =>
+        prev.map((s) => (s.id === cfg.id ? { ...s, lastError: msg } : s)),
+      )
+    } finally {
+      setApiPullBusyId(null)
     }
   }
 
   const addApi = async () => {
-    if (!apiUrl.trim()) return
-    await ingestApi(false)
+    const url = apiUrl.trim()
+    if (!url) return
+    const draft: AoApiSourceConfig = {
+      id: `apisrc_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      url,
+      name: apiName.trim() || 'API',
+      headersJson: apiHeaders,
+      frequency: apiFrequency,
+      fieldFilter: apiFieldFilter,
+      fieldFilterConfirmed: apiFieldFilterConfirmed,
+    }
+    if (!apiSourceSettingsReady(draft)) {
+      setError(t('aoApiNeedSettings'))
+      appendAudit('system', 'api_settings_required', url.slice(0, 120))
+      return
+    }
+    setApiSources((prev) => {
+      const same = prev.find((s) => s.url === url)
+      if (same) {
+        return prev.map((s) =>
+          s.id === same.id
+            ? {
+                ...s,
+                name: draft.name,
+                headersJson: draft.headersJson,
+                frequency: draft.frequency,
+                fieldFilter: draft.fieldFilter,
+                fieldFilterConfirmed: draft.fieldFilterConfirmed,
+              }
+            : s,
+        )
+      }
+      return [...prev, draft]
+    })
+    appendAudit(
+      'human',
+      'api_settings_set',
+      `freq=${draft.frequency} · fields=${draft.fieldFilter.trim() || '(all)'} · ${url.slice(0, 100)}`,
+    )
+    const existing = apiSources.find((s) => s.url === url)
+    const cfg = existing
+      ? {
+          ...existing,
+          name: draft.name,
+          headersJson: draft.headersJson,
+          frequency: draft.frequency,
+          fieldFilter: draft.fieldFilter,
+          fieldFilterConfirmed: draft.fieldFilterConfirmed,
+        }
+      : draft
+    await ingestApiFromConfig(cfg, { acceptLarge: false })
   }
+
+  const patchApiSource = (id: string, patch: Partial<AoApiSourceConfig>) => {
+    setApiSources((prev) => prev.map((s) => (s.id === id ? { ...s, ...patch } : s)))
+  }
+
+  const saveApiSourceSettings = async (id: string, alsoPull: boolean) => {
+    const cfg = apiSources.find((s) => s.id === id)
+    if (!cfg) return
+    if (!cfg.frequency) {
+      setError(t('aoApiNeedFrequency'))
+      return
+    }
+    const next: AoApiSourceConfig = { ...cfg, fieldFilterConfirmed: true }
+    setApiSources((prev) => prev.map((s) => (s.id === id ? next : s)))
+    appendAudit(
+      'human',
+      'api_settings_edit',
+      `${cfg.name} · freq=${next.frequency} · fields=${next.fieldFilter.trim() || '(all)'}`,
+    )
+    setError('')
+    if (alsoPull) {
+      await ingestApiFromConfig(next, {
+        acceptLarge: false,
+        replaceDatasetId: next.datasetId,
+      })
+    }
+  }
+
+  // Scheduled API pulls from user-confirmed frequency settings
+  useEffect(() => {
+    const timers: number[] = []
+    for (const src of apiSources) {
+      const ms = aoApiFrequencyMs(src.frequency)
+      if (!ms || !apiSourceSettingsReady(src)) continue
+      const handle = window.setInterval(() => {
+        const live = apiSourcesRef.current.find((s) => s.id === src.id)
+        if (!live || apiPullBusyId) return
+        void ingestApiFromConfig(live, {
+          acceptLarge: true,
+          replaceDatasetId: live.datasetId,
+        })
+      }, ms)
+      timers.push(handle)
+    }
+    return () => {
+      for (const h of timers) window.clearInterval(h)
+    }
+    // Re-bind when frequency list identity changes
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [apiSources.map((s) => `${s.id}:${s.frequency}:${s.fieldFilterConfirmed}`).join('|')])
 
   const removeDataset = (id: string) => {
     const hit = datasets.find((d) => d.id === id)
     appendAudit('human', 'remove_dataset', hit ? `${hit.name} (${hit.id})` : id)
     setDatasets((d) => d.filter((x) => x.id !== id))
+    if (hit?.apiSourceId) {
+      setApiSources((prev) =>
+        prev.map((s) => (s.id === hit.apiSourceId ? { ...s, datasetId: undefined } : s)),
+      )
+    }
     setResult(null)
   }
 
@@ -665,7 +837,16 @@ export function AlertOptimizePage() {
       return
     }
     if (pending.kind === 'api') {
-      await ingestApi(true)
+      const cfg =
+        (pending.apiConfigId && apiSources.find((s) => s.id === pending.apiConfigId)) ||
+        apiSources.find((s) => s.url === apiUrl.trim()) ||
+        apiSources[apiSources.length - 1]
+      if (cfg) {
+        await ingestApiFromConfig(cfg, {
+          acceptLarge: true,
+          replaceDatasetId: cfg.datasetId,
+        })
+      }
       return
     }
     if (pending.kind === 'analyze') {
@@ -1105,8 +1286,64 @@ export function AlertOptimizePage() {
               placeholder='{"Authorization":"Bearer …"}'
               aria-label={t('aoApiHeaders')}
             />
-            <button type="button" className="archive-btn" onClick={() => void addApi()}>
-              {t('aoFetchApi')}
+            {apiUrl.trim() ? (
+              <div className="ao-api-invite">
+                <p className="ao-muted">{t('aoApiInvite')}</p>
+                <label className="ao-field">
+                  <span>{t('aoApiFrequency')}</span>
+                  <select
+                    className="ao-select"
+                    value={apiFrequency}
+                    onChange={(e) =>
+                      setApiFrequency((e.target.value || '') as AoApiPullFrequency | '')
+                    }
+                  >
+                    <option value="">{t('aoApiFrequencyUnset')}</option>
+                    {AO_API_FREQUENCY_OPTIONS.map((o) => (
+                      <option key={o.id} value={o.id}>
+                        {appLang === 'en' ? o.en : o.zh}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="ao-field">
+                  <span>{t('aoApiFieldFilter')}</span>
+                  <textarea
+                    rows={2}
+                    value={apiFieldFilter}
+                    onChange={(e) => {
+                      setApiFieldFilter(e.target.value)
+                      setApiFieldFilterConfirmed(false)
+                    }}
+                    placeholder={t('aoApiFieldFilterPh')}
+                  />
+                </label>
+                <label className="ao-api-confirm">
+                  <input
+                    type="checkbox"
+                    checked={apiFieldFilterConfirmed}
+                    onChange={(e) => setApiFieldFilterConfirmed(e.target.checked)}
+                  />
+                  <span>
+                    {apiFieldFilter.trim()
+                      ? t('aoApiFieldFilterConfirm')
+                      : t('aoApiFieldFilterConfirmAll')}
+                  </span>
+                </label>
+              </div>
+            ) : null}
+            <button
+              type="button"
+              className="archive-btn"
+              disabled={
+                !apiUrl.trim() ||
+                !apiFrequency ||
+                !apiFieldFilterConfirmed ||
+                apiPullBusyId != null
+              }
+              onClick={() => void addApi()}
+            >
+              {apiPullBusyId ? t('aoApiPulling') : t('aoFetchApi')}
             </button>
           </div>
         </div>
@@ -1130,6 +1367,105 @@ export function AlertOptimizePage() {
         )}
         {error && !running ? <p className="ao-error">{error}</p> : null}
       </section>
+
+      {apiSources.length ? (
+        <section className="panel ao-api-settings">
+          <h2>{t('aoApiSettingsTitle')}</h2>
+          <p className="sub">{t('aoApiSettingsSub')}</p>
+          {apiSources.map((src) => (
+            <article key={src.id} className="ao-api-source-card">
+              <header>
+                <h3>{src.name}</h3>
+                <span className="ao-muted">{src.url.slice(0, 64)}</span>
+              </header>
+              <label className="ao-field">
+                <span>{t('aoApiFrequency')}</span>
+                <select
+                  className="ao-select"
+                  value={src.frequency}
+                  onChange={(e) =>
+                    patchApiSource(src.id, {
+                      frequency: (e.target.value || '') as AoApiPullFrequency | '',
+                    })
+                  }
+                >
+                  <option value="">{t('aoApiFrequencyUnset')}</option>
+                  {AO_API_FREQUENCY_OPTIONS.map((o) => (
+                    <option key={o.id} value={o.id}>
+                      {appLang === 'en' ? o.en : o.zh}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="ao-field">
+                <span>{t('aoApiFieldFilter')}</span>
+                <textarea
+                  rows={2}
+                  value={src.fieldFilter}
+                  onChange={(e) =>
+                    patchApiSource(src.id, {
+                      fieldFilter: e.target.value,
+                      fieldFilterConfirmed: false,
+                    })
+                  }
+                  placeholder={t('aoApiFieldFilterPh')}
+                />
+              </label>
+              {src.lastColumns?.length ? (
+                <p className="ao-muted ao-api-cols">
+                  {t('aoApiLastColumns')}: {src.lastColumns.slice(0, 16).join(', ')}
+                  {src.lastColumns.length > 16 ? '…' : ''}
+                </p>
+              ) : null}
+              <p className="ao-muted">
+                {t('aoApiCurrent')
+                  .replace('{freq}', aoApiFrequencyLabel(src.frequency, appLang))
+                  .replace(
+                    '{fields}',
+                    src.fieldFilterConfirmed
+                      ? src.fieldFilter.trim() || t('aoApiFieldsAll')
+                      : t('aoApiFieldsUnconfirmed'),
+                  )}
+                {src.lastFetchedAt
+                  ? ` · ${t('aoApiLastPull')}: ${new Date(src.lastFetchedAt).toLocaleString()}`
+                  : ''}
+                {src.lastError ? ` · ${src.lastError}` : ''}
+              </p>
+              <div className="copilot-actions">
+                <button
+                  type="button"
+                  className="archive-btn"
+                  disabled={!src.frequency || apiPullBusyId === src.id}
+                  onClick={() => void saveApiSourceSettings(src.id, false)}
+                >
+                  {t('aoApiSaveSettings')}
+                </button>
+                <button
+                  type="button"
+                  className="archive-btn primary-archive"
+                  disabled={!src.frequency || apiPullBusyId === src.id}
+                  onClick={() => void saveApiSourceSettings(src.id, true)}
+                >
+                  {apiPullBusyId === src.id ? t('aoApiPulling') : t('aoApiSaveAndPull')}
+                </button>
+                <button
+                  type="button"
+                  className="archive-btn"
+                  disabled={!apiSourceSettingsReady(src) || apiPullBusyId === src.id}
+                  onClick={() =>
+                    void ingestApiFromConfig(src, {
+                      acceptLarge: false,
+                      replaceDatasetId: src.datasetId,
+                    })
+                  }
+                >
+                  {t('aoApiPullNow')}
+                </button>
+              </div>
+            </article>
+          ))}
+        </section>
+      ) : null}
 
       {profiles.length ? (
         <section className="panel ao-profile">

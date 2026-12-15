@@ -377,6 +377,132 @@ export const OPTIMIZE_DIRECTIONS: {
 
 export type DataSourceKind = 'csv' | 'api' | 'json'
 
+/** API pull cadence — user must set explicitly (manual = on-demand only). */
+export type AoApiPullFrequency =
+  | 'manual'
+  | '1m'
+  | '5m'
+  | '15m'
+  | '30m'
+  | '1h'
+  | '6h'
+  | '24h'
+
+export const AO_API_FREQUENCY_OPTIONS: {
+  id: AoApiPullFrequency
+  en: string
+  zh: string
+  ms: number | null
+}[] = [
+  { id: 'manual', en: 'Manual only', zh: '仅手动拉取', ms: null },
+  { id: '1m', en: 'Every 1 minute', zh: '每 1 分钟', ms: 60_000 },
+  { id: '5m', en: 'Every 5 minutes', zh: '每 5 分钟', ms: 5 * 60_000 },
+  { id: '15m', en: 'Every 15 minutes', zh: '每 15 分钟', ms: 15 * 60_000 },
+  { id: '30m', en: 'Every 30 minutes', zh: '每 30 分钟', ms: 30 * 60_000 },
+  { id: '1h', en: 'Every 1 hour', zh: '每 1 小时', ms: 60 * 60_000 },
+  { id: '6h', en: 'Every 6 hours', zh: '每 6 小时', ms: 6 * 60 * 60_000 },
+  { id: '24h', en: 'Every 24 hours', zh: '每 24 小时', ms: 24 * 60 * 60_000 },
+]
+
+export type AoApiSourceConfig = {
+  id: string
+  url: string
+  name: string
+  headersJson: string
+  /** Empty until user confirms a frequency. */
+  frequency: AoApiPullFrequency | ''
+  /**
+   * Field allowlist (comma / space / newline separated).
+   * Empty = keep all fields (user should still confirm intentionally).
+   */
+  fieldFilter: string
+  /** True once user saved/confirmed filter (even if empty = all fields). */
+  fieldFilterConfirmed: boolean
+  lastColumns?: string[]
+  datasetId?: string
+  lastFetchedAt?: number
+  lastError?: string
+}
+
+export function aoApiFrequencyMs(freq: AoApiPullFrequency | ''): number | null {
+  if (!freq) return null
+  return AO_API_FREQUENCY_OPTIONS.find((o) => o.id === freq)?.ms ?? null
+}
+
+export function aoApiFrequencyLabel(freq: AoApiPullFrequency | '', lang: AppLang): string {
+  if (!freq) return lang === 'en' ? '(unset)' : '（未设置）'
+  const row = AO_API_FREQUENCY_OPTIONS.find((o) => o.id === freq)
+  if (!row) return freq
+  return lang === 'en' ? row.en : row.zh
+}
+
+/** Parse allowlist; null means “all fields”. */
+export function parseAoApiFieldFilter(raw: string): string[] | null {
+  const parts = raw
+    .split(/[,，;\s\n]+/)
+    .map((s) => s.trim())
+    .filter(Boolean)
+  return parts.length ? [...new Set(parts)] : null
+}
+
+/** Project dataset to allowlisted fields (case-insensitive match on headers). */
+export function applyAoApiFieldFilter(
+  dataset: IngestedDataset,
+  fieldFilter: string,
+): IngestedDataset {
+  const allow = parseAoApiFieldFilter(fieldFilter)
+  if (!allow?.length) return dataset
+  const lower = new Map(dataset.columns.map((c) => [c.toLowerCase(), c]))
+  const kept: string[] = []
+  const missing: string[] = []
+  for (const a of allow) {
+    const hit = lower.get(a.toLowerCase())
+    if (hit) kept.push(hit)
+    else missing.push(a)
+  }
+  if (!kept.length) {
+    return {
+      ...dataset,
+      issues: [
+        ...dataset.issues,
+        `API field filter matched no columns (wanted: ${allow.join(', ')})`,
+      ],
+    }
+  }
+  const rows = dataset.rows.map((r) => {
+    const next: Record<string, string> = {}
+    for (const c of kept) next[c] = r[c] ?? ''
+    return next
+  })
+  const issues = [...dataset.issues]
+  if (missing.length) {
+    issues.push(`API field filter missing columns: ${missing.join(', ')}`)
+  }
+  issues.push(`API field filter kept ${kept.length}/${dataset.columns.length} columns`)
+  return {
+    ...dataset,
+    columns: kept,
+    rows,
+    rowCount: rows.length,
+    issues,
+    preprocess: dataset.preprocess
+      ? {
+          ...dataset.preprocess,
+          keptColCount: kept.length,
+          methods: [...new Set([...(dataset.preprocess.methods || []), 'api_field_filter'])],
+          notes: [
+            ...(dataset.preprocess.notes || []),
+            `API field filter: ${kept.join(', ')}`,
+          ],
+        }
+      : dataset.preprocess,
+  }
+}
+
+export function apiSourceSettingsReady(cfg: Pick<AoApiSourceConfig, 'frequency' | 'fieldFilterConfirmed'>): boolean {
+  return Boolean(cfg.frequency) && cfg.fieldFilterConfirmed
+}
+
 export type IngestedDataset = {
   id: string
   name: string
@@ -392,6 +518,8 @@ export type IngestedDataset = {
   slot?: AlertDataSlot
   /** Giant-data preprocess agent output (sample + aggregates). */
   preprocess?: PreprocessMeta
+  /** Link back to editable API pull settings. */
+  apiSourceId?: string
 }
 
 export type ColumnProfile = {
