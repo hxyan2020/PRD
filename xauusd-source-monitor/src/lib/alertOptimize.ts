@@ -40,6 +40,278 @@ export function exceedsAoSizeWarn(bytes: number): boolean {
   return Number.isFinite(bytes) && bytes > AO_SIZE_WARN_BYTES
 }
 
+/** True when we should pause and offer compress-to-continue options. */
+export function needsLargeDataOptimize(datasets: IngestedDataset[]): boolean {
+  if (!datasets.length) return false
+  const bytes = estimateDatasetsBytes(datasets)
+  if (exceedsAoSizeWarn(bytes)) return true
+  const workRows = datasets.reduce((n, d) => n + d.rowCount, 0)
+  if (workRows > AO_PREPROCESS.sampleRows) return true
+  const rawRows = datasets.reduce(
+    (n, d) => n + (d.preprocess?.originalRowCount || d.rowCount),
+    0,
+  )
+  // Auto-preprocess may already have sampled; still ask the user to pick an optimize
+  // option once before retrieve/ask, unless they already applied user_compress_*.
+  const alreadyUserCompressed = datasets.every((d) =>
+    (d.preprocess?.methods || []).some((m) => m.startsWith('user_compress_')),
+  )
+  if (rawRows > AO_PREPROCESS.sampleRows && !alreadyUserCompressed) return true
+  return false
+}
+
+export type AoCompressOptionId =
+  | 'sample_3k'
+  | 'sample_1k'
+  | 'recent_time'
+  | 'key_columns'
+  | 'drop_sparse'
+  | 'continue_full'
+
+export type AoCompressOption = {
+  id: AoCompressOptionId
+  label: string
+  detail: string
+  /** Rough expected working-set size after apply (hint only). */
+  effectHint: string
+}
+
+function findTimeCol(columns: string[]): string | undefined {
+  return columns.find((c) => TIME_COL.test(c))
+}
+
+function parseRowTime(v: string): number {
+  const t = Date.parse(v)
+  if (Number.isFinite(t)) return t
+  const n = Number(v)
+  if (Number.isFinite(n)) {
+    // Heuristic: seconds vs ms
+    return n < 1e12 ? n * 1000 : n
+  }
+  return Number.NaN
+}
+
+function reservoirSampleRows(
+  rows: Record<string, string>[],
+  cap: number,
+): Record<string, string>[] {
+  if (rows.length <= cap) return rows.slice()
+  const bag: Record<string, string>[] = []
+  for (let i = 0; i < rows.length; i++) {
+    reservoirPush(bag, rows[i]!, i + 1, cap)
+  }
+  return bag
+}
+
+function keepRecentByTime(
+  rows: Record<string, string>[],
+  timeCol: string,
+  cap: number,
+): Record<string, string>[] {
+  if (rows.length <= cap) return rows.slice()
+  const indexed = rows.map((r, i) => ({ r, i, t: parseRowTime(r[timeCol] || '') }))
+  const dated = indexed.filter((x) => Number.isFinite(x.t))
+  if (dated.length < Math.min(20, rows.length * 0.2)) {
+    // Time unusable — fall back to last N physical rows
+    return rows.slice(-cap)
+  }
+  dated.sort((a, b) => b.t - a.t || b.i - a.i)
+  return dated.slice(0, cap).map((x) => x.r)
+}
+
+function dropSparseColumns(
+  columns: string[],
+  rows: Record<string, string>[],
+  emptyPct = 0.8,
+): string[] {
+  if (!rows.length) return columns.slice()
+  return columns.filter((c) => {
+    if (PRIORITY_COL.test(c) || TIME_COL.test(c) || ALERT_NAME_COLS.test(c)) return true
+    let empty = 0
+    for (const r of rows) {
+      if (!(r[c] || '').trim()) empty++
+    }
+    return empty / rows.length < emptyPct
+  })
+}
+
+/** Options shown when data is too large — user must pick one to compress (or continue full). */
+export function buildLargeDataCompressOptions(
+  datasets: IngestedDataset[],
+  lang: AppLang,
+): AoCompressOption[] {
+  const zh = lang !== 'en'
+  const rows = datasets.reduce((n, d) => n + d.rowCount, 0)
+  const cols = [...new Set(datasets.flatMap((d) => d.columns))]
+  const bytes = estimateDatasetsBytes(datasets)
+  const hasTime = datasets.some((d) => findTimeCol(d.columns))
+  const out: AoCompressOption[] = [
+    {
+      id: 'sample_3k',
+      label: zh ? '均匀抽样至约 3,000 行' : 'Uniform sample ≈ 3,000 rows',
+      detail: zh
+        ? '对各表做水库抽样，保留代表性行，适合快速问答与阈值粗调。'
+        : 'Reservoir-sample each table for representative rows — good for quick Q&A and coarse threshold tuning.',
+      effectHint: zh
+        ? `当前约 ${rows.toLocaleString()} 行 → ≤ 3,000 行／表`
+        : `~${rows.toLocaleString()} rows → ≤ 3,000 / table`,
+    },
+    {
+      id: 'sample_1k',
+      label: zh ? '更强压缩：抽样至约 1,000 行' : 'Stronger: sample ≈ 1,000 rows',
+      detail: zh
+        ? '更小工作集，速度更快；极端尾部可能被抽稀。'
+        : 'Smaller working set, faster; extreme tails may thin out.',
+      effectHint: zh
+        ? `当前约 ${rows.toLocaleString()} 行 → ≤ 1,000 行／表`
+        : `~${rows.toLocaleString()} rows → ≤ 1,000 / table`,
+    },
+  ]
+  if (hasTime) {
+    out.push({
+      id: 'recent_time',
+      label: zh ? '只保留最近时段（按时间列）' : 'Keep most recent by time column',
+      detail: zh
+        ? '按检测到的时间列保留最新约 3,000 行，偏近期行情／告警。'
+        : 'Keep the newest ≈ 3,000 rows by detected time column — bias to recent market/alerts.',
+      effectHint: zh ? '每表保留时间序最近 ≤ 3,000 行' : '≤ 3,000 newest rows / table',
+    })
+  }
+  out.push({
+    id: 'key_columns',
+    label: zh ? '只保留关键列再抽样' : 'Keep key columns, then sample',
+    detail: zh
+      ? '优先保留告警／阈值／数值／标注／时间等列，再抽样到约 3,000 行。'
+      : 'Prefer alert/threshold/value/label/time columns, then sample to ≈ 3,000 rows.',
+    effectHint: zh
+      ? `列 ${cols.length} → 优先列；行 → ≤ 3,000`
+      : `${cols.length} cols → priority cols; rows → ≤ 3,000`,
+  })
+  out.push({
+    id: 'drop_sparse',
+    label: zh ? '去掉高缺失列后再抽样' : 'Drop sparse columns, then sample',
+    detail: zh
+      ? '删除空值比例过高的非关键列，再均匀抽样，减小宽度与体积。'
+      : 'Drop non-key columns with very high empty rates, then uniform sample.',
+    effectHint: zh ? '瘦表 + ≤ 3,000 行／表' : 'Slimmer table + ≤ 3,000 rows / table',
+  })
+  out.push({
+    id: 'continue_full',
+    label: zh ? '不压缩，仍用完整数据继续' : 'Continue with full data (no compress)',
+    detail: zh
+      ? `体积约 ${formatAoBytes(bytes)} — 可能变慢或内存压力大，仅在你接受风险时选择。`
+      : `About ${formatAoBytes(bytes)} — may be slow or memory-heavy; only if you accept the risk.`,
+    effectHint: zh ? '不改行数／列数' : 'No row/column reduction',
+  })
+  return out
+}
+
+/** Apply a user-chosen compress option; returns new datasets (immutable). */
+export function compressDatasetsForContinue(
+  datasets: IngestedDataset[],
+  optionId: AoCompressOptionId,
+  lang: AppLang,
+): { datasets: IngestedDataset[]; note: string } {
+  const zh = lang !== 'en'
+  if (optionId === 'continue_full') {
+    return {
+      datasets,
+      note: zh ? '用户选择不压缩，继续使用完整工作集。' : 'User continued with full working set (no compress).',
+    }
+  }
+
+  const cap = optionId === 'sample_1k' ? 1_000 : 3_000
+  const next = datasets.map((ds) => {
+    const originalRowCount = ds.preprocess?.originalRowCount || ds.rowCount
+    const originalColCount = ds.preprocess?.originalColCount || ds.columns.length
+    let columns = ds.columns.slice()
+    let rows = ds.rows.slice()
+    const methods: string[] = [...(ds.preprocess?.methods || [])]
+    const notes: string[] = [...(ds.preprocess?.notes || [])]
+
+    if (optionId === 'key_columns') {
+      const pick = prioritizeColumns(columns, Math.min(24, AO_PREPROCESS.workColumns))
+      columns = pick.kept
+      rows = projectRows(rows, columns)
+      methods.push('user_compress_key_columns', ...pick.methods)
+      notes.push(...pick.notes)
+    } else if (optionId === 'drop_sparse') {
+      columns = dropSparseColumns(columns, rows)
+      rows = projectRows(rows, columns)
+      methods.push('user_compress_drop_sparse')
+      notes.push(
+        zh
+          ? `用户压缩：去掉高缺失列后保留 ${columns.length}/${originalColCount} 列`
+          : `User compress: kept ${columns.length}/${originalColCount} cols after dropping sparse ones`,
+      )
+    }
+
+    if (optionId === 'recent_time') {
+      const tCol = findTimeCol(columns)
+      if (tCol) {
+        rows = keepRecentByTime(rows, tCol, cap)
+        methods.push('user_compress_recent_time')
+        notes.push(
+          zh
+            ? `用户压缩：按 \`${tCol}\` 保留最近 ${rows.length.toLocaleString()} 行`
+            : `User compress: kept newest ${rows.length.toLocaleString()} rows by \`${tCol}\``,
+        )
+      } else {
+        rows = reservoirSampleRows(rows, cap)
+        methods.push('user_compress_sample_fallback')
+        notes.push(
+          zh
+            ? '用户压缩：未找到可用时间列，已回退均匀抽样'
+            : 'User compress: no usable time column — fell back to uniform sample',
+        )
+      }
+    } else {
+      rows = reservoirSampleRows(rows, cap)
+      methods.push(optionId === 'sample_1k' ? 'user_compress_sample_1k' : 'user_compress_sample_3k')
+      notes.push(
+        zh
+          ? `用户压缩：均匀抽样至 ${rows.length.toLocaleString()} 行（上限 ${cap.toLocaleString()}）`
+          : `User compress: uniform sample to ${rows.length.toLocaleString()} rows (cap ${cap.toLocaleString()})`,
+      )
+    }
+
+    const rawPreview = [
+      columns.join(','),
+      ...rows.slice(0, 5).map((r) => columns.map((c) => r[c] || '').join(',')),
+    ].join('\n')
+
+    return {
+      ...ds,
+      columns,
+      rows,
+      rowCount: rows.length,
+      rawPreview: rawPreview.slice(0, AO_PREPROCESS.previewChars),
+      issues: [
+        ...ds.issues,
+        zh
+          ? `已按优化项压缩：${optionId}（原始 ${originalRowCount.toLocaleString()} 行 → ${rows.length.toLocaleString()} 行）`
+          : `Compressed via ${optionId} (raw ${originalRowCount.toLocaleString()} → ${rows.length.toLocaleString()} rows)`,
+      ],
+      preprocess: {
+        triggered: true,
+        originalRowCount,
+        scannedRowCount: ds.preprocess?.scannedRowCount || originalRowCount,
+        keptRowCount: rows.length,
+        originalColCount,
+        keptColCount: columns.length,
+        methods: [...new Set(methods)],
+        columnStats: ds.preprocess?.columnStats?.filter((s) => columns.includes(s.name)) || [],
+        notes,
+      },
+    }
+  })
+
+  const note = zh
+    ? `已应用压缩「${optionId}」，工作集已缩小，可继续检索／提问。`
+    : `Applied compress “${optionId}”; working set reduced — continue retrieve / ask.`
+  return { datasets: next, note }
+}
+
 /** @deprecated Use AO_PREPROCESS — kept so older imports/smoke keep compiling. */
 export const AO_LIMITS = {
   sampleRows: AO_PREPROCESS.sampleRows,

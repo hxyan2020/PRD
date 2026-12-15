@@ -18,6 +18,9 @@ import {
   analyzeAlertOptimize,
   peekDatasetRows,
   buildSuggestedQuestions,
+  buildLargeDataCompressOptions,
+  compressDatasetsForContinue,
+  needsLargeDataOptimize,
 } from '../src/lib/alertOptimize.ts'
 
 const fails: string[] = []
@@ -177,6 +180,33 @@ const followOff = assessQuestionScope('写一首诗夸比特币', [ds], 'zh-Hans
 if (followOff.inScope) fails.push('off-topic follow-up must still be refused')
 if (!page.includes('aoContinueAsk') || !page.includes('aoAskContinueSub')) {
   fails.push('page missing continue-ask UX after answers')
+}
+if (!page.includes('aoCompressTitle') || !page.includes('applyCompressOption')) {
+  fails.push('page missing large-data compress options UI')
+}
+
+const fatRows = Array.from({ length: 4500 }, (_, i) =>
+  `depth_gap,${10 + (i % 9)},8,有效,2026-03-01T${String(i % 24).padStart(2, '0')}:00:00Z`,
+)
+const fatCsv = ['alert_name,trigger_value,threshold,valid,ts', ...fatRows].join('\n')
+const fatDs = parseCsvText(fatCsv, 'fat.csv')
+if (!needsLargeDataOptimize([fatDs])) fails.push('4500-row table should need large-data optimize')
+const opts = buildLargeDataCompressOptions([fatDs], 'zh-Hans')
+if (opts.length < 4) fails.push(`expected compress options, got ${opts.length}`)
+if (!opts.some((o) => o.id === 'sample_3k') || !opts.some((o) => o.id === 'continue_full')) {
+  fails.push('compress options missing sample_3k or continue_full')
+}
+if (!opts.some((o) => o.id === 'recent_time')) fails.push('fat table with ts should offer recent_time')
+const shrunk = compressDatasetsForContinue([fatDs], 'sample_3k', 'zh-Hans')
+if (shrunk.datasets[0]!.rowCount > 3000) {
+  fails.push(`sample_3k left ${shrunk.datasets[0]!.rowCount} rows`)
+}
+if (needsLargeDataOptimize(shrunk.datasets)) {
+  fails.push('after sample_3k should not still need large-data optimize')
+}
+const recent = compressDatasetsForContinue([fatDs], 'recent_time', 'zh-Hans')
+if (recent.datasets[0]!.rowCount > 3000) {
+  fails.push(`recent_time left ${recent.datasets[0]!.rowCount} rows`)
 }
 
 const refused = answerUploadedDataQuestion({

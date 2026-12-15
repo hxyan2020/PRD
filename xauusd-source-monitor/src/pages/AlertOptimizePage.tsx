@@ -12,19 +12,23 @@ import {
   aoGroundedAskPrompt,
   buildAoFollowUpContext,
   buildDatasetTableProfiles,
+  buildLargeDataCompressOptions,
   buildRetrieveConditions,
   buildSuggestedQuestions,
+  compressDatasetsForContinue,
   estimateDatasetsBytes,
   exceedsAoSizeWarn,
   extractAlertNames,
   followUpAlertOptimize,
   formatAoBytes,
   initialStatusSteps,
+  needsLargeDataOptimize,
   parseCsvFile,
   parseCsvText,
   parseJsonPayload,
   totalRowCount,
   type AnalysisResult,
+  type AoCompressOptionId,
   type AoFollowUpTurn,
   type ChartSpec,
   type DatasetTableProfile,
@@ -197,6 +201,10 @@ export function AlertOptimizePage() {
   const [copyFlash, setCopyFlash] = useState(false)
   const [error, setError] = useState('')
   const [sizeWarn, setSizeWarn] = useState<SizeWarnPending | null>(null)
+  /** User resolved large-data compress step (or continued full). */
+  const [largeDataAck, setLargeDataAck] = useState(false)
+  const [compressBusy, setCompressBusy] = useState(false)
+  const [compressNote, setCompressNote] = useState('')
 
   const workingDatasets = filteredDatasets ?? datasets
   const alertNameOptions = useMemo(() => extractAlertNames(workingDatasets), [workingDatasets])
@@ -209,6 +217,17 @@ export function AlertOptimizePage() {
     [retrieveConds],
   )
   const workingBytes = useMemo(() => estimateDatasetsBytes(workingDatasets), [workingDatasets])
+  const largeDataPending = needsLargeDataOptimize(workingDatasets) && !largeDataAck
+  const compressOptions = useMemo(
+    () => (largeDataPending ? buildLargeDataCompressOptions(workingDatasets, appLang) : []),
+    [largeDataPending, workingDatasets, appLang],
+  )
+
+  useEffect(() => {
+    // Fresh / still-large uploads need a compress pick; slim working sets auto-ack.
+    setLargeDataAck(!needsLargeDataOptimize(datasets))
+    if (!datasets.length) setCompressNote('')
+  }, [datasets])
 
   const setStep = useCallback((id: string, patch: Partial<StatusStep>) => {
     setSteps((prev) => prev.map((s) => (s.id === id ? { ...s, ...patch } : s)))
@@ -356,10 +375,39 @@ export function AlertOptimizePage() {
   }
 
   const applyRetrieve = () => {
+    if (largeDataPending) {
+      setError(t('aoCompressNeedPick'))
+      return
+    }
     const next = applyRetrieveConditions(datasets, retrieveConds)
     setFilteredDatasets(next)
     setProfiles(buildDatasetTableProfiles(next, appLang))
     setRetrieveSkipped(false)
+  }
+
+  const applyCompressOption = (id: AoCompressOptionId) => {
+    if (!datasets.length || compressBusy) return
+    setCompressBusy(true)
+    setError('')
+    try {
+      const { datasets: next, note } = compressDatasetsForContinue(datasets, id, appLang)
+      if (id === 'continue_full') {
+        setLargeDataAck(true)
+        setCompressNote(note)
+      } else {
+        setDatasets(next)
+        setFilteredDatasets(null)
+        setRetrieveSkipped(false)
+        setResult(null)
+        setFollowUps([])
+        setCompressNote(note)
+        // datasets effect sets largeDataAck from needsLargeDataOptimize(next)
+      }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+    } finally {
+      setCompressBusy(false)
+    }
   }
 
   const resetRetrieve = () => {
@@ -396,6 +444,10 @@ export function AlertOptimizePage() {
     const q = (preset ?? askDraft).trim()
     if (!workingDatasets.length) {
       setError(t('aoNeedData'))
+      return
+    }
+    if (largeDataPending) {
+      setError(t('aoCompressNeedPick'))
       return
     }
     if (!q) {
@@ -555,8 +607,8 @@ export function AlertOptimizePage() {
 
   const runAnalyze = async (opts?: { skipSizeWarn?: boolean }) => {
     const active = workingDatasets
-    if (!opts?.skipSizeWarn && exceedsAoSizeWarn(estimateDatasetsBytes(active))) {
-      setSizeWarn({ kind: 'analyze', bytes: estimateDatasetsBytes(active) })
+    if (!opts?.skipSizeWarn && needsLargeDataOptimize(active) && !largeDataAck) {
+      setError(t('aoCompressNeedPick'))
       return
     }
 
@@ -833,7 +885,7 @@ export function AlertOptimizePage() {
         </button>
       </div>
       <p className="ao-muted ao-limits-hint">{t('aoLimitsHint')}</p>
-      {workingDatasets.length && exceedsAoSizeWarn(workingBytes) ? (
+      {workingDatasets.length && exceedsAoSizeWarn(workingBytes) && !largeDataPending ? (
         <p className="ao-size-banner" role="status">
           {t('aoSizeBanner')
             .replace('{size}', formatAoBytes(workingBytes))
@@ -849,7 +901,7 @@ export function AlertOptimizePage() {
               .replace('{size}', formatAoBytes(sizeWarn.bytes))
               .replace('{limit}', formatAoBytes(AO_SIZE_WARN_BYTES))}
           </p>
-          <p className="ao-muted">{t('aoSizeWarnHint')}</p>
+          <p className="ao-muted">{t('aoSizeWarnHintCompress')}</p>
           <div className="copilot-actions">
             <button type="button" className="archive-btn primary-archive" onClick={() => void confirmSizeWarn()}>
               {t('aoSizeWarnContinue')}
@@ -859,6 +911,40 @@ export function AlertOptimizePage() {
             </button>
           </div>
         </section>
+      ) : null}
+
+      {largeDataPending ? (
+        <section className="panel ao-compress" role="region" aria-labelledby="ao-compress-title">
+          <h2 id="ao-compress-title">{t('aoCompressTitle')}</h2>
+          <p>
+            {t('aoCompressBody')
+              .replace('{size}', formatAoBytes(workingBytes))
+              .replace('{rows}', String(totalRowCount(workingDatasets).toLocaleString()))
+              .replace('{limit}', formatAoBytes(AO_SIZE_WARN_BYTES))}
+          </p>
+          <p className="sub">{t('aoCompressSub')}</p>
+          <div className="ao-compress-list">
+            {compressOptions.map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                className="ao-compress-option"
+                disabled={compressBusy}
+                onClick={() => applyCompressOption(opt.id)}
+              >
+                <strong>{opt.label}</strong>
+                <span className="ao-muted">{opt.detail}</span>
+                <em className="ao-compress-effect">{opt.effectHint}</em>
+              </button>
+            ))}
+          </div>
+          {compressBusy ? <p className="ao-muted">{t('aoCompressWorking')}</p> : null}
+        </section>
+      ) : null}
+      {compressNote && !largeDataPending ? (
+        <p className="ao-muted ao-compress-note" role="status">
+          {compressNote}
+        </p>
       ) : null}
 
       <section className="panel ao-ingest">
@@ -1042,7 +1128,7 @@ export function AlertOptimizePage() {
         </section>
       ) : null}
 
-      {datasets.length ? (
+      {datasets.length && !largeDataPending ? (
         <section className="panel ao-retrieve">
           <h2>{t('aoRetrieveTitle')}</h2>
           <p className="sub">{t('aoRetrieveSub')}</p>
@@ -1142,7 +1228,7 @@ export function AlertOptimizePage() {
         </section>
       ) : null}
 
-      {datasets.length ? (
+      {datasets.length && !largeDataPending ? (
         <section className="panel ao-ask">
           <h2>{t('aoAskTitle')}</h2>
           <p className="sub">
@@ -1240,7 +1326,7 @@ export function AlertOptimizePage() {
         </section>
       ) : null}
 
-      {mode === 'alert_optimize' && datasets.length ? (
+      {mode === 'alert_optimize' && datasets.length && !largeDataPending ? (
         <section className="panel">
           <h2>{t('aoScopeTitle')}</h2>
           <p className="sub">{t('aoScopeSub')}</p>
