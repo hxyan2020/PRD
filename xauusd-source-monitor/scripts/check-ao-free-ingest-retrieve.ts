@@ -35,6 +35,8 @@ import {
   aoReportMarkdownToHtml,
   aoCopy,
   directionLabel,
+  AO_QUESTION_TEMPLATE,
+  deriveFollowUpThemes,
 } from '../src/lib/alertOptimize.ts'
 import { messages, LANG_LABEL, type AppLang } from '../src/i18n/messages.ts'
 
@@ -220,6 +222,9 @@ if (
 ) {
   fails.push('page missing comprehensive report / PDF export')
 }
+if (!page.includes('ao-suggest-catalog') || !page.includes('aoSuggestTemplateHint')) {
+  fails.push('page missing question→template catalog UX')
+}
 const aoCss = readFileSync(new URL('../src/styles.css', import.meta.url), 'utf8')
 if (
   !aoCss.includes('.alert-optimize-page .ao-export .copilot-actions') ||
@@ -295,19 +300,41 @@ const bundle = buildComprehensiveAoReport({
   datasets: filtered,
   directions: ['threshold', 'false_positive'],
   alertName: 'depth_gap',
+  questionId: 'threshold_real_risk',
   followUps: [
-    { role: 'user', content: '表头有哪些？', at: 1 },
+    { role: 'user', content: '表头有哪些？误报率大概多少？', at: 1 },
     { role: 'assistant', content: 'alert_name, trigger_value…', at: 2 },
   ],
   audit,
   retrieveDetail: '已应用 1 个条件',
 })
-if (!/上传数据|分步分析|最终结论|阈值/.test(bundle.markdown)) {
-  fails.push('comprehensive report missing required sections')
+if (bundle.templateId !== 'threshold_optimize') {
+  fails.push(`questionId should force threshold_optimize, got ${bundle.templateId}`)
+}
+if (!bundle.customized) fails.push('follow-ups should mark report customized')
+if (!bundle.followUpThemes.includes('false_positive') && !bundle.followUpThemes.includes('data_profile')) {
+  fails.push(`expected follow-up themes, got ${bundle.followUpThemes.join(',')}`)
+}
+if (!/上传数据|分步分析|追问定制|阈值/.test(bundle.markdown)) {
+  fails.push('comprehensive report missing required / customization sections')
 }
 if (!bundle.plainText.includes('表头有哪些')) {
   fails.push('plainText missing Q&A')
 }
+if (AO_QUESTION_TEMPLATE.quote_depth_anomaly !== 'quote_depth') {
+  fails.push('AO_QUESTION_TEMPLATE mapping broken')
+}
+if (deriveFollowUpThemes([{ role: 'user', content: '深度尖刺有哪些？', at: 1 }])[0] !== 'quote_depth') {
+  fails.push('deriveFollowUpThemes missed quote_depth')
+}
+const byQ = resolveAoReportTemplate({
+  mode: 'alert_optimize',
+  datasets: [ds],
+  directions: ['coverage'],
+  lang: 'zh-Hans',
+  questionId: 'mm_quality',
+})
+if (byQ !== 'mm_quality') fails.push(`questionId should override directions, got ${byQ}`)
 const html = aoReportMarkdownToHtml(bundle.markdown, bundle.templateLabel)
 if (!/<h1>/.test(html) || !/charset=["']?utf-8/.test(html)) {
   fails.push('PDF HTML missing h1/charset')

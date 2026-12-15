@@ -2679,17 +2679,47 @@ export function initialStatusSteps(
 const META_QUESTION =
   /表头|欄位|字段|列名|行数|行數|多少\s*行|有几行|有幾行|容量|缺失|空值|用途|这张表|這張表|数据表|數據表|header|columns?|row\s*count|how many rows|missing|null\s*rate|empty\s*rate|purpose|schema|profile|summary|概览|概覽|字段统计|欄位統計|分布|列分布/i
 
+export type AoQuestionId =
+  | 'threshold_real_risk'
+  | 'quote_depth_anomaly'
+  | 'mm_quality'
+  | 'fp_check'
+  | 'table_overview'
+
 export type AoSuggestedQuestion = {
-  id: string
+  id: AoQuestionId
   /** Short chip label shown before the user types. */
   label: string
   /** Full question filled into the ask box / sent on select. */
   question: string
+  /** Default report template for this preset question. */
+  templateId: AoReportTemplateId
+  /** One-line blurb: which report this question opens. */
+  templateBlurb: string
+}
+
+/** Preset question → base report template (before follow-up customization). */
+export const AO_QUESTION_TEMPLATE: Record<AoQuestionId, AoReportTemplateId> = {
+  threshold_real_risk: 'threshold_optimize',
+  quote_depth_anomaly: 'quote_depth',
+  mm_quality: 'mm_quality',
+  fp_check: 'false_positive',
+  table_overview: 'data_profile',
+}
+
+export function aoQuestionTemplateBlurb(id: AoQuestionId, lang: AppLang): string {
+  const tid = AO_QUESTION_TEMPLATE[id]
+  const name = aoReportTemplateLabel(tid, lang)
+  return aoCopy(
+    lang,
+    `Report template: ${name}`,
+    `对应报告模板：${name}`,
+  )
 }
 
 /**
  * Common questions shown before free-form ask — grounded on uploaded headers when present.
- * Core options: threshold vs real risk, quote/depth anomalies, MM quality.
+ * Each preset maps to a report template; follow-ups customize that template later.
  */
 export function buildSuggestedQuestions(
   datasets: IngestedDataset[],
@@ -2717,6 +2747,8 @@ export function buildSuggestedQuestions(
 
   out.push({
     id: 'threshold_real_risk',
+    templateId: 'threshold_optimize',
+    templateBlurb: aoQuestionTemplateBlurb('threshold_real_risk', lang),
     label: zh ? '告警阈值优化' : 'Alert threshold',
     question: zh
       ? [
@@ -2743,6 +2775,8 @@ export function buildSuggestedQuestions(
 
   out.push({
     id: 'quote_depth_anomaly',
+    templateId: 'quote_depth',
+    templateBlurb: aoQuestionTemplateBlurb('quote_depth_anomaly', lang),
     label: zh ? '报价／深度异常' : 'Quote / depth anomaly',
     question: zh
       ? [
@@ -2763,6 +2797,8 @@ export function buildSuggestedQuestions(
 
   out.push({
     id: 'mm_quality',
+    templateId: 'mm_quality',
+    templateBlurb: aoQuestionTemplateBlurb('mm_quality', lang),
     label: zh ? '做市质量达标？' : 'MM quality OK?',
     question: zh
       ? [
@@ -2788,31 +2824,134 @@ export function buildSuggestedQuestions(
         ].join(''),
   })
 
-  // Extra chips when data shape clearly fits
-  if (purposes.has('human_labels') || labelCol) {
-    out.push({
-      id: 'fp_check',
-      label: zh ? '误报／有效核对' : 'FP / valid check',
-      question: zh
-        ? `结合标注列${labelCol ? ` \`${labelCol}\`` : ''}与告警字段${alertCol ? ` \`${alertCol}\`` : ''}，当前误报与有效告警各占多少？阈值是否需要上调？只依据上传表回答。`
-        : `Using labels${labelCol ? ` \`${labelCol}\`` : ''} and alert fields${alertCol ? ` \`${alertCol}\`` : ''}, what are FP vs valid shares, and should thresholds rise? Answer from uploaded tables only.`,
-    })
-  }
+  // Always offer FP check — still useful without an explicit label column.
+  out.push({
+    id: 'fp_check',
+    templateId: 'false_positive',
+    templateBlurb: aoQuestionTemplateBlurb('fp_check', lang),
+    label: zh ? '误报／有效核对' : 'FP / valid check',
+    question: zh
+      ? `结合标注列${labelCol ? ` \`${labelCol}\`` : '（若有）'}与告警字段${alertCol ? ` \`${alertCol}\`` : ''}，当前误报与有效告警各占多少？阈值是否需要上调？只依据上传表回答。`
+      : `Using labels${labelCol ? ` \`${labelCol}\`` : ' (if any)'} and alert fields${alertCol ? ` \`${alertCol}\`` : ''}, what are FP vs valid shares, and should thresholds rise? Answer from uploaded tables only.`,
+  })
 
   out.push({
     id: 'table_overview',
+    templateId: 'data_profile',
+    templateBlurb: aoQuestionTemplateBlurb('table_overview', lang),
     label: zh ? '表头／缺失概览' : 'Headers / missing',
     question: zh
       ? '这张表的表头有哪些？用途是什么？行数与缺失最多的列分别是什么？'
       : 'What are the headers and purpose of this table? Row count and columns with the most missing values?',
   })
 
-  // Prefer domain chips first; keep overview last (already). Cap at 5.
-  return out.slice(0, 5).map((q) => ({
+  void purposes
+  return out.map((q) => ({
     ...q,
     label: aoNormalize(lang, q.label),
     question: aoNormalize(lang, q.question),
+    templateBlurb: aoNormalize(lang, q.templateBlurb),
   }))
+}
+
+/** Detect follow-up themes so the report can be customized (not a rigid template dump). */
+export type AoFollowUpTheme =
+  | 'threshold'
+  | 'false_positive'
+  | 'quote_depth'
+  | 'mm_quality'
+  | 'coverage'
+  | 'data_profile'
+  | 'window_scan'
+
+export function deriveFollowUpThemes(followUps: AoFollowUpTurn[]): AoFollowUpTheme[] {
+  const blob = followUps
+    .filter((t) => t.role === 'user')
+    .map((t) => t.content)
+    .join('\n')
+  if (!blob.trim()) return []
+  const themes: AoFollowUpTheme[] = []
+  if (/阈值|閥值|threshold|过紧|过松|過緊|過鬆|p50|p90|分位/.test(blob)) themes.push('threshold')
+  if (/误报|誤報|false\s*positive|\bfp\b|有效告警|标注|標註|valid/.test(blob)) {
+    themes.push('false_positive')
+  }
+  if (/深度|价差|價差|报价|報價|spread|depth|盘口|盤口|尖刺|离群|離群/.test(blob)) {
+    themes.push('quote_depth')
+  }
+  if (/做市|mm\b|market\s*mak|质量|質量|达标|達標/.test(blob)) themes.push('mm_quality')
+  if (/覆盖|覆蓋|未监控|未監控|漏报|漏報|coverage/.test(blob)) themes.push('coverage')
+  if (/表头|表頭|缺失|空值|行数|行數|用途|header|missing|schema/.test(blob)) {
+    themes.push('data_profile')
+  }
+  if (/窗口|window|扫描|掃描|scan\s*freq|频率|頻率/.test(blob)) themes.push('window_scan')
+  return [...new Set(themes)]
+}
+
+export function followUpThemeLabel(theme: AoFollowUpTheme, lang: AppLang): string {
+  switch (theme) {
+    case 'threshold':
+      return aoCopy(lang, 'Threshold tightness', '阈值松紧')
+    case 'false_positive':
+      return aoCopy(lang, 'False-positive / labels', '误报／标注')
+    case 'quote_depth':
+      return aoCopy(lang, 'Quote / depth anomalies', '报价／深度异常')
+    case 'mm_quality':
+      return aoCopy(lang, 'Market-making quality', '做市质量')
+    case 'coverage':
+      return aoCopy(lang, 'Coverage gaps', '覆盖缺口')
+    case 'data_profile':
+      return aoCopy(lang, 'Schema / missingness', '表头／缺失')
+    case 'window_scan':
+      return aoCopy(lang, 'Window / scan frequency', '窗口／扫描频率')
+  }
+}
+
+export function followUpThemeFocusBullets(theme: AoFollowUpTheme, lang: AppLang): string[] {
+  const zh = lang !== 'en'
+  switch (theme) {
+    case 'threshold':
+      return [
+        zh
+          ? '追问要求复核阈值相对分位／触发值是否过紧或过松。'
+          : 'Follow-ups ask to re-check thresholds vs percentiles / triggers.',
+      ]
+    case 'false_positive':
+      return [
+        zh
+          ? '追问强调误报与有效标注对照，避免只抬阈值。'
+          : 'Follow-ups emphasize FP vs valid labels — not only raising thresholds.',
+      ]
+    case 'quote_depth':
+      return [
+        zh
+          ? '追问要求列出可核对的深度／报价尖刺与离群样本。'
+          : 'Follow-ups require citeable depth/quote spikes and outliers.',
+      ]
+    case 'mm_quality':
+      return [
+        zh
+          ? '追问围绕做市质量是否达标（价差／深度／有效性）。'
+          : 'Follow-ups center on whether MM quality (spread/depth/validity) is on target.',
+      ]
+    case 'coverage':
+      return [
+        zh
+          ? '追问要求标出未监控但波动异常的字段／时段。'
+          : 'Follow-ups ask to flag unmonitored but volatile fields/periods.',
+      ]
+    case 'data_profile':
+      return [
+        zh
+          ? '追问回到表头、行数与缺失质量，结论需标明数据缺口。'
+          : 'Follow-ups return to headers/rows/missingness — note data gaps in conclusions.',
+      ]
+    case 'window_scan':
+      return [
+        zh
+          ? '追问关心观察窗口与扫描频率是否匹配波动节奏。'
+          : 'Follow-ups care whether observation windows / scan frequency match volatility.',
+      ]
+  }
 }
 
 export type QuestionScopeResult = {
@@ -3330,7 +3469,7 @@ export function appendAuditToReport(
   ].join('\n')
 }
 
-/** Report template keyed by analysis type / dominant data purpose. */
+/** Report template keyed by analysis type / preset question / dominant purpose. */
 export type AoReportTemplateId =
   | 'alert_optimize'
   | 'threshold_optimize'
@@ -3339,6 +3478,9 @@ export type AoReportTemplateId =
   | 'alert_log_review'
   | 'market_series'
   | 'label_audit'
+  | 'quote_depth'
+  | 'mm_quality'
+  | 'data_profile'
   | 'general'
 
 export type AoReportBundle = {
@@ -3347,6 +3489,12 @@ export type AoReportBundle = {
   markdown: string
   plainText: string
   fileStem: string
+  /** True when follow-ups customized the base template. */
+  customized: boolean
+  /** Preset question that seeded the template, if any. */
+  questionId?: AoQuestionId
+  /** Themes detected from follow-up turns. */
+  followUpThemes: AoFollowUpTheme[]
 }
 
 function dominantPurposeKind(datasets: IngestedDataset[], lang: AppLang): TablePurposeKind {
@@ -3384,7 +3532,12 @@ export function resolveAoReportTemplate(args: {
   datasets: IngestedDataset[]
   directions?: OptimizeDirectionId[]
   lang: AppLang
+  /** Preset question wins over mode/direction heuristics. */
+  questionId?: AoQuestionId | null
 }): AoReportTemplateId {
+  if (args.questionId && AO_QUESTION_TEMPLATE[args.questionId]) {
+    return AO_QUESTION_TEMPLATE[args.questionId]
+  }
   const purpose = dominantPurposeKind(args.datasets, args.lang)
   if (args.mode === 'general') {
     if (purpose === 'human_labels') return 'label_audit'
@@ -3422,6 +3575,12 @@ export function aoReportTemplateLabel(id: AoReportTemplateId, lang: AppLang): st
       return aoCopy(lang, 'Market / time-series report', '行情／时序分析报告')
     case 'label_audit':
       return aoCopy(lang, 'Human-label audit report', '人工标注复核报告')
+    case 'quote_depth':
+      return aoCopy(lang, 'Quote / depth anomaly report', '报价／深度异常报告')
+    case 'mm_quality':
+      return aoCopy(lang, 'Market-making quality report', '做市质量报告')
+    case 'data_profile':
+      return aoCopy(lang, 'Table profile / missingness report', '表画像／缺失报告')
     case 'alert_optimize':
       return aoCopy(lang, 'Alert optimization report', '告警优化综合报告')
     default:
@@ -3512,8 +3671,55 @@ function sectionUploadedData(
   return out
 }
 
+function baseTemplateFocusBullets(templateId: AoReportTemplateId, zh: boolean): string[] {
+  if (templateId === 'threshold_optimize') {
+    return [
+      zh
+        ? '对照触发值与分位数；检查观察窗口与扫描频率是否过宽／过窄。'
+        : 'Compare triggers vs percentiles; check whether windows / scan frequency are too wide or tight.',
+    ]
+  }
+  if (templateId === 'false_positive' || templateId === 'label_audit') {
+    return [
+      zh
+        ? '结合标注列与重复触发；优先降噪而非盲目抬阈值。'
+        : 'Use label columns and repeat fires; prefer noise reduction over blindly raising thresholds.',
+    ]
+  }
+  if (templateId === 'coverage_gap') {
+    return [
+      zh
+        ? '标出无告警但波动异常的字段／时段；建议补监控点。'
+        : 'Flag volatile fields/periods without alerts; propose coverage additions.',
+    ]
+  }
+  if (templateId === 'quote_depth' || templateId === 'market_series') {
+    return [
+      zh
+        ? '列出可核对的深度／报价尖刺与离群；阈值建议相对自身均值／分位。'
+        : 'Cite depth/quote spikes and outliers; prefer relative moves vs own mean/percentiles.',
+    ]
+  }
+  if (templateId === 'mm_quality') {
+    return [
+      zh
+        ? '用价差／深度／有效性列判断做市是否达标；缺列须明示。'
+        : 'Judge MM quality from spread/depth/validity columns; state missing fields explicitly.',
+    ]
+  }
+  if (templateId === 'data_profile') {
+    return [
+      zh
+        ? '先交代表头、用途、行数与高缺失列，再谈优化结论。'
+        : 'Lead with headers, purpose, rows, and high-missing columns before optimize conclusions.',
+    ]
+  }
+  return []
+}
+
 function sectionStepAnalyses(args: {
   zh: boolean
+  lang: AppLang
   steps?: StatusStep[]
   retrieveDetail?: string
   profiles: DatasetTableProfile[]
@@ -3522,6 +3728,8 @@ function sectionStepAnalyses(args: {
   optimizeSuggestions: string[]
   followUps: AoFollowUpTurn[]
   templateId: AoReportTemplateId
+  questionId?: AoQuestionId | null
+  followUpThemes: AoFollowUpTheme[]
 }): string[] {
   const { zh } = args
   const out: string[] = [zh ? '## 二、分步分析' : '## 2. Step-by-step analysis', '']
@@ -3580,45 +3788,36 @@ function sectionStepAnalyses(args: {
     out.push('')
   }
 
-  // Template-specific emphasis block inside step analysis
-  if (args.templateId === 'threshold_optimize') {
-    out.push(zh ? '### 模板焦点：阈值／窗口' : '### Template focus: thresholds / windows')
+  const baseFocus = baseTemplateFocusBullets(args.templateId, zh)
+  out.push(zh ? '### 模板焦点（基线）' : '### Template focus (baseline)')
+  if (args.questionId) {
     out.push(
       zh
-        ? '- 对照触发值与分位数；检查观察窗口与扫描频率是否过宽／过窄。'
-        : '- Compare triggers vs percentiles; check whether windows / scan frequency are too wide or tight.',
+        ? `- 由预设问题 \`${args.questionId}\` 选定基线模板 \`${args.templateId}\``
+        : `- Baseline template \`${args.templateId}\` from preset question \`${args.questionId}\``,
     )
-    out.push('')
-  } else if (args.templateId === 'false_positive') {
-    out.push(zh ? '### 模板焦点：误报' : '### Template focus: false positives')
+  }
+  if (baseFocus.length) {
+    for (const b of baseFocus) out.push(`- ${b}`)
+  } else {
+    out.push(zh ? '- 综合告警优化路径。' : '- General alert-optimize path.')
+  }
+  out.push('')
+
+  if (args.followUpThemes.length) {
+    out.push(zh ? '### 追问定制（非死板套用）' : '### Follow-up customization (not a rigid template)')
     out.push(
       zh
-        ? '- 结合标注列与重复触发；优先降噪而非盲目抬阈值。'
-        : '- Use label columns and repeat fires; prefer noise reduction over blindly raising thresholds.',
+        ? `- 检测到追问主题：${args.followUpThemes.map((th) => followUpThemeLabel(th, args.lang)).join('、')}`
+        : `- Follow-up themes: ${args.followUpThemes.map((th) => followUpThemeLabel(th, args.lang)).join(', ')}`,
     )
-    out.push('')
-  } else if (args.templateId === 'coverage_gap') {
-    out.push(zh ? '### 模板焦点：覆盖缺口' : '### Template focus: coverage gaps')
+    for (const th of args.followUpThemes) {
+      for (const b of followUpThemeFocusBullets(th, args.lang)) out.push(`- ${b}`)
+    }
     out.push(
       zh
-        ? '- 标出无告警但波动异常的字段／时段；建议补监控点。'
-        : '- Flag volatile fields/periods without alerts; propose coverage additions.',
-    )
-    out.push('')
-  } else if (args.templateId === 'label_audit') {
-    out.push(zh ? '### 模板焦点：标注质量' : '### Template focus: label quality')
-    out.push(
-      zh
-        ? '- 核对有效／误报比例、标注缺失率、与告警名对齐情况。'
-        : '- Check valid/FP mix, missing labels, and alignment to alert names.',
-    )
-    out.push('')
-  } else if (args.templateId === 'market_series') {
-    out.push(zh ? '### 模板焦点：时序／盘口' : '### Template focus: series / book')
-    out.push(
-      zh
-        ? '- 看相对波动与极值；阈值建议应相对自身均值／分位。'
-        : '- Prefer relative moves vs own mean/percentiles when suggesting thresholds.',
+        ? '- 结论与建议须回应上述追问，而不是只复述基线模板段落。'
+        : '- Conclusions must answer these follow-ups — do not only dump the baseline template.',
     )
     out.push('')
   }
@@ -3628,15 +3827,18 @@ function sectionStepAnalyses(args: {
 
 function sectionConclusion(args: {
   zh: boolean
+  lang: AppLang
   templateId: AoReportTemplateId
   answer: string
   dataIssues: string[]
   assumptions: string[]
   readback: string[]
+  followUpThemes: AoFollowUpTheme[]
+  customized: boolean
 }): string[] {
   const { zh } = args
   const heading =
-    args.templateId === 'false_positive'
+    args.templateId === 'false_positive' || args.templateId === 'label_audit'
       ? zh
         ? '## 三、误报治理结论'
         : '## 3. False-positive conclusion'
@@ -3648,11 +3850,32 @@ function sectionConclusion(args: {
           ? zh
             ? '## 三、覆盖与风险结论'
             : '## 3. Coverage conclusion'
-          : zh
-            ? '## 三、最终结论'
-            : '## 3. Final conclusion'
+          : args.templateId === 'quote_depth'
+            ? zh
+              ? '## 三、报价／深度异常结论'
+              : '## 3. Quote / depth conclusion'
+            : args.templateId === 'mm_quality'
+              ? zh
+                ? '## 三、做市质量结论'
+                : '## 3. Market-making quality conclusion'
+              : args.templateId === 'data_profile'
+                ? zh
+                  ? '## 三、表画像结论'
+                  : '## 3. Table-profile conclusion'
+                : zh
+                  ? '## 三、最终结论'
+                  : '## 3. Final conclusion'
 
   const out: string[] = [heading, '', args.answer || (zh ? '（尚无结论）' : '(no conclusion yet)'), '']
+
+  if (args.customized && args.followUpThemes.length) {
+    out.push(zh ? '### 追问回应要点' : '### Follow-up response points')
+    for (const th of args.followUpThemes) {
+      out.push(`- **${followUpThemeLabel(th, args.lang)}**`)
+      for (const b of followUpThemeFocusBullets(th, args.lang)) out.push(`  - ${b}`)
+    }
+    out.push('')
+  }
 
   if (args.readback.length) {
     out.push(zh ? '### 数据回读摘要' : '### Readback digest')
@@ -3671,7 +3894,7 @@ function sectionConclusion(args: {
 
 /**
  * Full desk report: uploaded data + step analyses + conclusion.
- * Template varies by mode / directions / dominant table purpose.
+ * Base template from preset question (or mode/purpose); follow-ups customize sections.
  */
 export function buildComprehensiveAoReport(args: {
   mode: DeskMode
@@ -3687,17 +3910,28 @@ export function buildComprehensiveAoReport(args: {
   steps?: StatusStep[]
   retrieveDetail?: string
   charts?: ChartSpec[]
+  /** Preset question that seeded this report thread. */
+  questionId?: AoQuestionId | null
 }): AoReportBundle {
   const zh = args.lang !== 'en'
   const profiles =
     args.profiles?.length ? args.profiles : buildDatasetTableProfiles(args.datasets, args.lang)
+  const followUps = args.followUps || []
+  const followUpThemes = deriveFollowUpThemes(followUps)
+  const customized = followUpThemes.length > 0 && followUps.some((t) => t.role === 'user')
   const templateId = resolveAoReportTemplate({
     mode: args.mode,
     datasets: args.datasets,
     directions: args.directions,
     lang: args.lang,
+    questionId: args.questionId,
   })
-  const templateLabel = aoReportTemplateLabel(templateId, args.lang)
+  let templateLabel = aoReportTemplateLabel(templateId, args.lang)
+  if (customized) {
+    templateLabel = zh
+      ? `${templateLabel}（已按追问定制）`
+      : `${templateLabel} (customized from follow-ups)`
+  }
   const result =
     args.result ||
     (args.mode === 'alert_optimize'
@@ -3710,7 +3944,10 @@ export function buildComprehensiveAoReport(args: {
         })
       : analyzeLocally({
           datasets: args.datasets,
-          question: args.notes || args.followUps?.filter((t) => t.role === 'user').slice(-1)[0]?.content || '',
+          question:
+            args.notes ||
+            followUps.filter((t) => t.role === 'user').slice(-1)[0]?.content ||
+            '',
           lang: args.lang,
         }))
 
@@ -3719,8 +3956,18 @@ export function buildComprehensiveAoReport(args: {
     `# ${templateLabel}`,
     '',
     zh
-      ? `- 模板：\`${templateId}\` · 模式：${args.mode === 'alert_optimize' ? '告警优化' : '通用分析'}`
-      : `- Template: \`${templateId}\` · mode: ${args.mode}`,
+      ? `- 模板：\`${templateId}\`${customized ? ' · **已按追问定制**' : ''} · 模式：${args.mode === 'alert_optimize' ? '告警优化' : '通用分析'}`
+      : `- Template: \`${templateId}\`${customized ? ' · **customized from follow-ups**' : ''} · mode: ${args.mode}`,
+    args.questionId
+      ? zh
+        ? `- 预设问题：\`${args.questionId}\``
+        : `- Preset question: \`${args.questionId}\``
+      : '',
+    followUpThemes.length
+      ? zh
+        ? `- 追问主题：${followUpThemes.map((th) => followUpThemeLabel(th, args.lang)).join('、')}`
+        : `- Follow-up themes: ${followUpThemes.map((th) => followUpThemeLabel(th, args.lang)).join(', ')}`
+      : '',
     args.alertName
       ? zh
         ? `- 告警名称：${args.alertName}`
@@ -3744,29 +3991,32 @@ export function buildComprehensiveAoReport(args: {
     ...sectionUploadedData(profiles, args.datasets, zh),
     ...sectionStepAnalyses({
       zh,
+      lang: args.lang,
       steps: args.steps,
       retrieveDetail: args.retrieveDetail,
       profiles,
       charts,
       preprocessNotes: result.preprocessNotes,
       optimizeSuggestions: result.optimizeSuggestions,
-      followUps: args.followUps || [],
+      followUps,
       templateId,
+      questionId: args.questionId,
+      followUpThemes,
     }),
     ...sectionConclusion({
       zh,
+      lang: args.lang,
       templateId,
       answer: result.answer,
       dataIssues: result.dataIssues,
       assumptions: result.assumptions,
       readback: result.readback,
+      followUpThemes,
+      customized,
     }),
   ]
 
   let markdown = body.join('\n')
-  if (args.followUps?.length) {
-    // Q&A already in step section; avoid duplicating full append unless result path had none
-  }
   if (args.audit?.length) {
     markdown = appendAuditToReport(markdown, args.audit, args.lang)
   }
@@ -3784,13 +4034,16 @@ export function buildComprehensiveAoReport(args: {
     )
     .replace(/^\s*\|?\s*---.*/gm, '')
 
-  const fileStem = `ao-${templateId}-${new Date().toISOString().slice(0, 10)}`
+  const fileStem = `ao-${templateId}${customized ? '-custom' : ''}-${new Date().toISOString().slice(0, 10)}`
   return {
     templateId,
     templateLabel: aoNormalize(args.lang, templateLabel),
     markdown: aoNormalize(args.lang, markdown),
     plainText: aoNormalize(args.lang, plainText),
     fileStem,
+    customized,
+    questionId: args.questionId || undefined,
+    followUpThemes,
   }
 }
 
