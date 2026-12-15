@@ -1597,7 +1597,7 @@ export function AlertOptimizePage() {
             <article key={src.id} className="ao-api-source-card">
               <header>
                 <h3>{src.name}</h3>
-                <span className="ao-muted">{src.url.slice(0, 64)}</span>
+                <span className="ao-muted ao-break-url">{src.url}</span>
               </header>
               <label className="ao-field">
                 <span>{t('aoApiFrequency')}</span>

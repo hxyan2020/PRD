@@ -217,6 +217,14 @@ if (
 ) {
   fails.push('page missing comprehensive report / PDF export')
 }
+const aoCss = readFileSync(new URL('../src/styles.css', import.meta.url), 'utf8')
+if (
+  !aoCss.includes('.alert-optimize-page .ao-export .copilot-actions') ||
+  !aoCss.includes('font-size: 16px; /* avoid iOS zoom */') ||
+  !aoCss.includes('.alert-optimize-page .ao-suggest-chips')
+) {
+  fails.push('styles missing AO mobile UI rules')
+}
 const viz = buildCharts([ds], 'zh-Hans')
 if (viz.length < 2) fails.push(`expected profile charts, got ${viz.length}`)
 const cmp = buildCompareRowsChart({
