@@ -28,6 +28,8 @@ import {
   apiSourceSettingsReady,
   aoApiFrequencyMs,
   parseAoApiFieldFilter,
+  buildCharts,
+  buildCompareRowsChart,
 } from '../src/lib/alertOptimize.ts'
 
 const fails: string[] = []
@@ -202,6 +204,20 @@ if (
 ) {
   fails.push('page missing API frequency / field-filter settings UX')
 }
+if (!page.includes('ChartsGallery') || !page.includes('aoChartsProfile') || !page.includes('buildCharts')) {
+  fails.push('page missing step charts / visualization gallery')
+}
+const viz = buildCharts([ds], 'zh-Hans')
+if (viz.length < 2) fails.push(`expected profile charts, got ${viz.length}`)
+const cmp = buildCompareRowsChart({
+  id: 't',
+  title: 'cmp',
+  beforeLabel: 'a',
+  afterLabel: 'b',
+  before: 10,
+  after: 3,
+})
+if (cmp.values.join(',') !== '10,3') fails.push('compare chart values wrong')
 if (!apiSourceSettingsReady({ frequency: '', fieldFilterConfirmed: true })) {
   /* ok */
 } else fails.push('empty frequency must not be ready')

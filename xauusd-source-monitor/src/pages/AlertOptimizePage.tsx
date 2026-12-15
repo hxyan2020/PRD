@@ -17,6 +17,8 @@ import {
   aoApiFrequencyMs,
   aoGroundedAskPrompt,
   buildAoFollowUpContext,
+  buildCharts,
+  buildCompareRowsChart,
   buildDatasetTableProfiles,
   buildLargeDataCompressOptions,
   buildRetrieveConditions,
@@ -57,43 +59,70 @@ import { loadSettings } from '../copilot/storage'
 
 function MiniChart({ chart }: { chart: ChartSpec }) {
   const w = 360
-  const h = 140
-  const pad = 28
+  const h = 150
+  const padL = 36
+  const padR = 12
+  const padT = 10
+  const padB = 28
   const max = Math.max(...chart.values, 1)
   const n = chart.values.length
+  const plotW = w - padL - padR
+  const plotH = h - padT - padB
   if (chart.kind === 'line' && n >= 2) {
     const pts = chart.values
       .map((v, i) => {
-        const x = pad + (i * (w - pad * 2)) / Math.max(1, n - 1)
-        const y = h - pad - (v / max) * (h - pad * 2)
+        const x = padL + (i * plotW) / Math.max(1, n - 1)
+        const y = padT + plotH - (v / max) * plotH
         return `${x},${y}`
       })
       .join(' ')
     return (
       <svg className="ao-chart" viewBox={`0 0 ${w} ${h}`} role="img" aria-label={chart.title}>
+        <line
+          x1={padL}
+          y1={padT + plotH}
+          x2={padL + plotW}
+          y2={padT + plotH}
+          stroke="currentColor"
+          opacity={0.25}
+        />
+        <text x={4} y={padT + 8} className="ao-chart-axis" fill="currentColor">
+          {max >= 100 ? Math.round(max) : max.toFixed(1)}
+        </text>
         <polyline fill="none" stroke="currentColor" strokeWidth="2" points={pts} />
         {chart.values.map((v, i) => {
-          const x = pad + (i * (w - pad * 2)) / Math.max(1, n - 1)
-          const y = h - pad - (v / max) * (h - pad * 2)
+          const x = padL + (i * plotW) / Math.max(1, n - 1)
+          const y = padT + plotH - (v / max) * plotH
           return <circle key={i} cx={x} cy={y} r="2.5" fill="currentColor" />
         })}
       </svg>
     )
   }
-  const barW = (w - pad * 2) / Math.max(1, n)
+  const barW = plotW / Math.max(1, n)
   return (
     <svg className="ao-chart" viewBox={`0 0 ${w} ${h}`} role="img" aria-label={chart.title}>
+      <line
+        x1={padL}
+        y1={padT + plotH}
+        x2={padL + plotW}
+        y2={padT + plotH}
+        stroke="currentColor"
+        opacity={0.25}
+      />
+      <text x={4} y={padT + 8} className="ao-chart-axis" fill="currentColor">
+        {max >= 100 ? Math.round(max) : max.toFixed(1)}
+      </text>
       {chart.values.map((v, i) => {
-        const bh = (v / max) * (h - pad * 2)
-        const x = pad + i * barW + 2
-        const y = h - pad - bh
+        const bh = (v / max) * plotH
+        const x = padL + i * barW + 2
+        const y = padT + plotH - bh
         return (
           <rect
             key={i}
             x={x}
             y={y}
             width={Math.max(2, barW - 4)}
-            height={bh}
+            height={Math.max(0, bh)}
             rx="2"
             fill="currentColor"
             opacity={0.75}
@@ -101,6 +130,32 @@ function MiniChart({ chart }: { chart: ChartSpec }) {
         )
       })}
     </svg>
+  )
+}
+
+function ChartsGallery({
+  charts,
+  emptyLabel,
+}: {
+  charts: ChartSpec[]
+  emptyLabel: string
+}) {
+  if (!charts.length) {
+    return <p className="ao-muted">{emptyLabel}</p>
+  }
+  return (
+    <div className="ao-charts">
+      {charts.map((c) => (
+        <figure key={c.id} className="ao-chart-card">
+          <figcaption>{c.title}</figcaption>
+          <MiniChart chart={c} />
+          <p className="ao-muted ao-chart-labels">
+            {c.labels.slice(0, 6).join(' · ')}
+            {c.labels.length > 6 ? '…' : ''}
+          </p>
+        </figure>
+      ))}
+    </div>
   )
 }
 
@@ -225,11 +280,16 @@ export function AlertOptimizePage() {
   const [compressBusy, setCompressBusy] = useState(false)
   const [compressNote, setCompressNote] = useState('')
   const [auditLog, setAuditLog] = useState<AoAuditEntry[]>([])
+  const [compareChart, setCompareChart] = useState<ChartSpec | null>(null)
   const apiSourcesRef = useRef(apiSources)
   apiSourcesRef.current = apiSources
 
   const workingDatasets = filteredDatasets ?? datasets
   const alertNameOptions = useMemo(() => extractAlertNames(workingDatasets), [workingDatasets])
+  const stepCharts = useMemo(
+    () => buildCharts(workingDatasets, appLang),
+    [workingDatasets, appLang],
+  )
   const suggestedQuestions = useMemo(
     () => buildSuggestedQuestions(workingDatasets, appLang),
     [workingDatasets, appLang],
@@ -599,16 +659,28 @@ export function AlertOptimizePage() {
       appendAudit('system', 'retrieve_blocked', t('aoCompressNeedPick'))
       return
     }
+    const before = totalRowCount(datasets)
     const next = applyRetrieveConditions(datasets, retrieveConds)
+    const after = totalRowCount(next)
     const n = retrieveConds.filter((c) => c.enabled).length
     appendAudit(
       'human',
       'retrieve_apply',
-      `${n} condition(s) · rows ${totalRowCount(datasets)} → ${totalRowCount(next)}`,
+      `${n} condition(s) · rows ${before} → ${after}`,
     )
     setFilteredDatasets(next)
     setProfiles(buildDatasetTableProfiles(next, appLang))
     setRetrieveSkipped(false)
+    setCompareChart(
+      buildCompareRowsChart({
+        id: `retrieve_${Date.now()}`,
+        title: t('aoChartRetrieveCompare'),
+        beforeLabel: t('aoChartBefore'),
+        afterLabel: t('aoChartAfter'),
+        before,
+        after,
+      }),
+    )
   }
 
   const applyCompressOption = (id: AoCompressOptionId) => {
@@ -618,11 +690,24 @@ export function AlertOptimizePage() {
     try {
       const beforeRows = totalRowCount(datasets)
       const { datasets: next, note } = compressDatasetsForContinue(datasets, id, appLang)
+      const afterRows = totalRowCount(next)
       appendAudit(
         'human',
         'compress_option',
-        `${id} · rows ${beforeRows} → ${totalRowCount(next)} · ${note}`,
+        `${id} · rows ${beforeRows} → ${afterRows} · ${note}`,
       )
+      if (id !== 'continue_full') {
+        setCompareChart(
+          buildCompareRowsChart({
+            id: `compress_${Date.now()}`,
+            title: t('aoChartCompressCompare'),
+            beforeLabel: t('aoChartBefore'),
+            afterLabel: t('aoChartAfter'),
+            before: beforeRows,
+            after: afterRows,
+          }),
+        )
+      }
       if (id === 'continue_full') {
         setLargeDataAck(true)
         setCompressNote(note)
@@ -648,6 +733,7 @@ export function AlertOptimizePage() {
     setProfiles(buildDatasetTableProfiles(datasets, appLang))
     setRetrieveConds((prev) => prev.map((c) => ({ ...c, enabled: false })))
     setRetrieveSkipped(false)
+    setCompareChart(null)
   }
 
   const skipRetrieve = () => {
@@ -656,6 +742,7 @@ export function AlertOptimizePage() {
     setProfiles(buildDatasetTableProfiles(datasets, appLang))
     setRetrieveConds((prev) => prev.map((c) => ({ ...c, enabled: false })))
     setRetrieveSkipped(true)
+    setCompareChart(null)
   }
 
   const priorFromChat = (): AnalysisResult | null => {
@@ -1228,9 +1315,17 @@ export function AlertOptimizePage() {
         </section>
       ) : null}
       {compressNote && !largeDataPending ? (
-        <p className="ao-muted ao-compress-note" role="status">
-          {compressNote}
-        </p>
+        <section className="panel ao-compress-done">
+          <p className="ao-muted ao-compress-note" role="status">
+            {compressNote}
+          </p>
+          {compareChart ? (
+            <>
+              <h3 className="ao-charts-heading">{t('aoChartsCompress')}</h3>
+              <ChartsGallery charts={[compareChart]} emptyLabel={t('aoNoCharts')} />
+            </>
+          ) : null}
+        </section>
       ) : null}
 
       <section className="panel ao-ingest">
@@ -1566,6 +1661,14 @@ export function AlertOptimizePage() {
               </div>
             </article>
           ))}
+          <h3 className="ao-charts-heading">{t('aoChartsProfile')}</h3>
+          <ChartsGallery charts={stepCharts} emptyLabel={t('aoNoCharts')} />
+          {compareChart ? (
+            <>
+              <h3 className="ao-charts-heading">{t('aoChartsStepCompare')}</h3>
+              <ChartsGallery charts={[compareChart]} emptyLabel={t('aoNoCharts')} />
+            </>
+          ) : null}
         </section>
       ) : null}
 
@@ -1666,6 +1769,12 @@ export function AlertOptimizePage() {
               {t('aoRetrieveReset')}
             </button>
           </div>
+          {compareChart && filteredDatasets ? (
+            <>
+              <h3 className="ao-charts-heading">{t('aoChartsRetrieve')}</h3>
+              <ChartsGallery charts={[compareChart, ...stepCharts.slice(0, 4)]} emptyLabel={t('aoNoCharts')} />
+            </>
+          ) : null}
         </section>
       ) : null}
 
@@ -1675,6 +1784,8 @@ export function AlertOptimizePage() {
           <p className="sub">
             {followUps.some((t) => t.role === 'assistant') ? t('aoAskContinueSub') : t('aoAskSub')}
           </p>
+          <h3 className="ao-charts-heading">{t('aoChartsAsk')}</h3>
+          <ChartsGallery charts={stepCharts.slice(0, 6)} emptyLabel={t('aoNoCharts')} />
           {!followUps.length && suggestedQuestions.length ? (
             <div className="ao-suggest">
               <p className="ao-muted ao-suggest-label">{t('aoSuggestTitle')}</p>
@@ -1895,22 +2006,11 @@ export function AlertOptimizePage() {
                 />
               ))}
             </ul>
-            {result.charts.length ? (
-              <div className="ao-charts">
-                {result.charts.map((c) => (
-                  <figure key={c.id} className="ao-chart-card">
-                    <figcaption>{c.title}</figcaption>
-                    <MiniChart chart={c} />
-                    <p className="ao-muted ao-chart-labels">
-                      {c.labels.slice(0, 6).join(' · ')}
-                      {c.labels.length > 6 ? '…' : ''}
-                    </p>
-                  </figure>
-                ))}
-              </div>
-            ) : (
-              <p className="ao-muted">{t('aoNoCharts')}</p>
-            )}
+            <h3 className="ao-charts-heading">{t('aoChartsAnswer')}</h3>
+            <ChartsGallery
+              charts={result.charts.length ? result.charts : stepCharts}
+              emptyLabel={t('aoNoCharts')}
+            />
           </section>
 
           <section className="panel">

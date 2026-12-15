@@ -1647,15 +1647,115 @@ function pickChartColumns(profiles: ColumnProfile[]): ColumnProfile[] {
   return profiles
     .filter((p) => p.numericCount >= Math.max(3, Math.floor(p.nonEmpty * 0.5)))
     .sort((a, b) => b.numericCount - a.numericCount)
-    .slice(0, 3)
+    .slice(0, 4)
 }
 
-export function buildCharts(datasets: IngestedDataset[]): ChartSpec[] {
+function numericValues(ds: IngestedDataset, col: string): number[] {
+  const out: number[] = []
+  for (const r of ds.rows) {
+    const n = Number(String(r[col] || '').replace(/,/g, ''))
+    if (Number.isFinite(n)) out.push(n)
+  }
+  return out
+}
+
+function buildHistogram(values: number[], buckets = 8): { labels: string[]; values: number[] } {
+  if (values.length < 4) return { labels: [], values: [] }
+  let min = values[0]!
+  let max = values[0]!
+  for (const v of values) {
+    if (v < min) min = v
+    if (v > max) max = v
+  }
+  if (min === max) {
+    return { labels: [String(min)], values: [values.length] }
+  }
+  const width = (max - min) / buckets
+  const counts = Array.from({ length: buckets }, () => 0)
+  for (const v of values) {
+    let i = Math.floor((v - min) / width)
+    if (i >= buckets) i = buckets - 1
+    if (i < 0) i = 0
+    counts[i]!++
+  }
+  const labels = counts.map((_, i) => {
+    const a = min + i * width
+    const b = min + (i + 1) * width
+    const fmt = (x: number) =>
+      Math.abs(x) >= 100 ? x.toFixed(0) : Math.abs(x) >= 1 ? x.toFixed(1) : x.toFixed(2)
+    return `${fmt(a)}–${fmt(b)}`
+  })
+  return { labels, values: counts }
+}
+
+/** Before/after row-count bar for retrieve / compress steps. */
+export function buildCompareRowsChart(args: {
+  id: string
+  title: string
+  beforeLabel: string
+  afterLabel: string
+  before: number
+  after: number
+}): ChartSpec {
+  return {
+    id: args.id,
+    title: args.title,
+    kind: 'bar',
+    labels: [args.beforeLabel, args.afterLabel],
+    values: [args.before, args.after],
+  }
+}
+
+/**
+ * Charts for every analysis step that can be visualized:
+ * dataset sizes, missing %, category counts, numeric series + histograms.
+ */
+export function buildCharts(datasets: IngestedDataset[], lang: AppLang = 'zh-Hans'): ChartSpec[] {
+  const zh = lang !== 'en'
   const charts: ChartSpec[] = []
+  if (!datasets.length) return charts
+
+  if (datasets.length >= 1) {
+    charts.push({
+      id: 'ao_dataset_rows',
+      title: zh ? '各表行数' : 'Rows per table',
+      kind: 'bar',
+      labels: datasets.map((d) => d.name.slice(0, 16)),
+      values: datasets.map((d) => d.rowCount),
+    })
+    charts.push({
+      id: 'ao_dataset_cols',
+      title: zh ? '各表列数' : 'Columns per table',
+      kind: 'bar',
+      labels: datasets.map((d) => d.name.slice(0, 16)),
+      values: datasets.map((d) => d.columns.length),
+    })
+  }
+
   for (const ds of datasets) {
     const profiles = profileColumns(ds)
+    const missing = profiles
+      .map((p) => {
+        const total = p.empty + p.nonEmpty
+        const pct = total ? Math.round((p.empty / total) * 100) : 0
+        return { name: p.name, pct, empty: p.empty }
+      })
+      .filter((m) => m.empty > 0)
+      .sort((a, b) => b.pct - a.pct)
+      .slice(0, 10)
+    if (missing.length >= 2) {
+      charts.push({
+        id: `${ds.id}_missing_pct`,
+        title: zh ? `${ds.name} · 缺失率%` : `${ds.name} · missing %`,
+        kind: 'bar',
+        labels: missing.map((m) => m.name.slice(0, 14)),
+        values: missing.map((m) => m.pct),
+      })
+    }
+
     const numeric = pickChartColumns(profiles)
     for (const col of numeric) {
+      const vals = numericValues(ds, col.name)
       const pairs = ds.rows
         .map((r, i) => {
           const n = Number(String(r[col.name] || '').replace(/,/g, ''))
@@ -1667,20 +1767,32 @@ export function buildCharts(datasets: IngestedDataset[]): ChartSpec[] {
         })
         .filter(Boolean) as { label: string; value: number }[]
       const sample = pairs.slice(0, 24)
-      if (sample.length < 2) continue
-      charts.push({
-        id: `${ds.id}_${col.name}`,
-        title: `${ds.name} · ${col.name}`,
-        kind: sample.length >= 8 ? 'line' : 'bar',
-        labels: sample.map((p) => p.label),
-        values: sample.map((p) => p.value),
-      })
+      if (sample.length >= 2) {
+        charts.push({
+          id: `${ds.id}_${col.name}`,
+          title: `${ds.name} · ${col.name}`,
+          kind: sample.length >= 8 ? 'line' : 'bar',
+          labels: sample.map((p) => p.label),
+          values: sample.map((p) => p.value),
+        })
+      }
+      const hist = buildHistogram(vals, 8)
+      if (hist.values.length >= 2 && hist.values.some((v) => v > 0)) {
+        charts.push({
+          id: `${ds.id}_hist_${col.name}`,
+          title: zh ? `${ds.name} · ${col.name} 分布` : `${ds.name} · ${col.name} distribution`,
+          kind: 'bar',
+          labels: hist.labels,
+          values: hist.values,
+        })
+      }
     }
-    // Category frequency for a low-cardinality string column
-    const cat = profiles
-      .filter((p) => p.unique >= 2 && p.unique <= 12 && p.numericCount < p.nonEmpty * 0.4)
-      .sort((a, b) => a.unique - b.unique)[0]
-    if (cat) {
+
+    const cats = profiles
+      .filter((p) => p.unique >= 2 && p.unique <= 16 && p.numericCount < p.nonEmpty * 0.4)
+      .sort((a, b) => a.unique - b.unique)
+      .slice(0, 2)
+    for (const cat of cats) {
       const counts = new Map<string, number>()
       for (const r of ds.rows) {
         const v = (r[cat.name] || '').trim() || '(empty)'
@@ -1690,7 +1802,9 @@ export function buildCharts(datasets: IngestedDataset[]): ChartSpec[] {
       if (entries.length >= 2) {
         charts.push({
           id: `${ds.id}_cat_${cat.name}`,
-          title: `${ds.name} · ${cat.name} (count)`,
+          title: zh
+            ? `${ds.name} · ${cat.name}（计数）`
+            : `${ds.name} · ${cat.name} (count)`,
           kind: 'bar',
           labels: entries.map(([k]) => k.slice(0, 18)),
           values: entries.map(([, v]) => v),
@@ -1698,7 +1812,7 @@ export function buildCharts(datasets: IngestedDataset[]): ChartSpec[] {
       }
     }
   }
-  return charts.slice(0, 6)
+  return charts.slice(0, 14)
 }
 
 export function slotLabel(slot: AlertDataSlot, lang: AppLang): string {
@@ -2207,7 +2321,7 @@ export function analyzeLocally(args: {
   }
 
   const { preprocessNotes, optimizeSuggestions } = formatPreprocessNotes(args.datasets, args.lang)
-  const charts = buildCharts(args.datasets)
+  const charts = buildCharts(args.datasets, args.lang)
   const assumptions: string[] = [
     zh
       ? 'CSV 首行视为表头；数值列按可解析数字统计；API JSON 优先取 data/rows/items 等数组字段。'
@@ -2381,7 +2495,7 @@ export function analyzeAlertOptimize(args: {
   }
 
   const { preprocessNotes, optimizeSuggestions } = formatPreprocessNotes(scoped, args.lang)
-  const charts = buildCharts(scoped)
+  const charts = buildCharts(scoped, args.lang)
   const dirs =
     args.directions.length > 0
       ? args.directions
