@@ -272,6 +272,35 @@ export function formatPathWithDecisions(args: {
 }
 
 /**
+ * Pack as many alert clips as fit in Feishu button `value` (~1KB for the whole
+ * object). Shrinks per-alert length first; never hard-caps at 8 so large batches
+ * still recover when durable session is cold.
+ */
+export function packAlertsForButtonStash(
+  alerts: string[],
+  budgetChars = 800,
+): string[] {
+  const cleaned = alerts
+    .map((a) => a.replace(/\s+/g, ' ').trim())
+    .filter(Boolean)
+  if (!cleaned.length) return []
+  const n = cleaned.length
+  let per = n <= 3 ? 220 : n <= 8 ? 140 : n <= 16 ? 80 : 48
+  for (; per >= 36; per -= 12) {
+    const packed = cleaned.map((a) => a.slice(0, per))
+    if (JSON.stringify(packed).length <= budgetChars) return packed
+  }
+  const min = 36
+  const out: string[] = []
+  for (const a of cleaned) {
+    const next = [...out, a.slice(0, min)]
+    if (JSON.stringify(next).length > budgetChars) break
+    out.push(a.slice(0, min))
+  }
+  return out.length ? out : [cleaned[0]!.slice(0, min)]
+}
+
+/**
  * Pre-analysis gate: stash alert(s), ask for more, start only on button.
  */
 export function alertGatherCard(args: {
@@ -290,7 +319,8 @@ export function alertGatherCard(args: {
       ? '收到告警 — 是否還有其他？'
       : 'Alert received — any more?'
   // Keep each list row short so multi-alert pastes stay scannable on mobile.
-  const rowMax = n >= 4 ? 120 : 180
+  // Never drop rows — operators must see every collected alert.
+  const rowMax = n <= 3 ? 180 : n <= 8 ? 120 : n <= 16 ? 80 : 56
   const list =
     args.alerts
       .map((a, i) => {
@@ -323,13 +353,7 @@ export function alertGatherCard(args: {
         ].join('\n')
   // Embed truncated alerts on the button so start_analysis works even if durable
   // session is missing on another serverless instance (Feishu value ~1KB budget).
-  // Prefer more alerts with shorter clips when the user pasted a batch.
-  const stashCap = Math.min(8, Math.max(4, n))
-  const stashChars = n >= 4 ? 140 : 220
-  const stashedAlerts = args.alerts
-    .map((a) => a.replace(/\s+/g, ' ').trim().slice(0, stashChars))
-    .filter(Boolean)
-    .slice(0, stashCap)
+  const stashedAlerts = packAlertsForButtonStash(args.alerts)
   return {
     config: { wide_screen_mode: true },
     header: {
@@ -408,12 +432,7 @@ export function gatherSupplementAckCard(args: {
           '',
           'When ready, tap **Start analysis**.',
         ].join('\n')
-  const stashCap = Math.min(8, Math.max(4, args.alerts.length))
-  const stashChars = args.alerts.length >= 4 ? 140 : 220
-  const stashedAlerts = args.alerts
-    .map((a) => a.replace(/\s+/g, ' ').trim().slice(0, stashChars))
-    .filter(Boolean)
-    .slice(0, stashCap)
+  const stashedAlerts = packAlertsForButtonStash(args.alerts)
   return {
     config: { wide_screen_mode: true },
     header: {
