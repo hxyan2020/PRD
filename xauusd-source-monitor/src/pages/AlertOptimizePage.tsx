@@ -1,26 +1,29 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useLocale } from '../i18n/locale'
 import {
   OPTIMIZE_DIRECTIONS,
   analyzeAlertOptimize,
   analyzeLocally,
   appendFollowUpsToReport,
+  applyRetrieveConditions,
   buildAoFollowUpContext,
+  buildDatasetTableProfiles,
+  buildRetrieveConditions,
   extractAlertNames,
   followUpAlertOptimize,
   initialStatusSteps,
   parseCsvFile,
   parseCsvText,
   parseJsonPayload,
-  slotLabel,
   totalRowCount,
-  type AlertDataSlot,
   type AnalysisResult,
   type AoFollowUpTurn,
   type ChartSpec,
+  type DatasetTableProfile,
   type DeskMode,
   type IngestedDataset,
   type OptimizeDirectionId,
+  type RetrieveCondition,
   type StatusStep,
 } from '../lib/alertOptimize'
 import { hasLlmCredentials, PERM_VERCEL_ORIGIN, runLlm } from '../copilot/engine/llm'
@@ -116,25 +119,11 @@ async function fetchViaProxy(url: string, headersJson: string): Promise<{
   return { text: body.text || '', json: body.json ?? null, truncated: Boolean(body.truncated) }
 }
 
-type SlotDraft = { paste: string; pasteName: string; apiUrl: string; apiHeaders: string; apiName: string }
-
-const EMPTY_SLOT: SlotDraft = {
-  paste: '',
-  pasteName: '',
-  apiUrl: '',
-  apiHeaders: '{}',
-  apiName: '',
-}
-
-const SLOTS: AlertDataSlot[] = ['underlying', 'alert_logs', 'human_labels']
-
 export function AlertOptimizePage() {
   const { t, lang } = useLocale()
   const appLang = lang
 
   const [mode, setMode] = useState<DeskMode>('alert_optimize')
-
-  // —— 通用分析 ——
   const [datasets, setDatasets] = useState<IngestedDataset[]>([])
   const [csvPaste, setCsvPaste] = useState('')
   const [csvPasteName, setCsvPasteName] = useState('pasted.csv')
@@ -143,20 +132,13 @@ export function AlertOptimizePage() {
   const [apiName, setApiName] = useState('V Exchange API')
   const [question, setQuestion] = useState('')
 
-  // —— 告警优化 ——
-  const [slotSets, setSlotSets] = useState<Record<AlertDataSlot, IngestedDataset[]>>({
-    underlying: [],
-    alert_logs: [],
-    human_labels: [],
-  })
-  const [slotDrafts, setSlotDrafts] = useState<Record<AlertDataSlot, SlotDraft>>({
-    underlying: { ...EMPTY_SLOT, pasteName: 'underlying.csv', apiName: 'Underlying API' },
-    alert_logs: { ...EMPTY_SLOT, pasteName: 'alert-logs.csv', apiName: 'Alert logs API' },
-    human_labels: { ...EMPTY_SLOT, pasteName: 'labels.csv', apiName: 'Labels API' },
-  })
   const [alertName, setAlertName] = useState('')
   const [directions, setDirections] = useState<OptimizeDirectionId[]>(['threshold'])
   const [notes, setNotes] = useState('')
+
+  const [profiles, setProfiles] = useState<DatasetTableProfile[]>([])
+  const [retrieveConds, setRetrieveConds] = useState<RetrieveCondition[]>([])
+  const [filteredDatasets, setFilteredDatasets] = useState<IngestedDataset[] | null>(null)
 
   const [steps, setSteps] = useState<StatusStep[]>(() => initialStatusSteps(appLang, 'alert_optimize'))
   const [running, setRunning] = useState(false)
@@ -167,15 +149,29 @@ export function AlertOptimizePage() {
   const [copyFlash, setCopyFlash] = useState(false)
   const [error, setError] = useState('')
 
-  const alertDatasets = useMemo(
-    () => [...slotSets.underlying, ...slotSets.alert_logs, ...slotSets.human_labels],
-    [slotSets],
+  const workingDatasets = filteredDatasets ?? datasets
+  const alertNameOptions = useMemo(() => extractAlertNames(workingDatasets), [workingDatasets])
+  const enabledRetrieveCount = useMemo(
+    () => retrieveConds.filter((c) => c.enabled).length,
+    [retrieveConds],
   )
-  const alertNameOptions = useMemo(() => extractAlertNames(alertDatasets), [alertDatasets])
 
   const setStep = useCallback((id: string, patch: Partial<StatusStep>) => {
     setSteps((prev) => prev.map((s) => (s.id === id ? { ...s, ...patch } : s)))
   }, [])
+
+  const refreshAutoTools = useCallback(
+    (list: IngestedDataset[]) => {
+      setProfiles(buildDatasetTableProfiles(list, appLang))
+      setRetrieveConds(list.flatMap((d) => buildRetrieveConditions(d, appLang)))
+      setFilteredDatasets(null)
+    },
+    [appLang],
+  )
+
+  useEffect(() => {
+    refreshAutoTools(datasets)
+  }, [datasets, refreshAutoTools])
 
   const switchMode = (next: DeskMode) => {
     setMode(next)
@@ -186,64 +182,39 @@ export function AlertOptimizePage() {
     setSteps(initialStatusSteps(appLang, next))
   }
 
-  const tagSlot = (ds: IngestedDataset, slot: AlertDataSlot): IngestedDataset => ({
-    ...ds,
-    slot,
-    name: ds.name || slotLabel(slot, appLang),
-  })
-
-  const onCsvFiles = async (files: FileList | null, slot?: AlertDataSlot) => {
+  const onCsvFiles = async (files: FileList | null) => {
     if (!files?.length) return
     setError('')
     const next: IngestedDataset[] = []
     for (const file of Array.from(files)) {
       try {
-        const ds = await parseCsvFile(file, file.name)
-        next.push(slot ? tagSlot(ds, slot) : ds)
+        next.push(await parseCsvFile(file, file.name))
       } catch (e) {
         setError(e instanceof Error ? e.message : String(e))
       }
     }
     if (!next.length) return
-    if (slot) {
-      setSlotSets((s) => ({ ...s, [slot]: [...s[slot], ...next] }))
-    } else {
-      setDatasets((d) => [...d, ...next])
-    }
+    setDatasets((d) => [...d, ...next])
+    setResult(null)
   }
 
-  const addPastedCsv = (slot?: AlertDataSlot) => {
-    if (slot) {
-      const draft = slotDrafts[slot]
-      const text = draft.paste.trim()
-      if (!text) return
-      setError('')
-      const name = draft.pasteName.trim() || `${slot}.csv`
-      setSlotSets((s) => ({
-        ...s,
-        [slot]: [...s[slot], tagSlot(parseCsvText(text, name), slot)],
-      }))
-      setSlotDrafts((d) => ({ ...d, [slot]: { ...d[slot], paste: '' } }))
-      return
-    }
+  const addPastedCsv = () => {
     const text = csvPaste.trim()
     if (!text) return
     setError('')
     const name = csvPasteName.trim() || 'pasted.csv'
     setDatasets((d) => [...d, parseCsvText(text, name)])
     setCsvPaste('')
+    setResult(null)
   }
 
-  const addApi = async (slot?: AlertDataSlot) => {
-    const url = (slot ? slotDrafts[slot].apiUrl : apiUrl).trim()
+  const addApi = async () => {
+    const url = apiUrl.trim()
     if (!url) return
     setError('')
-    const headersJson = slot ? slotDrafts[slot].apiHeaders : apiHeaders
-    const nameHint = slot
-      ? slotDrafts[slot].apiName.trim() || slotLabel(slot, appLang)
-      : apiName.trim() || 'API'
+    const nameHint = apiName.trim() || 'API'
     try {
-      const { text, json, error: err, truncated } = await fetchViaProxy(url, headersJson)
+      const { text, json, error: err, truncated } = await fetchViaProxy(url, apiHeaders)
       if (err) {
         setError(err)
         return
@@ -264,28 +235,37 @@ export function AlertOptimizePage() {
           'Preprocess: upstream proxy streamed a memory-safe window; agent full-scanned every row in that window',
         )
       }
-      if (slot) {
-        setSlotSets((s) => ({ ...s, [slot]: [...s[slot], tagSlot(ds, slot)] }))
-        setSlotDrafts((d) => ({ ...d, [slot]: { ...d[slot], apiUrl: '' } }))
-      } else {
-        setDatasets((d) => [...d, ds])
-        setApiUrl('')
-      }
+      setDatasets((d) => [...d, ds])
+      setApiUrl('')
+      setResult(null)
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
     }
   }
 
-  const removeDataset = (id: string, slot?: AlertDataSlot) => {
-    if (slot) {
-      setSlotSets((s) => ({ ...s, [slot]: s[slot].filter((x) => x.id !== id) }))
-    } else {
-      setDatasets((d) => d.filter((x) => x.id !== id))
-    }
+  const removeDataset = (id: string) => {
+    setDatasets((d) => d.filter((x) => x.id !== id))
+    setResult(null)
   }
 
   const toggleDirection = (id: OptimizeDirectionId) => {
     setDirections((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]))
+  }
+
+  const patchCond = (id: string, patch: Partial<RetrieveCondition>) => {
+    setRetrieveConds((prev) => prev.map((c) => (c.id === id ? { ...c, ...patch } : c)))
+  }
+
+  const applyRetrieve = () => {
+    const next = applyRetrieveConditions(datasets, retrieveConds)
+    setFilteredDatasets(next)
+    setProfiles(buildDatasetTableProfiles(next, appLang))
+  }
+
+  const resetRetrieve = () => {
+    setFilteredDatasets(null)
+    setProfiles(buildDatasetTableProfiles(datasets, appLang))
+    setRetrieveConds((prev) => prev.map((c) => ({ ...c, enabled: false })))
   }
 
   const runAnalyze = async () => {
@@ -297,61 +277,74 @@ export function AlertOptimizePage() {
     setSteps(initialStatusSteps(appLang, mode).map((s) => ({ ...s, state: 'pending' as const })))
 
     const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
+    const active = workingDatasets
 
     try {
+      setStep('ingest', { state: 'running' })
+      await sleep(220)
+      if (!active.length) {
+        setStep('ingest', { state: 'error', detail: t('aoNeedData') })
+        setError(t('aoNeedData'))
+        setRunning(false)
+        return
+      }
+      const rows = totalRowCount(active)
+      const rawRows = active.reduce(
+        (n, d) => n + (d.preprocess?.originalRowCount || d.rowCount),
+        0,
+      )
+      setStep('ingest', {
+        state: 'done',
+        detail: `${active.length} · raw ${rawRows} → work ${rows}`,
+      })
+
+      setStep('preprocess', { state: 'running' })
+      await sleep(220)
+      const ppHit = active.filter((d) => d.preprocess?.triggered).length
+      setStep('preprocess', {
+        state: 'done',
+        detail: ppHit
+          ? t('aoPreprocessHit').replace('{n}', String(ppHit))
+          : t('aoPreprocessSkip'),
+      })
+
       if (mode === 'alert_optimize') {
-        setStep('ingest', { state: 'running' })
-        await sleep(280)
-        if (!alertDatasets.length) {
-          setStep('ingest', { state: 'error', detail: t('aoNeedOneSlot') })
-          setError(t('aoNeedOneSlot'))
-          setRunning(false)
-          return
-        }
-        const rows = totalRowCount(alertDatasets)
-        const rawRows = alertDatasets.reduce(
-          (n, d) => n + (d.preprocess?.originalRowCount || d.rowCount),
-          0,
-        )
-        setStep('ingest', {
+        setStep('profile', { state: 'running' })
+        await sleep(200)
+        const nextProfiles = buildDatasetTableProfiles(active, appLang)
+        setProfiles(nextProfiles)
+        setStep('profile', {
           state: 'done',
-          detail: `${alertDatasets.length} · raw ${rawRows} → work ${rows}`,
+          detail: nextProfiles.map((p) => p.purposeKind).join(', '),
         })
 
-        setStep('preprocess', { state: 'running' })
-        await sleep(280)
-        const ppHit = alertDatasets.filter((d) => d.preprocess?.triggered).length
-        setStep('preprocess', {
+        setStep('retrieve', { state: 'running' })
+        await sleep(180)
+        setStep('retrieve', {
           state: 'done',
-          detail: ppHit
-            ? t('aoPreprocessHit').replace('{n}', String(ppHit))
-            : t('aoPreprocessSkip'),
+          detail: enabledRetrieveCount
+            ? t('aoRetrieveApplied').replace('{n}', String(enabledRetrieveCount))
+            : t('aoRetrieveReady'),
         })
 
         setStep('scope', { state: 'running' })
-        await sleep(240)
+        await sleep(200)
         setStep('scope', {
           state: 'done',
           detail: [
             alertName.trim() || t('aoAlertNameAny'),
-            directions.length
-              ? `${directions.length} dir`
-              : t('aoDirectionsDefault'),
+            directions.length ? `${directions.length} dir` : t('aoDirectionsDefault'),
           ].join(' · '),
         })
 
-        setStep('profile', { state: 'running' })
-        await sleep(280)
-        setStep('profile', { state: 'done' })
-
         setStep('chart', { state: 'running' })
-        await sleep(260)
+        await sleep(220)
         setStep('chart', { state: 'done' })
 
         setStep('path', { state: 'running' })
-        await sleep(360)
+        await sleep(280)
         const local = analyzeAlertOptimize({
-          datasets: alertDatasets,
+          datasets: active,
           alertName,
           directions,
           notes,
@@ -360,53 +353,26 @@ export function AlertOptimizePage() {
         setStep('path', { state: 'done' })
 
         setStep('draft', { state: 'running' })
-        await sleep(220)
+        await sleep(180)
         setResult(local)
         setStep('draft', { state: 'done' })
       } else {
-        setStep('ingest', { state: 'running' })
-        await sleep(280)
-        if (!datasets.length) {
-          setStep('ingest', { state: 'error', detail: t('aoNeedData') })
-          setError(t('aoNeedData'))
-          setRunning(false)
-          return
-        }
-        const rows = totalRowCount(datasets)
-        const rawRows = datasets.reduce(
-          (n, d) => n + (d.preprocess?.originalRowCount || d.rowCount),
-          0,
-        )
-        setStep('ingest', {
-          state: 'done',
-          detail: `${datasets.length} · raw ${rawRows} → work ${rows}`,
-        })
-
-        setStep('preprocess', { state: 'running' })
-        await sleep(280)
-        const ppHit = datasets.filter((d) => d.preprocess?.triggered).length
-        setStep('preprocess', {
-          state: 'done',
-          detail: ppHit
-            ? t('aoPreprocessHit').replace('{n}', String(ppHit))
-            : t('aoPreprocessSkip'),
-        })
-
         setStep('profile', { state: 'running' })
-        await sleep(320)
+        await sleep(220)
+        setProfiles(buildDatasetTableProfiles(active, appLang))
         setStep('profile', { state: 'done' })
 
         setStep('chart', { state: 'running' })
-        await sleep(280)
+        await sleep(220)
         setStep('chart', { state: 'done' })
 
         setStep('reason', { state: 'running' })
-        await sleep(360)
-        const local = analyzeLocally({ datasets, question, lang: appLang })
+        await sleep(280)
+        const local = analyzeLocally({ datasets: active, question, lang: appLang })
         setStep('reason', { state: 'done' })
 
         setStep('draft', { state: 'running' })
-        await sleep(240)
+        await sleep(180)
         setResult(local)
         setStep('draft', { state: 'done' })
       }
@@ -421,8 +387,6 @@ export function AlertOptimizePage() {
       setRunning(false)
     }
   }
-
-  const activeDatasets = mode === 'alert_optimize' ? alertDatasets : datasets
 
   const fullReport = useMemo(() => {
     if (!result) return ''
@@ -441,7 +405,7 @@ export function AlertOptimizePage() {
         reply = followUpAlertOptimize({
           question: q,
           result,
-          datasets: activeDatasets,
+          datasets: workingDatasets,
           lang: appLang,
           mode,
           alertName: mode === 'alert_optimize' ? alertName : undefined,
@@ -451,7 +415,7 @@ export function AlertOptimizePage() {
         const ctx = buildAoFollowUpContext({
           mode,
           result,
-          datasets: activeDatasets,
+          datasets: workingDatasets,
           alertName: mode === 'alert_optimize' ? alertName : undefined,
           directions: mode === 'alert_optimize' ? directions : undefined,
           question: mode === 'general' ? question : notes,
@@ -558,96 +522,6 @@ export function AlertOptimizePage() {
     })
   }
 
-  const renderIngestControls = (opts: {
-    slot?: AlertDataSlot
-    paste: string
-    pasteName: string
-    onPaste: (v: string) => void
-    onPasteName: (v: string) => void
-    apiUrlVal: string
-    apiNameVal: string
-    apiHeadersVal: string
-    onApiUrl: (v: string) => void
-    onApiName: (v: string) => void
-    onApiHeaders: (v: string) => void
-  }) => (
-    <div className="ao-grid">
-      <div className="ao-field ao-csv-block">
-        <label className="ao-field">
-          <span>{t('aoCsvUpload')}</span>
-          <input
-            type="file"
-            accept=".csv,text/csv"
-            multiple
-            onChange={(e) => void onCsvFiles(e.target.files, opts.slot)}
-          />
-        </label>
-        <span>{t('aoCsvPaste')}</span>
-        <input
-          type="text"
-          value={opts.pasteName}
-          placeholder={t('aoCsvPasteNamePh')}
-          onChange={(e) => opts.onPasteName(e.target.value)}
-        />
-        <textarea
-          rows={4}
-          value={opts.paste}
-          onChange={(e) => opts.onPaste(e.target.value)}
-          placeholder={t('aoCsvPastePh')}
-          aria-label={t('aoCsvPaste')}
-        />
-        <button type="button" className="archive-btn" onClick={() => addPastedCsv(opts.slot)}>
-          {t('aoCsvPasteAdd')}
-        </button>
-      </div>
-      <div className="ao-field ao-api-block">
-        <span>{t('aoApiUrl')}</span>
-        <input
-          type="url"
-          value={opts.apiUrlVal}
-          placeholder="https://…"
-          onChange={(e) => opts.onApiUrl(e.target.value)}
-        />
-        <input
-          type="text"
-          value={opts.apiNameVal}
-          placeholder={t('aoApiNamePh')}
-          onChange={(e) => opts.onApiName(e.target.value)}
-        />
-        <textarea
-          rows={3}
-          value={opts.apiHeadersVal}
-          onChange={(e) => opts.onApiHeaders(e.target.value)}
-          placeholder='{"Authorization":"Bearer …"}'
-          aria-label={t('aoApiHeaders')}
-        />
-        <button type="button" className="archive-btn" onClick={() => void addApi(opts.slot)}>
-          {t('aoFetchApi')}
-        </button>
-      </div>
-    </div>
-  )
-
-  const renderDatasetList = (list: IngestedDataset[], slot?: AlertDataSlot) =>
-    list.length ? (
-      <ul className="ao-dataset-list">
-        {list.map((d) => (
-          <li key={d.id}>
-            <strong>{d.name}</strong>
-            <span className="ao-muted">
-              {' '}
-              · {d.kind} · {d.rowCount}×{d.columns.length} · {d.sourceLabel.slice(0, 48)}
-            </span>
-            <button type="button" className="archive-btn" onClick={() => removeDataset(d.id, slot)}>
-              {t('aoRemove')}
-            </button>
-          </li>
-        ))}
-      </ul>
-    ) : (
-      <p className="ao-muted">{t('aoNoDatasets')}</p>
-    )
-
   return (
     <div className="alert-optimize-page">
       <header className="investigate-head">
@@ -679,157 +553,299 @@ export function AlertOptimizePage() {
       </div>
       <p className="ao-muted ao-limits-hint">{t('aoLimitsHint')}</p>
 
-      {mode === 'alert_optimize' ? (
-        <>
-          <section className="panel ao-ingest">
-            <h2>{t('aoAlertSlotsTitle')}</h2>
-            <p className="sub">{t('aoAlertSlotsSub')}</p>
-
-            {SLOTS.map((slot) => {
-              const draft = slotDrafts[slot]
-              return (
-                <div key={slot} className="ao-slot-block">
-                  <h3>{slotLabel(slot, appLang)}</h3>
-                  <p className="ao-muted ao-slot-hint">
-                    {slot === 'underlying'
-                      ? t('aoSlotUnderlyingHint')
-                      : slot === 'alert_logs'
-                        ? t('aoSlotLogsHint')
-                        : t('aoSlotLabelsHint')}
-                  </p>
-                  {renderIngestControls({
-                    slot,
-                    paste: draft.paste,
-                    pasteName: draft.pasteName,
-                    onPaste: (v) => setSlotDrafts((d) => ({ ...d, [slot]: { ...d[slot], paste: v } })),
-                    onPasteName: (v) =>
-                      setSlotDrafts((d) => ({ ...d, [slot]: { ...d[slot], pasteName: v } })),
-                    apiUrlVal: draft.apiUrl,
-                    apiNameVal: draft.apiName,
-                    apiHeadersVal: draft.apiHeaders,
-                    onApiUrl: (v) => setSlotDrafts((d) => ({ ...d, [slot]: { ...d[slot], apiUrl: v } })),
-                    onApiName: (v) =>
-                      setSlotDrafts((d) => ({ ...d, [slot]: { ...d[slot], apiName: v } })),
-                    onApiHeaders: (v) =>
-                      setSlotDrafts((d) => ({ ...d, [slot]: { ...d[slot], apiHeaders: v } })),
-                  })}
-                  {renderDatasetList(slotSets[slot], slot)}
-                </div>
-              )
-            })}
-          </section>
-
-          <section className="panel">
-            <h2>{t('aoScopeTitle')}</h2>
-            <p className="sub">{t('aoScopeSub')}</p>
-
+      <section className="panel ao-ingest">
+        <h2>{t('aoIngestTitle')}</h2>
+        <p className="sub">{t('aoIngestSub')}</p>
+        <div className="ao-grid">
+          <div className="ao-field ao-csv-block">
             <label className="ao-field">
-              <span>{t('aoAlertName')}</span>
-              <select
-                className="ao-select"
-                value={alertName}
-                onChange={(e) => setAlertName(e.target.value)}
-              >
-                <option value="">{t('aoAlertNameAny')}</option>
-                {alertNameOptions.map((n) => (
-                  <option key={n} value={n}>
-                    {n}
-                  </option>
-                ))}
-              </select>
-            </label>
-            {!alertNameOptions.length ? (
-              <p className="ao-muted">{t('aoAlertNameEmpty')}</p>
-            ) : null}
-
-            <fieldset className="ao-directions">
-              <legend>{t('aoDirections')}</legend>
-              <p className="sub">{t('aoDirectionsSub')}</p>
-              <div className="ao-direction-grid">
-                {OPTIMIZE_DIRECTIONS.map((d) => {
-                  const label = appLang === 'en' ? d.en : d.zh
-                  const checked = directions.includes(d.id)
-                  return (
-                    <label key={d.id} className={`ao-direction-chip${checked ? ' on' : ''}`}>
-                      <input
-                        type="checkbox"
-                        checked={checked}
-                        onChange={() => toggleDirection(d.id)}
-                      />
-                      <span>{label}</span>
-                    </label>
-                  )
-                })}
-              </div>
-            </fieldset>
-
-            <label className="ao-field">
-              <span>{t('aoNotes')}</span>
-              <textarea
-                className="ao-question"
-                rows={3}
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                placeholder={t('aoNotesPh')}
+              <span>{t('aoCsvUpload')}</span>
+              <input
+                type="file"
+                accept=".csv,text/csv"
+                multiple
+                onChange={(e) => void onCsvFiles(e.target.files)}
               />
             </label>
+            <span>{t('aoCsvPaste')}</span>
+            <input
+              type="text"
+              value={csvPasteName}
+              placeholder={t('aoCsvPasteNamePh')}
+              onChange={(e) => setCsvPasteName(e.target.value)}
+            />
+            <textarea
+              rows={4}
+              value={csvPaste}
+              onChange={(e) => setCsvPaste(e.target.value)}
+              placeholder={t('aoCsvPastePh')}
+              aria-label={t('aoCsvPaste')}
+            />
+            <button type="button" className="archive-btn" onClick={addPastedCsv}>
+              {t('aoCsvPasteAdd')}
+            </button>
+          </div>
+          <div className="ao-field ao-api-block">
+            <span>{t('aoApiUrl')}</span>
+            <input
+              type="url"
+              value={apiUrl}
+              placeholder="https://…"
+              onChange={(e) => setApiUrl(e.target.value)}
+            />
+            <input
+              type="text"
+              value={apiName}
+              placeholder={t('aoApiNamePh')}
+              onChange={(e) => setApiName(e.target.value)}
+            />
+            <textarea
+              rows={3}
+              value={apiHeaders}
+              onChange={(e) => setApiHeaders(e.target.value)}
+              placeholder='{"Authorization":"Bearer …"}'
+              aria-label={t('aoApiHeaders')}
+            />
+            <button type="button" className="archive-btn" onClick={() => void addApi()}>
+              {t('aoFetchApi')}
+            </button>
+          </div>
+        </div>
+        {datasets.length ? (
+          <ul className="ao-dataset-list">
+            {datasets.map((d) => (
+              <li key={d.id}>
+                <strong>{d.name}</strong>
+                <span className="ao-muted">
+                  {' '}
+                  · {d.kind} · {d.rowCount}×{d.columns.length} · {d.sourceLabel.slice(0, 48)}
+                </span>
+                <button type="button" className="archive-btn" onClick={() => removeDataset(d.id)}>
+                  {t('aoRemove')}
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="ao-muted">{t('aoNoDatasets')}</p>
+        )}
+        {error && !running ? <p className="ao-error">{error}</p> : null}
+      </section>
 
-            <div className="copilot-actions">
-              <button
-                type="button"
-                className="archive-btn primary-archive"
-                disabled={running}
-                onClick={() => void runAnalyze()}
-              >
-                {running ? t('aoAnalyzing') : t('aoAnalyze')}
-              </button>
+      {profiles.length ? (
+        <section className="panel ao-profile">
+          <h2>{t('aoProfileTitle')}</h2>
+          <p className="sub">{t('aoProfileSub')}</p>
+          {filteredDatasets ? (
+            <p className="ao-muted">
+              {t('aoRetrieveActive')
+                .replace('{n}', String(enabledRetrieveCount))
+                .replace(
+                  '{rows}',
+                  String(totalRowCount(filteredDatasets)),
+                )}
+            </p>
+          ) : null}
+          {profiles.map((p) => (
+            <article key={p.datasetId} className="ao-profile-card">
+              <header>
+                <h3>{p.name}</h3>
+                <span className="ao-muted">
+                  {p.kind} · {p.purposeKind}
+                </span>
+              </header>
+              <ul className="ao-readback">
+                {p.summaryLines.map((line, i) => (
+                  <li
+                    key={i}
+                    dangerouslySetInnerHTML={{
+                      __html: line.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>'),
+                    }}
+                  />
+                ))}
+              </ul>
+              <div className="ao-header-chips" aria-label={t('aoHeadersLabel')}>
+                {p.headers.map((h) => (
+                  <code key={h}>{h}</code>
+                ))}
+              </div>
+            </article>
+          ))}
+        </section>
+      ) : null}
+
+      {retrieveConds.length ? (
+        <section className="panel ao-retrieve">
+          <h2>{t('aoRetrieveTitle')}</h2>
+          <p className="sub">{t('aoRetrieveSub')}</p>
+          <div className="ao-retrieve-list">
+            {retrieveConds.map((c) => (
+              <div key={c.id} className={`ao-retrieve-row${c.enabled ? ' on' : ''}`}>
+                <label className="ao-retrieve-enable">
+                  <input
+                    type="checkbox"
+                    checked={c.enabled}
+                    onChange={(e) => patchCond(c.id, { enabled: e.target.checked })}
+                  />
+                  <strong>{c.column}</strong>
+                </label>
+                <select
+                  className="ao-select ao-retrieve-op"
+                  value={c.op}
+                  onChange={(e) =>
+                    patchCond(c.id, { op: e.target.value as RetrieveCondition['op'] })
+                  }
+                >
+                  {(
+                    [
+                      'eq',
+                      'neq',
+                      'contains',
+                      'in',
+                      'gt',
+                      'gte',
+                      'lt',
+                      'lte',
+                      'between',
+                      'empty',
+                      'not_empty',
+                    ] as const
+                  ).map((op) => (
+                    <option key={op} value={op}>
+                      {op}
+                    </option>
+                  ))}
+                </select>
+                {c.op !== 'empty' && c.op !== 'not_empty' ? (
+                  <input
+                    type="text"
+                    list={c.suggestions?.length ? `${c.id}-sug` : undefined}
+                    value={c.value}
+                    onChange={(e) => patchCond(c.id, { value: e.target.value })}
+                    placeholder={c.fieldKind}
+                  />
+                ) : null}
+                {c.op === 'between' ? (
+                  <input
+                    type="text"
+                    value={c.valueTo || ''}
+                    onChange={(e) => patchCond(c.id, { valueTo: e.target.value })}
+                    placeholder="to"
+                  />
+                ) : null}
+                {c.suggestions?.length ? (
+                  <datalist id={`${c.id}-sug`}>
+                    {c.suggestions.map((s) => (
+                      <option key={s} value={s} />
+                    ))}
+                  </datalist>
+                ) : null}
+                {c.hint ? <span className="ao-muted ao-retrieve-hint">{c.hint}</span> : null}
+              </div>
+            ))}
+          </div>
+          <div className="copilot-actions">
+            <button type="button" className="archive-btn primary-archive" onClick={applyRetrieve}>
+              {t('aoRetrieveApply')}
+            </button>
+            <button type="button" className="archive-btn" onClick={resetRetrieve}>
+              {t('aoRetrieveReset')}
+            </button>
+          </div>
+        </section>
+      ) : null}
+
+      {mode === 'alert_optimize' ? (
+        <section className="panel">
+          <h2>{t('aoScopeTitle')}</h2>
+          <p className="sub">{t('aoScopeSub')}</p>
+
+          <label className="ao-field">
+            <span>{t('aoAlertName')}</span>
+            <select
+              className="ao-select"
+              value={alertName}
+              onChange={(e) => setAlertName(e.target.value)}
+            >
+              <option value="">{t('aoAlertNameAny')}</option>
+              {alertNameOptions.map((n) => (
+                <option key={n} value={n}>
+                  {n}
+                </option>
+              ))}
+            </select>
+          </label>
+          {!alertNameOptions.length ? (
+            <p className="ao-muted">{t('aoAlertNameEmpty')}</p>
+          ) : null}
+
+          <fieldset className="ao-directions">
+            <legend>{t('aoDirections')}</legend>
+            <p className="sub">{t('aoDirectionsSub')}</p>
+            <div className="ao-direction-grid">
+              {OPTIMIZE_DIRECTIONS.map((d) => {
+                const label = appLang === 'en' ? d.en : d.zh
+                const checked = directions.includes(d.id)
+                return (
+                  <label key={d.id} className={`ao-direction-chip${checked ? ' on' : ''}`}>
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={() => toggleDirection(d.id)}
+                    />
+                    <span>{label}</span>
+                  </label>
+                )
+              })}
             </div>
-            {error ? <p className="ao-error">{error}</p> : null}
-          </section>
-        </>
-      ) : (
-        <>
-          <section className="panel ao-ingest">
-            <h2>{t('aoIngestTitle')}</h2>
-            <p className="sub">{t('aoIngestSub')}</p>
-            {renderIngestControls({
-              paste: csvPaste,
-              pasteName: csvPasteName,
-              onPaste: setCsvPaste,
-              onPasteName: setCsvPasteName,
-              apiUrlVal: apiUrl,
-              apiNameVal: apiName,
-              apiHeadersVal: apiHeaders,
-              onApiUrl: setApiUrl,
-              onApiName: setApiName,
-              onApiHeaders: setApiHeaders,
-            })}
-            {renderDatasetList(datasets)}
-          </section>
+          </fieldset>
 
-          <section className="panel">
-            <h2>{t('aoQuestionTitle')}</h2>
-            <p className="sub">{t('aoQuestionSub')}</p>
+          <label className="ao-field">
+            <span>{t('aoNotes')}</span>
             <textarea
               className="ao-question"
-              rows={4}
-              value={question}
-              onChange={(e) => setQuestion(e.target.value)}
-              placeholder={t('aoQuestionPh')}
+              rows={3}
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              placeholder={t('aoNotesPh')}
             />
-            <div className="copilot-actions">
-              <button
-                type="button"
-                className="archive-btn primary-archive"
-                disabled={running}
-                onClick={() => void runAnalyze()}
-              >
-                {running ? t('aoAnalyzing') : t('aoAnalyze')}
-              </button>
-            </div>
-            {error ? <p className="ao-error">{error}</p> : null}
-          </section>
-        </>
+          </label>
+
+          <div className="copilot-actions">
+            <button
+              type="button"
+              className="archive-btn primary-archive"
+              disabled={running}
+              onClick={() => void runAnalyze()}
+            >
+              {running ? t('aoAnalyzing') : t('aoAnalyze')}
+            </button>
+          </div>
+          {error ? <p className="ao-error">{error}</p> : null}
+        </section>
+      ) : (
+        <section className="panel">
+          <h2>{t('aoQuestionTitle')}</h2>
+          <p className="sub">{t('aoQuestionSub')}</p>
+          <textarea
+            className="ao-question"
+            rows={4}
+            value={question}
+            onChange={(e) => setQuestion(e.target.value)}
+            placeholder={t('aoQuestionPh')}
+          />
+          <div className="copilot-actions">
+            <button
+              type="button"
+              className="archive-btn primary-archive"
+              disabled={running}
+              onClick={() => void runAnalyze()}
+            >
+              {running ? t('aoAnalyzing') : t('aoAnalyze')}
+            </button>
+          </div>
+          {error ? <p className="ao-error">{error}</p> : null}
+        </section>
       )}
 
       <section className={`panel thinking-panel${running ? ' thinking-live' : ''}`}>

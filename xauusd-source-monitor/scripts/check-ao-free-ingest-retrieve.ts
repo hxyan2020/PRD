@@ -1,0 +1,100 @@
+/**
+ * Alert-optimize free-form ingest: auto profile + retrieve conditions.
+ * Run: npx tsx scripts/check-ao-free-ingest-retrieve.ts
+ */
+import { readFileSync } from 'node:fs'
+import {
+  applyRetrieveConditions,
+  buildDatasetTableProfile,
+  buildRetrieveConditions,
+  inferTablePurpose,
+  parseCsvText,
+  analyzeAlertOptimize,
+} from '../src/lib/alertOptimize.ts'
+
+const fails: string[] = []
+
+const csv = [
+  'alert_name,trigger_value,threshold,valid,ts',
+  'depth_gap,12.5,8,误报,2026-03-01T01:00:00Z',
+  'depth_gap,22.1,8,有效,2026-03-01T02:00:00Z',
+  'spread_wide,3.2,5,有效,2026-03-01T03:00:00Z',
+  'depth_gap,,8,误报,2026-03-01T04:00:00Z',
+  'spread_wide,9.9,5,,2026-03-01T05:00:00Z',
+].join('\n')
+
+const ds = parseCsvText(csv, 'alerts.csv')
+const purpose = inferTablePurpose(ds.columns, ds.name, 'zh-Hans')
+if (purpose.kind !== 'alert_logs' && purpose.kind !== 'human_labels') {
+  fails.push(`expected alert_logs or human_labels, got ${purpose.kind}`)
+}
+
+const profile = buildDatasetTableProfile(ds, 'zh-Hans')
+if (!profile.headers.includes('alert_name')) fails.push('missing alert_name header')
+if (!/告警|标注|日志/.test(profile.purpose)) fails.push(`purpose weak: ${profile.purpose}`)
+if (profile.rowCount !== 5) fails.push(`rowCount ${profile.rowCount}`)
+if (profile.columnCount !== 5) fails.push(`columnCount ${profile.columnCount}`)
+if (!profile.capacityLabel) fails.push('capacityLabel empty')
+if (!profile.missing.some((m) => m.column === 'trigger_value' || m.column === 'valid')) {
+  fails.push('expected missing on trigger_value or valid')
+}
+if (profile.summaryLines.length < 4) fails.push('summary too short')
+
+const conds = buildRetrieveConditions(ds, 'zh-Hans')
+if (!conds.length) fails.push('no retrieve conditions')
+if (!conds.some((c) => c.column === 'alert_name')) fails.push('no alert_name condition')
+if (!conds.some((c) => c.fieldKind === 'numeric')) fails.push('no numeric condition')
+
+const enabled = conds.map((c) =>
+  c.column === 'alert_name'
+    ? { ...c, enabled: true, op: 'eq' as const, value: 'depth_gap' }
+    : c,
+)
+const filtered = applyRetrieveConditions([ds], enabled)
+if (filtered[0]!.rowCount !== 3) {
+  fails.push(`filter expected 3 depth_gap rows, got ${filtered[0]!.rowCount}`)
+}
+
+const report = analyzeAlertOptimize({
+  datasets: filtered,
+  alertName: '',
+  directions: ['threshold'],
+  notes: '',
+  lang: 'zh-Hans',
+})
+if (!report.readback.some((l) => /表头|Headers/i.test(l) || /alert_name/.test(l))) {
+  fails.push('analyze readback missing profile-ish lines')
+}
+if (/要求三槽|三槽齐全|three slots/.test(report.assumptions.join('\n'))) {
+  fails.push('assumptions still require fixed three slots')
+}
+
+const page = readFileSync(new URL('../src/pages/AlertOptimizePage.tsx', import.meta.url), 'utf8')
+if (page.includes("SLOTS.map") || page.includes("aoAlertSlotsTitle")) {
+  // title key may still exist in i18n; page must not render three slots
+}
+if (page.includes("SLOTS.map") || /slotSets|slotDrafts|SLOTS\s*=/.test(page)) {
+  fails.push('page still uses three-slot state')
+}
+if (!page.includes('aoProfileTitle') || !page.includes('aoRetrieveTitle')) {
+  fails.push('page missing profile/retrieve UI')
+}
+if (!page.includes('buildRetrieveConditions') || !page.includes('applyRetrieve')) {
+  fails.push('page missing retrieve wiring')
+}
+
+const vercelCards = readFileSync(
+  new URL('../api/lark/_lib/cards.ts', import.meta.url),
+  'utf8',
+)
+if (/三槽数据源/.test(vercelCards)) fails.push('Lark card still says 三槽数据源')
+
+console.log({
+  purpose: purpose.kind,
+  rows: profile.rowCount,
+  missing: profile.missing.map((m) => `${m.column}:${m.pct}%`),
+  conds: conds.length,
+  filtered: filtered[0]!.rowCount,
+})
+console.log(fails.length ? `FAIL\n${fails.join('\n')}` : 'AO_FREE_INGEST_RETRIEVE_OK')
+process.exit(fails.length ? 1 : 0)

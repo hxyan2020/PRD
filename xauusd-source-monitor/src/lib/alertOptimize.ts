@@ -120,6 +120,61 @@ export type ColumnProfile = {
   p99?: number
 }
 
+/** Inferred role of a free-form table (replaces fixed three-slot UX). */
+export type TablePurposeKind =
+  | 'alert_logs'
+  | 'underlying'
+  | 'human_labels'
+  | 'time_series'
+  | 'generic'
+
+export type DatasetTableProfile = {
+  datasetId: string
+  name: string
+  kind: DataSourceKind
+  sourceLabel: string
+  purposeKind: TablePurposeKind
+  purpose: string
+  headers: string[]
+  rowCount: number
+  originalRowCount: number
+  columnCount: number
+  /** Human-readable capacity (bytes est + raw→work rows). */
+  capacityLabel: string
+  capacityBytesEst: number
+  missingOverallPct: number
+  missing: { column: string; empty: number; total: number; pct: number }[]
+  columns: ColumnProfile[]
+  summaryLines: string[]
+}
+
+export type RetrieveOp =
+  | 'eq'
+  | 'neq'
+  | 'contains'
+  | 'gt'
+  | 'gte'
+  | 'lt'
+  | 'lte'
+  | 'between'
+  | 'in'
+  | 'empty'
+  | 'not_empty'
+
+export type RetrieveCondition = {
+  id: string
+  datasetId: string
+  column: string
+  op: RetrieveOp
+  value: string
+  valueTo?: string
+  enabled: boolean
+  fieldKind: 'numeric' | 'categorical' | 'text' | 'time' | 'boolean'
+  /** Suggested categorical values (top-N). */
+  suggestions?: string[]
+  hint?: string
+}
+
 export type ChartSpec = {
   id: string
   title: string
@@ -758,6 +813,375 @@ export function profileColumns(dataset: IngestedDataset): ColumnProfile[] {
   })
 }
 
+const TIME_COL =
+  /^(ts|time|timestamp|datetime|date|created[_\s-]?at|updated[_\s-]?at|fired[_\s-]?at|event[_\s-]?time|时间|時間|日期|触发时间|觸發時間)$/i
+const BOOLISH_COL =
+  /^(valid|is[_\s-]?valid|label|human[_\s-]?label|effective|ok|pass|是否有效|有效|标注|人工标注|误报|誤報)$/i
+const VALUE_COL =
+  /^(value|trigger[_\s-]?value|metric[_\s-]?value|bps|gap|depth|spread|threshold|阈值|閥值|数值|數值)$/i
+const ALERT_NAME_COLS =
+  /^(alert[_\s-]?name|alert|rule|rule[_\s-]?name|name|告警名|告警名称|规则|规则名|metric|指标)$/i
+const LABEL_VALID_COLS =
+  /^(valid|is[_\s-]?valid|label|human[_\s-]?label|effective|是否有效|有效|标注|人工标注)$/i
+
+function estimateDatasetBytes(ds: IngestedDataset): number {
+  if (ds.rawPreview && ds.rawPreview.length > 200) {
+    const ratio =
+      (ds.preprocess?.originalRowCount || ds.rowCount) / Math.max(1, ds.rowCount)
+    return Math.max(ds.rawPreview.length, Math.round(ds.rawPreview.length * Math.min(ratio, 50)))
+  }
+  const header = ds.columns.join(',').length + 1
+  const sample = ds.rows
+    .slice(0, 40)
+    .map((r) => ds.columns.map((c) => r[c] || '').join(','))
+    .join('\n')
+  const avg = sample.length / Math.max(1, Math.min(40, ds.rows.length))
+  const orig = ds.preprocess?.originalRowCount || ds.rowCount
+  return Math.round(header + avg * orig)
+}
+
+function formatBytes(n: number): string {
+  if (n < 1024) return `${n} B`
+  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`
+  return `${(n / (1024 * 1024)).toFixed(2)} MB`
+}
+
+/** Infer what a free-form table is for from headers + name (no fixed slots). */
+export function inferTablePurpose(
+  columns: string[],
+  name: string,
+  lang: AppLang,
+): { kind: TablePurposeKind; purpose: string } {
+  const zh = lang !== 'en'
+  const blob = [...columns, name].join(' ').toLowerCase()
+  const hasAlert = columns.some((c) => ALERT_NAME_COLS.test(c)) || /alert|告警|报警|rule|severity/.test(blob)
+  const hasLabel = columns.some((c) => LABEL_VALID_COLS.test(c) || BOOLISH_COL.test(c))
+  const hasValue = columns.some((c) => VALUE_COL.test(c))
+  const hasTime = columns.some((c) => TIME_COL.test(c))
+  const hasUnderlying =
+    /depth|spread|mark|index|funding|price|mid|bid|ask|底层|底層|行情|盘口|盤口/.test(blob)
+
+  if (hasLabel && (hasAlert || /label|标注|標註|valid|误报/.test(blob))) {
+    return {
+      kind: 'human_labels',
+      purpose: zh
+        ? '人工标注表 — 含有效／误报等标注字段，用于核对告警是否成立。'
+        : 'Human-label table — valid/FP-style fields for checking whether alerts were real.',
+    }
+  }
+  if (hasAlert && (hasValue || hasTime || /severity|trigger|fire|触发/.test(blob))) {
+    return {
+      kind: 'alert_logs',
+      purpose: zh
+        ? '告警日志表 — 含规则／告警名与触发相关字段，记录告警历史。'
+        : 'Alert-log table — rule/alert name plus fire-related fields (history of alerts).',
+    }
+  }
+  if (hasUnderlying || (hasValue && hasTime && !hasAlert)) {
+    return {
+      kind: 'underlying',
+      purpose: zh
+        ? '底层／行情指标表 — 含价格、深度、价差或阈值配置类字段。'
+        : 'Underlying / market-metrics table — price, depth, spread, or threshold-config fields.',
+    }
+  }
+  if (hasTime && columns.length >= 2) {
+    return {
+      kind: 'time_series',
+      purpose: zh
+        ? '时序表 — 含时间列与度量字段，可按时间切片检索。'
+        : 'Time-series table — timestamp plus measures; sliceable by time.',
+    }
+  }
+  return {
+    kind: 'generic',
+    purpose: zh
+      ? '通用数据表 — 按表头与样本自动画像；可用检索工具按列过滤。'
+      : 'Generic table — profiled from headers/samples; filterable via the retrieve tool.',
+  }
+}
+
+function classifyColumnField(
+  col: ColumnProfile,
+  rowCount: number,
+): RetrieveCondition['fieldKind'] {
+  if (TIME_COL.test(col.name)) return 'time'
+  if (BOOLISH_COL.test(col.name) || (col.unique <= 3 && col.numericCount < col.nonEmpty * 0.5)) {
+    const samples = col.sample.map((s) => s.toLowerCase())
+    if (
+      samples.some((s) =>
+        /^(true|false|yes|no|y|n|0|1|有效|无效|無效|误报|誤報|pass|fail)$/.test(s),
+      )
+    ) {
+      return 'boolean'
+    }
+  }
+  const numericRatio = col.numericCount / Math.max(1, col.nonEmpty)
+  if (numericRatio >= 0.7 && col.nonEmpty >= Math.max(3, Math.floor(rowCount * 0.3))) {
+    return 'numeric'
+  }
+  if (col.unique >= 2 && col.unique <= 24 && col.unique <= Math.max(2, col.nonEmpty * 0.5)) {
+    return 'categorical'
+  }
+  return 'text'
+}
+
+/** Auto profile after ingest: headers, purpose, rows, capacity, missing, … */
+export function buildDatasetTableProfile(
+  dataset: IngestedDataset,
+  lang: AppLang,
+): DatasetTableProfile {
+  const zh = lang !== 'en'
+  const columns = profileColumns(dataset)
+  const { kind: purposeKind, purpose } = inferTablePurpose(dataset.columns, dataset.name, lang)
+  const originalRowCount = dataset.preprocess?.originalRowCount || dataset.rowCount
+  const capacityBytesEst = estimateDatasetBytes(dataset)
+  const missing = columns
+    .map((c) => {
+      const total = c.empty + c.nonEmpty
+      const pct = total ? Math.round((c.empty / total) * 100) : 0
+      return { column: c.name, empty: c.empty, total, pct }
+    })
+    .filter((m) => m.empty > 0)
+    .sort((a, b) => b.pct - a.pct)
+  const missingCells = missing.reduce((n, m) => n + m.empty, 0)
+  const totalCells = Math.max(1, dataset.rowCount * Math.max(1, dataset.columns.length))
+  const missingOverallPct = Math.round((missingCells / totalCells) * 100)
+  const capacityLabel = zh
+    ? `${formatBytes(capacityBytesEst)} · 原始 ${originalRowCount.toLocaleString()} 行 → 工作集 ${dataset.rowCount.toLocaleString()} 行 × ${dataset.columns.length} 列`
+    : `${formatBytes(capacityBytesEst)} · raw ${originalRowCount.toLocaleString()} rows → work ${dataset.rowCount.toLocaleString()} × ${dataset.columns.length} cols`
+
+  const summaryLines = [
+    zh
+      ? `**表头（${dataset.columns.length}）**：${dataset.columns.join(' · ') || '（无）'}`
+      : `**Headers (${dataset.columns.length})**: ${dataset.columns.join(' · ') || '(none)'}`,
+    zh ? `**表用途**：${purpose}` : `**Purpose**: ${purpose}`,
+    zh
+      ? `**行数**：工作集 **${dataset.rowCount.toLocaleString()}**；原始扫描 **${originalRowCount.toLocaleString()}**`
+      : `**Rows**: working set **${dataset.rowCount.toLocaleString()}**; raw scan **${originalRowCount.toLocaleString()}**`,
+    zh ? `**数据容量**：${capacityLabel}` : `**Capacity**: ${capacityLabel}`,
+    missing.length
+      ? zh
+        ? `**缺失**：整体空单元格约 **${missingOverallPct}%**；缺失最多的列：${missing
+            .slice(0, 5)
+            .map((m) => `${m.column}(${m.pct}%)`)
+            .join('、')}`
+        : `**Missing**: ~**${missingOverallPct}%** empty cells; worst columns: ${missing
+            .slice(0, 5)
+            .map((m) => `${m.column}(${m.pct}%)`)
+            .join(', ')}`
+      : zh
+        ? '**缺失**：未发现空值列。'
+        : '**Missing**: no empty columns detected.',
+  ]
+
+  return {
+    datasetId: dataset.id,
+    name: dataset.name,
+    kind: dataset.kind,
+    sourceLabel: dataset.sourceLabel,
+    purposeKind,
+    purpose,
+    headers: dataset.columns.slice(),
+    rowCount: dataset.rowCount,
+    originalRowCount,
+    columnCount: dataset.columns.length,
+    capacityLabel,
+    capacityBytesEst,
+    missingOverallPct,
+    missing,
+    columns,
+    summaryLines,
+  }
+}
+
+export function buildDatasetTableProfiles(
+  datasets: IngestedDataset[],
+  lang: AppLang,
+): DatasetTableProfile[] {
+  return datasets.map((d) => buildDatasetTableProfile(d, lang))
+}
+
+/** Auto-generate retrieve conditions from headers + column features. */
+export function buildRetrieveConditions(
+  dataset: IngestedDataset,
+  lang: AppLang,
+): RetrieveCondition[] {
+  const zh = lang !== 'en'
+  const profiles = profileColumns(dataset)
+  const out: RetrieveCondition[] = []
+  let n = 0
+  for (const col of profiles) {
+    if (!col.name) continue
+    const fieldKind = classifyColumnField(col, dataset.rowCount)
+    const id = `${dataset.id}_c${n++}`
+    if (fieldKind === 'numeric' && col.min != null && col.max != null) {
+      const lo = col.p50 != null ? col.min : col.min
+      const hi = col.p90 != null ? col.p90 : col.max
+      out.push({
+        id,
+        datasetId: dataset.id,
+        column: col.name,
+        op: 'between',
+        value: String(Number(lo.toPrecision(6))),
+        valueTo: String(Number(hi.toPrecision(6))),
+        enabled: false,
+        fieldKind,
+        hint: zh
+          ? `数值列 · 建议区间 min…P90（${col.min}…${col.p90 ?? col.max}）`
+          : `Numeric · suggested min…P90 (${col.min}…${col.p90 ?? col.max})`,
+      })
+      continue
+    }
+    if (fieldKind === 'categorical' || fieldKind === 'boolean') {
+      const counts = new Map<string, number>()
+      for (const r of dataset.rows) {
+        const v = (r[col.name] || '').trim()
+        if (!v) continue
+        counts.set(v, (counts.get(v) || 0) + 1)
+      }
+      const top = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 12)
+      const suggestions = top.map(([k]) => k)
+      out.push({
+        id,
+        datasetId: dataset.id,
+        column: col.name,
+        op: suggestions.length <= 6 ? 'in' : 'eq',
+        value: suggestions[0] || '',
+        enabled: false,
+        fieldKind,
+        suggestions,
+        hint: zh
+          ? `类别列 · ${col.unique} 个取值；可多选（逗号分隔）`
+          : `Categorical · ${col.unique} values; multi-select via commas`,
+      })
+      continue
+    }
+    if (fieldKind === 'time') {
+      const samples = col.sample.filter(Boolean).sort()
+      out.push({
+        id,
+        datasetId: dataset.id,
+        column: col.name,
+        op: 'between',
+        value: samples[0] || '',
+        valueTo: samples[samples.length - 1] || '',
+        enabled: false,
+        fieldKind,
+        hint: zh ? '时间列 · 按字符串区间过滤（ISO／日志时间）' : 'Time · string-range filter (ISO / log timestamps)',
+      })
+      continue
+    }
+    if (col.empty > 0) {
+      out.push({
+        id: `${id}_miss`,
+        datasetId: dataset.id,
+        column: col.name,
+        op: 'not_empty',
+        value: '',
+        enabled: false,
+        fieldKind: 'text',
+        hint: zh
+          ? `文本列 · 空值 ${col.empty}；可筛非空`
+          : `Text · ${col.empty} empty; filter non-empty`,
+      })
+    }
+    if (col.sample[0]) {
+      out.push({
+        id,
+        datasetId: dataset.id,
+        column: col.name,
+        op: 'contains',
+        value: col.sample[0].slice(0, 40),
+        enabled: false,
+        fieldKind: 'text',
+        hint: zh ? '文本列 · 包含匹配' : 'Text · contains match',
+      })
+    }
+  }
+  return out.slice(0, 48)
+}
+
+function cellMatches(raw: string, cond: RetrieveCondition): boolean {
+  const v = (raw || '').trim()
+  const target = (cond.value || '').trim()
+  switch (cond.op) {
+    case 'empty':
+      return !v
+    case 'not_empty':
+      return Boolean(v)
+    case 'eq':
+      return v.toLowerCase() === target.toLowerCase()
+    case 'neq':
+      return v.toLowerCase() !== target.toLowerCase()
+    case 'contains':
+      return v.toLowerCase().includes(target.toLowerCase())
+    case 'in': {
+      const parts = target.split(/[,|]/).map((s) => s.trim().toLowerCase()).filter(Boolean)
+      return parts.includes(v.toLowerCase())
+    }
+    case 'gt':
+    case 'gte':
+    case 'lt':
+    case 'lte':
+    case 'between': {
+      const num = Number(String(v).replace(/,/g, ''))
+      const a = Number(String(target).replace(/,/g, ''))
+      if (cond.op === 'between') {
+        const b = Number(String(cond.valueTo || '').replace(/,/g, ''))
+        if (!Number.isFinite(num)) {
+          // lexical fallback for time/text ranges
+          if (!v) return false
+          const lo = target
+          const hi = (cond.valueTo || '').trim()
+          return (!lo || v >= lo) && (!hi || v <= hi)
+        }
+        const lo = Number.isFinite(a) ? a : -Infinity
+        const hi = Number.isFinite(b) ? b : Infinity
+        return num >= lo && num <= hi
+      }
+      if (!Number.isFinite(num) || !Number.isFinite(a)) return false
+      if (cond.op === 'gt') return num > a
+      if (cond.op === 'gte') return num >= a
+      if (cond.op === 'lt') return num < a
+      return num <= a
+    }
+    default:
+      return true
+  }
+}
+
+/** Apply enabled retrieve conditions (AND within a dataset). */
+export function applyRetrieveConditions(
+  datasets: IngestedDataset[],
+  conditions: RetrieveCondition[],
+): IngestedDataset[] {
+  const byDs = new Map<string, RetrieveCondition[]>()
+  for (const c of conditions) {
+    if (!c.enabled) continue
+    const list = byDs.get(c.datasetId) || []
+    list.push(c)
+    byDs.set(c.datasetId, list)
+  }
+  if (!byDs.size) return datasets
+  return datasets.map((ds) => {
+    const conds = byDs.get(ds.id)
+    if (!conds?.length) return ds
+    const rows = ds.rows.filter((row) =>
+      conds.every((c) => cellMatches(row[c.column] || '', c)),
+    )
+    return {
+      ...ds,
+      rows,
+      rowCount: rows.length,
+      issues:
+        rows.length === ds.rows.length
+          ? ds.issues
+          : [...ds.issues, `retrieve: ${ds.rows.length} → ${rows.length} rows`],
+    }
+  })
+}
+
 function pickChartColumns(profiles: ColumnProfile[]): ColumnProfile[] {
   return profiles
     .filter((p) => p.numericCount >= Math.max(3, Math.floor(p.nonEmpty * 0.5)))
@@ -815,12 +1239,6 @@ export function buildCharts(datasets: IngestedDataset[]): ChartSpec[] {
   }
   return charts.slice(0, 6)
 }
-
-const ALERT_NAME_COLS =
-  /^(alert[_\s-]?name|alert|rule|rule[_\s-]?name|name|告警名|告警名称|规则|规则名|metric|指标)$/i
-
-const LABEL_VALID_COLS =
-  /^(valid|is[_\s-]?valid|label|human[_\s-]?label|effective|是否有效|有效|标注|人工标注)$/i
 
 export function slotLabel(slot: AlertDataSlot, lang: AppLang): string {
   const zh = lang !== 'en'
@@ -1432,7 +1850,43 @@ export function analyzeLocally(args: {
   }
 }
 
-/** 告警优化 — three slots + optional alert name + multi-select directions. */
+/** Infer slot-like buckets from free-form tables (purpose / legacy slot tag). */
+function bucketDatasetsByPurpose(
+  datasets: IngestedDataset[],
+  lang: AppLang,
+): {
+  underlying: IngestedDataset[]
+  alert_logs: IngestedDataset[]
+  human_labels: IngestedDataset[]
+  other: IngestedDataset[]
+} {
+  const underlying: IngestedDataset[] = []
+  const alert_logs: IngestedDataset[] = []
+  const human_labels: IngestedDataset[] = []
+  const other: IngestedDataset[] = []
+  for (const d of datasets) {
+    if (d.slot === 'underlying') {
+      underlying.push(d)
+      continue
+    }
+    if (d.slot === 'alert_logs') {
+      alert_logs.push(d)
+      continue
+    }
+    if (d.slot === 'human_labels') {
+      human_labels.push(d)
+      continue
+    }
+    const { kind } = inferTablePurpose(d.columns, d.name, lang)
+    if (kind === 'underlying' || kind === 'time_series') underlying.push(d)
+    else if (kind === 'alert_logs') alert_logs.push(d)
+    else if (kind === 'human_labels') human_labels.push(d)
+    else other.push(d)
+  }
+  return { underlying, alert_logs, human_labels, other }
+}
+
+/** 告警优化 — free-form CSV/API + optional alert name + multi-select directions. */
 export function analyzeAlertOptimize(args: {
   datasets: IngestedDataset[]
   alertName: string
@@ -1442,22 +1896,23 @@ export function analyzeAlertOptimize(args: {
 }): AnalysisResult {
   const zh = args.lang !== 'en'
   const scoped = filterByAlertName(args.datasets, args.alertName)
-  const { readback, dataIssues } = profileDatasets(scoped, zh)
+  const tableProfiles = buildDatasetTableProfiles(scoped, args.lang)
+  const { readback: baseReadback, dataIssues } = profileDatasets(scoped, zh)
+  const readback = [
+    ...tableProfiles.flatMap((p) => p.summaryLines),
+    ...baseReadback,
+  ]
 
-  const bySlot = {
-    underlying: scoped.filter((d) => d.slot === 'underlying'),
-    alert_logs: scoped.filter((d) => d.slot === 'alert_logs'),
-    human_labels: scoped.filter((d) => d.slot === 'human_labels'),
-  }
-  const hasUnderlying = bySlot.underlying.some((d) => d.rowCount > 0)
+  const bySlot = bucketDatasetsByPurpose(scoped, args.lang)
+  // Untagged generic tables still participate in threshold math via "other".
+  const hasUnderlying =
+    bySlot.underlying.some((d) => d.rowCount > 0) || bySlot.other.some((d) => d.rowCount > 0)
   const hasLogs = bySlot.alert_logs.some((d) => d.rowCount > 0)
   const hasLabels = bySlot.human_labels.some((d) => d.rowCount > 0)
 
-  if (!hasUnderlying) {
-    assumptionsNoteMissing(zh, dataIssues, 'underlying')
+  if (!scoped.some((d) => d.rowCount > 0)) {
+    dataIssues.push(zh ? '未提供任何可用数据行。' : 'No usable data rows provided.')
   }
-  if (!hasLogs) assumptionsNoteMissing(zh, dataIssues, 'alert_logs')
-  if (!hasLabels) assumptionsNoteMissing(zh, dataIssues, 'human_labels')
 
   for (const ds of bySlot.human_labels) {
     const s = summarizeLabels(ds, zh)
@@ -1473,26 +1928,28 @@ export function analyzeAlertOptimize(args: {
 
   const pathSteps = zh
     ? [
-        '摄入：底层数据／告警日志／人工标注（至少一项）',
+        '摄入：任意 CSV／API（可多表）',
+        '自动画像：表头／用途／行数／容量／缺失',
+        '检索工具：按表头与特征生成条件并过滤',
         '预处理 Agent：巨型数据 → 抽样 + min/max/P50/P90/P99',
         args.alertName ? `锁定告警名称：${args.alertName}` : '未指定告警名称 — 按全体规则汇总',
         `选定优化方向：${dirs.map((d) => directionLabel(d, args.lang)).join('、')}`,
-        '画像字段质量并画图',
-        '按方向输出建议，并说明预处理与优化建议',
+        '按方向输出建议',
       ]
     : [
-        'Ingest: underlying / alert logs / human labels (≥1)',
+        'Ingest: any CSV / API (multi-table OK)',
+        'Auto profile: headers / purpose / rows / capacity / missing',
+        'Retrieve tool: conditions from headers + features',
         'Preprocess agent: giant data → sample + min/max/P50/P90/P99',
         args.alertName ? `Focus alert: ${args.alertName}` : 'No alert name — aggregate across rules',
         `Directions: ${dirs.map((d) => directionLabel(d, 'en')).join(', ')}`,
-        'Profile quality + charts',
-        'Emit direction recommendations; declare preprocess + optimization suggestions',
+        'Emit direction recommendations',
       ]
 
   const assumptions: string[] = [
     zh
-      ? '三槽位均可选，但至少一项有数据才继续；缺槽会在「数据问题」中标明，结论标为暂定。'
-      : 'All three slots are optional, but ≥1 dataset is required; missing slots are flagged and conclusions stay provisional.',
+      ? '任意 CSV／API 均可摄入（可多表）；表用途由列名自动推断，无需按固定栏位上传。'
+      : 'Any CSV/API tables are accepted (multi-table OK); purpose is inferred from headers — no fixed upload slots.',
     zh
       ? '告警名称按下拉所选过滤（匹配 alert/rule/告警名 等列）；未选则分析全体。'
       : 'Alert name filters rows via alert/rule/name columns when set; otherwise all rows are used.',
@@ -1504,13 +1961,15 @@ export function analyzeAlertOptimize(args: {
       : 'Every row participates in the preprocess scan; percentiles come from the full-scan reservoir, row-level reasoning uses the working-set sample.',
   ]
 
+  const logs = bySlot.alert_logs.length ? bySlot.alert_logs : bySlot.other
+  const underlying = bySlot.underlying.length ? bySlot.underlying : bySlot.other
   const ctx = {
     hasUnderlying,
-    hasLogs,
+    hasLogs: hasLogs || bySlot.other.some((d) => d.rowCount > 0),
     hasLabels,
     alertName: args.alertName.trim(),
-    logs: bySlot.alert_logs,
-    underlying: bySlot.underlying,
+    logs,
+    underlying,
     labels: bySlot.human_labels,
     lang: args.lang,
   }
@@ -1521,6 +1980,11 @@ export function analyzeAlertOptimize(args: {
       ? `按排查路径完成告警优化审阅（有效集 **${scoped.filter((d) => d.rowCount).length}**；原始约 **${rawRows.toLocaleString()}** 行 → 工作集 **${workRows.toLocaleString()}** 行）。`
       : `Completed alert-optimize review (**${scoped.filter((d) => d.rowCount).length}** active sets; raw ~**${rawRows.toLocaleString()}** → working set **${workRows.toLocaleString()}** rows).`,
   ]
+  answerParts.push(
+    zh
+      ? '**表画像：** 见上方「表头／用途／行数／容量／缺失」；检索条件可在分析前收窄行集。'
+      : '**Table profile:** see headers/purpose/rows/capacity/missing above; retrieve conditions can narrow rows before analysis.',
+  )
   answerParts.push(
     zh
       ? '**预处理说明：** 见「数据预处理（Agent）」；阈值／误报建议会结合扫描得到的分位数与抽样行。'
@@ -1535,13 +1999,6 @@ export function analyzeAlertOptimize(args: {
   }
   for (const id of dirs) {
     answerParts.push(directionGuidance(id, zh, ctx))
-  }
-  if (!hasUnderlying || !hasLogs || !hasLabels) {
-    answerParts.push(
-      zh
-        ? '当前并非三槽齐全 — 建议补齐缺失源后再固化阈值／窗口／频率变更（业务确认）。'
-        : 'Not all three slots are present — backfill missing sources before locking threshold/window/cadence changes (business sign-off).',
-    )
   }
 
   const answer = answerParts.join('\n\n')
@@ -1568,17 +2025,6 @@ export function analyzeAlertOptimize(args: {
   }
 }
 
-function assumptionsNoteMissing(
-  zh: boolean,
-  dataIssues: string[],
-  slot: AlertDataSlot,
-) {
-  const label = slotLabel(slot, zh ? 'zh-Hans' : 'en')
-  dataIssues.push(
-    zh ? `未提供「${label}」— 相关结论将受限。` : `Missing “${label}” — related conclusions are limited.`,
-  )
-}
-
 export function initialStatusSteps(
   lang: AppLang,
   mode: DeskMode = 'general',
@@ -1586,14 +2032,15 @@ export function initialStatusSteps(
   const zh = lang !== 'en'
   if (mode === 'alert_optimize') {
     return [
-      { id: 'ingest', label: zh ? '摄入三槽数据源' : 'Ingest three data slots', state: 'pending' },
+      { id: 'ingest', label: zh ? '摄入 CSV／API 数据' : 'Ingest CSV / API data', state: 'pending' },
       {
         id: 'preprocess',
         label: zh ? '预处理巨型数据（抽样／分位数）' : 'Preprocess giant data (sample / percentiles)',
         state: 'pending',
       },
+      { id: 'profile', label: zh ? '自动画像（表头／用途／容量／缺失）' : 'Auto profile (headers / purpose / capacity / missing)', state: 'pending' },
+      { id: 'retrieve', label: zh ? '按自动条件检索过滤' : 'Retrieve with auto conditions', state: 'pending' },
       { id: 'scope', label: zh ? '锁定告警名称与优化方向' : 'Scope alert name & directions', state: 'pending' },
-      { id: 'profile', label: zh ? '画像字段与质量' : 'Profile fields & quality', state: 'pending' },
       { id: 'chart', label: zh ? '构建图表' : 'Build charts', state: 'pending' },
       { id: 'path', label: zh ? '沿排查路径推理' : 'Reason along investigation path', state: 'pending' },
       { id: 'draft', label: zh ? '整理结论、预处理说明与优化建议' : 'Draft answer, preprocess notes & suggestions', state: 'pending' },

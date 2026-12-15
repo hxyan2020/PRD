@@ -38,7 +38,7 @@ export function alertOptimizeCard(lang: Lang): Record<string, unknown> {
         '🛠️ **告警优化／通用分析（桌面）**',
         '',
         '页面两个入口：',
-        '• **告警优化** — 三槽数据源（底层数据／告警日志／人工标注是否有效，至少一项）→ 可选告警名称 → 多选优化方向（阈值／窗口／扫描频率／未监控风险…）→ 按排查路径产出',
+        '• **告警优化** — 任意 CSV／API → 自动画像（表头／用途／行数／容量／缺失）→ 检索工具（按表头生成条件）→ 可选优化方向 → 报告',
         '• **通用分析** — CSV／API + 自由问题 → 读到什么／图表／答案／数据问题／假设',
         '',
         '均可一键报告／复制。',
@@ -49,7 +49,7 @@ export function alertOptimizeCard(lang: Lang): Record<string, unknown> {
       ? [
           '🛠️ **告警優化／通用分析（桌面）**',
           '',
-          '兩個入口：**告警優化**（三槽數據 + 告警名／優化方向）與 **通用分析**（CSV／API + 問題）；均含圖表與一鍵報告／複製。',
+          '兩個入口：**告警優化**（任意 CSV／API → 自動画像 → 檢索工具 → 優化方向）與 **通用分析**（CSV／API + 問題）；均含圖表與一鍵報告／複製。',
           '',
           `[打開告警優化頁](${ALERT_OPTIMIZE_URL})`,
         ].join('\n')
@@ -57,7 +57,7 @@ export function alertOptimizeCard(lang: Lang): Record<string, unknown> {
           '🛠️ **Alert optimize / General analysis (web desk)**',
           '',
           'Two entries:',
-          '• **Alert optimize** — three slots (underlying / alert logs / human labels; ≥1) → optional alert name → multi-select directions → investigation path',
+          '• **Alert optimize** — any CSV/API → auto profile (headers/purpose/rows/capacity/missing) → retrieve tool → optional directions → report',
           '• **General analysis** — CSV/API + free-form question → readback / charts / answer / issues / assumptions',
           '',
           'One-click report / copy on both.',
