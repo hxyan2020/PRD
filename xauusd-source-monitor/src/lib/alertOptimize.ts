@@ -3275,3 +3275,587 @@ export function appendAuditToReport(
     '',
   ].join('\n')
 }
+
+/** Report template keyed by analysis type / dominant data purpose. */
+export type AoReportTemplateId =
+  | 'alert_optimize'
+  | 'threshold_optimize'
+  | 'false_positive'
+  | 'coverage_gap'
+  | 'alert_log_review'
+  | 'market_series'
+  | 'label_audit'
+  | 'general'
+
+export type AoReportBundle = {
+  templateId: AoReportTemplateId
+  templateLabel: string
+  markdown: string
+  plainText: string
+  fileStem: string
+}
+
+function dominantPurposeKind(datasets: IngestedDataset[], lang: AppLang): TablePurposeKind {
+  const counts: Record<TablePurposeKind, number> = {
+    alert_logs: 0,
+    underlying: 0,
+    human_labels: 0,
+    time_series: 0,
+    generic: 0,
+  }
+  for (const d of datasets) {
+    const kind =
+      d.slot === 'underlying'
+        ? 'underlying'
+        : d.slot === 'alert_logs'
+          ? 'alert_logs'
+          : d.slot === 'human_labels'
+            ? 'human_labels'
+            : inferTablePurpose(d.columns, d.name, lang).kind
+    counts[kind] += Math.max(1, d.rowCount)
+  }
+  let best: TablePurposeKind = 'generic'
+  let bestN = -1
+  for (const k of Object.keys(counts) as TablePurposeKind[]) {
+    if (counts[k] > bestN) {
+      best = k
+      bestN = counts[k]
+    }
+  }
+  return best
+}
+
+export function resolveAoReportTemplate(args: {
+  mode: DeskMode
+  datasets: IngestedDataset[]
+  directions?: OptimizeDirectionId[]
+  lang: AppLang
+}): AoReportTemplateId {
+  const purpose = dominantPurposeKind(args.datasets, args.lang)
+  if (args.mode === 'general') {
+    if (purpose === 'human_labels') return 'label_audit'
+    if (purpose === 'time_series' || purpose === 'underlying') return 'market_series'
+    if (purpose === 'alert_logs') return 'alert_log_review'
+    return 'general'
+  }
+  const dirs = args.directions?.length
+    ? args.directions
+    : (['threshold', 'false_positive'] as OptimizeDirectionId[])
+  const set = new Set(dirs)
+  if (set.has('false_positive') && !set.has('threshold') && !set.has('window')) {
+    return 'false_positive'
+  }
+  if (set.has('threshold') || set.has('window') || set.has('scan_freq')) {
+    return 'threshold_optimize'
+  }
+  if (set.has('unmonitored') || set.has('coverage')) return 'coverage_gap'
+  if (purpose === 'human_labels') return 'label_audit'
+  if (purpose === 'time_series' || purpose === 'underlying') return 'market_series'
+  return 'alert_optimize'
+}
+
+export function aoReportTemplateLabel(id: AoReportTemplateId, lang: AppLang): string {
+  const zh = lang !== 'en'
+  switch (id) {
+    case 'threshold_optimize':
+      return zh ? '阈值／窗口优化报告' : 'Threshold / window optimize report'
+    case 'false_positive':
+      return zh ? '误报治理报告' : 'False-positive reduction report'
+    case 'coverage_gap':
+      return zh ? '覆盖缺口／未监控风险报告' : 'Coverage / unmonitored-risk report'
+    case 'alert_log_review':
+      return zh ? '告警日志审阅报告' : 'Alert-log review report'
+    case 'market_series':
+      return zh ? '行情／时序分析报告' : 'Market / time-series report'
+    case 'label_audit':
+      return zh ? '人工标注复核报告' : 'Human-label audit report'
+    case 'alert_optimize':
+      return zh ? '告警优化综合报告' : 'Alert optimization report'
+    default:
+      return zh ? '通用数据分析报告' : 'General analysis report'
+  }
+}
+
+function formatPreviewTable(
+  preview: DatasetRowPreview,
+  which: 'top' | 'bottom',
+  zh: boolean,
+): string[] {
+  const rows = which === 'top' ? preview.top : preview.bottom
+  if (!rows.length) return [zh ? '- （无）' : '- (none)']
+  const headers = preview.headers
+  const lines = [
+    `| ${headers.join(' | ')} |`,
+    `| ${headers.map(() => '---').join(' | ')} |`,
+  ]
+  for (const r of rows) {
+    lines.push(`| ${headers.map((h) => String(r[h] ?? '').replace(/\|/g, '\\|').slice(0, 48)).join(' | ')} |`)
+  }
+  return lines
+}
+
+function sectionUploadedData(
+  profiles: DatasetTableProfile[],
+  datasets: IngestedDataset[],
+  zh: boolean,
+): string[] {
+  const out: string[] = [zh ? '## 一、上传数据' : '## 1. Uploaded data', '']
+  if (!profiles.length && !datasets.length) {
+    out.push(zh ? '- （无上传数据）' : '- (no uploaded data)', '')
+    return out
+  }
+  const list = profiles.length
+    ? profiles
+    : datasets.map((d) => ({
+        name: d.name,
+        purpose: '',
+        purposeKind: 'generic' as TablePurposeKind,
+        headers: d.columns,
+        rowCount: d.rowCount,
+        originalRowCount: d.preprocess?.originalRowCount || d.rowCount,
+        columnCount: d.columns.length,
+        capacityLabel: formatAoBytes(estimateDatasetBytes(d)),
+        missingOverallPct: 0,
+        missing: [] as DatasetTableProfile['missing'],
+        sourceLabel: d.sourceLabel,
+        kind: d.kind,
+        rowPreview: peekDatasetRows(d),
+      }))
+  for (const p of list) {
+    out.push(`### ${p.name}`)
+    out.push(
+      zh
+        ? `- 来源：${'sourceLabel' in p ? p.sourceLabel : ''}（${'kind' in p ? p.kind : ''}）`
+        : `- Source: ${'sourceLabel' in p ? p.sourceLabel : ''} (${'kind' in p ? p.kind : ''})`,
+    )
+    if ('purpose' in p && p.purpose) {
+      out.push(zh ? `- 用途：${p.purpose}（${p.purposeKind}）` : `- Purpose: ${p.purpose} (${p.purposeKind})`)
+    }
+    out.push(
+      zh
+        ? `- 规模：原始 ${p.originalRowCount.toLocaleString()} 行 → 工作集 ${p.rowCount.toLocaleString()} 行 × ${p.columnCount} 列；容量 ${p.capacityLabel}`
+        : `- Scale: raw ${p.originalRowCount.toLocaleString()} → working ${p.rowCount.toLocaleString()} rows × ${p.columnCount} cols; ${p.capacityLabel}`,
+    )
+    out.push(zh ? `- 表头：${p.headers.join(', ')}` : `- Headers: ${p.headers.join(', ')}`)
+    if (p.missing.length) {
+      out.push(
+        zh
+          ? `- 缺失：整体约 ${p.missingOverallPct}%；突出列：${p.missing
+              .slice(0, 6)
+              .map((m) => `${m.column} ${m.pct}%`)
+              .join('；')}`
+          : `- Missing: ~${p.missingOverallPct}% overall; hot columns: ${p.missing
+              .slice(0, 6)
+              .map((m) => `${m.column} ${m.pct}%`)
+              .join('; ')}`,
+      )
+    }
+    out.push(zh ? '**前 5 行**' : '**Top 5 rows**')
+    out.push(...formatPreviewTable(p.rowPreview, 'top', zh))
+    out.push(zh ? '**后 5 行**' : '**Bottom 5 rows**')
+    out.push(...formatPreviewTable(p.rowPreview, 'bottom', zh))
+    out.push('')
+  }
+  return out
+}
+
+function sectionStepAnalyses(args: {
+  zh: boolean
+  steps?: StatusStep[]
+  retrieveDetail?: string
+  profiles: DatasetTableProfile[]
+  charts: ChartSpec[]
+  preprocessNotes: string[]
+  optimizeSuggestions: string[]
+  followUps: AoFollowUpTurn[]
+  templateId: AoReportTemplateId
+}): string[] {
+  const { zh } = args
+  const out: string[] = [zh ? '## 二、分步分析' : '## 2. Step-by-step analysis', '']
+
+  out.push(zh ? '### ① 摄入与画像' : '### ① Ingest & profile')
+  if (args.profiles.length) {
+    for (const p of args.profiles) {
+      out.push(`- **${p.name}**: ${p.summaryLines?.join(' · ') || p.purpose}`)
+    }
+  } else {
+    out.push(zh ? '- （尚无画像）' : '- (no profile yet)')
+  }
+  out.push('')
+
+  out.push(zh ? '### ② 检索过滤' : '### ② Retrieve filters')
+  out.push(`- ${args.retrieveDetail || (zh ? '未应用／已跳过' : 'none / skipped')}`)
+  out.push('')
+
+  out.push(zh ? '### ③ 可视化要点' : '### ③ Chart highlights')
+  if (args.charts.length) {
+    for (const c of args.charts.slice(0, 12)) {
+      const peek = c.labels
+        .slice(0, 4)
+        .map((l, i) => `${l}=${c.values[i]}`)
+        .join(', ')
+      out.push(`- ${c.title} (${c.kind}): ${peek}${c.labels.length > 4 ? '…' : ''}`)
+    }
+  } else {
+    out.push(zh ? '- （无可绘制列）' : '- (no plottable columns)')
+  }
+  out.push('')
+
+  if (args.preprocessNotes.length || args.optimizeSuggestions.length) {
+    out.push(zh ? '### 预处理与优化线索' : '### Preprocess & optimize cues')
+    for (const n of args.preprocessNotes) out.push(n.startsWith('-') ? n : `- ${n}`)
+    for (const s of args.optimizeSuggestions) out.push(s.startsWith('-') ? s : `- ${s}`)
+    out.push('')
+  }
+
+  out.push(zh ? '### ④ 问答过程' : '### ④ Q&A thread')
+  if (!args.followUps.length) {
+    out.push(zh ? '- （用户未提问，直接生成报告）' : '- (no questions — report generated directly)')
+  } else {
+    for (const t of args.followUps) {
+      const who = t.role === 'user' ? (zh ? '用户' : 'User') : zh ? '助手' : 'Assistant'
+      out.push(`**${who}:** ${t.content}`)
+      out.push('')
+    }
+  }
+
+  if (args.steps?.length) {
+    out.push(zh ? '### 流水线状态' : '### Pipeline status')
+    for (const s of args.steps) {
+      out.push(`- [${s.state}] ${s.label}${s.detail ? ` — ${s.detail}` : ''}`)
+    }
+    out.push('')
+  }
+
+  // Template-specific emphasis block inside step analysis
+  if (args.templateId === 'threshold_optimize') {
+    out.push(zh ? '### 模板焦点：阈值／窗口' : '### Template focus: thresholds / windows')
+    out.push(
+      zh
+        ? '- 对照触发值与分位数；检查观察窗口与扫描频率是否过宽／过窄。'
+        : '- Compare triggers vs percentiles; check whether windows / scan frequency are too wide or tight.',
+    )
+    out.push('')
+  } else if (args.templateId === 'false_positive') {
+    out.push(zh ? '### 模板焦点：误报' : '### Template focus: false positives')
+    out.push(
+      zh
+        ? '- 结合标注列与重复触发；优先降噪而非盲目抬阈值。'
+        : '- Use label columns and repeat fires; prefer noise reduction over blindly raising thresholds.',
+    )
+    out.push('')
+  } else if (args.templateId === 'coverage_gap') {
+    out.push(zh ? '### 模板焦点：覆盖缺口' : '### Template focus: coverage gaps')
+    out.push(
+      zh
+        ? '- 标出无告警但波动异常的字段／时段；建议补监控点。'
+        : '- Flag volatile fields/periods without alerts; propose coverage additions.',
+    )
+    out.push('')
+  } else if (args.templateId === 'label_audit') {
+    out.push(zh ? '### 模板焦点：标注质量' : '### Template focus: label quality')
+    out.push(
+      zh
+        ? '- 核对有效／误报比例、标注缺失率、与告警名对齐情况。'
+        : '- Check valid/FP mix, missing labels, and alignment to alert names.',
+    )
+    out.push('')
+  } else if (args.templateId === 'market_series') {
+    out.push(zh ? '### 模板焦点：时序／盘口' : '### Template focus: series / book')
+    out.push(
+      zh
+        ? '- 看相对波动与极值；阈值建议应相对自身均值／分位。'
+        : '- Prefer relative moves vs own mean/percentiles when suggesting thresholds.',
+    )
+    out.push('')
+  }
+
+  return out
+}
+
+function sectionConclusion(args: {
+  zh: boolean
+  templateId: AoReportTemplateId
+  answer: string
+  dataIssues: string[]
+  assumptions: string[]
+  readback: string[]
+}): string[] {
+  const { zh } = args
+  const heading =
+    args.templateId === 'false_positive'
+      ? zh
+        ? '## 三、误报治理结论'
+        : '## 3. False-positive conclusion'
+      : args.templateId === 'threshold_optimize'
+        ? zh
+          ? '## 三、阈值优化结论'
+          : '## 3. Threshold conclusion'
+        : args.templateId === 'coverage_gap'
+          ? zh
+            ? '## 三、覆盖与风险结论'
+            : '## 3. Coverage conclusion'
+          : zh
+            ? '## 三、最终结论'
+            : '## 3. Final conclusion'
+
+  const out: string[] = [heading, '', args.answer || (zh ? '（尚无结论）' : '(no conclusion yet)'), '']
+
+  if (args.readback.length) {
+    out.push(zh ? '### 数据回读摘要' : '### Readback digest')
+    for (const r of args.readback.slice(0, 24)) out.push(`- ${r.replace(/^\-\s*/, '')}`)
+    out.push('')
+  }
+  out.push(zh ? '### 数据问题' : '### Data issues')
+  if (args.dataIssues.length) for (const x of args.dataIssues) out.push(`- ${x}`)
+  else out.push(zh ? '- 无' : '- none')
+  out.push('')
+  out.push(zh ? '### 假设' : '### Assumptions')
+  for (const a of args.assumptions) out.push(`- ${a}`)
+  out.push('')
+  return out
+}
+
+/**
+ * Full desk report: uploaded data + step analyses + conclusion.
+ * Template varies by mode / directions / dominant table purpose.
+ */
+export function buildComprehensiveAoReport(args: {
+  mode: DeskMode
+  lang: AppLang
+  datasets: IngestedDataset[]
+  profiles?: DatasetTableProfile[]
+  directions?: OptimizeDirectionId[]
+  alertName?: string
+  notes?: string
+  result?: AnalysisResult | null
+  followUps?: AoFollowUpTurn[]
+  audit?: AoAuditEntry[]
+  steps?: StatusStep[]
+  retrieveDetail?: string
+  charts?: ChartSpec[]
+}): AoReportBundle {
+  const zh = args.lang !== 'en'
+  const profiles =
+    args.profiles?.length ? args.profiles : buildDatasetTableProfiles(args.datasets, args.lang)
+  const templateId = resolveAoReportTemplate({
+    mode: args.mode,
+    datasets: args.datasets,
+    directions: args.directions,
+    lang: args.lang,
+  })
+  const templateLabel = aoReportTemplateLabel(templateId, args.lang)
+  const result =
+    args.result ||
+    (args.mode === 'alert_optimize'
+      ? analyzeAlertOptimize({
+          datasets: args.datasets,
+          alertName: args.alertName || '',
+          directions: args.directions || [],
+          notes: args.notes || '',
+          lang: args.lang,
+        })
+      : analyzeLocally({
+          datasets: args.datasets,
+          question: args.notes || args.followUps?.filter((t) => t.role === 'user').slice(-1)[0]?.content || '',
+          lang: args.lang,
+        }))
+
+  const charts = args.charts?.length ? args.charts : result.charts
+  const meta: string[] = [
+    `# ${templateLabel}`,
+    '',
+    zh
+      ? `- 模板：\`${templateId}\` · 模式：${args.mode === 'alert_optimize' ? '告警优化' : '通用分析'}`
+      : `- Template: \`${templateId}\` · mode: ${args.mode}`,
+    args.alertName
+      ? zh
+        ? `- 告警名称：${args.alertName}`
+        : `- Alert: ${args.alertName}`
+      : zh
+        ? '- 告警名称：（全体）'
+        : '- Alert: (all)',
+    args.directions?.length
+      ? zh
+        ? `- 优化方向：${args.directions.map((d) => directionLabel(d, args.lang)).join('、')}`
+        : `- Directions: ${args.directions.map((d) => directionLabel(d, 'en')).join(', ')}`
+      : '',
+    zh
+      ? `- 生成时间：${new Date().toISOString()}`
+      : `- Generated: ${new Date().toISOString()}`,
+    '',
+  ].filter((x) => x !== '')
+
+  const body = [
+    ...meta,
+    ...sectionUploadedData(profiles, args.datasets, zh),
+    ...sectionStepAnalyses({
+      zh,
+      steps: args.steps,
+      retrieveDetail: args.retrieveDetail,
+      profiles,
+      charts,
+      preprocessNotes: result.preprocessNotes,
+      optimizeSuggestions: result.optimizeSuggestions,
+      followUps: args.followUps || [],
+      templateId,
+    }),
+    ...sectionConclusion({
+      zh,
+      templateId,
+      answer: result.answer,
+      dataIssues: result.dataIssues,
+      assumptions: result.assumptions,
+      readback: result.readback,
+    }),
+  ]
+
+  let markdown = body.join('\n')
+  if (args.followUps?.length) {
+    // Q&A already in step section; avoid duplicating full append unless result path had none
+  }
+  if (args.audit?.length) {
+    markdown = appendAuditToReport(markdown, args.audit, args.lang)
+  }
+
+  const plainText = markdown
+    .replace(/^#{1,6}\s+/gm, '')
+    .replace(/\*\*(.+?)\*\*/g, '$1')
+    .replace(/`([^`]+)`/g, '$1')
+    .replace(/^\|(.+)\|$/gm, (_, row: string) =>
+      row
+        .split('|')
+        .map((c: string) => c.trim())
+        .filter(Boolean)
+        .join('\t'),
+    )
+    .replace(/^\s*\|?\s*---.*/gm, '')
+
+  const fileStem = `ao-${templateId}-${new Date().toISOString().slice(0, 10)}`
+  return { templateId, templateLabel, markdown, plainText, fileStem }
+}
+
+/** Escape text for HTML report / print-to-PDF. */
+export function escapeHtmlForAoReport(s: string): string {
+  return s
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+}
+
+/** Print-ready HTML (browser Save as PDF) — supports CJK without embedded fonts. */
+export function aoReportMarkdownToHtml(markdown: string, title: string): string {
+  const blocks = markdown.split(/\n\n+/)
+  const parts: string[] = []
+  for (const block of blocks) {
+    const lines = block.split('\n')
+    const first = lines[0] || ''
+    if (/^#\s+/.test(first)) {
+      parts.push(`<h1>${escapeHtmlForAoReport(first.replace(/^#\s+/, ''))}</h1>`)
+      if (lines.length > 1) {
+        parts.push(
+          `<p>${lines
+            .slice(1)
+            .map((l) => escapeHtmlForAoReport(l))
+            .join('<br/>')}</p>`,
+        )
+      }
+      continue
+    }
+    if (/^##\s+/.test(first)) {
+      parts.push(`<h2>${escapeHtmlForAoReport(first.replace(/^##\s+/, ''))}</h2>`)
+      const rest = lines.slice(1).filter(Boolean)
+      if (rest.length) {
+        if (rest.every((l) => /^[-*]\s+/.test(l) || /^\|/.test(l))) {
+          /* fall through below */
+        } else {
+          parts.push(
+            `<p>${rest.map((l) => escapeHtmlForAoReport(l.replace(/^###\s+/, ''))).join('<br/>')}</p>`,
+          )
+          continue
+        }
+      } else continue
+    }
+    if (/^###\s+/.test(first)) {
+      parts.push(`<h3>${escapeHtmlForAoReport(first.replace(/^###\s+/, ''))}</h3>`)
+      const rest = lines.slice(1)
+      if (rest.length) {
+        parts.push(
+          `<p>${rest.map((l) => escapeHtmlForAoReport(l)).join('<br/>')}</p>`,
+        )
+      }
+      continue
+    }
+    if (lines.every((l) => !l.trim() || /^\|/.test(l))) {
+      const rows = lines.filter((l) => /^\|/.test(l) && !/^\|\s*---/.test(l))
+      if (rows.length) {
+        const htmlRows = rows.map((row, idx) => {
+          const cells = row
+            .replace(/^\||\|$/g, '')
+            .split('|')
+            .map((c) => c.trim())
+          const tag = idx === 0 ? 'th' : 'td'
+          return `<tr>${cells.map((c) => `<${tag}>${escapeHtmlForAoReport(c)}</${tag}>`).join('')}</tr>`
+        })
+        parts.push(`<table>${htmlRows.join('')}</table>`)
+        continue
+      }
+    }
+    if (lines.some((l) => /^[-*]\s+/.test(l))) {
+      const items = lines.filter((l) => /^[-*]\s+/.test(l))
+      parts.push(
+        `<ul>${items
+          .map((l) => `<li>${escapeHtmlForAoReport(l.replace(/^[-*]\s+/, ''))}</li>`)
+          .join('')}</ul>`,
+      )
+      const prose = lines.filter((l) => l.trim() && !/^[-*]\s+/.test(l))
+      if (prose.length) {
+        parts.push(`<p>${prose.map((l) => escapeHtmlForAoReport(l)).join('<br/>')}</p>`)
+      }
+      continue
+    }
+    if (first.startsWith('```')) {
+      parts.push(`<pre>${escapeHtmlForAoReport(lines.slice(1, -1).join('\n'))}</pre>`)
+      continue
+    }
+    parts.push(
+      `<p>${lines
+        .map((l) => {
+          const withMarks = l
+            .replace(/\*\*(.+?)\*\*/g, '\u0001$1\u0002')
+            .replace(/`([^`]+)`/g, '\u0003$1\u0004')
+          return escapeHtmlForAoReport(withMarks)
+            .replace(/\u0001/g, '<strong>')
+            .replace(/\u0002/g, '</strong>')
+            .replace(/\u0003/g, '<code>')
+            .replace(/\u0004/g, '</code>')
+        })
+        .join('<br/>')}</p>`,
+    )
+  }
+
+  return `<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"/>
+<title>${escapeHtmlForAoReport(title)}</title>
+<style>
+  body { font-family: "PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif; margin: 24px; color: #111; line-height: 1.55; font-size: 13px; }
+  h1 { font-size: 22px; margin: 0 0 12px; }
+  h2 { font-size: 16px; margin: 22px 0 8px; border-bottom: 1px solid #ddd; padding-bottom: 4px; }
+  h3 { font-size: 14px; margin: 14px 0 6px; }
+  table { border-collapse: collapse; width: 100%; margin: 8px 0 12px; font-size: 11px; }
+  th, td { border: 1px solid #ccc; padding: 4px 6px; text-align: left; vertical-align: top; }
+  th { background: #f3f4f6; }
+  pre { background: #f6f6f6; padding: 10px; overflow: auto; white-space: pre-wrap; font-size: 11px; }
+  code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; }
+  ul { padding-left: 1.2rem; }
+  @media print { body { margin: 12mm; } h2 { break-after: avoid; } table { break-inside: avoid; } }
+</style>
+</head>
+<body>
+${parts.join('\n')}
+</body>
+</html>`
+}

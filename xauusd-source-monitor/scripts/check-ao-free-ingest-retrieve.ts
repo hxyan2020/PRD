@@ -30,6 +30,9 @@ import {
   parseAoApiFieldFilter,
   buildCharts,
   buildCompareRowsChart,
+  buildComprehensiveAoReport,
+  resolveAoReportTemplate,
+  aoReportMarkdownToHtml,
 } from '../src/lib/alertOptimize.ts'
 
 const fails: string[] = []
@@ -207,6 +210,13 @@ if (
 if (!page.includes('ChartsGallery') || !page.includes('aoChartsProfile') || !page.includes('buildCharts')) {
   fails.push('page missing step charts / visualization gallery')
 }
+if (
+  !page.includes('buildComprehensiveAoReport') ||
+  !page.includes('aoDownloadPdf') ||
+  !page.includes('generateFullReport')
+) {
+  fails.push('page missing comprehensive report / PDF export')
+}
 const viz = buildCharts([ds], 'zh-Hans')
 if (viz.length < 2) fails.push(`expected profile charts, got ${viz.length}`)
 const cmp = buildCompareRowsChart({
@@ -242,6 +252,54 @@ if (!/人工|ingest_csv/.test(auditText) || !/步骤|step_retrieve/.test(auditTe
 const withAudit = appendAuditToReport('# report', audit, 'zh-Hans')
 if (!/操作留痕日志/.test(withAudit) || !/ingest_csv/.test(withAudit)) {
   fails.push('appendAuditToReport missing audit section')
+}
+
+const tplThreshold = resolveAoReportTemplate({
+  mode: 'alert_optimize',
+  datasets: [ds],
+  directions: ['threshold'],
+  lang: 'zh-Hans',
+})
+if (tplThreshold !== 'threshold_optimize') {
+  fails.push(`expected threshold_optimize template, got ${tplThreshold}`)
+}
+const tplFp = resolveAoReportTemplate({
+  mode: 'alert_optimize',
+  datasets: [ds],
+  directions: ['false_positive'],
+  lang: 'zh-Hans',
+})
+if (tplFp !== 'false_positive') fails.push(`expected false_positive template, got ${tplFp}`)
+const tplGeneral = resolveAoReportTemplate({
+  mode: 'general',
+  datasets: [ds],
+  lang: 'en',
+})
+if (tplGeneral !== 'alert_log_review' && tplGeneral !== 'label_audit' && tplGeneral !== 'general') {
+  fails.push(`unexpected general template ${tplGeneral}`)
+}
+const bundle = buildComprehensiveAoReport({
+  mode: 'alert_optimize',
+  lang: 'zh-Hans',
+  datasets: filtered,
+  directions: ['threshold', 'false_positive'],
+  alertName: 'depth_gap',
+  followUps: [
+    { role: 'user', content: '表头有哪些？', at: 1 },
+    { role: 'assistant', content: 'alert_name, trigger_value…', at: 2 },
+  ],
+  audit,
+  retrieveDetail: '已应用 1 个条件',
+})
+if (!/上传数据|分步分析|最终结论|阈值/.test(bundle.markdown)) {
+  fails.push('comprehensive report missing required sections')
+}
+if (!bundle.plainText.includes('表头有哪些')) {
+  fails.push('plainText missing Q&A')
+}
+const html = aoReportMarkdownToHtml(bundle.markdown, bundle.templateLabel)
+if (!/<h1>/.test(html) || !/charset=["']?utf-8/.test(html)) {
+  fails.push('PDF HTML missing h1/charset')
 }
 
 const fatRows = Array.from({ length: 4500 }, (_, i) =>
