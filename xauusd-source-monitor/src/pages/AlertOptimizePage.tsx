@@ -7,8 +7,7 @@ import {
   analyzeAlertOptimize,
   analyzeLocally,
   answerUploadedDataQuestion,
-  appendAuditToReport,
-  appendFollowUpsToReport,
+  aoReportMarkdownToHtml,
   applyAoApiFieldFilter,
   applyRetrieveConditions,
   apiSourceSettingsReady,
@@ -19,6 +18,7 @@ import {
   buildAoFollowUpContext,
   buildCharts,
   buildCompareRowsChart,
+  buildComprehensiveAoReport,
   buildDatasetTableProfiles,
   buildLargeDataCompressOptions,
   buildRetrieveConditions,
@@ -45,6 +45,7 @@ import {
   type AoAuditKind,
   type AoCompressOptionId,
   type AoFollowUpTurn,
+  type AoReportBundle,
   type ChartSpec,
   type DatasetTableProfile,
   type DeskMode,
@@ -281,6 +282,8 @@ export function AlertOptimizePage() {
   const [compressNote, setCompressNote] = useState('')
   const [auditLog, setAuditLog] = useState<AoAuditEntry[]>([])
   const [compareChart, setCompareChart] = useState<ChartSpec | null>(null)
+  const [reportBundle, setReportBundle] = useState<AoReportBundle | null>(null)
+  const [reportBusy, setReportBusy] = useState(false)
   const apiSourcesRef = useRef(apiSources)
   apiSourcesRef.current = apiSources
 
@@ -344,6 +347,7 @@ export function AlertOptimizePage() {
     appendAudit('human', 'switch_mode', `${mode} → ${next}`)
     setMode(next)
     setResult(null)
+    setReportBundle(null)
     setFollowUps([])
     setFollowUpDraft('')
     setError('')
@@ -369,6 +373,7 @@ export function AlertOptimizePage() {
     )
     setDatasets((d) => [...d, ...next])
     setResult(null)
+    setReportBundle(null)
   }
 
   const onCsvFiles = async (files: FileList | null) => {
@@ -1038,7 +1043,10 @@ export function AlertOptimizePage() {
             })
           : analyzeLocally({ datasets: active, question: askText, lang: appLang })
       setResult(local)
+      const bundle = assembleReportBundle(local)
+      setReportBundle(bundle)
       appendAudit('system', 'analyze_done', `answer_chars=${local.answer.length}`)
+      appendAudit('system', 'report_ready', `${bundle.templateId} · chars=${bundle.markdown.length}`)
       setStep('draft', { state: 'done' })
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
@@ -1053,14 +1061,103 @@ export function AlertOptimizePage() {
     }
   }
 
-  const fullReport = useMemo(() => {
-    if (!result && !auditLog.length) return ''
-    if (!result) return appendAuditToReport('', auditLog, appLang).trim()
-    const withChat = appendFollowUpsToReport(result.reportMarkdown, followUps, appLang)
-    return appendAuditToReport(withChat, auditLog, appLang)
-  }, [result, followUps, auditLog, appLang])
+  const retrieveDetailForReport = useMemo(() => {
+    if (retrieveSkipped) return t('aoRetrieveSkipped')
+    if (enabledRetrieveCount) {
+      return t('aoRetrieveApplied').replace('{n}', String(enabledRetrieveCount))
+    }
+    return t('aoRetrieveReady')
+  }, [retrieveSkipped, enabledRetrieveCount, t])
+
+  const fullReport = reportBundle?.markdown || ''
 
   const auditLogText = useMemo(() => formatAoAuditLog(auditLog, appLang), [auditLog, appLang])
+
+  const assembleReportBundle = useCallback(
+    (base?: AnalysisResult | null): AoReportBundle => {
+      return buildComprehensiveAoReport({
+        mode,
+        lang: appLang,
+        datasets: workingDatasets,
+        profiles,
+        directions: mode === 'alert_optimize' ? directions : undefined,
+        alertName: mode === 'alert_optimize' ? alertName : undefined,
+        notes,
+        result: base ?? result,
+        followUps,
+        audit: auditLog,
+        steps,
+        retrieveDetail: retrieveDetailForReport,
+        charts: result?.charts?.length ? result.charts : stepCharts,
+      })
+    },
+    [
+      mode,
+      appLang,
+      workingDatasets,
+      profiles,
+      directions,
+      alertName,
+      notes,
+      result,
+      followUps,
+      auditLog,
+      steps,
+      retrieveDetailForReport,
+      stepCharts,
+    ],
+  )
+
+  const generateFullReport = async () => {
+    if (!workingDatasets.length) {
+      setError(t('aoNeedData'))
+      return
+    }
+    if (largeDataPending) {
+      setError(t('aoCompressNeedPick'))
+      return
+    }
+    setReportBusy(true)
+    setError('')
+    appendAudit('human', 'report_generate', mode)
+    try {
+      let base = result
+      if (!base) {
+        base =
+          mode === 'alert_optimize'
+            ? analyzeAlertOptimize({
+                datasets: workingDatasets,
+                alertName,
+                directions,
+                notes: notes || askDraft,
+                lang: appLang,
+              })
+            : analyzeLocally({
+                datasets: workingDatasets,
+                question:
+                  notes ||
+                  askDraft ||
+                  [...followUps].reverse().find((x) => x.role === 'user')?.content ||
+                  '',
+                lang: appLang,
+              })
+        setResult(base)
+        setStep('draft', { state: 'done', detail: t('aoGenReport') })
+      }
+      const bundle = assembleReportBundle(base)
+      setReportBundle(bundle)
+      appendAudit(
+        'system',
+        'report_ready',
+        `${bundle.templateId} · chars=${bundle.markdown.length}`,
+      )
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+      appendAudit('system', 'report_error', e instanceof Error ? e.message : String(e))
+    } finally {
+      setReportBusy(false)
+    }
+  }
 
   const copyAuditLog = async () => {
     if (!auditLogText) return
@@ -1156,10 +1253,14 @@ export function AlertOptimizePage() {
   }
 
   const copyOutput = async () => {
-    if (!fullReport) return
+    const text = reportBundle?.plainText || fullReport
+    if (!text) {
+      await generateFullReport()
+      return
+    }
     try {
-      await navigator.clipboard.writeText(fullReport)
-      appendAudit('human', 'export_copy', `chars=${fullReport.length}`)
+      await navigator.clipboard.writeText(text)
+      appendAudit('human', 'export_copy', `chars=${text.length}`)
       setCopyFlash(true)
       setTimeout(() => setCopyFlash(false), 1600)
     } catch {
@@ -1167,15 +1268,40 @@ export function AlertOptimizePage() {
     }
   }
 
-  const downloadReport = () => {
-    if (!fullReport) return
+  const downloadReportMd = () => {
+    if (!fullReport || !reportBundle) return
     const blob = new Blob([fullReport], { type: 'text/markdown;charset=utf-8' })
     const a = document.createElement('a')
     a.href = URL.createObjectURL(blob)
-    a.download = `${mode === 'alert_optimize' ? 'alert-optimize' : 'general-analysis'}-${new Date().toISOString().slice(0, 10)}.md`
+    a.download = `${reportBundle.fileStem}.md`
     a.click()
     URL.revokeObjectURL(a.href)
-    appendAudit('human', 'export_download', a.download)
+    appendAudit('human', 'export_download_md', a.download)
+  }
+
+  const downloadReportPdf = () => {
+    if (!fullReport || !reportBundle) return
+    const title = reportBundle.templateLabel
+    const html = aoReportMarkdownToHtml(fullReport, title)
+    const w = window.open('', '_blank')
+    if (!w) {
+      setError(t('aoPdfPopupBlocked'))
+      appendAudit('system', 'export_pdf_blocked', 'popup')
+      return
+    }
+    w.document.open()
+    w.document.write(html)
+    w.document.close()
+    w.document.title = title
+    window.setTimeout(() => {
+      try {
+        w.focus()
+        w.print()
+      } catch {
+        /* user can print manually */
+      }
+    }, 250)
+    appendAudit('human', 'export_pdf', reportBundle.fileStem)
   }
 
   const renderAssistantBody = (text: string) => {
@@ -1869,11 +1995,20 @@ export function AlertOptimizePage() {
             >
               {askBusy
                 ? t('aoAskSending')
-                : followUps.some((t) => t.role === 'assistant')
+                : followUps.some((turn) => turn.role === 'assistant')
                   ? t('aoContinueAsk')
                   : t('aoAskSend')}
             </button>
+            <button
+              type="button"
+              className="archive-btn"
+              disabled={askBusy || running || reportBusy || !workingDatasets.length}
+              onClick={() => void generateFullReport()}
+            >
+              {reportBusy ? t('aoGenReportWorking') : t('aoGenReportDoneAsking')}
+            </button>
           </div>
+          <p className="ao-muted">{t('aoGenReportHint')}</p>
           {error && !result ? <p className="ao-error">{error}</p> : null}
         </section>
       ) : null}
@@ -2082,17 +2217,91 @@ export function AlertOptimizePage() {
           <section className="panel ao-export">
             <h2>{t('aoExportTitle')}</h2>
             <p className="sub">{t('aoExportIncludesFollowUp')}</p>
+            {reportBundle ? (
+              <p className="ao-muted">
+                {t('aoReportTemplate')}: <strong>{reportBundle.templateLabel}</strong> (
+                <code>{reportBundle.templateId}</code>)
+              </p>
+            ) : (
+              <p className="ao-muted">{t('aoGenReportHint')}</p>
+            )}
             <div className="copilot-actions">
-              <button type="button" className="archive-btn primary-archive" onClick={downloadReport}>
-                {t('aoGenReport')}
+              <button
+                type="button"
+                className="archive-btn primary-archive"
+                disabled={reportBusy || !workingDatasets.length}
+                onClick={() => void generateFullReport()}
+              >
+                {reportBusy ? t('aoGenReportWorking') : t('aoGenReport')}
               </button>
-              <button type="button" className="archive-btn" onClick={() => void copyOutput()}>
+              <button
+                type="button"
+                className="archive-btn"
+                disabled={!fullReport}
+                onClick={() => void copyOutput()}
+              >
                 {copyFlash ? t('aoCopied') : t('aoCopy')}
               </button>
+              <button
+                type="button"
+                className="archive-btn"
+                disabled={!fullReport}
+                onClick={downloadReportMd}
+              >
+                {t('aoDownloadMd')}
+              </button>
+              <button
+                type="button"
+                className="archive-btn"
+                disabled={!fullReport}
+                onClick={downloadReportPdf}
+              >
+                {t('aoDownloadPdf')}
+              </button>
             </div>
-            <pre className="ao-report-preview">{fullReport.slice(0, 1800)}</pre>
+            {fullReport ? (
+              <pre className="ao-report-preview">{fullReport.slice(0, 2400)}</pre>
+            ) : null}
           </section>
         </>
+      ) : null}
+
+      {!result && workingDatasets.length && !largeDataPending ? (
+        <section className="panel ao-export">
+          <h2>{t('aoExportTitle')}</h2>
+          <p className="sub">{t('aoGenReportHint')}</p>
+          {reportBundle ? (
+            <p className="ao-muted">
+              {t('aoReportTemplate')}: <strong>{reportBundle.templateLabel}</strong> (
+              <code>{reportBundle.templateId}</code>)
+            </p>
+          ) : null}
+          <div className="copilot-actions">
+            <button
+              type="button"
+              className="archive-btn primary-archive"
+              disabled={reportBusy}
+              onClick={() => void generateFullReport()}
+            >
+              {reportBusy ? t('aoGenReportWorking') : t('aoGenReport')}
+            </button>
+            <button
+              type="button"
+              className="archive-btn"
+              disabled={!fullReport}
+              onClick={() => void copyOutput()}
+            >
+              {copyFlash ? t('aoCopied') : t('aoCopy')}
+            </button>
+            <button type="button" className="archive-btn" disabled={!fullReport} onClick={downloadReportMd}>
+              {t('aoDownloadMd')}
+            </button>
+            <button type="button" className="archive-btn" disabled={!fullReport} onClick={downloadReportPdf}>
+              {t('aoDownloadPdf')}
+            </button>
+          </div>
+          {fullReport ? <pre className="ao-report-preview">{fullReport.slice(0, 2400)}</pre> : null}
+        </section>
       ) : null}
     </div>
   )
