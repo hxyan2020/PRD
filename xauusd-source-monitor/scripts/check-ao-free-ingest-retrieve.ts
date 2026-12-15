@@ -5,12 +5,15 @@
 import { readFileSync } from 'node:fs'
 import {
   AO_SIZE_WARN_BYTES,
+  answerUploadedDataQuestion,
   applyRetrieveConditions,
+  assessQuestionScope,
   buildDatasetTableProfile,
   buildRetrieveConditions,
   exceedsAoSizeWarn,
   formatAoBytes,
   inferTablePurpose,
+  initialStatusSteps,
   parseCsvText,
   analyzeAlertOptimize,
 } from '../src/lib/alertOptimize.ts'
@@ -105,6 +108,49 @@ if (!apiSrc.includes('needsConfirm') || !apiSrc.includes('acceptLarge')) {
 if (!page.includes('aoSizeWarnTitle') || !page.includes('confirmSizeWarn')) {
   fails.push('page missing 100MB soft-warn UI')
 }
+if (!page.includes('skipRetrieve') || !page.includes('aoRetrieveSkip')) {
+  fails.push('page missing skippable retrieve')
+}
+if (!page.includes('askAboutData') || !page.includes('aoAskTitle')) {
+  fails.push('page missing step-③ ask UI')
+}
+if (!page.includes('assessQuestionScope') || !page.includes('answerUploadedDataQuestion')) {
+  fails.push('page missing grounded ask / scope wiring')
+}
+
+const steps = initialStatusSteps('zh-Hans', 'general')
+if (!steps.some((s) => s.id === 'retrieve' && /跳过|skip/i.test(s.label))) {
+  fails.push('status steps must mark retrieve as skippable')
+}
+if (!steps.some((s) => s.id === 'question' && /提问|Ask/i.test(s.label))) {
+  fails.push('status steps must include grounded ask as step ③')
+}
+
+const inScope = assessQuestionScope('alert_name 有多少行？缺失多少？', [ds], 'zh-Hans')
+if (!inScope.inScope) fails.push(`expected in-scope for column question: ${inScope.reason}`)
+
+const outScope = assessQuestionScope('今天比特币价格多少？写一首诗', [ds], 'zh-Hans')
+if (outScope.inScope) fails.push('expected out-of-scope refuse for unrelated question')
+
+const refused = answerUploadedDataQuestion({
+  question: '请预测下周黄金涨跌',
+  datasets: [ds],
+  lang: 'zh-Hans',
+})
+if (!refused.outOfScope || !/超出|不会编造|不编造|範圍|范围/.test(refused.answer)) {
+  fails.push('out-of-scope answer must refuse and not invent')
+}
+
+const okAsk = answerUploadedDataQuestion({
+  question: '这张表的表头有哪些？行数多少？',
+  datasets: [ds],
+  lang: 'zh-Hans',
+})
+if (!okAsk.ok || okAsk.outOfScope) fails.push('meta question should be in scope')
+if (!/alert_name|trigger_value|5/.test(okAsk.answer)) {
+  fails.push('grounded answer missing table facts')
+}
+if (/比特币|下周黄金/.test(okAsk.answer)) fails.push('grounded answer invented unrelated content')
 
 console.log({
   purpose: purpose.kind,
@@ -113,6 +159,8 @@ console.log({
   conds: conds.length,
   filtered: filtered[0]!.rowCount,
   warnAt: formatAoBytes(AO_SIZE_WARN_BYTES),
+  inScope: inScope.inScope,
+  outScope: outScope.inScope,
 })
 console.log(fails.length ? `FAIL\n${fails.join('\n')}` : 'AO_FREE_INGEST_RETRIEVE_OK')
 process.exit(fails.length ? 1 : 0)

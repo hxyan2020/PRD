@@ -5,8 +5,11 @@ import {
   OPTIMIZE_DIRECTIONS,
   analyzeAlertOptimize,
   analyzeLocally,
+  answerUploadedDataQuestion,
   appendFollowUpsToReport,
   applyRetrieveConditions,
+  assessQuestionScope,
+  aoGroundedAskPrompt,
   buildAoFollowUpContext,
   buildDatasetTableProfiles,
   buildRetrieveConditions,
@@ -171,6 +174,8 @@ export function AlertOptimizePage() {
   const [apiHeaders, setApiHeaders] = useState('{}')
   const [apiName, setApiName] = useState('V Exchange API')
   const [question, setQuestion] = useState('')
+  /** Step-③ ask box (must stay about uploaded data). */
+  const [askDraft, setAskDraft] = useState('')
 
   const [alertName, setAlertName] = useState('')
   const [directions, setDirections] = useState<OptimizeDirectionId[]>(['threshold'])
@@ -179,6 +184,8 @@ export function AlertOptimizePage() {
   const [profiles, setProfiles] = useState<DatasetTableProfile[]>([])
   const [retrieveConds, setRetrieveConds] = useState<RetrieveCondition[]>([])
   const [filteredDatasets, setFilteredDatasets] = useState<IngestedDataset[] | null>(null)
+  const [retrieveSkipped, setRetrieveSkipped] = useState(false)
+  const [askBusy, setAskBusy] = useState(false)
 
   const [steps, setSteps] = useState<StatusStep[]>(() => initialStatusSteps(appLang, 'alert_optimize'))
   const [running, setRunning] = useState(false)
@@ -207,6 +214,7 @@ export function AlertOptimizePage() {
       setProfiles(buildDatasetTableProfiles(list, appLang))
       setRetrieveConds(list.flatMap((d) => buildRetrieveConditions(d, appLang)))
       setFilteredDatasets(null)
+      setRetrieveSkipped(false)
     },
     [appLang],
   )
@@ -346,12 +354,112 @@ export function AlertOptimizePage() {
     const next = applyRetrieveConditions(datasets, retrieveConds)
     setFilteredDatasets(next)
     setProfiles(buildDatasetTableProfiles(next, appLang))
+    setRetrieveSkipped(false)
   }
 
   const resetRetrieve = () => {
     setFilteredDatasets(null)
     setProfiles(buildDatasetTableProfiles(datasets, appLang))
     setRetrieveConds((prev) => prev.map((c) => ({ ...c, enabled: false })))
+    setRetrieveSkipped(false)
+  }
+
+  const skipRetrieve = () => {
+    setFilteredDatasets(null)
+    setProfiles(buildDatasetTableProfiles(datasets, appLang))
+    setRetrieveConds((prev) => prev.map((c) => ({ ...c, enabled: false })))
+    setRetrieveSkipped(true)
+  }
+
+  const askAboutData = async () => {
+    const q = askDraft.trim()
+    if (!workingDatasets.length) {
+      setError(t('aoNeedData'))
+      return
+    }
+    if (!q) {
+      setError(t('aoNeedQuestion'))
+      return
+    }
+    setAskBusy(true)
+    setError('')
+    setRunning(true)
+    setSteps(initialStatusSteps(appLang, mode).map((s) => ({ ...s, state: 'pending' as const })))
+    setStep('ingest', { state: 'done', detail: `${workingDatasets.length}` })
+    setStep('profile', { state: 'done' })
+    setStep('retrieve', {
+      state: 'done',
+      detail: retrieveSkipped
+        ? t('aoRetrieveSkipped')
+        : enabledRetrieveCount
+          ? t('aoRetrieveApplied').replace('{n}', String(enabledRetrieveCount))
+          : t('aoRetrieveReady'),
+    })
+    setStep('question', { state: 'running', detail: q.slice(0, 80) })
+
+    try {
+      const scope = assessQuestionScope(q, workingDatasets, appLang)
+      const grounded = answerUploadedDataQuestion({
+        question: q,
+        datasets: workingDatasets,
+        lang: appLang,
+        priorResult: result,
+      })
+      if (!scope.inScope || grounded.outOfScope) {
+        setStep('question', { state: 'error', detail: t('aoOutOfScopeShort') })
+        setStep('draft', { state: 'done', detail: t('aoOutOfScopeShort') })
+        setFollowUps((prev) => [
+          ...prev,
+          { role: 'user', content: q, at: Date.now() },
+          { role: 'assistant', content: grounded.answer, at: Date.now() + 1 },
+        ])
+        setAskDraft('')
+        return
+      }
+
+      setStep('question', { state: 'done', detail: scope.matched.slice(0, 4).join(', ') })
+      setStep('draft', { state: 'running' })
+
+      const settings = loadSettings()
+      let reply: string
+      if (settings.provider === 'rules' || !hasLlmCredentials(settings)) {
+        reply = grounded.answer
+      } else {
+        const ctx = buildAoFollowUpContext({
+          mode,
+          result:
+            result ||
+            analyzeLocally({ datasets: workingDatasets, question: q, lang: appLang }),
+          datasets: workingDatasets,
+          alertName: mode === 'alert_optimize' ? alertName : undefined,
+          directions: mode === 'alert_optimize' ? directions : undefined,
+          question: q,
+          lang: appLang,
+        })
+        reply = await runLlm({
+          settings,
+          lang: appLang,
+          userPrompt: [aoGroundedAskPrompt(appLang), '', q].join('\n'),
+          skillContext: '(alert-optimize grounded ask)',
+          kbContext: ctx,
+          priorMessages: followUps.slice(-8).map((m) => ({ role: m.role, content: m.content })),
+        })
+      }
+
+      setFollowUps((prev) => [
+        ...prev,
+        { role: 'user', content: q, at: Date.now() },
+        { role: 'assistant', content: reply, at: Date.now() + 1 },
+      ])
+      setStep('draft', { state: 'done' })
+      setAskDraft('')
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+      setStep('draft', { state: 'error', detail: String(e) })
+    } finally {
+      setAskBusy(false)
+      setRunning(false)
+    }
   }
 
   const confirmSizeWarn = async () => {
@@ -414,84 +522,56 @@ export function AlertOptimizePage() {
         detail: `${active.length} · raw ${rawRows} → work ${rows}`,
       })
 
-      setStep('preprocess', { state: 'running' })
-      await sleep(220)
-      const ppHit = active.filter((d) => d.preprocess?.triggered).length
-      setStep('preprocess', {
+      setStep('profile', { state: 'running' })
+      await sleep(200)
+      const nextProfiles = buildDatasetTableProfiles(active, appLang)
+      setProfiles(nextProfiles)
+      setStep('profile', {
         state: 'done',
-        detail: ppHit
-          ? t('aoPreprocessHit').replace('{n}', String(ppHit))
-          : t('aoPreprocessSkip'),
+        detail: nextProfiles.map((p) => p.purposeKind).join(', '),
       })
 
-      if (mode === 'alert_optimize') {
-        setStep('profile', { state: 'running' })
-        await sleep(200)
-        const nextProfiles = buildDatasetTableProfiles(active, appLang)
-        setProfiles(nextProfiles)
-        setStep('profile', {
-          state: 'done',
-          detail: nextProfiles.map((p) => p.purposeKind).join(', '),
-        })
-
-        setStep('retrieve', { state: 'running' })
-        await sleep(180)
-        setStep('retrieve', {
-          state: 'done',
-          detail: enabledRetrieveCount
+      setStep('retrieve', { state: 'running' })
+      await sleep(120)
+      setStep('retrieve', {
+        state: 'done',
+        detail: retrieveSkipped
+          ? t('aoRetrieveSkipped')
+          : enabledRetrieveCount
             ? t('aoRetrieveApplied').replace('{n}', String(enabledRetrieveCount))
             : t('aoRetrieveReady'),
-        })
+      })
 
-        setStep('scope', { state: 'running' })
-        await sleep(200)
-        setStep('scope', {
-          state: 'done',
-          detail: [
-            alertName.trim() || t('aoAlertNameAny'),
-            directions.length ? `${directions.length} dir` : t('aoDirectionsDefault'),
-          ].join(' · '),
-        })
-
-        setStep('chart', { state: 'running' })
-        await sleep(220)
-        setStep('chart', { state: 'done' })
-
-        setStep('path', { state: 'running' })
-        await sleep(280)
-        const local = analyzeAlertOptimize({
-          datasets: active,
-          alertName,
-          directions,
-          notes,
-          lang: appLang,
-        })
-        setStep('path', { state: 'done' })
-
-        setStep('draft', { state: 'running' })
-        await sleep(180)
-        setResult(local)
-        setStep('draft', { state: 'done' })
+      const askText = (askDraft.trim() || question.trim() || notes.trim())
+      setStep('question', { state: 'running', detail: askText.slice(0, 80) || '—' })
+      await sleep(160)
+      if (askText) {
+        const scope = assessQuestionScope(askText, active, appLang)
+        if (!scope.inScope) {
+          setStep('question', { state: 'error', detail: t('aoOutOfScopeShort') })
+          setError(t('aoOutOfScopeShort'))
+          setRunning(false)
+          return
+        }
+        setStep('question', { state: 'done', detail: scope.matched.slice(0, 4).join(', ') })
       } else {
-        setStep('profile', { state: 'running' })
-        await sleep(220)
-        setProfiles(buildDatasetTableProfiles(active, appLang))
-        setStep('profile', { state: 'done' })
-
-        setStep('chart', { state: 'running' })
-        await sleep(220)
-        setStep('chart', { state: 'done' })
-
-        setStep('reason', { state: 'running' })
-        await sleep(280)
-        const local = analyzeLocally({ datasets: active, question, lang: appLang })
-        setStep('reason', { state: 'done' })
-
-        setStep('draft', { state: 'running' })
-        await sleep(180)
-        setResult(local)
-        setStep('draft', { state: 'done' })
+        setStep('question', { state: 'done', detail: t('aoQuestionOptionalForReport') })
       }
+
+      setStep('draft', { state: 'running' })
+      await sleep(200)
+      const local =
+        mode === 'alert_optimize'
+          ? analyzeAlertOptimize({
+              datasets: active,
+              alertName,
+              directions,
+              notes: askText || notes,
+              lang: appLang,
+            })
+          : analyzeLocally({ datasets: active, question: askText || question, lang: appLang })
+      setResult(local)
+      setStep('draft', { state: 'done' })
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
       setSteps((prev) =>
@@ -510,23 +590,46 @@ export function AlertOptimizePage() {
   }, [result, followUps, appLang])
 
   const sendFollowUp = async () => {
-    if (!result || !followUpDraft.trim() || followBusy) return
+    if (!followUpDraft.trim() || followBusy) return
     const q = followUpDraft.trim()
     setFollowBusy(true)
     setError('')
     try {
-      const settings = loadSettings()
-      let reply: string
-      if (settings.provider === 'rules' || !hasLlmCredentials(settings)) {
-        reply = followUpAlertOptimize({
+      const scope = assessQuestionScope(q, workingDatasets, appLang)
+      if (!scope.inScope) {
+        const refused = answerUploadedDataQuestion({
           question: q,
-          result,
           datasets: workingDatasets,
           lang: appLang,
-          mode,
-          alertName: mode === 'alert_optimize' ? alertName : undefined,
-          directions: mode === 'alert_optimize' ? directions : undefined,
+          priorResult: result,
         })
+        setFollowUps((prev) => [
+          ...prev,
+          { role: 'user', content: q, at: Date.now() },
+          { role: 'assistant', content: refused.answer, at: Date.now() + 1 },
+        ])
+        setFollowUpDraft('')
+        return
+      }
+
+      const settings = loadSettings()
+      let reply: string
+      if (settings.provider === 'rules' || !hasLlmCredentials(settings) || !result) {
+        reply = result
+          ? followUpAlertOptimize({
+              question: q,
+              result,
+              datasets: workingDatasets,
+              lang: appLang,
+              mode,
+              alertName: mode === 'alert_optimize' ? alertName : undefined,
+              directions: mode === 'alert_optimize' ? directions : undefined,
+            })
+          : answerUploadedDataQuestion({
+              question: q,
+              datasets: workingDatasets,
+              lang: appLang,
+            }).answer
       } else {
         const ctx = buildAoFollowUpContext({
           mode,
@@ -534,22 +637,14 @@ export function AlertOptimizePage() {
           datasets: workingDatasets,
           alertName: mode === 'alert_optimize' ? alertName : undefined,
           directions: mode === 'alert_optimize' ? directions : undefined,
-          question: mode === 'general' ? question : notes,
+          question: askDraft || question || notes,
           lang: appLang,
         })
         reply = await runLlm({
           settings,
           lang: appLang,
-          userPrompt: [
-            appLang === 'en'
-              ? 'Continue interactive analysis of the alert-optimize / general-analysis desk result. Answer the user follow-up using only the provided context; if unknown, say so. Prefer concrete bullets with data support.'
-              : appLang === 'zh-Hant'
-                ? '繼續對告警優化／通用分析桌面結論做交互追問。僅依據所給上下文作答；不知道就說不知道。優先用帶數據支持的具體要點。'
-                : '继续对告警优化／通用分析桌面结论做交互追问。仅依据所给上下文作答；不知道就说不知道。优先用带数据支持的具体要点。',
-            '',
-            q,
-          ].join('\n'),
-          skillContext: '(alert-optimize desk follow-up)',
+          userPrompt: [aoGroundedAskPrompt(appLang), '', q].join('\n'),
+          skillContext: '(alert-optimize grounded follow-up)',
           kbContext: ctx,
           priorMessages: followUps.slice(-8).map((m) => ({ role: m.role, content: m.content })),
         })
@@ -817,79 +912,98 @@ export function AlertOptimizePage() {
         </section>
       ) : null}
 
-      {retrieveConds.length ? (
+      {datasets.length ? (
         <section className="panel ao-retrieve">
           <h2>{t('aoRetrieveTitle')}</h2>
           <p className="sub">{t('aoRetrieveSub')}</p>
-          <div className="ao-retrieve-list">
-            {retrieveConds.map((c) => (
-              <div key={c.id} className={`ao-retrieve-row${c.enabled ? ' on' : ''}`}>
-                <label className="ao-retrieve-enable">
-                  <input
-                    type="checkbox"
-                    checked={c.enabled}
-                    onChange={(e) => patchCond(c.id, { enabled: e.target.checked })}
-                  />
-                  <strong>{c.column}</strong>
-                </label>
-                <select
-                  className="ao-select ao-retrieve-op"
-                  value={c.op}
-                  onChange={(e) =>
-                    patchCond(c.id, { op: e.target.value as RetrieveCondition['op'] })
-                  }
-                >
-                  {(
-                    [
-                      'eq',
-                      'neq',
-                      'contains',
-                      'in',
-                      'gt',
-                      'gte',
-                      'lt',
-                      'lte',
-                      'between',
-                      'empty',
-                      'not_empty',
-                    ] as const
-                  ).map((op) => (
-                    <option key={op} value={op}>
-                      {op}
-                    </option>
-                  ))}
-                </select>
-                {c.op !== 'empty' && c.op !== 'not_empty' ? (
-                  <input
-                    type="text"
-                    list={c.suggestions?.length ? `${c.id}-sug` : undefined}
-                    value={c.value}
-                    onChange={(e) => patchCond(c.id, { value: e.target.value })}
-                    placeholder={c.fieldKind}
-                  />
-                ) : null}
-                {c.op === 'between' ? (
-                  <input
-                    type="text"
-                    value={c.valueTo || ''}
-                    onChange={(e) => patchCond(c.id, { valueTo: e.target.value })}
-                    placeholder="to"
-                  />
-                ) : null}
-                {c.suggestions?.length ? (
-                  <datalist id={`${c.id}-sug`}>
-                    {c.suggestions.map((s) => (
-                      <option key={s} value={s} />
+          {retrieveSkipped ? (
+            <p className="ao-muted">{t('aoRetrieveSkipped')}</p>
+          ) : null}
+          {retrieveConds.length ? (
+            <div className="ao-retrieve-list">
+              {retrieveConds.map((c) => (
+                <div key={c.id} className={`ao-retrieve-row${c.enabled ? ' on' : ''}`}>
+                  <label className="ao-retrieve-enable">
+                    <input
+                      type="checkbox"
+                      checked={c.enabled}
+                      onChange={(e) => patchCond(c.id, { enabled: e.target.checked })}
+                      disabled={retrieveSkipped}
+                    />
+                    <strong>{c.column}</strong>
+                  </label>
+                  <select
+                    className="ao-select ao-retrieve-op"
+                    value={c.op}
+                    disabled={retrieveSkipped}
+                    onChange={(e) =>
+                      patchCond(c.id, { op: e.target.value as RetrieveCondition['op'] })
+                    }
+                  >
+                    {(
+                      [
+                        'eq',
+                        'neq',
+                        'contains',
+                        'in',
+                        'gt',
+                        'gte',
+                        'lt',
+                        'lte',
+                        'between',
+                        'empty',
+                        'not_empty',
+                      ] as const
+                    ).map((op) => (
+                      <option key={op} value={op}>
+                        {op}
+                      </option>
                     ))}
-                  </datalist>
-                ) : null}
-                {c.hint ? <span className="ao-muted ao-retrieve-hint">{c.hint}</span> : null}
-              </div>
-            ))}
-          </div>
+                  </select>
+                  {c.op !== 'empty' && c.op !== 'not_empty' ? (
+                    <input
+                      type="text"
+                      list={c.suggestions?.length ? `${c.id}-sug` : undefined}
+                      value={c.value}
+                      disabled={retrieveSkipped}
+                      onChange={(e) => patchCond(c.id, { value: e.target.value })}
+                      placeholder={c.fieldKind}
+                    />
+                  ) : null}
+                  {c.op === 'between' ? (
+                    <input
+                      type="text"
+                      value={c.valueTo || ''}
+                      disabled={retrieveSkipped}
+                      onChange={(e) => patchCond(c.id, { valueTo: e.target.value })}
+                      placeholder="to"
+                    />
+                  ) : null}
+                  {c.suggestions?.length ? (
+                    <datalist id={`${c.id}-sug`}>
+                      {c.suggestions.map((s) => (
+                        <option key={s} value={s} />
+                      ))}
+                    </datalist>
+                  ) : null}
+                  {c.hint ? <span className="ao-muted ao-retrieve-hint">{c.hint}</span> : null}
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="ao-muted">{t('aoRetrieveEmpty')}</p>
+          )}
           <div className="copilot-actions">
-            <button type="button" className="archive-btn primary-archive" onClick={applyRetrieve}>
+            <button
+              type="button"
+              className="archive-btn primary-archive"
+              onClick={applyRetrieve}
+              disabled={!retrieveConds.length || retrieveSkipped}
+            >
               {t('aoRetrieveApply')}
+            </button>
+            <button type="button" className="archive-btn" onClick={skipRetrieve}>
+              {t('aoRetrieveSkip')}
             </button>
             <button type="button" className="archive-btn" onClick={resetRetrieve}>
               {t('aoRetrieveReset')}
@@ -898,7 +1012,57 @@ export function AlertOptimizePage() {
         </section>
       ) : null}
 
-      {mode === 'alert_optimize' ? (
+      {datasets.length ? (
+        <section className="panel ao-ask">
+          <h2>{t('aoAskTitle')}</h2>
+          <p className="sub">{t('aoAskSub')}</p>
+          <textarea
+            className="ao-question"
+            rows={4}
+            value={askDraft}
+            onChange={(e) => setAskDraft(e.target.value)}
+            placeholder={t('aoAskPh')}
+            disabled={askBusy}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+                e.preventDefault()
+                void askAboutData()
+              }
+            }}
+          />
+          <div className="copilot-actions">
+            <button
+              type="button"
+              className="archive-btn primary-archive"
+              disabled={askBusy || running || !askDraft.trim()}
+              onClick={() => void askAboutData()}
+            >
+              {askBusy ? t('aoAskSending') : t('aoAskSend')}
+            </button>
+          </div>
+          {error && !result ? <p className="ao-error">{error}</p> : null}
+          {followUps.length ? (
+            <div className="ao-followup-thread ao-ask-thread">
+              {followUps.map((turn, i) => (
+                <div key={`${turn.at}-${i}`} className={`ao-followup-turn ao-followup-${turn.role}`}>
+                  <div className="ao-followup-role">
+                    {turn.role === 'user' ? t('aoFollowUpYou') : t('aoFollowUpAssistant')}
+                  </div>
+                  <div className="ao-followup-body">
+                    {turn.role === 'assistant' ? (
+                      renderAssistantBody(turn.content)
+                    ) : (
+                      <p>{turn.content}</p>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : null}
+        </section>
+      ) : null}
+
+      {mode === 'alert_optimize' && datasets.length ? (
         <section className="panel">
           <h2>{t('aoScopeTitle')}</h2>
           <p className="sub">{t('aoScopeSub')}</p>
@@ -957,39 +1121,15 @@ export function AlertOptimizePage() {
           <div className="copilot-actions">
             <button
               type="button"
-              className="archive-btn primary-archive"
-              disabled={running}
+              className="archive-btn"
+              disabled={running || askBusy}
               onClick={() => void runAnalyze()}
             >
               {running ? t('aoAnalyzing') : t('aoAnalyze')}
             </button>
           </div>
-          {error ? <p className="ao-error">{error}</p> : null}
         </section>
-      ) : (
-        <section className="panel">
-          <h2>{t('aoQuestionTitle')}</h2>
-          <p className="sub">{t('aoQuestionSub')}</p>
-          <textarea
-            className="ao-question"
-            rows={4}
-            value={question}
-            onChange={(e) => setQuestion(e.target.value)}
-            placeholder={t('aoQuestionPh')}
-          />
-          <div className="copilot-actions">
-            <button
-              type="button"
-              className="archive-btn primary-archive"
-              disabled={running}
-              onClick={() => void runAnalyze()}
-            >
-              {running ? t('aoAnalyzing') : t('aoAnalyze')}
-            </button>
-          </div>
-          {error ? <p className="ao-error">{error}</p> : null}
-        </section>
-      )}
+      ) : null}
 
       <section className={`panel thinking-panel${running ? ' thinking-live' : ''}`}>
         <h4>{t('aoLiveStatus')}</h4>
@@ -1078,26 +1218,6 @@ export function AlertOptimizePage() {
           <section className="panel ao-followup">
             <h2>{t('aoFollowUpTitle')}</h2>
             <p className="sub">{t('aoFollowUpSub')}</p>
-            {followUps.length ? (
-              <div className="ao-followup-thread">
-                {followUps.map((turn, i) => (
-                  <div key={`${turn.at}-${i}`} className={`ao-followup-turn ao-followup-${turn.role}`}>
-                    <div className="ao-followup-role">
-                      {turn.role === 'user' ? t('aoFollowUpYou') : t('aoFollowUpAssistant')}
-                    </div>
-                    <div className="ao-followup-body">
-                      {turn.role === 'assistant' ? (
-                        renderAssistantBody(turn.content)
-                      ) : (
-                        <p>{turn.content}</p>
-                      )}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <p className="ao-muted">{t('aoFollowUpEmpty')}</p>
-            )}
             <textarea
               className="ao-question"
               rows={3}

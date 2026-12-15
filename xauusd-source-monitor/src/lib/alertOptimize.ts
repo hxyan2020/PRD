@@ -2050,34 +2050,242 @@ export function initialStatusSteps(
   mode: DeskMode = 'general',
 ): StatusStep[] {
   const zh = lang !== 'en'
-  if (mode === 'alert_optimize') {
-    return [
-      { id: 'ingest', label: zh ? '摄入 CSV／API 数据' : 'Ingest CSV / API data', state: 'pending' },
-      {
-        id: 'preprocess',
-        label: zh ? '预处理巨型数据（抽样／分位数）' : 'Preprocess giant data (sample / percentiles)',
-        state: 'pending',
-      },
-      { id: 'profile', label: zh ? '自动画像（表头／用途／容量／缺失）' : 'Auto profile (headers / purpose / capacity / missing)', state: 'pending' },
-      { id: 'retrieve', label: zh ? '按自动条件检索过滤' : 'Retrieve with auto conditions', state: 'pending' },
-      { id: 'scope', label: zh ? '锁定告警名称与优化方向' : 'Scope alert name & directions', state: 'pending' },
-      { id: 'chart', label: zh ? '构建图表' : 'Build charts', state: 'pending' },
-      { id: 'path', label: zh ? '沿排查路径推理' : 'Reason along investigation path', state: 'pending' },
-      { id: 'draft', label: zh ? '整理结论、预处理说明与优化建议' : 'Draft answer, preprocess notes & suggestions', state: 'pending' },
-    ]
-  }
+  // Shared path: ingest → profile → optional retrieve → grounded Q&A
+  void mode
   return [
-    { id: 'ingest', label: zh ? '摄入 CSV／API 数据' : 'Ingest CSV / API data', state: 'pending' },
+    { id: 'ingest', label: zh ? '① 摄入 CSV／API 数据' : '① Ingest CSV / API data', state: 'pending' },
     {
-      id: 'preprocess',
-      label: zh ? '预处理巨型数据（抽样／分位数）' : 'Preprocess giant data (sample / percentiles)',
+      id: 'profile',
+      label: zh ? '① 自动画像（表头／用途／容量／缺失）' : '① Auto profile (headers / purpose / capacity / missing)',
       state: 'pending',
     },
-    { id: 'profile', label: zh ? '画像字段与质量' : 'Profile fields & quality', state: 'pending' },
-    { id: 'chart', label: zh ? '构建图表' : 'Build charts', state: 'pending' },
-    { id: 'reason', label: zh ? '审阅问题并推理' : 'Review question & reason', state: 'pending' },
-    { id: 'draft', label: zh ? '整理结论、预处理说明与优化建议' : 'Draft answer, preprocess notes & suggestions', state: 'pending' },
+    {
+      id: 'retrieve',
+      label: zh ? '② 检索过滤（可跳过）' : '② Retrieve filters (skippable)',
+      state: 'pending',
+    },
+    {
+      id: 'question',
+      label: zh ? '③ 就已上传数据提问' : '③ Ask about uploaded data',
+      state: 'pending',
+    },
+    {
+      id: 'draft',
+      label: zh ? '基于数据作答（不超范围、不编造）' : 'Answer from data only (no inventing)',
+      state: 'pending',
+    },
   ]
+}
+
+const META_QUESTION =
+  /表头|欄位|字段|列名|行数|行數|多少\s*行|有几行|有幾行|容量|缺失|空值|用途|这张表|這張表|数据表|數據表|header|columns?|row\s*count|how many rows|missing|null\s*rate|empty\s*rate|purpose|schema|profile|summary|概览|概覽|字段统计|欄位統計|分布|列分布/i
+
+export type QuestionScopeResult = {
+  inScope: boolean
+  matched: string[]
+  reason: string
+}
+
+/** Question must be about uploaded tables — otherwise refuse (no inventing). */
+export function assessQuestionScope(
+  question: string,
+  datasets: IngestedDataset[],
+  lang: AppLang,
+): QuestionScopeResult {
+  const zh = lang !== 'en'
+  const q = question.trim()
+  if (!datasets.length) {
+    return {
+      inScope: false,
+      matched: [],
+      reason: zh ? '尚未上传任何数据，无法作答。' : 'No datasets uploaded yet.',
+    }
+  }
+  if (!q) {
+    return {
+      inScope: false,
+      matched: [],
+      reason: zh ? '请先输入与已上传数据相关的问题。' : 'Enter a question about the uploaded data.',
+    }
+  }
+  if (META_QUESTION.test(q)) {
+    return {
+      inScope: true,
+      matched: ['meta'],
+      reason: zh ? '问题涉及表结构／质量／概览。' : 'Question covers table structure / quality / overview.',
+    }
+  }
+
+  const matched = new Set<string>()
+  const qNorm = q.toLowerCase()
+  for (const ds of datasets) {
+    if (ds.name && qNorm.includes(ds.name.toLowerCase())) matched.add(ds.name)
+    for (const col of ds.columns) {
+      if (!col) continue
+      const c = col.toLowerCase()
+      if (c.length >= 2 && qNorm.includes(c)) matched.add(col)
+      // camel/snake fragment
+      const parts = col.split(/[_\s-]+/).filter((p) => p.length >= 3)
+      for (const p of parts) {
+        if (qNorm.includes(p.toLowerCase())) matched.add(col)
+      }
+    }
+    for (const row of ds.rows.slice(0, 80)) {
+      for (const col of ds.columns.slice(0, 12)) {
+        const v = (row[col] || '').trim()
+        if (v.length >= 3 && v.length <= 64 && qNorm.includes(v.toLowerCase())) {
+          matched.add(`${col}=${v}`)
+        }
+      }
+    }
+    const purpose = inferTablePurpose(ds.columns, ds.name, lang)
+    if (purpose.kind !== 'generic' && qNorm.includes(purpose.kind.replace('_', ' '))) {
+      matched.add(purpose.kind)
+    }
+  }
+
+  // Alert-optimize domain words only count when data has related columns/purpose
+  const domainHit =
+    /阈值|threshold|误报|false\s*pos|告警|alert|规则|rule|标注|label|valid|bps|depth|spread/i.test(q) &&
+    datasets.some((d) => {
+      const blob = d.columns.join(' ').toLowerCase()
+      return /alert|rule|threshold|valid|label|bps|depth|spread|告警|阈值|标注/.test(blob)
+    })
+  if (domainHit) matched.add('domain')
+
+  if (matched.size) {
+    return {
+      inScope: true,
+      matched: [...matched].slice(0, 12),
+      reason: zh
+        ? `问题命中已上传字段／样本：${[...matched].slice(0, 6).join('、')}`
+        : `Question matches uploaded fields/samples: ${[...matched].slice(0, 6).join(', ')}`,
+    }
+  }
+
+  return {
+    inScope: false,
+    matched: [],
+    reason: zh
+      ? '问题超出已上传数据范围。请围绕表头、字段值、行数／缺失／用途提问；不要问无关主题。'
+      : 'Out of scope for uploaded data. Ask about headers, field values, rows/missing/purpose — not unrelated topics.',
+  }
+}
+
+function groundedStatsAnswer(
+  question: string,
+  datasets: IngestedDataset[],
+  lang: AppLang,
+): string {
+  const zh = lang !== 'en'
+  const profiles = buildDatasetTableProfiles(datasets, lang)
+  const parts: string[] = [
+    zh
+      ? '以下仅依据已上传数据（不编造未出现的字段／数值）：'
+      : 'Answer grounded only in uploaded data (no invented fields/values):',
+  ]
+  for (const p of profiles) {
+    parts.push(`### ${p.name}`)
+    for (const line of p.summaryLines) parts.push(`- ${line}`)
+  }
+
+  // If a specific column is named, add its profile
+  const qNorm = question.toLowerCase()
+  for (const ds of datasets) {
+    const cols = profileColumns(ds)
+    for (const c of cols) {
+      if (!qNorm.includes(c.name.toLowerCase())) continue
+      parts.push(
+        zh
+          ? `- **${c.name}**：非空 ${c.nonEmpty}／空 ${c.empty}；唯一值 ${c.unique}${c.min != null ? `；min ${c.min} max ${c.max} p50 ${c.p50} p90 ${c.p90}` : ''}`
+          : `- **${c.name}**: non-empty ${c.nonEmpty} / empty ${c.empty}; unique ${c.unique}${c.min != null ? `; min ${c.min} max ${c.max} p50 ${c.p50} p90 ${c.p90}` : ''}`,
+      )
+      if (c.sample.length) {
+        parts.push(
+          zh
+            ? `  - 样本：${c.sample.slice(0, 5).join(' · ')}`
+            : `  - samples: ${c.sample.slice(0, 5).join(' · ')}`,
+        )
+      }
+    }
+  }
+
+  parts.push(
+    zh
+      ? '\n_若还需要某一列的具体过滤结果，请先在检索工具勾选条件，或把列名写进问题。_'
+      : '\n_For filtered column results, enable retrieve conditions or name the column in the question._',
+  )
+  return parts.join('\n')
+}
+
+/** Step-③ grounded Q&A: refuse out-of-scope; never invent. */
+export function answerUploadedDataQuestion(args: {
+  question: string
+  datasets: IngestedDataset[]
+  lang: AppLang
+  priorResult?: AnalysisResult | null
+}): { ok: boolean; outOfScope: boolean; answer: string; scope: QuestionScopeResult } {
+  const zh = args.lang !== 'en'
+  const scope = assessQuestionScope(args.question, args.datasets, args.lang)
+  if (!scope.inScope) {
+    return {
+      ok: false,
+      outOfScope: true,
+      scope,
+      answer: zh
+        ? [
+            '**超出已上传数据范围** — 我不会编造答案。',
+            scope.reason,
+            '',
+            '可以这样问：',
+            '- 这张表的表头有哪些？用途是什么？',
+            '- 某列（写出列名）缺失多少／分布如何？',
+            '- 按已有字段统计行数、取值或异常。',
+          ].join('\n')
+        : [
+            '**Out of scope for uploaded data** — I will not invent an answer.',
+            scope.reason,
+            '',
+            'Try asking:',
+            '- What are the headers / purpose of this table?',
+            '- For a named column: missing rate / distribution?',
+            '- Counts or values grounded in existing fields.',
+          ].join('\n'),
+    }
+  }
+
+  const base = groundedStatsAnswer(args.question, args.datasets, args.lang)
+  // Optional: only reuse prior bullets that mention matched columns — never free invent
+  let prior = ''
+  if (args.priorResult?.answer) {
+    const lines = args.priorResult.answer.split('\n').filter((l) => l.trim())
+    const hits = lines.filter((l) =>
+      scope.matched.some((m) => l.toLowerCase().includes(String(m).toLowerCase().split('=')[0]!)),
+    )
+    if (hits.length) {
+      prior =
+        (zh ? '\n\n**与问题相关的既有分析摘录（仅保留命中字段的句子）：**\n' : '\n\n**Prior analysis lines that mention matched fields:**\n') +
+        hits.slice(0, 8).map((h) => (h.startsWith('-') ? h : `- ${h}`)).join('\n')
+    }
+  }
+
+  return {
+    ok: true,
+    outOfScope: false,
+    scope,
+    answer: base + prior,
+  }
+}
+
+/** System/user guardrail text for LLM path — must stay on uploaded data. */
+export function aoGroundedAskPrompt(lang: AppLang): string {
+  if (lang === 'en') {
+    return 'Answer ONLY using the uploaded dataset context. If the question is outside that data, say it is out of scope and refuse. Never invent columns, numbers, or events not present in the context.'
+  }
+  if (lang === 'zh-Hant') {
+    return '只能依據已上傳數據上下文作答。若問題超出該數據範圍，明確說明超出範圍並拒絕回答。禁止編造未出現的欄位、數值或事件。'
+  }
+  return '只能依据已上传数据上下文作答。若问题超出该数据范围，明确说明超出范围并拒绝回答。禁止编造未出现的字段、数值或事件。'
 }
 
 /** Compact context string for LLM / local follow-up (keeps token & memory bounded). */
@@ -2131,9 +2339,17 @@ export function followUpAlertOptimize(args: {
   directions?: OptimizeDirectionId[]
 }): string {
   const zh = args.lang !== 'en'
+  const grounded = answerUploadedDataQuestion({
+    question: args.question,
+    datasets: args.datasets,
+    lang: args.lang,
+    priorResult: args.result,
+  })
+  if (grounded.outOfScope) return grounded.answer
+
   const q = args.question.trim()
   const qLower = q.toLowerCase()
-  const parts: string[] = []
+  const parts: string[] = [grounded.answer, '']
 
   if (/阈值|threshold|上调|下调|p75|p90|分位/i.test(q)) {
     const thr = buildThresholdOptimizeBullets({
