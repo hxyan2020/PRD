@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useLocale } from '../i18n/locale'
 import {
+  AO_SIZE_WARN_BYTES,
   OPTIMIZE_DIRECTIONS,
   analyzeAlertOptimize,
   analyzeLocally,
@@ -9,8 +10,11 @@ import {
   buildAoFollowUpContext,
   buildDatasetTableProfiles,
   buildRetrieveConditions,
+  estimateDatasetsBytes,
+  exceedsAoSizeWarn,
   extractAlertNames,
   followUpAlertOptimize,
+  formatAoBytes,
   initialStatusSteps,
   parseCsvFile,
   parseCsvText,
@@ -78,11 +82,18 @@ function MiniChart({ chart }: { chart: ChartSpec }) {
   )
 }
 
-async function fetchViaProxy(url: string, headersJson: string): Promise<{
+async function fetchViaProxy(
+  url: string,
+  headersJson: string,
+  opts?: { acceptLarge?: boolean },
+): Promise<{
   text: string
   json: unknown
   truncated?: boolean
   error?: string
+  needsConfirm?: boolean
+  sizeWarnBytes?: number
+  contentLength?: number
 }> {
   const settings = loadSettings()
   const base = (settings.proxyBase || PERM_VERCEL_ORIGIN).replace(/\/$/, '')
@@ -104,7 +115,12 @@ async function fetchViaProxy(url: string, headersJson: string): Promise<{
       'content-type': 'application/json',
       ...(deskToken ? { 'x-desk-token': deskToken } : {}),
     },
-    body: JSON.stringify({ action: 'fetch', url, headers }),
+    body: JSON.stringify({
+      action: 'fetch',
+      url,
+      headers,
+      acceptLarge: Boolean(opts?.acceptLarge),
+    }),
   })
   const body = (await r.json()) as {
     ok?: boolean
@@ -112,12 +128,36 @@ async function fetchViaProxy(url: string, headersJson: string): Promise<{
     json?: unknown
     truncated?: boolean
     error?: string
+    needsConfirm?: boolean
+    sizeWarn?: { bytes?: number }
+    contentLength?: number
+  }
+  if (body.needsConfirm) {
+    return {
+      text: '',
+      json: null,
+      needsConfirm: true,
+      sizeWarnBytes: Number(body.sizeWarn?.bytes || body.contentLength || 0),
+      contentLength: body.contentLength,
+    }
   }
   if (!r.ok || body.ok === false) {
     return { text: '', json: null, error: body.error || `HTTP ${r.status}` }
   }
-  return { text: body.text || '', json: body.json ?? null, truncated: Boolean(body.truncated) }
+  return {
+    text: body.text || '',
+    json: body.json ?? null,
+    truncated: Boolean(body.truncated),
+    sizeWarnBytes: body.sizeWarn?.bytes,
+    contentLength: body.contentLength,
+  }
 }
+
+type SizeWarnPending =
+  | { kind: 'files'; files: File[]; bytes: number }
+  | { kind: 'paste'; text: string; name: string; bytes: number }
+  | { kind: 'api'; acceptLarge: boolean; bytes: number }
+  | { kind: 'analyze'; bytes: number }
 
 export function AlertOptimizePage() {
   const { t, lang } = useLocale()
@@ -148,6 +188,7 @@ export function AlertOptimizePage() {
   const [followBusy, setFollowBusy] = useState(false)
   const [copyFlash, setCopyFlash] = useState(false)
   const [error, setError] = useState('')
+  const [sizeWarn, setSizeWarn] = useState<SizeWarnPending | null>(null)
 
   const workingDatasets = filteredDatasets ?? datasets
   const alertNameOptions = useMemo(() => extractAlertNames(workingDatasets), [workingDatasets])
@@ -155,6 +196,7 @@ export function AlertOptimizePage() {
     () => retrieveConds.filter((c) => c.enabled).length,
     [retrieveConds],
   )
+  const workingBytes = useMemo(() => estimateDatasetsBytes(workingDatasets), [workingDatasets])
 
   const setStep = useCallback((id: string, patch: Partial<StatusStep>) => {
     setSteps((prev) => prev.map((s) => (s.id === id ? { ...s, ...patch } : s)))
@@ -182,11 +224,10 @@ export function AlertOptimizePage() {
     setSteps(initialStatusSteps(appLang, next))
   }
 
-  const onCsvFiles = async (files: FileList | null) => {
-    if (!files?.length) return
+  const ingestCsvFiles = async (files: File[]) => {
     setError('')
     const next: IngestedDataset[] = []
-    for (const file of Array.from(files)) {
+    for (const file of files) {
       try {
         next.push(await parseCsvFile(file, file.name))
       } catch (e) {
@@ -198,23 +239,58 @@ export function AlertOptimizePage() {
     setResult(null)
   }
 
-  const addPastedCsv = () => {
-    const text = csvPaste.trim()
-    if (!text) return
+  const onCsvFiles = async (files: FileList | null) => {
+    if (!files?.length) return
+    const list = Array.from(files)
+    const bytes = list.reduce((n, f) => n + (f.size || 0), 0)
+    if (exceedsAoSizeWarn(bytes)) {
+      setSizeWarn({ kind: 'files', files: list, bytes })
+      return
+    }
+    await ingestCsvFiles(list)
+  }
+
+  const ingestPastedCsv = (text: string, name: string) => {
     setError('')
-    const name = csvPasteName.trim() || 'pasted.csv'
     setDatasets((d) => [...d, parseCsvText(text, name)])
     setCsvPaste('')
     setResult(null)
   }
 
-  const addApi = async () => {
+  const addPastedCsv = () => {
+    const text = csvPaste.trim()
+    if (!text) return
+    const name = csvPasteName.trim() || 'pasted.csv'
+    const bytes = new TextEncoder().encode(text).length
+    if (exceedsAoSizeWarn(bytes)) {
+      setSizeWarn({ kind: 'paste', text, name, bytes })
+      return
+    }
+    ingestPastedCsv(text, name)
+  }
+
+  const ingestApi = async (acceptLarge: boolean) => {
     const url = apiUrl.trim()
     if (!url) return
     setError('')
     const nameHint = apiName.trim() || 'API'
     try {
-      const { text, json, error: err, truncated } = await fetchViaProxy(url, apiHeaders)
+      const {
+        text,
+        json,
+        error: err,
+        truncated,
+        needsConfirm,
+        sizeWarnBytes,
+      } = await fetchViaProxy(url, apiHeaders, { acceptLarge })
+      if (needsConfirm) {
+        setSizeWarn({
+          kind: 'api',
+          acceptLarge: true,
+          bytes: sizeWarnBytes || AO_SIZE_WARN_BYTES + 1,
+        })
+        return
+      }
       if (err) {
         setError(err)
         return
@@ -235,12 +311,22 @@ export function AlertOptimizePage() {
           'Preprocess: upstream proxy streamed a memory-safe window; agent full-scanned every row in that window',
         )
       }
+      if (sizeWarnBytes && exceedsAoSizeWarn(sizeWarnBytes)) {
+        ds.issues.push(
+          t('aoSizeWarnIssue').replace('{size}', formatAoBytes(sizeWarnBytes)),
+        )
+      }
       setDatasets((d) => [...d, ds])
       setApiUrl('')
       setResult(null)
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
     }
+  }
+
+  const addApi = async () => {
+    if (!apiUrl.trim()) return
+    await ingestApi(false)
   }
 
   const removeDataset = (id: string) => {
@@ -268,7 +354,38 @@ export function AlertOptimizePage() {
     setRetrieveConds((prev) => prev.map((c) => ({ ...c, enabled: false })))
   }
 
-  const runAnalyze = async () => {
+  const confirmSizeWarn = async () => {
+    const pending = sizeWarn
+    setSizeWarn(null)
+    if (!pending) return
+    if (pending.kind === 'files') {
+      await ingestCsvFiles(pending.files)
+      return
+    }
+    if (pending.kind === 'paste') {
+      ingestPastedCsv(pending.text, pending.name)
+      return
+    }
+    if (pending.kind === 'api') {
+      await ingestApi(true)
+      return
+    }
+    if (pending.kind === 'analyze') {
+      await runAnalyze({ skipSizeWarn: true })
+    }
+  }
+
+  const dismissSizeWarn = () => {
+    setSizeWarn(null)
+  }
+
+  const runAnalyze = async (opts?: { skipSizeWarn?: boolean }) => {
+    const active = workingDatasets
+    if (!opts?.skipSizeWarn && exceedsAoSizeWarn(estimateDatasetsBytes(active))) {
+      setSizeWarn({ kind: 'analyze', bytes: estimateDatasetsBytes(active) })
+      return
+    }
+
     setRunning(true)
     setResult(null)
     setFollowUps([])
@@ -277,7 +394,6 @@ export function AlertOptimizePage() {
     setSteps(initialStatusSteps(appLang, mode).map((s) => ({ ...s, state: 'pending' as const })))
 
     const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
-    const active = workingDatasets
 
     try {
       setStep('ingest', { state: 'running' })
@@ -552,6 +668,33 @@ export function AlertOptimizePage() {
         </button>
       </div>
       <p className="ao-muted ao-limits-hint">{t('aoLimitsHint')}</p>
+      {workingDatasets.length && exceedsAoSizeWarn(workingBytes) ? (
+        <p className="ao-size-banner" role="status">
+          {t('aoSizeBanner')
+            .replace('{size}', formatAoBytes(workingBytes))
+            .replace('{limit}', formatAoBytes(AO_SIZE_WARN_BYTES))}
+        </p>
+      ) : null}
+
+      {sizeWarn ? (
+        <section className="panel ao-size-warn" role="alertdialog" aria-labelledby="ao-size-warn-title">
+          <h2 id="ao-size-warn-title">{t('aoSizeWarnTitle')}</h2>
+          <p>
+            {t('aoSizeWarnBody')
+              .replace('{size}', formatAoBytes(sizeWarn.bytes))
+              .replace('{limit}', formatAoBytes(AO_SIZE_WARN_BYTES))}
+          </p>
+          <p className="ao-muted">{t('aoSizeWarnHint')}</p>
+          <div className="copilot-actions">
+            <button type="button" className="archive-btn primary-archive" onClick={() => void confirmSizeWarn()}>
+              {t('aoSizeWarnContinue')}
+            </button>
+            <button type="button" className="archive-btn" onClick={dismissSizeWarn}>
+              {t('aoSizeWarnRefine')}
+            </button>
+          </div>
+        </section>
+      ) : null}
 
       <section className="panel ao-ingest">
         <h2>{t('aoIngestTitle')}</h2>

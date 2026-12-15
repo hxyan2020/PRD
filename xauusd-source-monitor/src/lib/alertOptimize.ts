@@ -23,6 +23,23 @@ export const AO_PREPROCESS = {
   previewChars: 800,
 } as const
 
+/**
+ * Soft size hint only — not a hard ingest/analysis quota.
+ * Above this, UI asks the user to refine retrieve filters; they may still continue.
+ */
+export const AO_SIZE_WARN_BYTES = 100 * 1024 * 1024
+
+export function formatAoBytes(n: number): string {
+  if (!Number.isFinite(n) || n < 0) return '0 B'
+  if (n < 1024) return `${Math.round(n)} B`
+  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`
+  return `${(n / (1024 * 1024)).toFixed(2)} MB`
+}
+
+export function exceedsAoSizeWarn(bytes: number): boolean {
+  return Number.isFinite(bytes) && bytes > AO_SIZE_WARN_BYTES
+}
+
 /** @deprecated Use AO_PREPROCESS — kept so older imports/smoke keep compiling. */
 export const AO_LIMITS = {
   sampleRows: AO_PREPROCESS.sampleRows,
@@ -841,9 +858,12 @@ function estimateDatasetBytes(ds: IngestedDataset): number {
 }
 
 function formatBytes(n: number): string {
-  if (n < 1024) return `${n} B`
-  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`
-  return `${(n / (1024 * 1024)).toFixed(2)} MB`
+  return formatAoBytes(n)
+}
+
+/** Best-effort byte estimate across datasets (raw preview / row samples). */
+export function estimateDatasetsBytes(datasets: IngestedDataset[]): number {
+  return datasets.reduce((n, d) => n + estimateDatasetBytes(d), 0)
 }
 
 /** Infer what a free-form table is for from headers + name (no fixed slots). */

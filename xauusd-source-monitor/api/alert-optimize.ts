@@ -84,6 +84,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     question?: string
     draftMarkdown?: string
     lang?: string
+    /** Client confirmed continuing past the 100MB soft warn. */
+    acceptLarge?: boolean
   }
   const action = String(body.action || 'fetch')
 
@@ -108,27 +110,46 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       }
     }
     /**
-     * Proxy memory window only (serverless RAM) — not an analysis quota.
-     * Client preprocess agent full-scans whatever arrives in this window.
+     * Soft product warn is 100MB on the client — not a hard AO quota.
+     * Proxy still has a process memory window; acceptLarge widens it.
+     * Never hard-fail with 413 for size alone.
      */
-    const MAX_BYTES = 32_000_000
+    const WARN_BYTES = 100_000_000
+    const MAX_BYTES = body.acceptLarge ? 512_000_000 : 100_000_000
     try {
       const r = await fetch(url, { method: 'GET', headers: hdrs, cache: 'no-store' })
       const upstreamLen = Number(r.headers.get('content-length') || 0)
-      // Absurd bodies only — still not an AO product quota; ask upstream to page.
-      if (Number.isFinite(upstreamLen) && upstreamLen > 200_000_000) {
-        return res.status(413).json({
+      const sizeWarn =
+        Number.isFinite(upstreamLen) && upstreamLen > WARN_BYTES
+          ? {
+              bytes: upstreamLen,
+              message:
+                'Remote body exceeds 100MB soft warn — refine retrieve filters, or continue (may delay / crash).',
+            }
+          : null
+      // Soft confirm gate: tell the client before streaming a huge body into memory.
+      if (sizeWarn && !body.acceptLarge) {
+        try {
+          await r.body?.cancel?.()
+        } catch {
+          /* ignore */
+        }
+        return res.status(200).json({
           ok: false,
-          error: `Remote Content-Length ${upstreamLen} exceeds proxy process memory. Page/stream upstream; AO itself has no row analysis quota.`,
+          needsConfirm: true,
+          sizeWarn,
+          contentLength: upstreamLen,
+          status: r.status,
+          contentType: r.headers.get('content-type') || '',
         })
       }
 
       const reader = r.body?.getReader?.()
       let text = ''
       let truncated = false
+      let total = 0
       if (reader) {
         const chunks: Uint8Array[] = []
-        let total = 0
         for (;;) {
           const { done, value } = await reader.read()
           if (done) break
@@ -151,6 +172,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       } else {
         const full = await r.text()
         truncated = full.length > MAX_BYTES
+        total = Math.min(full.length, MAX_BYTES)
         text = full.slice(0, MAX_BYTES)
       }
 
@@ -163,6 +185,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           json = null
         }
       }
+      const streamedWarn =
+        !sizeWarn && total > WARN_BYTES
+          ? {
+              bytes: total,
+              message:
+                'Fetched body exceeds 100MB soft warn — refine filters or expect delay / crash risk.',
+            }
+          : sizeWarn
       return res.status(200).json({
         ok: r.ok,
         status: r.status,
@@ -171,6 +201,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         json,
         truncated,
         maxBytes: MAX_BYTES,
+        contentLength: Number.isFinite(upstreamLen) ? upstreamLen : total,
+        sizeWarn: streamedWarn,
+        acceptLarge: Boolean(body.acceptLarge),
       })
     } catch (e) {
       return res.status(502).json({

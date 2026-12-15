@@ -4,9 +4,12 @@
  */
 import { readFileSync } from 'node:fs'
 import {
+  AO_SIZE_WARN_BYTES,
   applyRetrieveConditions,
   buildDatasetTableProfile,
   buildRetrieveConditions,
+  exceedsAoSizeWarn,
+  formatAoBytes,
   inferTablePurpose,
   parseCsvText,
   analyzeAlertOptimize,
@@ -89,12 +92,27 @@ const vercelCards = readFileSync(
 )
 if (/三槽数据源/.test(vercelCards)) fails.push('Lark card still says 三槽数据源')
 
+if (AO_SIZE_WARN_BYTES !== 100 * 1024 * 1024) fails.push('warn threshold must be 100MB')
+if (exceedsAoSizeWarn(AO_SIZE_WARN_BYTES)) fails.push('exact 100MB should not warn')
+if (!exceedsAoSizeWarn(AO_SIZE_WARN_BYTES + 1)) fails.push('>100MB must warn')
+if (!/MB/.test(formatAoBytes(AO_SIZE_WARN_BYTES))) fails.push('formatAoBytes broken')
+
+const apiSrc = readFileSync(new URL('../api/alert-optimize.ts', import.meta.url), 'utf8')
+if (/status\(413\)/.test(apiSrc)) fails.push('API must not hard-fail 413 on size')
+if (!apiSrc.includes('needsConfirm') || !apiSrc.includes('acceptLarge')) {
+  fails.push('API missing soft confirm / acceptLarge')
+}
+if (!page.includes('aoSizeWarnTitle') || !page.includes('confirmSizeWarn')) {
+  fails.push('page missing 100MB soft-warn UI')
+}
+
 console.log({
   purpose: purpose.kind,
   rows: profile.rowCount,
   missing: profile.missing.map((m) => `${m.column}:${m.pct}%`),
   conds: conds.length,
   filtered: filtered[0]!.rowCount,
+  warnAt: formatAoBytes(AO_SIZE_WARN_BYTES),
 })
 console.log(fails.length ? `FAIL\n${fails.join('\n')}` : 'AO_FREE_INGEST_RETRIEVE_OK')
 process.exit(fails.length ? 1 : 0)
