@@ -16,6 +16,7 @@ import {
   initialStatusSteps,
   parseCsvText,
   analyzeAlertOptimize,
+  peekDatasetRows,
 } from '../src/lib/alertOptimize.ts'
 
 const fails: string[] = []
@@ -116,6 +117,20 @@ if (!page.includes('askAboutData') || !page.includes('aoAskTitle')) {
 }
 if (!page.includes('assessQuestionScope') || !page.includes('answerUploadedDataQuestion')) {
   fails.push('page missing grounded ask / scope wiring')
+}
+if (!page.includes('aoPreviewTop') || !page.includes('aoPreviewBottom') || !page.includes('rowPreview')) {
+  fails.push('page must always show top5/bottom5 row preview after upload')
+}
+
+const peek = peekDatasetRows(ds, 5)
+if (peek.top.length !== 5) fails.push(`top preview expected 5, got ${peek.top.length}`)
+if (peek.bottom.length !== 5) fails.push(`bottom preview expected 5, got ${peek.bottom.length}`)
+if (peek.top[0]?.alert_name !== 'depth_gap') fails.push('top row 0 should be depth_gap')
+if (peek.bottom[peek.bottom.length - 1]?.alert_name !== 'spread_wide') {
+  fails.push('bottom last row should be spread_wide')
+}
+if (!profile.rowPreview?.top?.length || !profile.rowPreview?.bottom?.length) {
+  fails.push('profile missing rowPreview top/bottom')
 }
 
 const steps = initialStatusSteps('zh-Hans', 'general')

@@ -145,6 +145,14 @@ export type TablePurposeKind =
   | 'time_series'
   | 'generic'
 
+export type DatasetRowPreview = {
+  headers: string[]
+  /** First up to 5 working-set rows (always after ingest). */
+  top: Record<string, string>[]
+  /** Last up to 5 working-set rows (always after ingest). */
+  bottom: Record<string, string>[]
+}
+
 export type DatasetTableProfile = {
   datasetId: string
   name: string
@@ -163,6 +171,8 @@ export type DatasetTableProfile = {
   missing: { column: string; empty: number; total: number; pct: number }[]
   columns: ColumnProfile[]
   summaryLines: string[]
+  /** Always present after upload: top 5 + bottom 5 working-set rows. */
+  rowPreview: DatasetRowPreview
 }
 
 export type RetrieveOp =
@@ -946,6 +956,32 @@ function classifyColumnField(
   return 'text'
 }
 
+const ROW_PREVIEW_N = 5
+
+/** Always keep top-N and bottom-N working-set rows for post-ingest preview. */
+export function peekDatasetRows(
+  dataset: IngestedDataset,
+  n: number = ROW_PREVIEW_N,
+): DatasetRowPreview {
+  const headers = dataset.columns.slice()
+  const rows = dataset.rows
+  if (!rows.length) {
+    return { headers, top: [], bottom: [] }
+  }
+  const take = Math.max(1, Math.min(n, rows.length))
+  const top = rows.slice(0, take).map((r) => {
+    const out: Record<string, string> = {}
+    for (const h of headers) out[h] = r[h] ?? ''
+    return out
+  })
+  const bottom = rows.slice(Math.max(0, rows.length - take)).map((r) => {
+    const out: Record<string, string> = {}
+    for (const h of headers) out[h] = r[h] ?? ''
+    return out
+  })
+  return { headers, top, bottom }
+}
+
 /** Auto profile after ingest: headers, purpose, rows, capacity, missing, … */
 export function buildDatasetTableProfile(
   dataset: IngestedDataset,
@@ -970,6 +1006,7 @@ export function buildDatasetTableProfile(
   const capacityLabel = zh
     ? `${formatBytes(capacityBytesEst)} · 原始 ${originalRowCount.toLocaleString()} 行 → 工作集 ${dataset.rowCount.toLocaleString()} 行 × ${dataset.columns.length} 列`
     : `${formatBytes(capacityBytesEst)} · raw ${originalRowCount.toLocaleString()} rows → work ${dataset.rowCount.toLocaleString()} × ${dataset.columns.length} cols`
+  const rowPreview = peekDatasetRows(dataset, ROW_PREVIEW_N)
 
   const summaryLines = [
     zh
@@ -993,6 +1030,9 @@ export function buildDatasetTableProfile(
       : zh
         ? '**缺失**：未发现空值列。'
         : '**Missing**: no empty columns detected.',
+    zh
+      ? `**行预览**：始终展示前 **${rowPreview.top.length}** 行 + 后 **${rowPreview.bottom.length}** 行。`
+      : `**Row preview**: always show top **${rowPreview.top.length}** + bottom **${rowPreview.bottom.length}** rows.`,
   ]
 
   return {
@@ -1012,6 +1052,7 @@ export function buildDatasetTableProfile(
     missing,
     columns,
     summaryLines,
+    rowPreview,
   }
 }
 

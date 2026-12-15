@@ -906,6 +906,66 @@ export function AlertOptimizePage() {
                   <code key={h}>{h}</code>
                 ))}
               </div>
+              <div className="ao-row-preview">
+                <h4>{t('aoPreviewTop')}</h4>
+                <div className="ao-row-preview-scroll">
+                  <table className="ao-row-preview-table">
+                    <thead>
+                      <tr>
+                        {p.rowPreview.headers.map((h) => (
+                          <th key={`t-${h}`}>{h}</th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {p.rowPreview.top.length ? (
+                        p.rowPreview.top.map((row, ri) => (
+                          <tr key={`top-${ri}`}>
+                            {p.rowPreview.headers.map((h) => (
+                              <td key={`t-${ri}-${h}`}>{row[h] ?? ''}</td>
+                            ))}
+                          </tr>
+                        ))
+                      ) : (
+                        <tr>
+                          <td colSpan={Math.max(1, p.rowPreview.headers.length)} className="ao-muted">
+                            {t('aoPreviewEmpty')}
+                          </td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+                <h4>{t('aoPreviewBottom')}</h4>
+                <div className="ao-row-preview-scroll">
+                  <table className="ao-row-preview-table">
+                    <thead>
+                      <tr>
+                        {p.rowPreview.headers.map((h) => (
+                          <th key={`b-${h}`}>{h}</th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {p.rowPreview.bottom.length ? (
+                        p.rowPreview.bottom.map((row, ri) => (
+                          <tr key={`bot-${ri}`}>
+                            {p.rowPreview.headers.map((h) => (
+                              <td key={`b-${ri}-${h}`}>{row[h] ?? ''}</td>
+                            ))}
+                          </tr>
+                        ))
+                      ) : (
+                        <tr>
+                          <td colSpan={Math.max(1, p.rowPreview.headers.length)} className="ao-muted">
+                            {t('aoPreviewEmpty')}
+                          </td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
             </article>
           ))}
         </section>
