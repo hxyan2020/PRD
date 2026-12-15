@@ -3975,6 +3975,39 @@ td.mono,
 .ao-row-preview-table tbody tr:last-child td {
   border-bottom: none;
 }
+.ao-suggest {
+  margin: 0.35rem 0 0.75rem;
+}
+.ao-suggest-label {
+  margin: 0 0 0.4rem;
+  font-size: 0.86rem;
+}
+.ao-suggest-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+.ao-suggest-chip {
+  appearance: none;
+  border: 1px solid color-mix(in srgb, var(--border, #d6d3d1) 90%, #1c1917);
+  background: color-mix(in srgb, var(--panel, #fff) 88%, #f5f5f4);
+  color: inherit;
+  font: inherit;
+  font-size: 0.86rem;
+  padding: 0.4rem 0.7rem;
+  border-radius: 6px;
+  cursor: pointer;
+  text-align: left;
+  max-width: 100%;
+}
+.ao-suggest-chip:hover:not(:disabled) {
+  border-color: color-mix(in srgb, #1c1917 35%, transparent);
+  background: color-mix(in srgb, #f5f5f4 70%, #fff);
+}
+.ao-suggest-chip:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
 .ao-retrieve-list {
   display: flex;
   flex-direction: column;

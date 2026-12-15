@@ -13,6 +13,7 @@ import {
   buildAoFollowUpContext,
   buildDatasetTableProfiles,
   buildRetrieveConditions,
+  buildSuggestedQuestions,
   estimateDatasetsBytes,
   exceedsAoSizeWarn,
   extractAlertNames,
@@ -30,6 +31,7 @@ import {
   type DeskMode,
   type IngestedDataset,
   type OptimizeDirectionId,
+  type AoSuggestedQuestion,
   type RetrieveCondition,
   type StatusStep,
 } from '../lib/alertOptimize'
@@ -198,6 +200,10 @@ export function AlertOptimizePage() {
 
   const workingDatasets = filteredDatasets ?? datasets
   const alertNameOptions = useMemo(() => extractAlertNames(workingDatasets), [workingDatasets])
+  const suggestedQuestions = useMemo(
+    () => buildSuggestedQuestions(workingDatasets, appLang),
+    [workingDatasets, appLang],
+  )
   const enabledRetrieveCount = useMemo(
     () => retrieveConds.filter((c) => c.enabled).length,
     [retrieveConds],
@@ -370,8 +376,8 @@ export function AlertOptimizePage() {
     setRetrieveSkipped(true)
   }
 
-  const askAboutData = async () => {
-    const q = askDraft.trim()
+  const askAboutData = async (preset?: string) => {
+    const q = (preset ?? askDraft).trim()
     if (!workingDatasets.length) {
       setError(t('aoNeedData'))
       return
@@ -380,6 +386,7 @@ export function AlertOptimizePage() {
       setError(t('aoNeedQuestion'))
       return
     }
+    if (preset) setAskDraft(preset)
     setAskBusy(true)
     setError('')
     setRunning(true)
@@ -1075,6 +1082,26 @@ export function AlertOptimizePage() {
         <section className="panel ao-ask">
           <h2>{t('aoAskTitle')}</h2>
           <p className="sub">{t('aoAskSub')}</p>
+          {suggestedQuestions.length ? (
+            <div className="ao-suggest">
+              <p className="ao-muted ao-suggest-label">{t('aoSuggestTitle')}</p>
+              <div className="ao-suggest-chips" role="list">
+                {suggestedQuestions.map((s: AoSuggestedQuestion) => (
+                  <button
+                    key={s.id}
+                    type="button"
+                    className="ao-suggest-chip"
+                    role="listitem"
+                    disabled={askBusy || running}
+                    title={s.question}
+                    onClick={() => void askAboutData(s.question)}
+                  >
+                    {s.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : null}
           <textarea
             className="ao-question"
             rows={4}

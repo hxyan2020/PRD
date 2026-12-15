@@ -2121,6 +2121,138 @@ export function initialStatusSteps(
 const META_QUESTION =
   /表头|欄位|字段|列名|行数|行數|多少\s*行|有几行|有幾行|容量|缺失|空值|用途|这张表|這張表|数据表|數據表|header|columns?|row\s*count|how many rows|missing|null\s*rate|empty\s*rate|purpose|schema|profile|summary|概览|概覽|字段统计|欄位統計|分布|列分布/i
 
+export type AoSuggestedQuestion = {
+  id: string
+  /** Short chip label shown before the user types. */
+  label: string
+  /** Full question filled into the ask box / sent on select. */
+  question: string
+}
+
+/**
+ * Common questions shown before free-form ask — grounded on uploaded headers when present.
+ * Core options: threshold vs real risk, quote/depth anomalies, MM quality.
+ */
+export function buildSuggestedQuestions(
+  datasets: IngestedDataset[],
+  lang: AppLang,
+): AoSuggestedQuestion[] {
+  const zh = lang !== 'en'
+  if (!datasets.length) return []
+
+  const cols = [...new Set(datasets.flatMap((d) => d.columns))]
+  const purposes = new Set(
+    datasets.map((d) => inferTablePurpose(d.columns, d.name, lang).kind),
+  )
+  const alertCol =
+    pickCol(cols, ALERT_NAME_COLS) ||
+    pickCol(cols, /alert|rule|告警|规则/i)
+  const thrCol = pickCol(cols, /threshold|阈值|閥值|门限|門限/i)
+  const valCol = pickCol(cols, VALUE_COL) || pickCol(cols, /trigger|value|bps|gap|metric/i)
+  const labelCol = pickCol(cols, LABEL_VALID_COLS) || pickCol(cols, BOOLISH_COL)
+  const depthCol = pickCol(cols, /depth|深度/i)
+  const spreadCol = pickCol(cols, /spread|价差|價差|quote|报价|報價|bid|ask/i)
+  const timeCol = pickCol(cols, TIME_COL)
+  const headerHint = cols.slice(0, 6).join('、')
+
+  const out: AoSuggestedQuestion[] = []
+
+  out.push({
+    id: 'threshold_real_risk',
+    label: zh ? '告警阈值优化' : 'Alert threshold',
+    question: zh
+      ? [
+          '【告警阈值优化】根据已上传表（表头：',
+          headerHint,
+          '），我设置的阈值有没有捕捉到真实风险？',
+          thrCol ? `请对照列 \`${thrCol}\`` : '',
+          valCol ? ` 与触发／观测列 \`${valCol}\`` : '',
+          alertCol ? `，按 \`${alertCol}\` 分组` : '',
+          labelCol ? `，并结合标注列 \`${labelCol}\`` : '',
+          ' 说明阈值是否过紧／过松，依据表内数据回答，勿编造。',
+        ].join('')
+      : [
+          '[Alert threshold] Using the uploaded tables (headers: ',
+          cols.slice(0, 6).join(', '),
+          '), did my configured threshold catch real risk?',
+          thrCol ? ` Compare \`${thrCol}\`` : '',
+          valCol ? ` vs fire/observed \`${valCol}\`` : '',
+          alertCol ? `, group by \`${alertCol}\`` : '',
+          labelCol ? `, with labels in \`${labelCol}\`` : '',
+          '. Answer only from the data; do not invent.',
+        ].join(''),
+  })
+
+  out.push({
+    id: 'quote_depth_anomaly',
+    label: zh ? '报价／深度异常' : 'Quote / depth anomaly',
+    question: zh
+      ? [
+          '【报价／深度异常】请用已上传的历史数据发现异常点：',
+          depthCol ? `深度相关列 \`${depthCol}\`` : '深度／盘口相关字段',
+          spreadCol ? `、报价／价差列 \`${spreadCol}\`` : valCol ? `、数值列 \`${valCol}\`` : '',
+          timeCol ? `，按时间列 \`${timeCol}\` 看尖刺／断点／离群` : '，找出尖刺、断点或离群值',
+          '。只依据表内行回答，列出可核对的异常样本。',
+        ].join('')
+      : [
+          '[Quote / depth anomaly] Find anomaly points in the uploaded history: ',
+          depthCol ? `depth column \`${depthCol}\`` : 'depth / book fields',
+          spreadCol ? `, quote/spread \`${spreadCol}\`` : valCol ? `, numeric \`${valCol}\`` : '',
+          timeCol ? `, using time \`${timeCol}\` for spikes/gaps/outliers` : ' — spikes, gaps, outliers',
+          '. Cite rows from the table only; do not invent.',
+        ].join(''),
+  })
+
+  out.push({
+    id: 'mm_quality',
+    label: zh ? '做市质量达标？' : 'MM quality OK?',
+    question: zh
+      ? [
+          '【做市质量】根据已上传数据，做市质量有没有达标？',
+          '请结合表头 ',
+          headerHint,
+          ' 中与价差／深度／报价／有效性相关的列',
+          spreadCol ? `（如 \`${spreadCol}\`` : '',
+          depthCol ? `${spreadCol ? '、' : '（如 '}\`${depthCol}\`` : '',
+          spreadCol || depthCol ? '）' : '',
+          labelCol ? `，以及标注 \`${labelCol}\`` : '',
+          '，用表内统计说明是否达标；缺列则明确说缺什么，勿编造。',
+        ].join('')
+      : [
+          '[Market-making quality] Based on the uploaded data, is MM quality on target? ',
+          'Use headers ',
+          cols.slice(0, 6).join(', '),
+          ' (spread/depth/quote/validity)',
+          spreadCol ? ` e.g. \`${spreadCol}\`` : '',
+          depthCol ? `, \`${depthCol}\`` : '',
+          labelCol ? `, labels \`${labelCol}\`` : '',
+          '. State gaps explicitly; do not invent metrics.',
+        ].join(''),
+  })
+
+  // Extra chips when data shape clearly fits
+  if (purposes.has('human_labels') || labelCol) {
+    out.push({
+      id: 'fp_check',
+      label: zh ? '误报／有效核对' : 'FP / valid check',
+      question: zh
+        ? `结合标注列${labelCol ? ` \`${labelCol}\`` : ''}与告警字段${alertCol ? ` \`${alertCol}\`` : ''}，当前误报与有效告警各占多少？阈值是否需要上调？只依据上传表回答。`
+        : `Using labels${labelCol ? ` \`${labelCol}\`` : ''} and alert fields${alertCol ? ` \`${alertCol}\`` : ''}, what are FP vs valid shares, and should thresholds rise? Answer from uploaded tables only.`,
+    })
+  }
+
+  out.push({
+    id: 'table_overview',
+    label: zh ? '表头／缺失概览' : 'Headers / missing',
+    question: zh
+      ? '这张表的表头有哪些？用途是什么？行数与缺失最多的列分别是什么？'
+      : 'What are the headers and purpose of this table? Row count and columns with the most missing values?',
+  })
+
+  // Prefer domain chips first; keep overview last (already). Cap at 5.
+  return out.slice(0, 5)
+}
+
 export type QuestionScopeResult = {
   inScope: boolean
   matched: string[]
@@ -2185,14 +2317,27 @@ export function assessQuestionScope(
     }
   }
 
-  // Alert-optimize domain words only count when data has related columns/purpose
+  // Alert-optimize / MM domain words only count when data has related columns/purpose
   const domainHit =
-    /阈值|threshold|误报|false\s*pos|告警|alert|规则|rule|标注|label|valid|bps|depth|spread/i.test(q) &&
+    /阈值|threshold|误报|false\s*pos|告警|alert|规则|rule|标注|label|valid|bps|depth|spread|报价|報價|做市|异常|異常|真实风险|真實風險|达标|達標|盘口|盤口/i.test(
+      q,
+    ) &&
     datasets.some((d) => {
       const blob = d.columns.join(' ').toLowerCase()
-      return /alert|rule|threshold|valid|label|bps|depth|spread|告警|阈值|标注/.test(blob)
+      return /alert|rule|threshold|valid|label|bps|depth|spread|bid|ask|mid|price|quote|告警|阈值|标注|深度|价差|價差|报价|報價|做市/.test(
+        blob,
+      )
     })
   if (domainHit) matched.add('domain')
+
+  // Canned suggested topics stay in-scope once any table is uploaded (still answered from data only)
+  if (
+    /捕捉到真实风险|捕捉到真實風險|历史数据发现异常|歷史數據發現異常|做市质量|做市質量|告警阈值优化|告警閾值優化|报价.*深度|報價.*深度/i.test(
+      q,
+    )
+  ) {
+    matched.add('suggested')
+  }
 
   if (matched.size) {
     return {

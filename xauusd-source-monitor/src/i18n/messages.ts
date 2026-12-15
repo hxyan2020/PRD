@@ -157,6 +157,7 @@ const en: Dict = {
   aoAskTitle: '③ Ask about uploaded data',
   aoAskSub:
     'Questions must be about the tables you just uploaded (headers, values, rows, missing, purpose). Out-of-scope topics are refused — answers stay grounded; nothing is invented.',
+  aoSuggestTitle: 'Common questions (tap to ask)',
   aoAskPh:
     'e.g. How many rows? Which columns are missing most? What is alert_name distribution?',
   aoAskSend: 'Ask',
@@ -736,6 +737,7 @@ const zhHant: Dict = {
   aoAskTitle: '③ 就已上傳數據提問',
   aoAskSub:
     '問題必須與剛上傳的表有關（表頭、字段值、行數、缺失、用途）。超出範圍會拒絕作答；只依據數據回答，不編造。',
+  aoSuggestTitle: '常見問題（點選即可提問）',
   aoAskPh: '例如：有多少行？哪一列缺失最多？alert_name 分布如何？',
   aoAskSend: '提問',
   aoAskSending: '作答中…',
@@ -1283,6 +1285,7 @@ const zhHans: Dict = {
   "aoNoDatasets": "尚未加入数据集 — 请上传 CSV 或拉取 API。",
   "aoAskTitle": "③ 就已上传数据提问",
   "aoAskSub": "问题必须与刚上传的表有关（表头、字段值、行数、缺失、用途）。超出范围会拒绝作答；只依据数据回答，不编造。",
+  "aoSuggestTitle": "常见问题（点选即可提问）",
   "aoAskPh": "例如：有多少行？哪一列缺失最多？alert_name 分布如何？",
   "aoAskSend": "提问",
   "aoAskSending": "作答中…",

@@ -17,6 +17,7 @@ import {
   parseCsvText,
   analyzeAlertOptimize,
   peekDatasetRows,
+  buildSuggestedQuestions,
 } from '../src/lib/alertOptimize.ts'
 
 const fails: string[] = []
@@ -120,6 +121,25 @@ if (!page.includes('assessQuestionScope') || !page.includes('answerUploadedDataQ
 }
 if (!page.includes('aoPreviewTop') || !page.includes('aoPreviewBottom') || !page.includes('rowPreview')) {
   fails.push('page must always show top5/bottom5 row preview after upload')
+}
+if (!page.includes('buildSuggestedQuestions') || !page.includes('aoSuggestTitle')) {
+  fails.push('page missing suggested common-question chips')
+}
+
+const suggested = buildSuggestedQuestions([ds], 'zh-Hans')
+if (suggested.length < 3) fails.push(`expected ≥3 suggested questions, got ${suggested.length}`)
+if (!suggested.some((s) => /阈值|threshold/i.test(s.label + s.question))) {
+  fails.push('missing threshold / real-risk suggested question')
+}
+if (!suggested.some((s) => /深度|报价|quote|depth|异常|anomaly/i.test(s.label + s.question))) {
+  fails.push('missing quote/depth anomaly suggested question')
+}
+if (!suggested.some((s) => /做市|MM quality|质量/i.test(s.label + s.question))) {
+  fails.push('missing MM quality suggested question')
+}
+for (const s of suggested.slice(0, 3)) {
+  const sc = assessQuestionScope(s.question, [ds], 'zh-Hans')
+  if (!sc.inScope) fails.push(`suggested "${s.id}" out of scope: ${sc.reason}`)
 }
 
 const peek = peekDatasetRows(ds, 5)
