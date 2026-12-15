@@ -26,7 +26,7 @@ type AuthCtx = {
   user: AuthSession | null
   role: UserRole | null
   isAdmin: boolean
-  /** Direct write to Knowledge / Skills (admin or allowlisted ops). */
+  /** Direct write to Knowledge / Skills (any signed-in user). */
   canWriteKnowledgeSkills: boolean
   login: (email: string, password: string) => { ok: true } | { ok: false; error: string }
   logout: () => void

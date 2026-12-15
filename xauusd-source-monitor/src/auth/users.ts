@@ -8,8 +8,8 @@ export interface DemoUser {
 }
 
 /**
- * Non-admin emails allowed to direct-write Knowledge / Skills on the web desk.
- * Admin role always can; keep this list tight.
+ * @deprecated Web desk now allows any signed-in user to direct-write Knowledge / Skills.
+ * Kept for older checks / FAQ references.
  */
 export const KNOWLEDGE_SKILLS_WRITE_EMAILS = ['ops@hytechc.com'] as const
 
@@ -53,17 +53,17 @@ export function isHytechEmail(email: string): boolean {
   return /@(hytech\.com|hytechc\.com|hytechpro\.com)$/i.test(e)
 }
 
-/** Direct write to Knowledge / Skills on the web desk. */
+/** Direct write to Knowledge / Skills on the web desk — any signed-in user. */
 export function canDirectWriteKnowledgeSkills(
   email: string | null | undefined,
   role: UserRole | string | null | undefined,
 ): boolean {
-  if (role === 'admin') return true
+  if (!role) return false
   const e = String(email || '')
     .trim()
     .toLowerCase()
-  if (!e) return false
-  return (KNOWLEDGE_SKILLS_WRITE_EMAILS as readonly string[]).includes(e)
+  // Must be logged in (demo session always has email + role).
+  return Boolean(e) && isHytechEmail(e)
 }
 
 export function authenticate(email: string, password: string): DemoUser | null {

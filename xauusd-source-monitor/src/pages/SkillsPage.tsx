@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useAuth } from '../auth/AuthContext'
 import { useLocale } from '../i18n/locale'
-import { submitMemoryProposal } from '../copilot/memorySubmitClient'
+import { applyMemoryChange } from '../copilot/memorySubmitClient'
 import { loadSkills, saveSkills } from '../copilot/storage'
 import type { SkillLevel, SkillRecord } from '../copilot/types'
 
@@ -39,13 +39,43 @@ export function SkillsPage() {
   const [showArchived, setShowArchived] = useState(false)
   const [editing, setEditing] = useState<SkillRecord | null>(null)
   const [creating, setCreating] = useState(false)
-  const [proposing, setProposing] = useState(false)
-  const [proposeStatus, setProposeStatus] = useState('')
+  const [syncStatus, setSyncStatus] = useState('')
 
   const persist = (next: SkillRecord[]) => {
     if (!canWrite) return
     setSkills(next)
     saveSkills(next)
+  }
+
+  const syncSkillToLark = async (
+    record: SkillRecord,
+    op: 'create' | 'update' | 'delete',
+  ) => {
+    setSyncStatus('')
+    const res = await applyMemoryChange({
+      kind: 'skill',
+      op,
+      payload: {
+        id: record.id,
+        level: record.level,
+        name: record.name,
+        severity: record.severity,
+        matchHints: record.matchHints,
+        linkedL1: record.linkedL1,
+        check: record.check,
+        action: record.action,
+        opt: record.opt,
+      },
+      note: `web desk ${op} ${record.id}`,
+      submitterName: user?.name,
+      submitterEmail: user?.email,
+      lang,
+    })
+    setSyncStatus(
+      res.ok
+        ? `${t('deskWriteSyncOk')}${res.appliedNodeId ? ` · ${res.appliedNodeId}` : ''}`
+        : `${t('deskWriteSyncFail')}: ${res.error || ''}`,
+    )
   }
 
   const visible = useMemo(() => {
@@ -61,20 +91,13 @@ export function SkillsPage() {
   }, [skills, q, levelFilter, showArchived])
 
   const startCreate = () => {
-    if (!canWrite && !proposing) return
+    if (!canWrite) return
     setCreating(true)
     setEditing(emptyDraft())
-  }
-
-  const startPropose = () => {
-    setProposing(true)
-    setCreating(true)
-    setEditing(emptyDraft())
-    setProposeStatus('')
   }
 
   const saveEditor = async () => {
-    if (!editing) return
+    if (!editing || !canWrite) return
     const id = editing.id.trim()
     const name = editing.name.trim()
     if (!id || !name) return
@@ -86,40 +109,6 @@ export function SkillsPage() {
       matchHints: editing.matchHints.trim() || `${id} ${name}`,
       updatedAt: Date.now(),
     }
-    if (!canWrite) {
-      setProposeStatus('')
-      const exists = skills.some((s) => s.id === id)
-      const res = await submitMemoryProposal({
-        kind: 'skill',
-        op: exists ? 'update' : 'create',
-        payload: {
-          id: record.id,
-          level: record.level,
-          name: record.name,
-          severity: record.severity,
-          matchHints: record.matchHints,
-          linkedL1: record.linkedL1,
-          check: record.check,
-          action: record.action,
-          opt: record.opt,
-        },
-        note: record.description,
-        submitterName: user?.name,
-        submitterEmail: user?.email,
-        lang,
-      })
-      setProposeStatus(
-        res.ok
-          ? `${t('proposeSubmitted')}${res.itemId ? ` · ${res.itemId}` : ''}`
-          : `${t('proposeFailed')}: ${res.error || ''}`,
-      )
-      if (res.ok) {
-        setEditing(null)
-        setCreating(false)
-        setProposing(false)
-      }
-      return
-    }
     const exists = skills.some((s) => s.id === id)
     const next = exists
       ? skills.map((s) => (s.id === id ? record : s))
@@ -127,35 +116,52 @@ export function SkillsPage() {
     persist(next)
     setEditing(null)
     setCreating(false)
+    await syncSkillToLark(record, exists ? 'update' : 'create')
   }
 
   const toggleDisable = (id: string) => {
     if (!canWrite) return
-    persist(
-      skills.map((s) =>
-        s.id === id ? { ...s, disabled: !s.disabled, updatedAt: Date.now() } : s,
-      ),
+    const target = skills.find((s) => s.id === id)
+    const next = skills.map((s) =>
+      s.id === id ? { ...s, disabled: !s.disabled, updatedAt: Date.now() } : s,
     )
+    persist(next)
+    if (target) {
+      void syncSkillToLark(
+        { ...target, disabled: !target.disabled, updatedAt: Date.now() },
+        'update',
+      )
+    }
   }
 
   const archiveSkill = (id: string) => {
     if (!canWrite) return
-    persist(
-      skills.map((s) =>
-        s.id === id ? { ...s, archivedAt: Date.now(), disabled: true, updatedAt: Date.now() } : s,
-      ),
+    const target = skills.find((s) => s.id === id)
+    const next = skills.map((s) =>
+      s.id === id ? { ...s, archivedAt: Date.now(), disabled: true, updatedAt: Date.now() } : s,
     )
+    persist(next)
+    if (target) {
+      void syncSkillToLark(
+        { ...target, archivedAt: Date.now(), disabled: true, updatedAt: Date.now() },
+        'update',
+      )
+    }
   }
 
   const restoreSkill = (id: string) => {
     if (!canWrite) return
-    persist(
-      skills.map((s) => {
-        if (s.id !== id) return s
-        const { archivedAt: _a, ...rest } = s
-        return { ...rest, disabled: false, updatedAt: Date.now() }
-      }),
-    )
+    const target = skills.find((s) => s.id === id)
+    const next = skills.map((s) => {
+      if (s.id !== id) return s
+      const { archivedAt: _a, ...rest } = s
+      return { ...rest, disabled: false, updatedAt: Date.now() }
+    })
+    persist(next)
+    if (target) {
+      const { archivedAt: _a, ...rest } = target
+      void syncSkillToLark({ ...rest, disabled: false, updatedAt: Date.now() }, 'update')
+    }
   }
 
   const isEditing = (id: string) => editing && !creating && editing.id === id
@@ -165,7 +171,7 @@ export function SkillsPage() {
       <h2>{t('skillsTitle')}</h2>
       <p className="sub">{t('skillsSub')}</p>
       {!canWrite ? <p className="banner-warn">{t('adminOnlyWrite')}</p> : null}
-      {proposeStatus ? <p className="banner-ok">{proposeStatus}</p> : null}
+      {syncStatus ? <p className="banner-ok">{syncStatus}</p> : null}
 
       <div className="skills-toolbar">
         <input
@@ -193,14 +199,10 @@ export function SkillsPage() {
           <button type="button" className="archive-btn primary-archive" onClick={startCreate}>
             {t('skillsCreate')}
           </button>
-        ) : (
-          <button type="button" className="archive-btn primary-archive" onClick={startPropose}>
-            {t('proposeChange')}
-          </button>
-        )}
+        ) : null}
       </div>
 
-      {creating && editing && (canWrite || proposing) ? (
+      {creating && editing && canWrite ? (
         <article className="std-card std-card-edit">
           <header className="std-card-head">
             <div className="std-card-title-block">
@@ -210,7 +212,7 @@ export function SkillsPage() {
           </header>
           <SkillEditorFields editing={editing} setEditing={setEditing} creating />
           <div className="std-card-actions">
-            <button type="button" className="archive-btn primary-archive" onClick={saveEditor}>
+            <button type="button" className="archive-btn primary-archive" onClick={() => void saveEditor()}>
               {t('skillsSave')}
             </button>
             <button
@@ -230,22 +232,21 @@ export function SkillsPage() {
       <p className="sub">{t('skillsCount').replace('{n}', String(visible.length))}</p>
 
       {visible.map((s) =>
-        isEditing(s.id) && editing && (canWrite || proposing) ? (
+        isEditing(s.id) && editing && canWrite ? (
           <article key={s.id} className="std-card std-card-edit">
             <header className="std-card-head">
               <div className="std-card-title-block">
                 <span className="std-badge">{s.level}</span>
                 <h3>
-                  {s.id} · {proposing && !canWrite ? t('proposeChange') : t('skillsEdit')}
+                  {s.id} · {t('skillsEdit')}
                 </h3>
               </div>
               <span className={`std-sev ${severityClass(editing.severity)}`}>{editing.severity}</span>
             </header>
-            {!canWrite ? <p className="sub">{t('proposeChangeHint')}</p> : null}
             <SkillEditorFields editing={editing} setEditing={setEditing} creating={false} />
             <div className="std-card-actions">
               <button type="button" className="archive-btn primary-archive" onClick={() => void saveEditor()}>
-                {proposing && !canWrite ? t('proposeChange') : t('skillsSave')}
+                {t('skillsSave')}
               </button>
               <button
                 type="button"
@@ -253,7 +254,6 @@ export function SkillsPage() {
                 onClick={() => {
                   setEditing(null)
                   setCreating(false)
-                  setProposing(false)
                 }}
               >
                 {t('skillsCancel')}
@@ -306,21 +306,6 @@ export function SkillsPage() {
               <p>{s.opt || '—'}</p>
             </section>
 
-            {!canWrite ? (
-              <div className="std-card-actions">
-                <button
-                  type="button"
-                  className="archive-btn primary-archive"
-                  onClick={() => {
-                    setProposing(true)
-                    setCreating(false)
-                    setEditing({ ...s })
-                  }}
-                >
-                  {t('proposeChange')}
-                </button>
-              </div>
-            ) : null}
             {canWrite ? (
               <div className="std-card-actions">
                 <button

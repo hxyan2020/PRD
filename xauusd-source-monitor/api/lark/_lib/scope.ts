@@ -1086,9 +1086,9 @@ export function deskFaqReply(lang: Lang, question: string): string | null {
     return [
       '🔐 **桌面权限说明**',
       '',
-      '• **直接写入：** 知识库／Skills — **Yan Haixiang（Admin）** 与 **ops@hytechc.com** 可最终写入。',
-      '• **你可以提议修改：** 发送 **提交技能**／**提交知识库**（或桌面「提交提议」），内容会路由给 Haixiang 审批；通过后你会收到通知与节点链接。',
-      '• **只读角色：** 其他 Ops／Analyst／一般用户可 **查看** 并做 **investigate**。',
+      '• **直接写入：** 任何已登录的 Hytech 账号都可在桌面 **编辑并保存** 知识库／Skills。',
+      '• **保存后同步：** 写入会立刻同步到 Lark bot（排查／RAG 使用最新内容）。',
+      '• **登录：** 使用 @hytech.com／@hytechc.com／@hytechpro.com 演示账号进入桌面。',
       '',
       '_桌面页：[知识库](https://vex-llm-proxy.vercel.app/#/knowledge) · [Skills](https://vex-llm-proxy.vercel.app/#/skills)_',
     ].join('\n')
@@ -1097,9 +1097,9 @@ export function deskFaqReply(lang: Lang, question: string): string | null {
     return [
       '🔐 **桌面權限說明**',
       '',
-      '• **直接寫入：** 知識庫／Skills — **Yan Haixiang（Admin）** 與 **ops@hytechc.com** 可最終寫入。',
-      '• **你可以提議修改：** 發送 **提交技能**／**提交知識庫**，內容會路由給 Haixiang 審批；通過後會通知你。',
-      '• **只讀角色：** 其他 Ops／Analyst／一般用戶可 **查看** 並做 **investigate**。',
+      '• **直接寫入：** 任何已登入的 Hytech 帳號都可在桌面 **編輯並保存** 知識庫／Skills。',
+      '• **保存後同步：** 寫入會立刻同步到 Lark bot（排查／RAG 使用最新內容）。',
+      '• **登入：** 使用 @hytech.com／@hytechc.com／@hytechpro.com 示範帳號進入桌面。',
       '',
       '_桌面頁：[知識庫](https://vex-llm-proxy.vercel.app/#/knowledge) · [Skills](https://vex-llm-proxy.vercel.app/#/skills)_',
     ].join('\n')
@@ -1107,9 +1107,9 @@ export function deskFaqReply(lang: Lang, question: string): string | null {
   return [
     '🔐 **Desk permissions**',
     '',
-    '• **Direct write:** Knowledge / Skills — **Yan Haixiang (Admin)** and **ops@hytechc.com**.',
-    '• **You can propose:** say **submit skill** / **submit knowledge** (or use desk “Propose change”); Haixiang approves, then you get a node link.',
-    '• **Read access:** other Ops / Analyst / general users can **view** and still **investigate**.',
+    '• **Direct write:** any signed-in Hytech account can **edit and save** Knowledge / Skills on the desk.',
+    '• **Sync on save:** changes apply immediately to the Lark bot (investigate / RAG).',
+    '• **Sign-in:** use a @hytech.com / @hytechc.com / @hytechpro.com demo account.',
     '',
     '_Desk: [Knowledge](https://vex-llm-proxy.vercel.app/#/knowledge) · [Skills](https://vex-llm-proxy.vercel.app/#/skills)_',
   ].join('\n')

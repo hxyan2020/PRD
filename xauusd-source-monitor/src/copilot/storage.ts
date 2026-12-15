@@ -68,7 +68,7 @@ function writeJson(key: string, value: unknown) {
   localStorage.setItem(key, JSON.stringify(value))
 }
 
-/** Skills / RAG knowledge / memory writes — admin or allowlisted desk editors. */
+/** Skills / RAG knowledge / memory writes — any signed-in desk user. */
 export function canAdminWriteMemory(): boolean {
   try {
     const raw = localStorage.getItem(AUTH_SESSION_KEY)
@@ -83,7 +83,7 @@ export function canAdminWriteMemory(): boolean {
 function requireAdminWrite(): boolean {
   if (canAdminWriteMemory()) return true
   if (typeof console !== 'undefined') {
-    console.warn('[vex] blocked non-editor write to skills/RAG/memory')
+    console.warn('[vex] blocked signed-out write to skills/RAG/memory')
   }
   return false
 }

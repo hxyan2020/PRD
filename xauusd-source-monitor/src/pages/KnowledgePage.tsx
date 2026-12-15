@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useAuth } from '../auth/AuthContext'
 import { useLocale } from '../i18n/locale'
-import { submitMemoryProposal } from '../copilot/memorySubmitClient'
+import { applyMemoryChange } from '../copilot/memorySubmitClient'
 import { loadKnowledgeTree, saveKnowledgeTree } from '../copilot/storage'
 import type { KbNode } from '../copilot/types'
 
@@ -78,8 +78,7 @@ export function KnowledgePage() {
     return new Set(roots)
   })
   const [editing, setEditing] = useState(false)
-  const [proposing, setProposing] = useState(false)
-  const [proposeStatus, setProposeStatus] = useState('')
+  const [syncStatus, setSyncStatus] = useState('')
   const [draftTitle, setDraftTitle] = useState('')
   const [draftBody, setDraftBody] = useState('')
 
@@ -87,6 +86,27 @@ export function KnowledgePage() {
     if (!canWrite) return
     setNodes(next)
     saveKnowledgeTree(next)
+  }
+
+  const syncKbToLark = async (
+    node: { id: string; title: string; body: string },
+    op: 'create' | 'update' | 'delete',
+  ) => {
+    setSyncStatus('')
+    const res = await applyMemoryChange({
+      kind: 'knowledge',
+      op,
+      payload: { id: node.id, title: node.title, body: node.body },
+      note: `web desk ${op} ${node.id}`,
+      submitterName: user?.name,
+      submitterEmail: user?.email,
+      lang,
+    })
+    setSyncStatus(
+      res.ok
+        ? `${t('deskWriteSyncOk')}${res.appliedNodeId ? ` · ${res.appliedNodeId}` : ''}`
+        : `${t('deskWriteSyncFail')}: ${res.error || ''}`,
+    )
   }
 
   const selected = useMemo(
@@ -99,7 +119,6 @@ export function KnowledgePage() {
 
   const beginEdit = () => {
     if (!selected || !canWrite) return
-    setProposing(false)
     setDraftTitle(selected.title)
     setDraftBody(selected.body)
     setEditing(true)
@@ -107,49 +126,23 @@ export function KnowledgePage() {
 
   const cancelEdit = () => {
     setEditing(false)
-    setProposing(false)
     setDraftTitle('')
     setDraftBody('')
   }
 
-  const beginPropose = () => {
-    if (!selected) return
-    setProposing(true)
-    setDraftTitle(selected.title)
-    setDraftBody(selected.body)
-    setEditing(true)
-    setProposeStatus('')
-  }
-
   const saveEdit = async () => {
-    if (!selected) return
+    if (!selected || !canWrite) return
     const title = draftTitle.trim() || selected.title
-    if (!canWrite) {
-      const res = await submitMemoryProposal({
-        kind: 'knowledge',
-        op: 'update',
-        payload: { id: selected.id, title, body: draftBody },
-        note: `web propose ${selected.id}`,
-        submitterName: user?.name,
-        submitterEmail: user?.email,
-        lang,
-      })
-      setProposeStatus(
-        res.ok
-          ? `${t('proposeSubmitted')}${res.itemId ? ` · ${res.itemId}` : ''}`
-          : `${t('proposeFailed')}: ${res.error || ''}`,
-      )
-      if (res.ok) cancelEdit()
-      return
-    }
+    const body = draftBody
     persist(
       nodes.map((n) =>
         n.id === selected.id
-          ? { ...n, title, body: draftBody, updatedAt: Date.now() }
+          ? { ...n, title, body, updatedAt: Date.now() }
           : n,
       ),
     )
     setEditing(false)
+    await syncKbToLark({ id: selected.id, title, body }, 'update')
   }
 
   const addChild = () => {
@@ -201,10 +194,14 @@ export function KnowledgePage() {
       childrenOf(nodes, id).forEach((c) => walk(c.id))
     }
     walk(selected.id)
+    const removed = nodes.filter((n) => doomed.has(n.id))
     const next = nodes.filter((n) => !doomed.has(n.id))
     persist(next)
     setSelectedId(selected.parentId)
     setEditing(false)
+    for (const n of removed) {
+      void syncKbToLark({ id: n.id, title: n.title, body: n.body }, 'delete')
+    }
   }
 
   const move = (dir: -1 | 1) => {
@@ -255,7 +252,7 @@ export function KnowledgePage() {
       <h2>{t('kbTitle')}</h2>
       <p className="sub">{t('kbSub')}</p>
       {!canWrite ? <p className="banner-warn">{t('adminOnlyWrite')}</p> : null}
-      {proposeStatus ? <p className="banner-ok">{proposeStatus}</p> : null}
+      {syncStatus ? <p className="banner-ok">{syncStatus}</p> : null}
 
       <div className="kb-layout">
         <aside className="kb-tree-pane std-side">
@@ -286,7 +283,7 @@ export function KnowledgePage() {
 
         <section className="kb-editor-pane">
           {selected ? (
-            editing && (canWrite || proposing) ? (
+            editing && canWrite ? (
               <article className="std-card std-card-edit">
                 <header className="std-card-head">
                   <div className="std-card-title-block">
@@ -329,7 +326,7 @@ export function KnowledgePage() {
                     className="archive-btn primary-archive"
                     onClick={() => void saveEdit()}
                   >
-                    {proposing && !canWrite ? t('proposeChange') : t('skillsSave')}
+                    {t('skillsSave')}
                   </button>
                   <button type="button" className="archive-btn" onClick={cancelEdit}>
                     {t('skillsCancel')}
@@ -370,17 +367,6 @@ export function KnowledgePage() {
                   </p>
                 </section>
 
-                {!canWrite ? (
-                  <div className="std-card-actions">
-                    <button
-                      type="button"
-                      className="archive-btn primary-archive"
-                      onClick={beginPropose}
-                    >
-                      {t('proposeChange')}
-                    </button>
-                  </div>
-                ) : null}
                 {canWrite ? (
                   <div className="std-card-actions">
                     <button
