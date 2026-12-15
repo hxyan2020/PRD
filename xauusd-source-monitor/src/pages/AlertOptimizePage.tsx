@@ -845,66 +845,74 @@ export function AlertOptimizePage() {
       setStep('draft', { state: 'running' })
 
       const settings = loadSettings()
-      let reply: string
-      if (settings.provider === 'rules' || !hasLlmCredentials(settings)) {
-        reply =
-          prior && conversationStarted
-            ? followUpAlertOptimize({
-                question: q,
-                result: prior,
-                datasets: workingDatasets,
-                lang: appLang,
-                mode,
-                alertName: mode === 'alert_optimize' ? alertName : undefined,
-                directions: mode === 'alert_optimize' ? directions : undefined,
-                conversationStarted: true,
-              })
-            : grounded.answer
-      } else {
-        const ctxBase =
-          prior ||
-          analyzeLocally({ datasets: workingDatasets, question: q, lang: appLang })
-        const threadDigest = followUps
-          .slice(-6)
-          .map((m) => `${m.role === 'user' ? 'User' : 'Assistant'}: ${m.content.slice(0, 500)}`)
-          .join('\n')
-        const ctx = [
-          buildAoFollowUpContext({
-            mode,
-            result: ctxBase,
-            datasets: workingDatasets,
-            alertName: mode === 'alert_optimize' ? alertName : undefined,
-            directions: mode === 'alert_optimize' ? directions : undefined,
-            question: q,
-            lang: appLang,
-          }),
-          threadDigest
-            ? `\n## Prior Q&A turns\n${threadDigest}`
-            : '',
-        ]
-          .filter(Boolean)
-          .join('\n')
-        reply = await runLlm({
-          settings,
-          lang: appLang,
-          userPrompt: [
-            aoGroundedAskPrompt(appLang),
-            conversationStarted
-              ? appLang === 'en'
-                ? 'This is a follow-up. Continue from the prior turns; stay on uploaded data only.'
-                : '这是追问：请承接上一轮问答继续回答，仍只能依据已上传数据。'
+      const localReply =
+        prior && conversationStarted
+          ? followUpAlertOptimize({
+              question: q,
+              result: prior,
+              datasets: workingDatasets,
+              lang: appLang,
+              mode,
+              alertName: mode === 'alert_optimize' ? alertName : undefined,
+              directions: mode === 'alert_optimize' ? directions : undefined,
+              conversationStarted: true,
+            })
+          : grounded.answer
+      let reply: string = localReply
+      if (settings.provider !== 'rules' && hasLlmCredentials(settings)) {
+        try {
+          const ctxBase =
+            prior ||
+            analyzeLocally({ datasets: workingDatasets, question: q, lang: appLang })
+          const threadDigest = followUps
+            .slice(-6)
+            .map((m) => `${m.role === 'user' ? 'User' : 'Assistant'}: ${m.content.slice(0, 500)}`)
+            .join('\n')
+          const ctx = [
+            buildAoFollowUpContext({
+              mode,
+              result: ctxBase,
+              datasets: workingDatasets,
+              alertName: mode === 'alert_optimize' ? alertName : undefined,
+              directions: mode === 'alert_optimize' ? directions : undefined,
+              question: q,
+              lang: appLang,
+            }),
+            threadDigest
+              ? `\n## Prior Q&A turns\n${threadDigest}`
               : '',
-            '',
-            q,
           ]
             .filter(Boolean)
-            .join('\n'),
-          skillContext: conversationStarted
-            ? '(alert-optimize grounded follow-up)'
-            : '(alert-optimize grounded ask)',
-          kbContext: ctx,
-          priorMessages: followUps.slice(-10).map((m) => ({ role: m.role, content: m.content })),
-        })
+            .join('\n')
+          reply = await runLlm({
+            settings,
+            lang: appLang,
+            userPrompt: [
+              aoGroundedAskPrompt(appLang),
+              conversationStarted
+                ? appLang === 'en'
+                  ? 'This is a follow-up. Continue from the prior turns; stay on uploaded data only.'
+                  : '这是追问：请承接上一轮问答继续回答，仍只能依据已上传数据。'
+                : '',
+              '',
+              q,
+            ]
+              .filter(Boolean)
+              .join('\n'),
+            skillContext: conversationStarted
+              ? '(alert-optimize grounded follow-up)'
+              : '(alert-optimize grounded ask)',
+            kbContext: ctx,
+            priorMessages: followUps.slice(-10).map((m) => ({ role: m.role, content: m.content })),
+          })
+        } catch (llmErr) {
+          reply = localReply
+          appendAudit(
+            'system',
+            'ask_llm_fallback',
+            llmErr instanceof Error ? llmErr.message : String(llmErr),
+          )
+        }
       }
 
       setFollowUps((prev) => [
@@ -1211,43 +1219,51 @@ export function AlertOptimizePage() {
       }
 
       const settings = loadSettings()
-      let reply: string
-      if (settings.provider === 'rules' || !hasLlmCredentials(settings) || !result) {
-        reply = result
-          ? followUpAlertOptimize({
-              question: q,
-              result,
-              datasets: workingDatasets,
-              lang: appLang,
-              mode,
-              alertName: mode === 'alert_optimize' ? alertName : undefined,
-              directions: mode === 'alert_optimize' ? directions : undefined,
-              conversationStarted: true,
-            })
-          : answerUploadedDataQuestion({
-              question: q,
-              datasets: workingDatasets,
-              lang: appLang,
-              conversationStarted,
-            }).answer
-      } else {
-        const ctx = buildAoFollowUpContext({
-          mode,
-          result,
-          datasets: workingDatasets,
-          alertName: mode === 'alert_optimize' ? alertName : undefined,
-          directions: mode === 'alert_optimize' ? directions : undefined,
-          question: askDraft || notes,
-          lang: appLang,
-        })
-        reply = await runLlm({
-          settings,
-          lang: appLang,
-          userPrompt: [aoGroundedAskPrompt(appLang), '', q].join('\n'),
-          skillContext: '(alert-optimize grounded follow-up)',
-          kbContext: ctx,
-          priorMessages: followUps.slice(-8).map((m) => ({ role: m.role, content: m.content })),
-        })
+      const localReply = result
+        ? followUpAlertOptimize({
+            question: q,
+            result,
+            datasets: workingDatasets,
+            lang: appLang,
+            mode,
+            alertName: mode === 'alert_optimize' ? alertName : undefined,
+            directions: mode === 'alert_optimize' ? directions : undefined,
+            conversationStarted: true,
+          })
+        : answerUploadedDataQuestion({
+            question: q,
+            datasets: workingDatasets,
+            lang: appLang,
+            conversationStarted,
+          }).answer
+      let reply: string = localReply
+      if (settings.provider !== 'rules' && hasLlmCredentials(settings) && result) {
+        try {
+          const ctx = buildAoFollowUpContext({
+            mode,
+            result,
+            datasets: workingDatasets,
+            alertName: mode === 'alert_optimize' ? alertName : undefined,
+            directions: mode === 'alert_optimize' ? directions : undefined,
+            question: askDraft || notes,
+            lang: appLang,
+          })
+          reply = await runLlm({
+            settings,
+            lang: appLang,
+            userPrompt: [aoGroundedAskPrompt(appLang), '', q].join('\n'),
+            skillContext: '(alert-optimize grounded follow-up)',
+            kbContext: ctx,
+            priorMessages: followUps.slice(-8).map((m) => ({ role: m.role, content: m.content })),
+          })
+        } catch (llmErr) {
+          reply = localReply
+          appendAudit(
+            'system',
+            'report_followup_llm_fallback',
+            llmErr instanceof Error ? llmErr.message : String(llmErr),
+          )
+        }
       }
       setFollowUps((prev) => [
         ...prev,
