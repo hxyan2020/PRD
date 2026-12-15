@@ -1,5 +1,34 @@
 import type { AppLang } from '../i18n/messages'
+import { isZh, normalizeZhScript, zhFromHans } from '../i18n/zh'
 /** Client-side ingest + profiling for Alert Optimize / General analysis. */
+
+/** EN passthrough; Chinese copy authored in Simplified, converted for 繁中. */
+export function aoCopy(lang: AppLang, en: string, hans: string): string {
+  if (!isZh(lang)) return en
+  return zhFromHans(lang, hans)
+}
+
+/** Normalize a built string into the active Chinese script (no-op for EN). */
+export function aoNormalize(lang: AppLang, text: string): string {
+  if (!text || !isZh(lang)) return text
+  return normalizeZhScript(text, lang)
+}
+
+function localizeAnalysisResult(lang: AppLang, result: AnalysisResult): AnalysisResult {
+  if (!isZh(lang)) return result
+  const n = (s: string) => aoNormalize(lang, s)
+  return {
+    ...result,
+    readback: result.readback.map(n),
+    charts: result.charts.map((c) => ({ ...c, title: n(c.title) })),
+    answer: n(result.answer),
+    dataIssues: result.dataIssues.map(n),
+    assumptions: result.assumptions.map(n),
+    preprocessNotes: result.preprocessNotes.map(n),
+    optimizeSuggestions: result.optimizeSuggestions.map(n),
+    reportMarkdown: n(result.reportMarkdown),
+  }
+}
 
 /**
  * Preprocess-agent strategy only — there is **no analysis quota**.
@@ -203,7 +232,12 @@ export function buildLargeDataCompressOptions(
       : `About ${formatAoBytes(bytes)} — may be slow or memory-heavy; only if you accept the risk.`,
     effectHint: zh ? '不改行数／列数' : 'No row/column reduction',
   })
-  return out
+  return out.map((o) => ({
+    ...o,
+    label: aoNormalize(lang, o.label),
+    detail: aoNormalize(lang, o.detail),
+    effectHint: aoNormalize(lang, o.effectHint),
+  }))
 }
 
 /** Apply a user-chosen compress option; returns new datasets (immutable). */
@@ -216,7 +250,11 @@ export function compressDatasetsForContinue(
   if (optionId === 'continue_full') {
     return {
       datasets,
-      note: zh ? '用户选择不压缩，继续使用完整工作集。' : 'User continued with full working set (no compress).',
+      note: aoCopy(
+        lang,
+        'User continued with full working set (no compress).',
+        '用户选择不压缩，继续使用完整工作集。',
+      ),
     }
   }
 
@@ -306,9 +344,12 @@ export function compressDatasetsForContinue(
     }
   })
 
-  const note = zh
-    ? `已应用压缩「${optionId}」，工作集已缩小，可继续检索／提问。`
-    : `Applied compress “${optionId}”; working set reduced — continue retrieve / ask.`
+  const note = aoNormalize(
+    lang,
+    zh
+      ? `已应用压缩「${optionId}」，工作集已缩小，可继续检索／提问。`
+      : `Applied compress “${optionId}”; working set reduced — continue retrieve / ask.`,
+  )
   return { datasets: next, note }
 }
 
@@ -1441,7 +1482,7 @@ export function buildDatasetTableProfile(
     kind: dataset.kind,
     sourceLabel: dataset.sourceLabel,
     purposeKind,
-    purpose,
+    purpose: aoNormalize(lang, purpose),
     headers: dataset.columns.slice(),
     rowCount: dataset.rowCount,
     originalRowCount,
@@ -1451,7 +1492,7 @@ export function buildDatasetTableProfile(
     missingOverallPct,
     missing,
     columns,
-    summaryLines,
+    summaryLines: summaryLines.map((line) => aoNormalize(lang, line)),
     rowPreview,
   }
 }
@@ -1560,7 +1601,10 @@ export function buildRetrieveConditions(
       })
     }
   }
-  return out.slice(0, 48)
+  return out.slice(0, 48).map((c) => ({
+    ...c,
+    hint: c.hint ? aoNormalize(lang, c.hint) : c.hint,
+  }))
 }
 
 function cellMatches(raw: string, cond: RetrieveCondition): boolean {
@@ -1812,20 +1856,19 @@ export function buildCharts(datasets: IngestedDataset[], lang: AppLang = 'zh-Han
       }
     }
   }
-  return charts.slice(0, 14)
+  return charts.slice(0, 14).map((c) => ({ ...c, title: aoNormalize(lang, c.title) }))
 }
 
 export function slotLabel(slot: AlertDataSlot, lang: AppLang): string {
-  const zh = lang !== 'en'
-  if (slot === 'underlying') return zh ? '底层数据' : 'Underlying data'
-  if (slot === 'alert_logs') return zh ? '告警日志' : 'Alert logs'
-  return zh ? '人工标注（是否有效）' : 'Human labels (valid?)'
+  if (slot === 'underlying') return aoCopy(lang, 'Underlying data', '底层数据')
+  if (slot === 'alert_logs') return aoCopy(lang, 'Alert logs', '告警日志')
+  return aoCopy(lang, 'Human labels (valid?)', '人工标注（是否有效）')
 }
 
 export function directionLabel(id: OptimizeDirectionId, lang: AppLang): string {
   const row = OPTIMIZE_DIRECTIONS.find((d) => d.id === id)
   if (!row) return id
-  return lang === 'en' ? row.en : row.zh
+  return aoCopy(lang, row.en, row.zh)
 }
 
 /** Pull candidate alert names from any ingested rows/columns. */
@@ -2403,7 +2446,7 @@ export function analyzeLocally(args: {
   }
 
   const answer = answerParts.join('\n\n')
-  return {
+  return localizeAnalysisResult(args.lang, {
     readback,
     charts,
     answer,
@@ -2422,7 +2465,7 @@ export function analyzeLocally(args: {
       preprocessNotes,
       optimizeSuggestions,
     }),
-  }
+  })
 }
 
 /** Infer slot-like buckets from free-form tables (purpose / legacy slot tag). */
@@ -2577,7 +2620,7 @@ export function analyzeAlertOptimize(args: {
   }
 
   const answer = answerParts.join('\n\n')
-  return {
+  return localizeAnalysisResult(args.lang, {
     readback,
     charts,
     answer,
@@ -2597,7 +2640,7 @@ export function analyzeAlertOptimize(args: {
       optimizeSuggestions,
       pathSteps,
     }),
-  }
+  })
 }
 
 export function initialStatusSteps(
@@ -2607,7 +2650,7 @@ export function initialStatusSteps(
   const zh = lang !== 'en'
   // Shared path: ingest → profile → optional retrieve → grounded Q&A
   void mode
-  return [
+  const steps: StatusStep[] = [
     { id: 'ingest', label: zh ? '① 摄入 CSV／API 数据' : '① Ingest CSV / API data', state: 'pending' },
     {
       id: 'profile',
@@ -2630,6 +2673,7 @@ export function initialStatusSteps(
       state: 'pending',
     },
   ]
+  return steps.map((s) => ({ ...s, label: aoNormalize(lang, s.label) }))
 }
 
 const META_QUESTION =
@@ -2764,7 +2808,11 @@ export function buildSuggestedQuestions(
   })
 
   // Prefer domain chips first; keep overview last (already). Cap at 5.
-  return out.slice(0, 5)
+  return out.slice(0, 5).map((q) => ({
+    ...q,
+    label: aoNormalize(lang, q.label),
+    question: aoNormalize(lang, q.question),
+  }))
 }
 
 export type QuestionScopeResult = {
@@ -2965,25 +3013,28 @@ export function answerUploadedDataQuestion(args: {
       ok: false,
       outOfScope: true,
       scope,
-      answer: zh
-        ? [
-            '**超出已上传数据范围** — 我不会编造答案。',
-            scope.reason,
-            '',
-            '可以这样问：',
-            '- 这张表的表头有哪些？用途是什么？',
-            '- 某列（写出列名）缺失多少／分布如何？',
-            '- 按已有字段统计行数、取值或异常。',
-          ].join('\n')
-        : [
-            '**Out of scope for uploaded data** — I will not invent an answer.',
-            scope.reason,
-            '',
-            'Try asking:',
-            '- What are the headers / purpose of this table?',
-            '- For a named column: missing rate / distribution?',
-            '- Counts or values grounded in existing fields.',
-          ].join('\n'),
+      answer: aoNormalize(
+        args.lang,
+        zh
+          ? [
+              '**超出已上传数据范围** — 我不会编造答案。',
+              scope.reason,
+              '',
+              '可以这样问：',
+              '- 这张表的表头有哪些？用途是什么？',
+              '- 某列（写出列名）缺失多少／分布如何？',
+              '- 按已有字段统计行数、取值或异常。',
+            ].join('\n')
+          : [
+              '**Out of scope for uploaded data** — I will not invent an answer.',
+              scope.reason,
+              '',
+              'Try asking:',
+              '- What are the headers / purpose of this table?',
+              '- For a named column: missing rate / distribution?',
+              '- Counts or values grounded in existing fields.',
+            ].join('\n'),
+      ),
     }
   }
 
@@ -3006,7 +3057,7 @@ export function answerUploadedDataQuestion(args: {
     ok: true,
     outOfScope: false,
     scope,
-    answer: base + prior,
+    answer: aoNormalize(args.lang, base + prior),
   }
 }
 
@@ -3036,7 +3087,9 @@ export function buildAoFollowUpContext(args: {
     const slot = d.slot ? slotLabel(d.slot, args.lang) : d.kind
     return `- [${slot}] ${d.name}: ${d.rowCount}×${d.columns.length} cols=${d.columns.slice(0, 10).join(',')}`
   })
-  return [
+  return aoNormalize(
+    args.lang,
+    [
     zh ? `模式：${args.mode === 'alert_optimize' ? '告警优化' : '通用分析'}` : `Mode: ${args.mode}`,
     args.alertName ? (zh ? `告警名：${args.alertName}` : `Alert: ${args.alertName}`) : '',
     args.directions?.length
@@ -3054,8 +3107,9 @@ export function buildAoFollowUpContext(args: {
     zh ? '## 假设' : '## Assumptions',
     ...args.result.assumptions.slice(0, 8).map((x) => `- ${x}`),
   ]
-    .filter(Boolean)
-    .join('\n')
+      .filter(Boolean)
+      .join('\n'),
+  )
 }
 
 /**
@@ -3167,7 +3221,7 @@ export function followUpAlertOptimize(args: {
       ? `\n_追问不会改动已摄入数据；若要换数据源或方向，请调整上方输入后重新点「分析」。_`
       : `\n_Follow-ups do not mutate ingested data; change inputs above and click Analyze to refresh the base report._`,
   )
-  return parts.join('\n')
+  return aoNormalize(args.lang, parts.join('\n'))
 }
 
 export function appendFollowUpsToReport(
@@ -3355,24 +3409,23 @@ export function resolveAoReportTemplate(args: {
 }
 
 export function aoReportTemplateLabel(id: AoReportTemplateId, lang: AppLang): string {
-  const zh = lang !== 'en'
   switch (id) {
     case 'threshold_optimize':
-      return zh ? '阈值／窗口优化报告' : 'Threshold / window optimize report'
+      return aoCopy(lang, 'Threshold / window optimize report', '阈值／窗口优化报告')
     case 'false_positive':
-      return zh ? '误报治理报告' : 'False-positive reduction report'
+      return aoCopy(lang, 'False-positive reduction report', '误报治理报告')
     case 'coverage_gap':
-      return zh ? '覆盖缺口／未监控风险报告' : 'Coverage / unmonitored-risk report'
+      return aoCopy(lang, 'Coverage / unmonitored-risk report', '覆盖缺口／未监控风险报告')
     case 'alert_log_review':
-      return zh ? '告警日志审阅报告' : 'Alert-log review report'
+      return aoCopy(lang, 'Alert-log review report', '告警日志审阅报告')
     case 'market_series':
-      return zh ? '行情／时序分析报告' : 'Market / time-series report'
+      return aoCopy(lang, 'Market / time-series report', '行情／时序分析报告')
     case 'label_audit':
-      return zh ? '人工标注复核报告' : 'Human-label audit report'
+      return aoCopy(lang, 'Human-label audit report', '人工标注复核报告')
     case 'alert_optimize':
-      return zh ? '告警优化综合报告' : 'Alert optimization report'
+      return aoCopy(lang, 'Alert optimization report', '告警优化综合报告')
     default:
-      return zh ? '通用数据分析报告' : 'General analysis report'
+      return aoCopy(lang, 'General analysis report', '通用数据分析报告')
   }
 }
 
@@ -3732,7 +3785,13 @@ export function buildComprehensiveAoReport(args: {
     .replace(/^\s*\|?\s*---.*/gm, '')
 
   const fileStem = `ao-${templateId}-${new Date().toISOString().slice(0, 10)}`
-  return { templateId, templateLabel, markdown, plainText, fileStem }
+  return {
+    templateId,
+    templateLabel: aoNormalize(args.lang, templateLabel),
+    markdown: aoNormalize(args.lang, markdown),
+    plainText: aoNormalize(args.lang, plainText),
+    fileStem,
+  }
 }
 
 /** Escape text for HTML report / print-to-PDF. */
