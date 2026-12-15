@@ -46,6 +46,7 @@ import {
   type AoAuditKind,
   type AoCompressOptionId,
   type AoFollowUpTurn,
+  type AoQuestionId,
   type AoReportBundle,
   type ChartSpec,
   type DatasetTableProfile,
@@ -285,6 +286,8 @@ export function AlertOptimizePage() {
   const [compareChart, setCompareChart] = useState<ChartSpec | null>(null)
   const [reportBundle, setReportBundle] = useState<AoReportBundle | null>(null)
   const [reportBusy, setReportBusy] = useState(false)
+  /** Preset question that seeded the current Q&A → report template. */
+  const [selectedQuestionId, setSelectedQuestionId] = useState<AoQuestionId | null>(null)
   const apiSourcesRef = useRef(apiSources)
   apiSourcesRef.current = apiSources
 
@@ -349,6 +352,7 @@ export function AlertOptimizePage() {
     setMode(next)
     setResult(null)
     setReportBundle(null)
+    setSelectedQuestionId(null)
     setFollowUps([])
     setFollowUpDraft('')
     setError('')
@@ -375,6 +379,7 @@ export function AlertOptimizePage() {
     setDatasets((d) => [...d, ...next])
     setResult(null)
     setReportBundle(null)
+    setSelectedQuestionId(null)
   }
 
   const onCsvFiles = async (files: FileList | null) => {
@@ -767,7 +772,7 @@ export function AlertOptimizePage() {
     }
   }
 
-  const askAboutData = async (preset?: string) => {
+  const askAboutData = async (preset?: string, questionId?: AoQuestionId) => {
     const q = (preset ?? askDraft).trim()
     if (!workingDatasets.length) {
       setError(t('aoNeedData'))
@@ -783,11 +788,15 @@ export function AlertOptimizePage() {
       return
     }
     if (preset) setAskDraft(preset)
+    if (questionId) {
+      setSelectedQuestionId(questionId)
+      setReportBundle(null)
+    }
     const conversationStarted = followUps.some((t) => t.role === 'assistant')
     appendAudit(
       'human',
-      conversationStarted ? 'ask_followup' : preset ? 'ask_suggested' : 'ask_question',
-      q.slice(0, 240),
+      conversationStarted ? 'ask_followup' : questionId || preset ? 'ask_suggested' : 'ask_question',
+      questionId ? `${questionId}: ${q.slice(0, 200)}` : q.slice(0, 240),
     )
     setAskBusy(true)
     setError('')
@@ -1090,6 +1099,7 @@ export function AlertOptimizePage() {
         steps,
         retrieveDetail: retrieveDetailForReport,
         charts: result?.charts?.length ? result.charts : stepCharts,
+        questionId: selectedQuestionId,
       })
     },
     [
@@ -1106,6 +1116,7 @@ export function AlertOptimizePage() {
       steps,
       retrieveDetailForReport,
       stepCharts,
+      selectedQuestionId,
     ],
   )
 
@@ -1913,24 +1924,44 @@ export function AlertOptimizePage() {
           </p>
           <h3 className="ao-charts-heading">{t('aoChartsAsk')}</h3>
           <ChartsGallery charts={stepCharts.slice(0, 6)} emptyLabel={t('aoNoCharts')} />
-          {!followUps.length && suggestedQuestions.length ? (
-            <div className="ao-suggest">
-              <p className="ao-muted ao-suggest-label">{t('aoSuggestTitle')}</p>
-              <div className="ao-suggest-chips" role="list">
-                {suggestedQuestions.map((s: AoSuggestedQuestion) => (
-                  <button
-                    key={s.id}
-                    type="button"
-                    className="ao-suggest-chip"
-                    role="listitem"
-                    disabled={askBusy || running}
-                    title={s.question}
-                    onClick={() => void askAboutData(s.question)}
-                  >
-                    {s.label}
-                  </button>
-                ))}
+          {suggestedQuestions.length ? (
+            <div className={`ao-suggest${followUps.length ? ' ao-suggest-follow' : ''}`}>
+              <p className="ao-muted ao-suggest-label">
+                {followUps.length ? t('aoSuggestMore') : t('aoSuggestTitle')}
+              </p>
+              <p className="ao-muted ao-suggest-map-hint">{t('aoSuggestTemplateHint')}</p>
+              <div className="ao-suggest-catalog" role="list">
+                {suggestedQuestions.map((s: AoSuggestedQuestion) => {
+                  const active = selectedQuestionId === s.id
+                  return (
+                    <button
+                      key={s.id}
+                      type="button"
+                      className={`ao-suggest-card${active ? ' on' : ''}`}
+                      role="listitem"
+                      disabled={askBusy || running}
+                      title={s.question}
+                      onClick={() => void askAboutData(s.question, s.id)}
+                    >
+                      <strong>{s.label}</strong>
+                      <span className="ao-suggest-template">{s.templateBlurb}</span>
+                      <em className="ao-muted">{s.question.slice(0, 120)}{s.question.length > 120 ? '…' : ''}</em>
+                    </button>
+                  )
+                })}
               </div>
+              {selectedQuestionId ? (
+                <p className="ao-muted ao-suggest-active">
+                  {t('aoActiveQuestionTemplate')}:{' '}
+                  <strong>
+                    {suggestedQuestions.find((s) => s.id === selectedQuestionId)?.templateBlurb ||
+                      selectedQuestionId}
+                  </strong>
+                  {followUps.some((turn) => turn.role === 'user') ? (
+                    <> — {t('aoReportWillCustomize')}</>
+                  ) : null}
+                </p>
+              ) : null}
             </div>
           ) : null}
           {followUps.length ? (
@@ -1949,26 +1980,6 @@ export function AlertOptimizePage() {
                   </div>
                 </div>
               ))}
-            </div>
-          ) : null}
-          {followUps.some((t) => t.role === 'assistant') && suggestedQuestions.length ? (
-            <div className="ao-suggest ao-suggest-follow">
-              <p className="ao-muted ao-suggest-label">{t('aoSuggestMore')}</p>
-              <div className="ao-suggest-chips" role="list">
-                {suggestedQuestions.slice(0, 3).map((s: AoSuggestedQuestion) => (
-                  <button
-                    key={`more-${s.id}`}
-                    type="button"
-                    className="ao-suggest-chip"
-                    role="listitem"
-                    disabled={askBusy || running}
-                    title={s.question}
-                    onClick={() => void askAboutData(s.question)}
-                  >
-                    {s.label}
-                  </button>
-                ))}
-              </div>
             </div>
           ) : null}
           <textarea
@@ -2222,6 +2233,10 @@ export function AlertOptimizePage() {
               <p className="ao-muted">
                 {t('aoReportTemplate')}: <strong>{reportBundle.templateLabel}</strong> (
                 <code>{reportBundle.templateId}</code>)
+                {reportBundle.customized ? ` · ${t('aoReportCustomized')}` : ''}
+                {reportBundle.followUpThemes?.length
+                  ? ` · ${reportBundle.followUpThemes.join(', ')}`
+                  : ''}
               </p>
             ) : (
               <p className="ao-muted">{t('aoGenReportHint')}</p>
@@ -2275,6 +2290,7 @@ export function AlertOptimizePage() {
             <p className="ao-muted">
               {t('aoReportTemplate')}: <strong>{reportBundle.templateLabel}</strong> (
               <code>{reportBundle.templateId}</code>)
+              {reportBundle.customized ? ` · ${t('aoReportCustomized')}` : ''}
             </p>
           ) : null}
           <div className="copilot-actions">

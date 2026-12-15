@@ -4355,6 +4355,70 @@ td.mono,
   opacity: 0.55;
   cursor: not-allowed;
 }
+.ao-suggest-map-hint {
+  margin: 0 0 0.55rem;
+  font-size: 0.82rem;
+  max-width: 72ch;
+}
+.ao-suggest-catalog {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 0.55rem;
+  margin: 0.35rem 0 0.65rem;
+}
+.ao-suggest-card {
+  appearance: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.3rem;
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  padding: 0.7rem 0.8rem;
+  border-radius: 8px;
+  border: 1px solid color-mix(in srgb, var(--border, #d6d3d1) 90%, #1c1917);
+  background: color-mix(in srgb, var(--panel, #fff) 90%, #f5f5f4);
+}
+.ao-suggest-card:hover:not(:disabled) {
+  border-color: color-mix(in srgb, #1c1917 35%, transparent);
+  background: color-mix(in srgb, #f5f5f4 70%, #fff);
+}
+.ao-suggest-card.on {
+  border-color: #0f766e;
+  background: color-mix(in srgb, #ccfbf1 45%, #fff);
+}
+.ao-suggest-card:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.ao-suggest-card strong {
+  font-size: 0.92rem;
+}
+.ao-suggest-template {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: color-mix(in srgb, #0f766e 80%, #1c1917);
+}
+.ao-suggest-card em {
+  font-style: normal;
+  font-size: 0.78rem;
+  line-height: 1.35;
+}
+.ao-suggest-active {
+  margin: 0.35rem 0 0.75rem;
+  font-size: 0.84rem;
+}
+@media (max-width: 800px) {
+  .alert-optimize-page .ao-suggest-catalog {
+    grid-template-columns: 1fr;
+  }
+  .alert-optimize-page .ao-suggest-card {
+    min-height: 48px;
+  }
+}
 .ao-retrieve-list {
   display: flex;
   flex-direction: column;
