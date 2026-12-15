@@ -134,7 +134,7 @@ export async function buildCronHealthReport(args?: {
     })
   }
 
-  // —— cron-health DM (every 30m + :05/:35; catch-up if silence ≥ 28m) ——
+  // —— cron-health DM (via cron-tick; ≤1 per half-hour; catch-up if silence ≥ 32m) ——
   {
     const healthSent = await readSentMap('cron-health-sent.json')
     const delivery =
@@ -147,7 +147,7 @@ export async function buildCronHealthReport(args?: {
               .map(([, t]) => t as number),
           )) || 0
     const b = beats['/api/lark/cron-health']
-    const maxSilence = 28 * 60_000
+    const maxSilence = 35 * 60_000
     const dmOk = delivery > 0 && now - delivery <= maxSilence
     // Expected once the half-hour slot has had a few minutes to fire.
     const slotStart = slotStartMs(slotKey)
@@ -155,7 +155,7 @@ export async function buildCronHealthReport(args?: {
     jobs.push({
       id: 'cron-health',
       label: 'Cron 健康 DM',
-      schedule: '每 30 分钟 + :05/:35 → Yan（28 分钟静默追发）',
+      schedule: 'cron-tick 每 5 分钟检查 → 每半小时至多 1 次 Yan DM（32 分钟静默追发）',
       expected,
       ok: !expected || dmOk,
       detail: dmOk

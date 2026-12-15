@@ -33,7 +33,18 @@ async function main() {
   const entries = loadScheduleEntries()
   const paths = entries.map((c) => c.path)
   assert(paths[0] === '/api/lark/cron-tick', 'cron-tick must be first in vercel.json')
-  assert(paths.includes('/api/lark/cron-health'), 'cron-health scheduled')
+  // cron-health must NOT be a separate schedule — tick fans it out (duplicate schedules double-DM).
+  assert(!paths.includes('/api/lark/cron-health'), 'cron-health must not be a separate schedule')
+  assert(
+    !Object.keys(
+      (
+        JSON.parse(
+          readFileSync(new URL('../vercel.json', import.meta.url), 'utf8'),
+        ) as { schedules?: Record<string, unknown> }
+      ).schedules || {},
+    ).some((k) => k.includes('cron-health')),
+    'no cron-health / cron-health-offset schedule keys',
+  )
   assert(paths.includes('/api/lark/oscillation-alert'), 'oscillation scheduled')
   assert(paths.includes('/api/lark/daily-market-report'), 'daily scheduled')
   assert(paths.includes('/api/lark/weekly-report'), 'weekly scheduled')

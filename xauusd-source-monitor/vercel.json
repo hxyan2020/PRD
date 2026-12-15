@@ -21,18 +21,6 @@
       "requestMethod": "GET",
       "jitter": 1
     },
-    "cron-health": {
-      "schedule": "*/30 * * * *",
-      "path": "/api/lark/cron-health",
-      "requestMethod": "GET",
-      "jitter": 1
-    },
-    "cron-health-offset": {
-      "schedule": "5,35 * * * *",
-      "path": "/api/lark/cron-health",
-      "requestMethod": "GET",
-      "jitter": 1
-    },
     "alert-nudge": {
       "schedule": "* * * * *",
       "path": "/api/lark/alert-nudge",

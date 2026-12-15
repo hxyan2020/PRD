@@ -1132,7 +1132,7 @@ export function botRuntimeMetaReply(lang: Lang, question: string): string | null
       '',
       '1. **每日早报** `daily-market-report` — 每天（含周末）东八区 **09:00**（UTC 01:00）',
       '2. **Token 用量** `token-usage-report` — 每天东八区 **18:00**（UTC 10:00）→ Yan DM',
-      '3. **Cron 健康** `cron-health` — 每 **30** 分钟推给你；漏推会红牌 @你',
+      '3. **Cron 健康** — `cron-tick` 每 5 分钟检查，每半小时至多 **1** 次推给你；漏推会红牌 @你',
       '4. **告警提醒 DEMO** `alert-nudge` — 活动日每分钟（知道了可停）',
       '5. **震荡预警** `oscillation-alert` — 每 **10** 分钟（含今日 DEMO 槽）',
       '6. **周报 DEMO** `weekly-demo` — 每 **15** 分钟看一次，今日 **16:00** 槽推一次',

@@ -1,15 +1,16 @@
 /**
  * GET/POST /api/lark/cron-health
- * - Every 30 minutes (+ :05/:35 offset) → Yan Haixiang a cron/bot/LLM health card.
+ * - Driven by cron-tick (every 5m, health-first) — not a separate Vercel schedule
+ *   (duplicate schedules were double-DMing Yan each half hour).
  * - Includes a live OpenAI probe (LARK_LLM_MODEL / gpt-4o-mini) with cron jobs.
- * - Delivery: open_id 私聊 first; dual open_id+chat_id on force / stale catch-up.
+ * - Delivery: open_id 私聊 first; chat_id only if open_id fails (never dual).
  * - If any scheduled push / LLM is missing, card is red and @mentions Yan.
- * - Also reachable via cron-tick (health-first fan-out + force catch-up).
  *
- * Stability (never silent):
- * - Slot / miss-set dedupe avoids spam within a half-hour window.
+ * Stability (never silent, never double):
+ * - Slot / miss-set dedupe + claimPushOnce so concurrent tick instances cannot both send.
  * - If no successful DM for STALE_CATCHUP_MS (incl. never-sent), always
  *   re-raise — do not stay quiet when the schedule / tick went quiet.
+ * - force=1 does not re-send a fresh healthy slot (watchdog must not double-push).
  * - Sent-state Blob write failures surface as 502 so the next tick retries.
  */
 import type { VercelRequest, VercelResponse } from '@vercel/node'
@@ -23,6 +24,7 @@ import {
 import { allowCronOrDesk, isVercelCron, setCronRouteHeaders } from './_lib/cronAuth.js'
 import { touchCronHeartbeat } from './_lib/cronHeartbeat.js'
 import { buildCronHealthReport } from './_lib/cronHealth.js'
+import { claimPushOnce, releasePushClaim } from './_lib/dedupe.js'
 import { readDurableJson, writeDurableJson } from './_lib/durableJson.js'
 import { shanghaiHalfHourKey } from './_lib/market.js'
 
@@ -35,9 +37,10 @@ const SENT_NAME = 'cron-health-sent.json'
 const DELIVERY_KEY = '__last_delivery__'
 /**
  * If no successful DM for this long, push again even if slot/miss dedupe would skip.
- * Keep under one half-hour slot so a missed :00/:30 fire is caught by the next tick.
+ * Keep *above* one half-hour slot so the next :00/:30 fire is a new slot, not a
+ * dual-channel “stale catch-up” re-push of the previous delivery.
  */
-const STALE_CATCHUP_MS = 28 * 60_000
+const STALE_CATCHUP_MS = 32 * 60_000
 /** Same DM chat as half-hour market when set. */
 const DEFAULT_HEALTH_CHAT_ID = 'oc_430fae67dd06b70f65b726b1673ef40e'
 
@@ -133,7 +136,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       markdown: report.markdown,
       card: report.card,
       schedule:
-        'Every 30m + :05/:35 → Yan private (open_id); LLM probe + cron jobs; 28m silence catch-up',
+        'cron-tick every 5m → Yan private (open_id) once per half-hour slot; LLM probe; 32m silence catch-up',
       chatId: chat.chatId,
       chatSource: chat.source,
       staleCatchupMs: STALE_CATCHUP_MS,
@@ -152,49 +155,53 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   const sent = await readSent()
   const lastSentAt = lastDeliveryAt(sent)
+  const deliveryFresh =
+    lastSentAt > 0 && now - lastSentAt < STALE_CATCHUP_MS
   // Never-sent OR silence ≥ STALE_CATCHUP_MS → always catch up.
-  const staleCatchup =
-    !force && (lastSentAt === 0 || now - lastSentAt >= STALE_CATCHUP_MS)
-  const catchup = force || staleCatchup
-  // Healthy reports: once per half-hour slot. Miss alerts: once per miss-set per slot.
+  // force alone does NOT bypass a fresh healthy/miss stamp (prevents watchdog double-DM).
+  const staleCatchup = lastSentAt === 0 || now - lastSentAt >= STALE_CATCHUP_MS
   const missKey = `miss:${slotKey}:${report.misses
     .map((m) => m.id)
     .sort()
     .join('+')}`
-  if (!catchup && report.allOk && sent[slotKey]) {
+  // Healthy reports: once per half-hour slot. Miss alerts: once per miss-set per slot.
+  if (report.allOk && sent[slotKey] && (deliveryFresh || !staleCatchup)) {
     await touchCronHeartbeat('/api/lark/cron-health', {
       status: 200,
       outcome: 'skipped',
-      reason: 'already_sent_healthy_slot',
+      reason: force ? 'force_ignored_fresh_healthy_slot' : 'already_sent_healthy_slot',
     })
     return res.status(200).json({
       ok: true,
       skipped: true,
-      reason: 'already_sent_healthy_slot',
+      reason: force ? 'force_ignored_fresh_healthy_slot' : 'already_sent_healthy_slot',
       slotKey,
       allOk: true,
       lastSentAt,
+      force,
       via: cron ? 'cron' : 'manual',
     })
   }
-  if (!catchup && !report.allOk && sent[missKey]) {
+  if (!report.allOk && sent[missKey] && (deliveryFresh || !staleCatchup)) {
     await touchCronHeartbeat('/api/lark/cron-health', {
       status: 200,
       outcome: 'skipped',
-      reason: 'already_raised_this_miss_set',
+      reason: force ? 'force_ignored_fresh_miss_set' : 'already_raised_this_miss_set',
     })
     return res.status(200).json({
       ok: true,
       skipped: true,
-      reason: 'already_raised_this_miss_set',
+      reason: force ? 'force_ignored_fresh_miss_set' : 'already_raised_this_miss_set',
       slotKey,
       misses: report.misses.map((m) => m.id),
       lastSentAt,
+      force,
       via: cron ? 'cron' : 'manual',
     })
   }
 
   const stampKey = report.allOk ? slotKey : missKey
+  const pushClaimKey = `push:cron-health:${stampKey}`
   const reasonBase = staleCatchup
     ? `stale_catchup:${report.allOk ? 'healthy' : report.misses.map((m) => m.id).join(',')}`
     : force
@@ -202,6 +209,26 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       : report.allOk
         ? 'healthy'
         : `miss:${report.misses.map((m) => m.id).join(',')}`
+
+  // Cross-instance lock: cron-tick + any leftover schedules cannot both DM.
+  const claimed = await claimPushOnce(pushClaimKey, 40 * 60_000)
+  if (!claimed) {
+    await touchCronHeartbeat('/api/lark/cron-health', {
+      status: 200,
+      outcome: 'skipped',
+      reason: 'claim_held',
+    })
+    return res.status(200).json({
+      ok: true,
+      skipped: true,
+      reason: 'claim_held',
+      slotKey,
+      allOk: report.allOk,
+      lastSentAt,
+      via: cron ? 'cron' : 'manual',
+      note: 'Another instance already claimed this health slot',
+    })
+  }
 
   async function finishOk(via: string, extra: Record<string, string> = {}) {
     const persisted = await markSent(stampKey)
@@ -212,6 +239,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       reason: !persisted ? 'sent_but_blob_failed' : `${via}:${reasonBase}`,
     })
     if (!persisted) {
+      await releasePushClaim(pushClaimKey)
       return res.status(502).json({
         ok: false,
         sent: true,
@@ -235,18 +263,16 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       slotKey,
       allOk: report.allOk,
       misses: report.misses.map((m) => m.id),
+      lastSentAt: Date.now(),
       via,
       ...extra,
     })
   }
 
-  // Dual-path delivery so one channel outage cannot silence Yan:
-  // 1) open_id 私聊 (preferred)  2) chat_id companion
-  // Normal slot: open_id first; chat_id only if open_id fails (avoid double DM).
-  // force / stale catch-up: attempt BOTH so a single bad channel cannot mute.
+  // Single-path delivery: open_id 私聊 first; chat_id only if open_id fails.
+  // Never send both — that was double-DMing Yan on every stale/force catch-up.
   const channels: string[] = []
   const errors: string[] = []
-  const wantDual = force || staleCatchup
 
   if (admin.openId) {
     try {
@@ -261,8 +287,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     errors.push('open_id:missing_admin')
   }
 
-  // Skip chat_id companion in Yan-only mode (would duplicate open_id DM).
-  if (!isYanOnlyPushMode() && (!channels.length || wantDual)) {
+  if (!channels.length && !isYanOnlyPushMode()) {
     try {
       await sendCardToChat(chat.chatId, report.card)
       channels.push('chat_id')
@@ -271,9 +296,21 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       errors.push(`chat_id:${msg}`)
       console.error('[cron-health] chat_id send failed', msg)
     }
+  } else if (!channels.length && isYanOnlyPushMode()) {
+    // Yan-only: chat_id would also route to open_id — retry open_id via sendCardToChat
+    // only wastes a second DM if the first open_id somehow partially succeeded.
+    try {
+      await sendCardToChat(chat.chatId, report.card)
+      channels.push('chat_id_yan_fallback')
+    } catch (chatErr) {
+      const msg = chatErr instanceof Error ? chatErr.message : String(chatErr)
+      errors.push(`chat_id:${msg}`)
+      console.error('[cron-health] yan-only chat fallback failed', msg)
+    }
   }
 
   if (!channels.length) {
+    await releasePushClaim(pushClaimKey)
     await touchCronHeartbeat('/api/lark/cron-health', {
       status: 502,
       outcome: 'error',
@@ -285,18 +322,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       slotKey,
       allOk: report.allOk,
       triedOpenId: Boolean(admin.openId),
-      wantDual,
     })
   }
 
-  const via = channels.includes('open_id')
-    ? channels.includes('chat_id')
-      ? 'open_id+chat_id'
-      : 'open_id'
-    : 'chat_id'
+  const via = channels[0] || 'unknown'
   return await finishOk(via, {
     channels: channels.join(','),
-    wantDual: wantDual ? '1' : '0',
     ...(admin.openId
       ? {
           recipientOpenId: admin.openId.slice(0, 8) + '…',
