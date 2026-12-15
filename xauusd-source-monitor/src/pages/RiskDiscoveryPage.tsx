@@ -206,15 +206,23 @@ export function RiskDiscoveryPage() {
   }
 
   async function review(action: DiscoveryReviewAction) {
-    if (!selected) return
+    const id = selectedId ?? selected?.candidate_id
+    if (!id) return
     setBusy('review')
     setMsg(null)
     try {
       await new Promise((r) => setTimeout(r, 160))
-      const updated = applyReview(selected, action, { reviewer, note })
+      // Always read latest candidate from persisted state — rapid successive
+      // governance clicks must not re-apply actions onto a stale DISCOVERED row.
+      const latestState = loadDiscoveryState()
+      const current =
+        latestState.candidates.find((c) => c.candidate_id === id) ??
+        state.candidates.find((c) => c.candidate_id === id)
+      if (!current) return
+      const updated = applyReview(current, action, { reviewer, note })
       const next: DiscoveryState = {
-        ...state,
-        candidates: state.candidates.map((c) =>
+        ...latestState,
+        candidates: latestState.candidates.map((c) =>
           c.candidate_id === updated.candidate_id ? updated : c,
         ),
         audits: [
@@ -225,13 +233,19 @@ export function RiskDiscoveryPage() {
             candidate_id: updated.candidate_id,
             detail: note || updated.status,
           },
-          ...state.audits,
+          ...latestState.audits,
         ].slice(0, 80),
       }
       persist(next)
       setSelectedId(updated.candidate_id)
+      setFilter(normalizeStatus(updated.status))
+      setApproachFilter(updated.approach ?? 'ALL')
       setNote('')
-      setMsg(zh ? `已记录：${statusLabel(updated.status, true)}` : `Recorded: ${statusLabel(updated.status, false)}`)
+      setMsg(
+        zh
+          ? `已记录：${statusLabel(updated.status, true)}`
+          : `Recorded: ${statusLabel(updated.status, false)}`,
+      )
     } finally {
       setBusy(null)
     }
