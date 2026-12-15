@@ -24,6 +24,7 @@ import {
   buildRetrieveConditions,
   buildSuggestedQuestions,
   compressDatasetsForContinue,
+  directionLabel,
   estimateDatasetsBytes,
   exceedsAoSizeWarn,
   extractAlertNames,
@@ -2042,7 +2043,7 @@ export function AlertOptimizePage() {
             <p className="sub">{t('aoDirectionsSub')}</p>
             <div className="ao-direction-grid">
               {OPTIMIZE_DIRECTIONS.map((d) => {
-                const label = appLang === 'en' ? d.en : d.zh
+                const label = directionLabel(d.id, appLang)
                 const checked = directions.includes(d.id)
                 return (
                   <label key={d.id} className={`ao-direction-chip${checked ? ' on' : ''}`}>

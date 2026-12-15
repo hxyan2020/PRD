@@ -33,7 +33,10 @@ import {
   buildComprehensiveAoReport,
   resolveAoReportTemplate,
   aoReportMarkdownToHtml,
+  aoCopy,
+  directionLabel,
 } from '../src/lib/alertOptimize.ts'
+import { messages, LANG_LABEL, type AppLang } from '../src/i18n/messages.ts'
 
 const fails: string[] = []
 
@@ -308,6 +311,54 @@ if (!bundle.plainText.includes('表头有哪些')) {
 const html = aoReportMarkdownToHtml(bundle.markdown, bundle.templateLabel)
 if (!/<h1>/.test(html) || !/charset=["']?utf-8/.test(html)) {
   fails.push('PDF HTML missing h1/charset')
+}
+
+const langs = Object.keys(LANG_LABEL) as AppLang[]
+if (langs.join(',') !== 'en,zh-Hant,zh-Hans') {
+  fails.push(`LANG_LABEL keys ${langs.join(',')}`)
+}
+const enAo = Object.keys(messages.en).filter((k) => k.startsWith('ao'))
+for (const L of langs) {
+  const miss = enAo.filter((k) => !(k in messages[L]))
+  if (miss.length) fails.push(`${L} missing AO keys: ${miss.slice(0, 6).join(',')}`)
+}
+if (!/風險/.test(messages['zh-Hant'].aoTitle || '') && !/優化/.test(messages['zh-Hant'].aoTitle || '')) {
+  fails.push(`zh-Hant aoTitle not Traditional: ${messages['zh-Hant'].aoTitle}`)
+}
+if (!/风险/.test(messages['zh-Hans'].aoTitle || '') && !/优化/.test(messages['zh-Hans'].aoTitle || '')) {
+  fails.push(`zh-Hans aoTitle not Simplified: ${messages['zh-Hans'].aoTitle}`)
+}
+if (/画像/.test(messages['zh-Hant'].aoProfileTitle || '')) {
+  fails.push(`zh-Hant aoProfileTitle still simplified 画像`)
+}
+if (aoCopy('zh-Hant', 'X', '底层数据') !== '底層數據') {
+  fails.push(`aoCopy Hant failed: ${aoCopy('zh-Hant', 'X', '底层数据')}`)
+}
+if (aoCopy('zh-Hans', 'X', '底层数据') !== '底层数据') {
+  fails.push(`aoCopy Hans regress: ${aoCopy('zh-Hans', 'X', '底层数据')}`)
+}
+if (directionLabel('threshold', 'zh-Hant') !== '優化閾值') {
+  fails.push(`directionLabel Hant=${directionLabel('threshold', 'zh-Hant')}`)
+}
+if (directionLabel('threshold', 'en') !== 'Optimize thresholds') {
+  fails.push(`directionLabel EN broken`)
+}
+const hantReport = analyzeAlertOptimize({
+  datasets: [ds],
+  alertName: '',
+  directions: ['threshold'],
+  notes: '',
+  lang: 'zh-Hant',
+})
+if (!/優化|閾值|報告|數據/.test(hantReport.answer + hantReport.reportMarkdown)) {
+  fails.push('zh-Hant analyzeAlertOptimize missing Traditional glyphs')
+}
+if (/优化阈值/.test(hantReport.answer)) {
+  fails.push('zh-Hant analyze still has simplified 优化阈值')
+}
+const hantChips = buildSuggestedQuestions([ds], 'zh-Hant')
+if (!hantChips.length || !/優化|閾值|異常|質量|表頭/.test(hantChips.map((c) => c.label).join(''))) {
+  fails.push(`zh-Hant suggested chips not Traditional: ${hantChips.map((c) => c.label).join('|')}`)
 }
 
 const fatRows = Array.from({ length: 4500 }, (_, i) =>
