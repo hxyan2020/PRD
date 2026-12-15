@@ -173,7 +173,6 @@ export function AlertOptimizePage() {
   const [apiUrl, setApiUrl] = useState('')
   const [apiHeaders, setApiHeaders] = useState('{}')
   const [apiName, setApiName] = useState('V Exchange API')
-  const [question, setQuestion] = useState('')
   /** Step-③ ask box (must stay about uploaded data). */
   const [askDraft, setAskDraft] = useState('')
 
@@ -542,7 +541,7 @@ export function AlertOptimizePage() {
             : t('aoRetrieveReady'),
       })
 
-      const askText = (askDraft.trim() || question.trim() || notes.trim())
+      const askText = (askDraft.trim() || notes.trim())
       setStep('question', { state: 'running', detail: askText.slice(0, 80) || '—' })
       await sleep(160)
       if (askText) {
@@ -569,7 +568,7 @@ export function AlertOptimizePage() {
               notes: askText || notes,
               lang: appLang,
             })
-          : analyzeLocally({ datasets: active, question: askText || question, lang: appLang })
+          : analyzeLocally({ datasets: active, question: askText, lang: appLang })
       setResult(local)
       setStep('draft', { state: 'done' })
     } catch (e) {
@@ -637,7 +636,7 @@ export function AlertOptimizePage() {
           datasets: workingDatasets,
           alertName: mode === 'alert_optimize' ? alertName : undefined,
           directions: mode === 'alert_optimize' ? directions : undefined,
-          question: askDraft || question || notes,
+          question: askDraft || notes,
           lang: appLang,
         })
         reply = await runLlm({
