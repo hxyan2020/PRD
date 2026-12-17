@@ -4314,8 +4314,47 @@ td.mono,
   background: #1c1917;
   color: #fafaf9;
 }
-.ao-audit-pop {
-  margin-top: 0.75rem;
+.ao-audit-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 0.75rem 0.75rem calc(0.85rem + env(safe-area-inset-bottom));
+  background: rgba(28, 25, 23, 0.46);
+}
+.ao-audit-dialog {
+  width: min(40rem, 100%);
+  max-height: min(78vh, 36rem);
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 0.95rem 0.95rem 1rem;
+  border-radius: 16px;
+  background: #fffefb;
+  box-shadow: 0 18px 48px rgba(28, 25, 23, 0.28);
+}
+.ao-audit-dialog-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+.ao-audit-dialog-head h3 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+.ao-audit-dialog .ao-audit-log {
+  flex: 1 1 auto;
+  min-height: 8rem;
+  max-height: min(48vh, 22rem);
+}
+@media (min-width: 801px) {
+  .ao-audit-backdrop {
+    align-items: center;
+    padding: 2rem;
+  }
 }
 .ao-report-preview {
   margin-top: 0.75rem;

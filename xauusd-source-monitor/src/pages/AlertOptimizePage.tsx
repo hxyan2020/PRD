@@ -792,6 +792,15 @@ export function AlertOptimizePage() {
   )
 
   useEffect(() => {
+    if (!auditOpen) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setAuditOpen(false)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [auditOpen])
+
+  useEffect(() => {
     // Fresh / still-large uploads need a compress pick; slim working sets auto-ack.
     setLargeDataAck(!needsLargeDataOptimize(datasets))
     if (!datasets.length) setCompressNote('')
@@ -1991,42 +2000,14 @@ export function AlertOptimizePage() {
             <button
               type="button"
               className={`archive-btn${auditOpen ? ' on' : ''}`}
+              aria-haspopup="dialog"
               aria-expanded={auditOpen}
-              onClick={() => setAuditOpen((open) => !open)}
+              aria-controls="ao-audit-dialog"
+              onClick={() => setAuditOpen(true)}
             >
               {t('aoAuditTitle')}
             </button>
           </div>
-          {auditOpen ? (
-            <section className="panel ao-audit ao-audit-pop">
-              <p className="sub">{t('aoAuditSub')}</p>
-              <pre className="ao-audit-log" aria-live="polite">
-                {auditLogText || t('aoAuditEmpty')}
-              </pre>
-              <div className="copilot-actions">
-                <button
-                  type="button"
-                  className="archive-btn"
-                  disabled={!auditLog.length}
-                  onClick={() => void copyAuditLog()}
-                >
-                  {copyFlash ? t('aoCopied') : t('aoAuditCopy')}
-                </button>
-                <button
-                  type="button"
-                  className="archive-btn"
-                  disabled={!auditLog.length}
-                  onClick={() => {
-                    setAuditLog([
-                      makeAoAuditEntry('human', 'audit_clear', `${auditLog.length} entries cleared`),
-                    ])
-                  }}
-                >
-                  {t('aoAuditClear')}
-                </button>
-              </div>
-            </section>
-          ) : null}
           {demoActive ? (
             <p className="ao-size-banner" role="status">
               {t('aoDemoNote')}
@@ -2841,6 +2822,51 @@ export function AlertOptimizePage() {
             </button>
           </div>
         </section>
+      ) : null}
+      {auditOpen ? (
+        <div className="ao-audit-backdrop" onClick={() => setAuditOpen(false)}>
+          <section
+            id="ao-audit-dialog"
+            className="panel ao-audit ao-audit-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="ao-audit-title"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="ao-audit-dialog-head">
+              <h3 id="ao-audit-title">{t('aoAuditTitle')}</h3>
+              <button type="button" className="archive-btn" onClick={() => setAuditOpen(false)}>
+                {t('menuClose')}
+              </button>
+            </div>
+            <p className="sub">{t('aoAuditSub')}</p>
+            <pre className="ao-audit-log" aria-live="polite">
+              {auditLogText || t('aoAuditEmpty')}
+            </pre>
+            <div className="copilot-actions">
+              <button
+                type="button"
+                className="archive-btn"
+                disabled={!auditLog.length}
+                onClick={() => void copyAuditLog()}
+              >
+                {copyFlash ? t('aoCopied') : t('aoAuditCopy')}
+              </button>
+              <button
+                type="button"
+                className="archive-btn"
+                disabled={!auditLog.length}
+                onClick={() => {
+                  setAuditLog([
+                    makeAoAuditEntry('human', 'audit_clear', `${auditLog.length} entries cleared`),
+                  ])
+                }}
+              >
+                {t('aoAuditClear')}
+              </button>
+            </div>
+          </section>
+        </div>
       ) : null}
     </div>
   )
