@@ -349,11 +349,14 @@ for (const L of langs) {
   const miss = enAo.filter((k) => !(k in messages[L]))
   if (miss.length) fails.push(`${L} missing AO keys: ${miss.slice(0, 6).join(',')}`)
 }
-if (!/風險/.test(messages['zh-Hant'].aoTitle || '') && !/優化/.test(messages['zh-Hant'].aoTitle || '')) {
+if (!/數據分析/.test(messages['zh-Hant'].aoTitle || '')) {
   fails.push(`zh-Hant aoTitle not Traditional: ${messages['zh-Hant'].aoTitle}`)
 }
-if (!/风险/.test(messages['zh-Hans'].aoTitle || '') && !/优化/.test(messages['zh-Hans'].aoTitle || '')) {
+if (!/数据分析/.test(messages['zh-Hans'].aoTitle || '') || /據/.test(messages['zh-Hans'].aoTitle || '')) {
   fails.push(`zh-Hans aoTitle not Simplified: ${messages['zh-Hans'].aoTitle}`)
+}
+if (messages['zh-Hans'].navAlertOptimize !== '通用数据分析') {
+  fails.push(`nav Hans ${messages['zh-Hans'].navAlertOptimize}`)
 }
 if (/画像/.test(messages['zh-Hant'].aoProfileTitle || '')) {
   fails.push(`zh-Hant aoProfileTitle still simplified 画像`)

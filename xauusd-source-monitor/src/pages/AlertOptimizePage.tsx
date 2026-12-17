@@ -233,6 +233,22 @@ async function fetchViaProxy(
   }
 }
 
+const AO_DEMO_NAME = 'demo-perp-alerts.csv'
+/** Default visit: simulated perp alert table so every analysis step has something to show. */
+const AO_DEMO_CSV = `alert_name,trigger_value,threshold,valid,spread_bps,depth_usd,ts
+depth_gap,12.5,8,误报,3.2,120000,2026-03-01T01:00:00Z
+depth_gap,22.1,8,有效,2.1,98000,2026-03-01T02:00:00Z
+spread_wide,3.2,5,有效,9.8,250000,2026-03-01T03:00:00Z
+depth_gap,,8,误报,4.0,110000,2026-03-01T04:00:00Z
+spread_wide,9.9,5,,11.2,80000,2026-03-01T05:00:00Z
+mm_skew,1.1,2,有效,1.5,500000,2026-03-01T06:00:00Z
+depth_gap,18.4,8,有效,6.4,76000,2026-03-01T07:00:00Z
+spread_wide,1.2,5,误报,14.5,42000,2026-03-01T08:00:00Z
+mm_skew,4.8,2,有效,2.2,310000,2026-03-01T09:00:00Z
+depth_gap,7.4,8,误报,3.8,145000,2026-03-01T10:00:00Z
+spread_wide,15.6,5,有效,18.1,36000,2026-03-01T11:00:00Z
+mm_skew,0.6,2,误报,1.1,620000,2026-03-01T12:00:00Z`
+
 type SizeWarnPending =
   | { kind: 'files'; files: File[]; bytes: number }
   | { kind: 'paste'; text: string; name: string; bytes: number }
@@ -243,8 +259,9 @@ export function AlertOptimizePage() {
   const { t, lang } = useLocale()
   const appLang = lang
 
-  const [mode, setMode] = useState<DeskMode>('alert_optimize')
+  const [mode, setMode] = useState<DeskMode>('general')
   const [datasets, setDatasets] = useState<IngestedDataset[]>([])
+  const [demoActive, setDemoActive] = useState(false)
   const [csvPaste, setCsvPaste] = useState('')
   const [csvPasteName, setCsvPasteName] = useState('pasted.csv')
   const [apiUrl, setApiUrl] = useState('')
@@ -269,7 +286,7 @@ export function AlertOptimizePage() {
   const [retrieveSkipped, setRetrieveSkipped] = useState(false)
   const [askBusy, setAskBusy] = useState(false)
 
-  const [steps, setSteps] = useState<StatusStep[]>(() => initialStatusSteps(appLang, 'alert_optimize'))
+  const [steps, setSteps] = useState<StatusStep[]>(() => initialStatusSteps(appLang, 'general'))
   const [running, setRunning] = useState(false)
   const [result, setResult] = useState<AnalysisResult | null>(null)
   const [followUps, setFollowUps] = useState<AoFollowUpTurn[]>([])
@@ -376,7 +393,8 @@ export function AlertOptimizePage() {
       'ingest_csv',
       next.map((d) => `${d.name} (${d.rowCount}×${d.columns.length})`).join('; '),
     )
-    setDatasets((d) => [...d, ...next])
+    setDemoActive(false)
+    setDatasets((d) => [...d.filter((x) => x.name !== AO_DEMO_NAME), ...next])
     setResult(null)
     setReportBundle(null)
     setSelectedQuestionId(null)
@@ -398,7 +416,8 @@ export function AlertOptimizePage() {
     setError('')
     const ds = parseCsvText(text, name)
     appendAudit('human', 'ingest_paste', `${ds.name} (${ds.rowCount}×${ds.columns.length})`)
-    setDatasets((d) => [...d, ds])
+    setDemoActive(false)
+    setDatasets((d) => [...d.filter((x) => x.name !== AO_DEMO_NAME), ds])
     setCsvPaste('')
     setResult(null)
   }
@@ -643,6 +662,7 @@ export function AlertOptimizePage() {
   const removeDataset = (id: string) => {
     const hit = datasets.find((d) => d.id === id)
     appendAudit('human', 'remove_dataset', hit ? `${hit.name} (${hit.id})` : id)
+    if (hit?.name === AO_DEMO_NAME) setDemoActive(false)
     setDatasets((d) => d.filter((x) => x.id !== id))
     if (hit?.apiSourceId) {
       setApiSources((prev) =>
@@ -971,13 +991,17 @@ export function AlertOptimizePage() {
     setSizeWarn(null)
   }
 
-  const runAnalyze = async (opts?: { skipSizeWarn?: boolean }) => {
+  const runAnalyze = async (opts?: {
+    skipSizeWarn?: boolean
+    question?: string
+  }): Promise<AnalysisResult | null> => {
     const active = workingDatasets
     if (!opts?.skipSizeWarn && needsLargeDataOptimize(active) && !largeDataAck) {
       setError(t('aoCompressNeedPick'))
       appendAudit('system', 'analyze_blocked', t('aoCompressNeedPick'))
-      return
+      return null
     }
+    const presetQuestion = opts?.question?.trim() || ''
 
     appendAudit(
       'human',
@@ -1000,7 +1024,7 @@ export function AlertOptimizePage() {
         setStep('ingest', { state: 'error', detail: t('aoNeedData') })
         setError(t('aoNeedData'))
         setRunning(false)
-        return
+        return null
       }
       const rows = totalRowCount(active)
       const rawRows = active.reduce(
@@ -1032,7 +1056,7 @@ export function AlertOptimizePage() {
             : t('aoRetrieveReady'),
       })
 
-      const askText = (askDraft.trim() || notes.trim())
+      const askText = presetQuestion || askDraft.trim() || notes.trim()
       setStep('question', { state: 'running', detail: askText.slice(0, 80) || '—' })
       await sleep(160)
       if (askText) {
@@ -1041,7 +1065,7 @@ export function AlertOptimizePage() {
           setStep('question', { state: 'error', detail: t('aoOutOfScopeShort') })
           setError(t('aoOutOfScopeShort'))
           setRunning(false)
-          return
+          return null
         }
         setStep('question', { state: 'done', detail: scope.matched.slice(0, 4).join(', ') })
       } else {
@@ -1066,6 +1090,7 @@ export function AlertOptimizePage() {
       appendAudit('system', 'analyze_done', `answer_chars=${local.answer.length}`)
       appendAudit('system', 'report_ready', `${bundle.templateId} · chars=${bundle.markdown.length}`)
       setStep('draft', { state: 'done' })
+      return local
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
       appendAudit('system', 'analyze_error', e instanceof Error ? e.message : String(e))
@@ -1074,10 +1099,68 @@ export function AlertOptimizePage() {
           s.state === 'running' ? { ...s, state: 'error', detail: String(e) } : s,
         ),
       )
+      return null
     } finally {
       setRunning(false)
     }
   }
+
+  const demoBooted = useRef(false)
+  const demoAnalyzed = useRef(false)
+  useEffect(() => {
+    if (demoBooted.current) return
+    demoBooted.current = true
+    setDatasets([parseCsvText(AO_DEMO_CSV, AO_DEMO_NAME)])
+    setDemoActive(true)
+  }, [])
+
+  useEffect(() => {
+    if (!demoActive || demoAnalyzed.current) return
+    const demo = datasets.filter((d) => d.name === AO_DEMO_NAME)
+    if (!demo.length || !profiles.length) return
+    demoAnalyzed.current = true
+    const preset = buildSuggestedQuestions(demo, appLang)[0]
+    const question = preset?.question || ''
+    if (preset) setSelectedQuestionId(preset.id)
+    void (async () => {
+      const local = await runAnalyze({ skipSizeWarn: true, question })
+      if (!question) return
+      const grounded = answerUploadedDataQuestion({
+        question,
+        datasets: demo,
+        lang: appLang,
+      })
+      const turns: AoFollowUpTurn[] = [
+        { role: 'user', content: question, at: Date.now() },
+        { role: 'assistant', content: grounded.answer, at: Date.now() + 1 },
+      ]
+      setFollowUps(turns)
+      if (local) {
+        setReportBundle(
+          buildComprehensiveAoReport({
+            mode: 'general',
+            lang: appLang,
+            datasets: demo,
+            profiles,
+            notes: '',
+            result: local,
+            followUps: turns,
+            audit: [],
+            steps: initialStatusSteps(appLang, 'general').map((s) => ({
+              ...s,
+              state: 'done' as const,
+              detail: s.id === 'question' ? question.slice(0, 80) : s.id === 'ingest' ? `${demo.length}` : undefined,
+            })),
+            retrieveDetail: t('aoRetrieveReady'),
+            charts: local.charts?.length ? local.charts : buildCharts(demo, appLang),
+            questionId: preset?.id ?? null,
+          }),
+        )
+      }
+    })()
+    // Run once after the simulated table and its profile are on screen.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [demoActive, datasets, profiles])
 
   const retrieveDetailForReport = useMemo(() => {
     if (retrieveSkipped) return t('aoRetrieveSkipped')
@@ -1388,6 +1471,11 @@ export function AlertOptimizePage() {
         <div>
           <h2>{t('aoTitle')}</h2>
           <p className="sub">{t('aoSub')}</p>
+          {demoActive ? (
+            <p className="ao-size-banner" role="status">
+              {t('aoDemoNote')}
+            </p>
+          ) : null}
         </div>
       </header>
 
