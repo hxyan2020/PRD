@@ -6,9 +6,10 @@ import type { MonitorRules } from '../types'
 export function RulesPanel(props: {
   rules: MonitorRules
   setRules: (r: MonitorRules) => void
+  readOnly?: boolean
 }) {
   const { t } = useLocale()
-  const { rules, setRules } = props
+  const { rules, setRules, readOnly } = props
 
   const num =
     (key: keyof MonitorRules) =>
@@ -35,12 +36,13 @@ export function RulesPanel(props: {
 
       <div className="panel">
         <h2>{t('tunableTitle')}</h2>
-        <p className="sub">{t('tunableSub')}</p>
+        <p className="sub">{readOnly ? t('accessDenied') : t('tunableSub')}</p>
         <div className="form-grid">
           <label>
             {t('watchDev')}
             <input
               type="number"
+              disabled={readOnly}
               value={rules.watchDeviationBps}
               onChange={num('watchDeviationBps')}
             />
@@ -49,45 +51,48 @@ export function RulesPanel(props: {
             {t('alertDev')}
             <input
               type="number"
+              disabled={readOnly}
               value={rules.alertDeviationBps}
               onChange={num('alertDeviationBps')}
             />
           </label>
           <label>
             {t('minAlertSources')}
-            <input type="number" value={rules.minAlertSources} onChange={num('minAlertSources')} />
+            <input type="number" disabled={readOnly} value={rules.minAlertSources} onChange={num('minAlertSources')} />
           </label>
           <label>
             {t('minExchangeWatch')}
             <input
               type="number"
+              disabled={readOnly}
               value={rules.minExchangeWatch}
               onChange={num('minExchangeWatch')}
             />
           </label>
           <label>
             {t('minLpWatch')}
-            <input type="number" value={rules.minLpWatch} onChange={num('minLpWatch')} />
+            <input type="number" disabled={readOnly} value={rules.minLpWatch} onChange={num('minLpWatch')} />
           </label>
           <label>
             {t('compositeMove')}
             <input
               type="number"
+              disabled={readOnly}
               value={rules.compositeMoveBps5m}
               onChange={num('compositeMoveBps5m')}
             />
           </label>
           <label>
             {t('staleAfter')}
-            <input type="number" value={rules.staleAfterMs} onChange={num('staleAfterMs')} />
+            <input type="number" disabled={readOnly} value={rules.staleAfterMs} onChange={num('staleAfterMs')} />
           </label>
           <label>
             {t('cooldown')}
-            <input type="number" value={rules.cooldownMs} onChange={num('cooldownMs')} />
+            <input type="number" disabled={readOnly} value={rules.cooldownMs} onChange={num('cooldownMs')} />
           </label>
           <label>
             {t('pollInterval')}
-            <input type="number" value={rules.pollIntervalMs} onChange={num('pollIntervalMs')} />
+            <input type="number" disabled={readOnly} value={rules.pollIntervalMs} onChange={num('pollIntervalMs')} />
           </label>
         </div>
       </div>

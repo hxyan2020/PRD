@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useAuth } from '../auth/AuthContext'
 import { useLocale } from '../i18n/locale'
 import {
   AO_API_FREQUENCY_OPTIONS,
@@ -751,6 +752,8 @@ type SizeWarnPending =
 
 export function AlertOptimizePage() {
   const { t, lang } = useLocale()
+  const { canConfigure } = useAuth()
+  const canAnalysis = canConfigure('analysis')
   const appLang = lang
 
   const mode = 'general' as const
@@ -1999,7 +2002,7 @@ export function AlertOptimizePage() {
             <button
               type="button"
               className="archive-btn primary-archive"
-              disabled={running || askBusy || demoBusy}
+              disabled={running || askBusy || demoBusy || !canAnalysis}
               onClick={() => void startDemo()}
             >
               {t('aoDemoRun')}
@@ -2097,6 +2100,7 @@ export function AlertOptimizePage() {
       <section className="panel ao-ingest">
         <h2>{t('aoIngestTitle')}</h2>
         <p className="sub">{t('aoIngestSub')}</p>
+        {!canAnalysis ? <p className="banner-warn">{t('accessDenied')}</p> : null}
         <div className="ao-ingest-methods">
           <div className="ao-method-card ao-method-file">
             <span className="ao-method-kicker">{t('aoMethodFile')}</span>
@@ -2107,6 +2111,7 @@ export function AlertOptimizePage() {
                 type="file"
                 accept=".csv,text/csv"
                 multiple
+                disabled={!canAnalysis}
                 onChange={(e) => void onCsvFiles(e.target.files)}
               />
             </label>
@@ -2238,7 +2243,8 @@ export function AlertOptimizePage() {
                       !draft.url.trim() ||
                       !draft.frequency ||
                       !draft.fieldFilterConfirmed ||
-                      apiPullBusyId != null
+                      apiPullBusyId != null ||
+                      !canAnalysis
                     }
                     onClick={() => void addApi(draft)}
                   >
@@ -2250,6 +2256,7 @@ export function AlertOptimizePage() {
                 type="button"
                 className="ao-api-add"
                 aria-label={t('aoApiAdd')}
+                disabled={!canAnalysis}
                 onClick={() => setApiDrafts((prev) => [...prev, blankApiDraft()])}
               >
                 +

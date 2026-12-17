@@ -3832,6 +3832,49 @@ td.mono,
 .ao-api-add:hover {
   background: #f0fdfa;
 }
+.access-rights,
+.access-assign,
+.access-assignments {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem 0.9rem;
+  margin: 0.75rem 0;
+}
+.access-right {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.access-role {
+  padding: 0.75rem 0;
+  border-top: 1px solid #e7e5e4;
+}
+.access-role header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+.access-role h3,
+.access-role header input {
+  margin: 0;
+}
+.access-assign input,
+.access-assign select {
+  min-height: 44px;
+  font-size: 16px; /* avoid iOS zoom */
+}
+.access-assignments {
+  list-style: none;
+  padding: 0;
+  flex-direction: column;
+}
+.access-assignments li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+}
 .ao-file-pick input[type='file'] {
   width: 100%;
   padding: 0.85rem 0.7rem;
