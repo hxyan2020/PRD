@@ -4991,6 +4991,250 @@ function appendixDialogue(followUps: AoFollowUpTurn[], zh: boolean): string[] {
 }
 
 
+function mdCell(v: string): string {
+  const t = v.replace(/\|/g, '\\|').replace(/\n/g, ' ').trim()
+  return (t || '—').slice(0, 72)
+}
+
+function rowWhenAlert(ds: IngestedDataset, row: Record<string, string>): { when: string; alert: string } {
+  const timeCol = pickCol(ds.columns, TIME_COL)
+  const nameCol = pickCol(ds.columns, ALERT_NAME_COLS)
+  return {
+    when: timeCol ? shortTimeLabel(String(row[timeCol] || '')) || '—' : '—',
+    alert: nameCol ? String(row[nameCol] || '').trim() || '—' : ds.name,
+  }
+}
+
+function numCell(row: Record<string, string>, col?: string): number {
+  if (!col) return Number.NaN
+  const raw = String(row[col] ?? '').trim()
+  if (!raw) return Number.NaN
+  const n = Number(raw.replace(/,/g, ''))
+  return Number.isFinite(n) ? n : Number.NaN
+}
+
+/** Row-level reading for the main text: what each fire did relative to its threshold. */
+function thresholdRowSection(datasets: IngestedDataset[], zh: boolean): string[] {
+  const out: string[] = [zh ? '## 逐行看阈值有没有拦住' : '## Each row against its threshold', '']
+  let any = false
+  for (const ds of datasets) {
+    const trigCol = pickCol(ds.columns, /^trigger[_\s-]?value$/i) || pickCol(ds.columns, VALUE_COL)
+    const thrCol = pickCol(ds.columns, /threshold|阈值|閥值|门限|門限/i)
+    const labCol = pickCol(ds.columns, LABEL_VALID_COLS)
+    if (!trigCol || !thrCol) continue
+    any = true
+    let crossedValid = 0
+    let crossedFp = 0
+    let crossedOpen = 0
+    let belowValid = 0
+    let belowOther = 0
+    let missing = 0
+    const lines: string[] = []
+    const cap = 24
+    for (const row of ds.rows) {
+      if (lines.length >= cap) break
+      const tv = numCell(row, trigCol)
+      const th = numCell(row, thrCol)
+      const lab = labCol ? String(row[labCol] ?? '').trim() : ''
+      const kind = labelKind(lab)
+      const { when, alert } = rowWhenAlert(ds, row)
+      let slack = '—'
+      let note = zh ? '缺触发值或阈值，这一行不能判断' : 'Missing trigger or threshold, so this row cannot be judged'
+      if (Number.isFinite(tv) && Number.isFinite(th) && th !== 0) {
+        slack = `${(((tv - th) / Math.abs(th)) * 100).toFixed(0)}%`
+        if (tv >= th && kind === 'ok') {
+          crossedValid += 1
+          note = zh ? '越过阈值，并标为有效' : 'Crossed the threshold and is labeled valid'
+        } else if (tv >= th && kind === 'fp') {
+          crossedFp += 1
+          note = zh ? '越过阈值，但标成误报' : 'Crossed the threshold but is labeled a false positive'
+        } else if (tv >= th) {
+          crossedOpen += 1
+          note = zh ? '越过阈值，没有有效／误报标注' : 'Crossed the threshold with no valid/FP label'
+        } else if (kind === 'ok') {
+          belowValid += 1
+          note = zh ? '没有越过阈值，却标为有效，要防漏报' : 'Stayed under the threshold but is labeled valid'
+        } else {
+          belowOther += 1
+          note = zh ? '没有越过阈值' : 'Stayed under the threshold'
+        }
+      } else missing += 1
+      lines.push(
+        `| ${mdCell(when)} | ${mdCell(alert)} | ${Number.isFinite(tv) ? fmtHintNum(tv) : '—'} | ${Number.isFinite(th) ? fmtHintNum(th) : '—'} | ${slack} | ${mdCell(lab || '—')} | ${note} |`,
+      )
+    }
+    const judged = crossedValid + crossedFp + crossedOpen + belowValid + belowOther
+    out.push(
+      zh
+        ? `${ds.name} 共 ${ds.rowCount} 行。能对照的 ${judged} 行里，越过且有效 ${crossedValid}，越过但误报 ${crossedFp}，越过但没标注 ${crossedOpen}，没越过却标有效 ${belowValid}，没越过 ${belowOther}，缺数 ${missing}。相对余量 = (触发值 − 阈值) / |阈值|。`
+        : `${ds.name} has ${ds.rowCount} rows. Of ${judged} comparable rows: crossed and valid ${crossedValid}, crossed and false positive ${crossedFp}, crossed unlabeled ${crossedOpen}, under but valid ${belowValid}, under ${belowOther}, missing ${missing}. Slack = (trigger − threshold) / |threshold|.`,
+    )
+    out.push(
+      zh
+        ? '| 时间 | 告警 | 触发值 | 阈值 | 相对余量 | 标注 | 这一行说明什么 |'
+        : '| Time | Alert | Trigger | Threshold | Slack | Label | What this row says |',
+    )
+    out.push('| --- | --- | --- | --- | --- | --- | --- |')
+    out.push(...lines)
+    if (ds.rowCount > lines.length) {
+      out.push(
+        zh
+          ? `只展开前 ${lines.length} 行，其余 ${ds.rowCount - lines.length} 行没有逐条写入。`
+          : `Only the first ${lines.length} rows are listed; ${ds.rowCount - lines.length} more are not spelled out.`,
+      )
+    }
+    out.push('')
+    out.push(...seriesChart(ds, trigCol, zh))
+  }
+  if (!any) out.push(zh ? '- 没有成对的触发值和阈值，做不了逐行对照。' : '- No paired trigger and threshold, so rows cannot be read this way.')
+  out.push('')
+  return out
+}
+
+function depthRowSection(datasets: IngestedDataset[], zh: boolean): string[] {
+  const out: string[] = [zh ? '## 逐行看深度和价差' : '## Each row of depth and spread', '']
+  let any = false
+  for (const ds of datasets) {
+    const depthCol = pickCol(ds.columns, /depth|深度/i)
+    const spreadCol = pickCol(ds.columns, /spread|价差|價差/i)
+    if (!depthCol && !spreadCol) continue
+    any = true
+    const depthNums = depthCol ? numericValues(ds, depthCol).slice().sort((a, b) => a - b) : []
+    const spreadNums = spreadCol ? numericValues(ds, spreadCol).slice().sort((a, b) => a - b) : []
+    const depthMed = depthNums.length ? percentile(depthNums, 0.5) : Number.NaN
+    const spreadMed = spreadNums.length ? percentile(spreadNums, 0.5) : Number.NaN
+    let depthHigh = 0
+    let spreadHigh = 0
+    const lines: string[] = []
+    for (const row of ds.rows) {
+      if (lines.length >= 24) break
+      const depth = numCell(row, depthCol)
+      const spread = numCell(row, spreadCol)
+      if (Number.isFinite(depth) && Number.isFinite(depthMed) && depth > depthMed) depthHigh += 1
+      if (Number.isFinite(spread) && Number.isFinite(spreadMed) && spread > spreadMed) spreadHigh += 1
+      const { when, alert } = rowWhenAlert(ds, row)
+      const depthNote = !Number.isFinite(depth)
+        ? '—'
+        : Number.isFinite(depthMed) && depthMed !== 0
+          ? `${((depth / depthMed) * 100).toFixed(0)}%`
+          : fmtHintNum(depth)
+      const spreadNote = !Number.isFinite(spread)
+        ? '—'
+        : Number.isFinite(spreadMed) && spreadMed !== 0
+          ? `${((spread / spreadMed) * 100).toFixed(0)}%`
+          : fmtHintNum(spread)
+      lines.push(
+        `| ${mdCell(when)} | ${mdCell(alert)} | ${Number.isFinite(depth) ? fmtHintNum(depth) : '—'} | ${depthNote} | ${Number.isFinite(spread) ? fmtHintNum(spread) : '—'} | ${spreadNote} |`,
+      )
+    }
+    out.push(
+      zh
+        ? `${ds.name}：深度中位 ${Number.isFinite(depthMed) ? fmtHintNum(depthMed) : '—'}，价差中位 ${Number.isFinite(spreadMed) ? fmtHintNum(spreadMed) : '—'}。下表「占中位」高于 100% 就是比该列中位数更高。深度高于中位 ${depthHigh} 行，价差高于中位 ${spreadHigh} 行。`
+        : `${ds.name}: depth median ${Number.isFinite(depthMed) ? fmtHintNum(depthMed) : '—'}, spread median ${Number.isFinite(spreadMed) ? fmtHintNum(spreadMed) : '—'}. A share above 100% is higher than that column’s median. Depth above median: ${depthHigh} rows. Spread above median: ${spreadHigh} rows.`,
+    )
+    out.push(
+      zh
+        ? '| 时间 | 告警 | 深度 | 深度占中位 | 价差 | 价差占中位 |'
+        : '| Time | Alert | Depth | Depth vs median | Spread | Spread vs median |',
+    )
+    out.push('| --- | --- | --- | --- | --- | --- |')
+    out.push(...lines)
+    out.push('')
+  }
+  if (!any) out.push(zh ? '- 没有深度或价差列。' : '- No depth or spread column.')
+  out.push('')
+  return out
+}
+
+function mmRowSection(datasets: IngestedDataset[], zh: boolean): string[] {
+  const out: string[] = [zh ? '## 逐行看价差、深度和标注' : '## Each row of spread, depth, and label', '']
+  let any = false
+  for (const ds of datasets) {
+    const spreadCol = pickCol(ds.columns, /spread|价差|價差/i)
+    const depthCol = pickCol(ds.columns, /depth|深度/i)
+    const labCol = pickCol(ds.columns, LABEL_VALID_COLS)
+    if (!spreadCol && !depthCol && !labCol) continue
+    any = true
+    const spreadNums = spreadCol ? numericValues(ds, spreadCol).slice().sort((a, b) => a - b) : []
+    const depthNums = depthCol ? numericValues(ds, depthCol).slice().sort((a, b) => a - b) : []
+    const spreadMed = spreadNums.length ? percentile(spreadNums, 0.5) : Number.NaN
+    const depthMed = depthNums.length ? percentile(depthNums, 0.5) : Number.NaN
+    let wideAndFp = 0
+    let thinAndValid = 0
+    const lines: string[] = []
+    for (const row of ds.rows) {
+      if (lines.length >= 24) break
+      const spread = numCell(row, spreadCol)
+      const depth = numCell(row, depthCol)
+      const lab = labCol ? String(row[labCol] ?? '').trim() : ''
+      const kind = labelKind(lab)
+      const wide = Number.isFinite(spread) && Number.isFinite(spreadMed) && spread > spreadMed
+      const thin = Number.isFinite(depth) && Number.isFinite(depthMed) && depth < depthMed
+      if (wide && kind === 'fp') wideAndFp += 1
+      if (thin && kind === 'ok') thinAndValid += 1
+      const { when, alert } = rowWhenAlert(ds, row)
+      const note = [
+        wide ? (zh ? '价差高于中位' : 'spread above median') : '',
+        thin ? (zh ? '深度低于中位' : 'depth below median') : '',
+        kind === 'fp' ? (zh ? '误报' : 'false positive') : kind === 'ok' ? (zh ? '有效' : 'valid') : '',
+      ]
+        .filter(Boolean)
+        .join(zh ? '，' : ', ')
+      lines.push(
+        `| ${mdCell(when)} | ${mdCell(alert)} | ${Number.isFinite(spread) ? fmtHintNum(spread) : '—'} | ${Number.isFinite(depth) ? fmtHintNum(depth) : '—'} | ${mdCell(lab || '—')} | ${note || '—'} |`,
+      )
+    }
+    out.push(
+      zh
+        ? `${ds.name} 的价差中位 ${Number.isFinite(spreadMed) ? fmtHintNum(spreadMed) : '—'} bps，深度中位 ${Number.isFinite(depthMed) ? fmtHintNum(depthMed) : '—'}。价差高于中位且标为误报 ${wideAndFp} 行；深度低于中位且标为有效 ${thinAndValid} 行。`
+        : `${ds.name}: spread median ${Number.isFinite(spreadMed) ? fmtHintNum(spreadMed) : '—'} bps, depth median ${Number.isFinite(depthMed) ? fmtHintNum(depthMed) : '—'}. Wide spread and false positive: ${wideAndFp}. Thin depth and valid: ${thinAndValid}.`,
+    )
+    out.push(
+      zh
+        ? '| 时间 | 告警 | 价差 | 深度 | 标注 | 相对中位 |'
+        : '| Time | Alert | Spread | Depth | Label | Versus median |',
+    )
+    out.push('| --- | --- | --- | --- | --- | --- |')
+    out.push(...lines)
+    out.push('')
+    if (spreadCol) out.push(...seriesChart(ds, spreadCol, zh))
+  }
+  if (!any) out.push(zh ? '- 没有价差、深度或标注列。' : '- No spread, depth, or label column.')
+  out.push('')
+  return out
+}
+
+function columnDetailSection(datasets: IngestedDataset[], lang: AppLang, zh: boolean): string[] {
+  const out: string[] = [zh ? '## 每一列现在长什么样' : '## What each column looks like', '']
+  for (const ds of datasets) {
+    const cols = profileColumns(ds)
+    const purpose = inferTablePurpose(ds.columns, ds.name, lang).purpose
+    out.push(`### ${ds.name}`)
+    out.push(zh ? `- 用途：${purpose}` : `- Purpose: ${purpose}`)
+    out.push(zh ? '| 字段 | 非空 | 空值 | 缺失率 | 例子 |' : '| Field | Filled | Empty | Missing | Example |')
+    out.push('| --- | --- | --- | --- | --- |')
+    const complete: string[] = []
+    const thin: string[] = []
+    for (const c of cols) {
+      const total = c.empty + c.nonEmpty
+      const pct = total ? Math.round((c.empty / total) * 100) : 0
+      const example = ds.rows.map((r) => String(r[c.name] ?? '').trim()).find(Boolean) || '—'
+      out.push(`| ${mdCell(c.name)} | ${c.nonEmpty} | ${c.empty} | ${pct}% | ${mdCell(example)} |`)
+      if (pct === 0) complete.push(c.name)
+      else if (pct >= 20) thin.push(`${c.name} ${pct}%`)
+    }
+    out.push('')
+    out.push(
+      zh
+        ? `整表 ${ds.rowCount} 行、${cols.length} 列。没有空值的列：${complete.slice(0, 10).join('、') || '无'}。空值达到 20% 的列：${thin.join('、') || '无'}。`
+        : `${ds.rowCount} rows and ${cols.length} columns. No empties: ${complete.slice(0, 10).join(', ') || 'none'}. At least 20% empty: ${thin.join(', ') || 'none'}.`,
+    )
+    out.push('')
+  }
+  if (!datasets.length) out.push(zh ? '- （无数据）' : '- (no data)', '')
+  return out
+}
+
 function presetAnswerSections(args: {
   templateId: AoReportTemplateId
   datasets: IngestedDataset[]
@@ -5000,28 +5244,38 @@ function presetAnswerSections(args: {
   zh: boolean
 }): string[] {
   const { zh, datasets, lang } = args
-  switch (args.templateId) {
-    case 'threshold_optimize':
-      return thresholdAnswerSections(datasets, zh)
-    case 'false_positive':
-      return falsePositiveAnswerSections(datasets, zh)
-    case 'quote_depth':
-      return quoteDepthAnswerSections(datasets, zh)
-    case 'mm_quality':
-      return mmAnswerSections(datasets, zh)
-    case 'data_profile':
-      return profileAnswerSections(datasets, args.profiles, lang, zh)
-    case 'label_audit':
-      return labelAuditAnswerSections(datasets, zh)
-    case 'market_series':
-      return marketSeriesAnswerSections(datasets, zh)
-    case 'alert_log_review':
-      return alertLogAnswerSections(datasets, zh)
-    case 'coverage_gap':
-      return coverageAnswerSections(datasets, zh)
-    default:
-      return generalAnswerSections(datasets, args.profiles, args.question, lang, zh)
-  }
+  const base =
+    args.templateId === 'threshold_optimize'
+      ? thresholdAnswerSections(datasets, zh)
+      : args.templateId === 'false_positive'
+        ? falsePositiveAnswerSections(datasets, zh)
+        : args.templateId === 'quote_depth'
+          ? quoteDepthAnswerSections(datasets, zh)
+          : args.templateId === 'mm_quality'
+            ? mmAnswerSections(datasets, zh)
+            : args.templateId === 'data_profile'
+              ? profileAnswerSections(datasets, args.profiles, lang, zh)
+              : args.templateId === 'label_audit'
+                ? labelAuditAnswerSections(datasets, zh)
+                : args.templateId === 'market_series'
+                  ? marketSeriesAnswerSections(datasets, zh)
+                  : args.templateId === 'alert_log_review'
+                    ? alertLogAnswerSections(datasets, zh)
+                    : args.templateId === 'coverage_gap'
+                      ? coverageAnswerSections(datasets, zh)
+                      : generalAnswerSections(datasets, args.profiles, args.question, lang, zh)
+  const extra =
+    args.templateId === 'quote_depth' || args.templateId === 'market_series'
+      ? depthRowSection(datasets, zh)
+      : args.templateId === 'mm_quality'
+        ? mmRowSection(datasets, zh)
+        : args.templateId === 'threshold_optimize' ||
+            args.templateId === 'false_positive' ||
+            args.templateId === 'label_audit' ||
+            args.templateId === 'alert_log_review'
+          ? thresholdRowSection(datasets, zh)
+          : columnDetailSection(datasets, lang, zh)
+  return [...base, ...extra]
 }
 
 

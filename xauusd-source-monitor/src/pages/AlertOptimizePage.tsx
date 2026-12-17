@@ -469,15 +469,14 @@ function parseReportMarkdown(markdown: string): {
       continue
     }
     if (/^\|/.test(line)) {
-      if (/^\|\s*-+/.test(line.replace(/\|/g, '|').replace(/[^-|:\s]/g, ''))) continue
-      if (/^\|\s*:?-+:?\s*(\|\s*:?-+:?\s*)+\|?\s*$/.test(line)) continue
-      flushList()
-      flushChecks()
       const cells = line
         .replace(/^\|/, '')
         .replace(/\|$/, '')
         .split('|')
         .map((c) => c.trim())
+      if (cells.length > 0 && cells.every((c) => /^:?-+:?$/.test(c))) continue
+      flushList()
+      flushChecks()
       if (!table) table = []
       table.push(cells)
       continue
