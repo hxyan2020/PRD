@@ -262,6 +262,7 @@ export function AlertOptimizePage() {
   const [mode, setMode] = useState<DeskMode>('general')
   const [datasets, setDatasets] = useState<IngestedDataset[]>([])
   const [demoActive, setDemoActive] = useState(false)
+  const [demoBusy, setDemoBusy] = useState(false)
   const [csvPaste, setCsvPaste] = useState('')
   const [csvPasteName, setCsvPasteName] = useState('pasted.csv')
   const [apiUrl, setApiUrl] = useState('')
@@ -994,8 +995,9 @@ export function AlertOptimizePage() {
   const runAnalyze = async (opts?: {
     skipSizeWarn?: boolean
     question?: string
+    datasets?: IngestedDataset[]
   }): Promise<AnalysisResult | null> => {
-    const active = workingDatasets
+    const active = opts?.datasets ?? workingDatasets
     if (!opts?.skipSizeWarn && needsLargeDataOptimize(active) && !largeDataAck) {
       setError(t('aoCompressNeedPick'))
       appendAudit('system', 'analyze_blocked', t('aoCompressNeedPick'))
@@ -1105,26 +1107,25 @@ export function AlertOptimizePage() {
     }
   }
 
-  const demoBooted = useRef(false)
-  const demoAnalyzed = useRef(false)
-  useEffect(() => {
-    if (demoBooted.current) return
-    demoBooted.current = true
-    setDatasets([parseCsvText(AO_DEMO_CSV, AO_DEMO_NAME)])
-    setDemoActive(true)
-  }, [])
-
-  useEffect(() => {
-    if (!demoActive || demoAnalyzed.current) return
-    const demo = datasets.filter((d) => d.name === AO_DEMO_NAME)
-    if (!demo.length || !profiles.length) return
-    demoAnalyzed.current = true
+  const startDemo = async () => {
+    if (running || askBusy || demoBusy) return
+    setDemoBusy(true)
+    const demo = [parseCsvText(AO_DEMO_CSV, AO_DEMO_NAME)]
+    const nextProfiles = buildDatasetTableProfiles(demo, appLang)
     const preset = buildSuggestedQuestions(demo, appLang)[0]
     const question = preset?.question || ''
-    if (preset) setSelectedQuestionId(preset.id)
-    void (async () => {
-      const local = await runAnalyze({ skipSizeWarn: true, question })
-      if (!question) return
+    setDemoActive(true)
+    setDatasets(demo)
+    setProfiles(nextProfiles)
+    setRetrieveConds(demo.flatMap((d) => buildRetrieveConditions(d, appLang)))
+    setFilteredDatasets(null)
+    setRetrieveSkipped(false)
+    setSelectedQuestionId(preset?.id ?? null)
+    setReportBundle(null)
+    setFollowUps([])
+    try {
+      const local = await runAnalyze({ skipSizeWarn: true, question, datasets: demo })
+      if (!question || !local) return
       const grounded = answerUploadedDataQuestion({
         question,
         datasets: demo,
@@ -1135,32 +1136,33 @@ export function AlertOptimizePage() {
         { role: 'assistant', content: grounded.answer, at: Date.now() + 1 },
       ]
       setFollowUps(turns)
-      if (local) {
-        setReportBundle(
-          buildComprehensiveAoReport({
-            mode: 'general',
-            lang: appLang,
-            datasets: demo,
-            profiles,
-            notes: '',
-            result: local,
-            followUps: turns,
-            audit: [],
-            steps: initialStatusSteps(appLang, 'general').map((s) => ({
-              ...s,
-              state: 'done' as const,
-              detail: s.id === 'question' ? question.slice(0, 80) : s.id === 'ingest' ? `${demo.length}` : undefined,
-            })),
-            retrieveDetail: t('aoRetrieveReady'),
-            charts: local.charts?.length ? local.charts : buildCharts(demo, appLang),
-            questionId: preset?.id ?? null,
-          }),
-        )
-      }
-    })()
-    // Run once after the simulated table and its profile are on screen.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [demoActive, datasets, profiles])
+      setReportBundle(
+        buildComprehensiveAoReport({
+          mode,
+          lang: appLang,
+          datasets: demo,
+          profiles: nextProfiles,
+          directions: mode === 'alert_optimize' ? directions : undefined,
+          alertName: mode === 'alert_optimize' ? alertName : undefined,
+          notes: '',
+          result: local,
+          followUps: turns,
+          audit: [],
+          steps: initialStatusSteps(appLang, mode).map((s) => ({
+            ...s,
+            state: 'done' as const,
+            detail:
+              s.id === 'question' ? question.slice(0, 80) : s.id === 'ingest' ? `${demo.length}` : undefined,
+          })),
+          retrieveDetail: t('aoRetrieveReady'),
+          charts: local.charts?.length ? local.charts : buildCharts(demo, appLang),
+          questionId: preset?.id ?? null,
+        }),
+      )
+    } finally {
+      setDemoBusy(false)
+    }
+  }
 
   const retrieveDetailForReport = useMemo(() => {
     if (retrieveSkipped) return t('aoRetrieveSkipped')
@@ -1471,6 +1473,16 @@ export function AlertOptimizePage() {
         <div>
           <h2>{t('aoTitle')}</h2>
           <p className="sub">{t('aoSub')}</p>
+          <div className="copilot-actions">
+            <button
+              type="button"
+              className="archive-btn primary-archive"
+              disabled={running || askBusy || demoBusy}
+              onClick={() => void startDemo()}
+            >
+              {t('aoDemoRun')}
+            </button>
+          </div>
           {demoActive ? (
             <p className="ao-size-banner" role="status">
               {t('aoDemoNote')}

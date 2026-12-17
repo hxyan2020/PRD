@@ -81,8 +81,9 @@ const en: Dict = {
   navAlertOptimize: 'General data analysis',
   navAlertOptimizeShort: 'Data',
   aoTitle: 'General data analysis',
+  aoDemoRun: 'Run sample data',
   aoDemoNote:
-    'Sample data is loaded so every step is visible. Replace it with your CSV or API.',
+    'Sample data is loaded. Each step starts only after you click Run sample data. Replace it with your CSV or API.',
   aoSub:
     'Upload any CSV or fetch any HTTPS API. Auto profile (headers, purpose, rows, capacity, missing) → retrieve tool with conditions from headers/features → optional directions → report.',
   aoModeLabel: 'Analysis mode',
@@ -732,7 +733,8 @@ const zhHant: Dict = {
   navAlertOptimize: '通用數據分析',
   navAlertOptimizeShort: '分析',
   aoTitle: '通用數據分析',
-  aoDemoNote: '目前為模擬數據，已展開全部步驟。可改為上傳你的 CSV 或 API。',
+  aoDemoRun: '運行模擬數據',
+  aoDemoNote: '已載入模擬數據。每一步只在點擊「運行模擬數據」後才開始。可改為上傳你的 CSV 或 API。',
   aoSub:
     '任意上傳 CSV 或拉取 HTTPS API。自動畫像（表頭、用途、行數、容量、缺失）→ 按表頭／特徵生成檢索條件 → 可選優化方向 → 報告。',
   aoModeLabel: '分析模式',
@@ -1342,7 +1344,8 @@ const zhHans: Dict = {
   "navAlertOptimize": "通用数据分析",
   "navAlertOptimizeShort": "分析",
   "aoTitle": "通用数据分析",
-  "aoDemoNote": "当前为模拟数据，已展开全部步骤。可改为上传你的 CSV 或 API。",
+  "aoDemoRun": "运行模拟数据",
+  "aoDemoNote": "已载入模拟数据。每一步只在点击「运行模拟数据」后才开始。可改为上传你的 CSV 或 API。",
   "aoSub": "任意上传 CSV 或拉取 HTTPS API。自动画像（表头、用途、行数、容量、缺失）→ 按表头／特征生成检索条件 → 可选优化方向 → 报告。",
   "aoModeLabel": "分析模式",
   "aoModeAlert": "告警优化",
