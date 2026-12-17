@@ -3793,6 +3793,45 @@ td.mono,
   grid-template-columns: 1fr 1fr;
   gap: 0.45rem;
 }
+.ao-api-drafts {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+.ao-api-draft + .ao-api-draft {
+  padding-top: 0.75rem;
+  border-top: 1px solid rgba(15, 118, 110, 0.35);
+}
+.ao-api-draft-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.ao-api-remove {
+  border: 0;
+  background: transparent;
+  color: #0f766e;
+  font: inherit;
+  font-size: 0.82rem;
+  cursor: pointer;
+  padding: 0;
+}
+.ao-api-add {
+  align-self: center;
+  width: 2.6rem;
+  height: 2.6rem;
+  border-radius: 999px;
+  border: 2px solid #0f766e;
+  background: #fff;
+  color: #0f766e;
+  font-size: 1.6rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.ao-api-add:hover {
+  background: #f0fdfa;
+}
 .ao-file-pick input[type='file'] {
   width: 100%;
   padding: 0.85rem 0.7rem;

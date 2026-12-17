@@ -716,6 +716,34 @@ XAUUSDT,perpetual,mark_index_dev,7.4,8,误报,2649.0,2648.6,0.8,47900000,3.8,145
 XAUUSDT,perpetual,funding_spike,15.6,5,有效,2655.5,2654.9,18.1,52000000,18.1,36000,2026-03-01T11:00:00Z
 XAUUSDT,perpetual,liq_cluster,0.6,2,误报,2648.3,2648.1,1.1,47000000,1.1,620000,2026-03-01T12:00:00Z`
 
+type ApiDraft = {
+  id: string
+  url: string
+  name: string
+  headersJson: string
+  frequency: AoApiPullFrequency | ''
+  fieldFilter: string
+  fieldFilterConfirmed: boolean
+  symbol: string
+  dateFrom: string
+  dateTo: string
+}
+
+function blankApiDraft(name = ''): ApiDraft {
+  return {
+    id: `apidraft_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+    url: '',
+    name,
+    headersJson: '{}',
+    frequency: '',
+    fieldFilter: '',
+    fieldFilterConfirmed: false,
+    symbol: '',
+    dateFrom: '',
+    dateTo: '',
+  }
+}
+
 type SizeWarnPending =
   | { kind: 'files'; files: File[]; bytes: number }
   | { kind: 'api'; acceptLarge: boolean; bytes: number; apiConfigId?: string }
@@ -730,16 +758,7 @@ export function AlertOptimizePage() {
   const [demoActive, setDemoActive] = useState(false)
   const [demoBusy, setDemoBusy] = useState(false)
   const [auditOpen, setAuditOpen] = useState(false)
-  const [apiUrl, setApiUrl] = useState('')
-  const [apiHeaders, setApiHeaders] = useState('{}')
-  const [apiName, setApiName] = useState('V Exchange API')
-  /** New API source: user must set frequency + confirm field filter before pull. */
-  const [apiFrequency, setApiFrequency] = useState<AoApiPullFrequency | ''>('')
-  const [apiFieldFilter, setApiFieldFilter] = useState('')
-  const [apiFieldFilterConfirmed, setApiFieldFilterConfirmed] = useState(false)
-  const [apiSymbol, setApiSymbol] = useState('')
-  const [apiDateFrom, setApiDateFrom] = useState('')
-  const [apiDateTo, setApiDateTo] = useState('')
+  const [apiDrafts, setApiDrafts] = useState<ApiDraft[]>(() => [blankApiDraft('V Exchange API')])
   const [apiSources, setApiSources] = useState<AoApiSourceConfig[]>([])
   const [apiPullBusyId, setApiPullBusyId] = useState<string | null>(null)
   /** Step-③ ask box (must stay about uploaded data). */
@@ -998,20 +1017,24 @@ export function AlertOptimizePage() {
     }
   }
 
-  const addApi = async () => {
-    const url = apiUrl.trim()
+  const patchApiDraft = (id: string, patch: Partial<ApiDraft>) => {
+    setApiDrafts((prev) => prev.map((d) => (d.id === id ? { ...d, ...patch } : d)))
+  }
+
+  const addApi = async (form: ApiDraft) => {
+    const url = form.url.trim()
     if (!url) return
     const draft: AoApiSourceConfig = {
       id: `apisrc_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
       url,
-      name: apiName.trim() || 'API',
-      headersJson: apiHeaders,
-      frequency: apiFrequency,
-      fieldFilter: apiFieldFilter,
-      fieldFilterConfirmed: apiFieldFilterConfirmed,
-      symbol: apiSymbol.trim(),
-      dateFrom: apiDateFrom,
-      dateTo: apiDateTo,
+      name: form.name.trim() || 'API',
+      headersJson: form.headersJson,
+      frequency: form.frequency,
+      fieldFilter: form.fieldFilter,
+      fieldFilterConfirmed: form.fieldFilterConfirmed,
+      symbol: form.symbol.trim(),
+      dateFrom: form.dateFrom,
+      dateTo: form.dateTo,
     }
     if (!apiSourceSettingsReady(draft)) {
       setError(t('aoApiNeedSettings'))
@@ -1427,7 +1450,6 @@ export function AlertOptimizePage() {
     if (pending.kind === 'api') {
       const cfg =
         (pending.apiConfigId && apiSources.find((s) => s.id === pending.apiConfigId)) ||
-        apiSources.find((s) => s.url === apiUrl.trim()) ||
         apiSources[apiSources.length - 1]
       if (cfg) {
         await ingestApiFromConfig(cfg, {
@@ -2093,107 +2115,146 @@ export function AlertOptimizePage() {
             <span className="ao-method-kicker">{t('aoMethodApi')}</span>
             <h3>{t('aoFetchApi')}</h3>
             <p className="ao-muted ao-method-hint">{t('aoApiMethodHint')}</p>
-            <span>{t('aoApiUrl')}</span>
-            <input
-              type="url"
-              value={apiUrl}
-              placeholder="https://…"
-              onChange={(e) => setApiUrl(e.target.value)}
-            />
-            <div className="ao-api-query">
-              <p className="ao-method-hint">{t('aoApiQueryTitle')}</p>
-              <div className="ao-api-query-grid">
-                <label className="ao-field">
-                  <span>{t('aoApiDateFrom')}</span>
-                  <input type="date" value={apiDateFrom} onChange={(e) => setApiDateFrom(e.target.value)} />
-                </label>
-                <label className="ao-field">
-                  <span>{t('aoApiDateTo')}</span>
-                  <input type="date" value={apiDateTo} onChange={(e) => setApiDateTo(e.target.value)} />
-                </label>
-              </div>
-              <label className="ao-field">
-                <span>{t('aoApiSymbol')}</span>
-                <input
-                  type="text"
-                  value={apiSymbol}
-                  placeholder="XAUUSDT"
-                  onChange={(e) => setApiSymbol(e.target.value)}
-                />
-              </label>
-            </div>
-            <input
-              type="text"
-              value={apiName}
-              placeholder={t('aoApiNamePh')}
-              onChange={(e) => setApiName(e.target.value)}
-            />
-            <textarea
-              rows={3}
-              value={apiHeaders}
-              onChange={(e) => setApiHeaders(e.target.value)}
-              placeholder='{"Authorization":"Bearer …"}'
-              aria-label={t('aoApiHeaders')}
-            />
-            {apiUrl.trim() ? (
-              <div className="ao-api-invite">
-                <p className="ao-muted">{t('aoApiInvite')}</p>
-                <label className="ao-field">
-                  <span>{t('aoApiFrequency')}</span>
-                  <select
-                    className="ao-select"
-                    value={apiFrequency}
-                    onChange={(e) =>
-                      setApiFrequency((e.target.value || '') as AoApiPullFrequency | '')
-                    }
-                  >
-                    <option value="">{t('aoApiFrequencyUnset')}</option>
-                    {AO_API_FREQUENCY_OPTIONS.map((o) => (
-                      <option key={o.id} value={o.id}>
-                        {appLang === 'en' ? o.en : o.zh}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label className="ao-field">
-                  <span>{t('aoApiFieldFilter')}</span>
-                  <textarea
-                    rows={2}
-                    value={apiFieldFilter}
-                    onChange={(e) => {
-                      setApiFieldFilter(e.target.value)
-                      setApiFieldFilterConfirmed(false)
-                    }}
-                    placeholder={t('aoApiFieldFilterPh')}
-                  />
-                </label>
-                <label className="ao-api-confirm">
+            <div className="ao-api-drafts">
+              {apiDrafts.map((draft, index) => (
+                <div key={draft.id} className="ao-api-draft">
+                  <div className="ao-api-draft-head">
+                    <span>{t('aoApiUrl')}{apiDrafts.length > 1 ? ` ${index + 1}` : ''}</span>
+                    {apiDrafts.length > 1 ? (
+                      <button
+                        type="button"
+                        className="ao-api-remove"
+                        onClick={() => setApiDrafts((prev) => prev.filter((d) => d.id !== draft.id))}
+                      >
+                        {t('aoRemove')}
+                      </button>
+                    ) : null}
+                  </div>
                   <input
-                    type="checkbox"
-                    checked={apiFieldFilterConfirmed}
-                    onChange={(e) => setApiFieldFilterConfirmed(e.target.checked)}
+                    type="url"
+                    value={draft.url}
+                    placeholder="https://…"
+                    onChange={(e) => patchApiDraft(draft.id, { url: e.target.value })}
                   />
-                  <span>
-                    {apiFieldFilter.trim()
-                      ? t('aoApiFieldFilterConfirm')
-                      : t('aoApiFieldFilterConfirmAll')}
-                  </span>
-                </label>
-              </div>
-            ) : null}
-            <button
-              type="button"
-              className="archive-btn"
-              disabled={
-                !apiUrl.trim() ||
-                !apiFrequency ||
-                !apiFieldFilterConfirmed ||
-                apiPullBusyId != null
-              }
-              onClick={() => void addApi()}
-            >
-              {apiPullBusyId ? t('aoApiPulling') : t('aoFetchApi')}
-            </button>
+                  <div className="ao-api-query">
+                    <p className="ao-method-hint">{t('aoApiQueryTitle')}</p>
+                    <div className="ao-api-query-grid">
+                      <label className="ao-field">
+                        <span>{t('aoApiDateFrom')}</span>
+                        <input
+                          type="date"
+                          value={draft.dateFrom}
+                          onChange={(e) => patchApiDraft(draft.id, { dateFrom: e.target.value })}
+                        />
+                      </label>
+                      <label className="ao-field">
+                        <span>{t('aoApiDateTo')}</span>
+                        <input
+                          type="date"
+                          value={draft.dateTo}
+                          onChange={(e) => patchApiDraft(draft.id, { dateTo: e.target.value })}
+                        />
+                      </label>
+                    </div>
+                    <label className="ao-field">
+                      <span>{t('aoApiSymbol')}</span>
+                      <input
+                        type="text"
+                        value={draft.symbol}
+                        placeholder="XAUUSDT"
+                        onChange={(e) => patchApiDraft(draft.id, { symbol: e.target.value })}
+                      />
+                    </label>
+                  </div>
+                  <input
+                    type="text"
+                    value={draft.name}
+                    placeholder={t('aoApiNamePh')}
+                    onChange={(e) => patchApiDraft(draft.id, { name: e.target.value })}
+                  />
+                  <textarea
+                    rows={3}
+                    value={draft.headersJson}
+                    onChange={(e) => patchApiDraft(draft.id, { headersJson: e.target.value })}
+                    placeholder='{"Authorization":"Bearer …"}'
+                    aria-label={t('aoApiHeaders')}
+                  />
+                  {draft.url.trim() ? (
+                    <div className="ao-api-invite">
+                      <p className="ao-muted">{t('aoApiInvite')}</p>
+                      <label className="ao-field">
+                        <span>{t('aoApiFrequency')}</span>
+                        <select
+                          className="ao-select"
+                          value={draft.frequency}
+                          onChange={(e) =>
+                            patchApiDraft(draft.id, {
+                              frequency: (e.target.value || '') as AoApiPullFrequency | '',
+                            })
+                          }
+                        >
+                          <option value="">{t('aoApiFrequencyUnset')}</option>
+                          {AO_API_FREQUENCY_OPTIONS.map((o) => (
+                            <option key={o.id} value={o.id}>
+                              {appLang === 'en' ? o.en : o.zh}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <label className="ao-field">
+                        <span>{t('aoApiFieldFilter')}</span>
+                        <textarea
+                          rows={2}
+                          value={draft.fieldFilter}
+                          onChange={(e) =>
+                            patchApiDraft(draft.id, {
+                              fieldFilter: e.target.value,
+                              fieldFilterConfirmed: false,
+                            })
+                          }
+                          placeholder={t('aoApiFieldFilterPh')}
+                        />
+                      </label>
+                      <label className="ao-api-confirm">
+                        <input
+                          type="checkbox"
+                          checked={draft.fieldFilterConfirmed}
+                          onChange={(e) =>
+                            patchApiDraft(draft.id, { fieldFilterConfirmed: e.target.checked })
+                          }
+                        />
+                        <span>
+                          {draft.fieldFilter.trim()
+                            ? t('aoApiFieldFilterConfirm')
+                            : t('aoApiFieldFilterConfirmAll')}
+                        </span>
+                      </label>
+                    </div>
+                  ) : null}
+                  <button
+                    type="button"
+                    className="archive-btn"
+                    disabled={
+                      !draft.url.trim() ||
+                      !draft.frequency ||
+                      !draft.fieldFilterConfirmed ||
+                      apiPullBusyId != null
+                    }
+                    onClick={() => void addApi(draft)}
+                  >
+                    {apiPullBusyId ? t('aoApiPulling') : t('aoFetchApi')}
+                  </button>
+                </div>
+              ))}
+              <button
+                type="button"
+                className="ao-api-add"
+                aria-label={t('aoApiAdd')}
+                onClick={() => setApiDrafts((prev) => [...prev, blankApiDraft()])}
+              >
+                +
+              </button>
+            </div>
           </div>
         </div>
         {datasets.length ? (
