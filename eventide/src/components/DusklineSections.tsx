@@ -272,7 +272,8 @@ export function GratitudeSection() {
     setToast,
     refresh,
     saveGratitudeItem,
-    allGratitudes,
+    coolingGratitudes,
+    expiredGratitudes,
     settings,
   } = useDuskline();
   if (signedOut) return <NeedSignIn area="Gratitude" />;
@@ -363,11 +364,11 @@ export function GratitudeSection() {
 
       <div className="notes-box gratitude-morning">
         <h4>All notes</h4>
-        {allGratitudes.length === 0 ? (
-          <p className="empty">No saved gratitudes yet.</p>
+        {coolingGratitudes.length === 0 ? (
+          <p className="empty">No gratitudes in the cooling window yet.</p>
         ) : (
           <GratitudeNoteList
-            entries={allGratitudes}
+            entries={coolingGratitudes}
             attachmentsByJournalId={data?.attachmentsByJournalId}
             today={today}
             busy={busy}
@@ -375,7 +376,26 @@ export function GratitudeSection() {
             onError={setError}
             onToast={setToast}
             onChanged={refresh}
-            mode="all"
+            mode="cooling"
+          />
+        )}
+      </div>
+
+      <div className="notes-box">
+        <h4>Past cooling window</h4>
+        {expiredGratitudes.length === 0 ? (
+          <p className="empty">No gratitudes have left the cooling window yet.</p>
+        ) : (
+          <GratitudeNoteList
+            entries={expiredGratitudes}
+            attachmentsByJournalId={data?.attachmentsByJournalId}
+            today={today}
+            busy={busy}
+            onBusy={setBusy}
+            onError={setError}
+            onToast={setToast}
+            onChanged={refresh}
+            mode="expired"
           />
         )}
       </div>
@@ -412,21 +432,10 @@ export function ScoresSection() {
 }
 
 export function FinishedSection() {
-  const {
-    signedOut,
-    busy,
-    setBusy,
-    setError,
-    setToast,
-    refresh,
-    finished,
-    expiredGratitudes,
-    data,
-  } = useDuskline();
+  const { signedOut, finished, data } = useDuskline();
   const listProps = useTaskListProps();
   useScrollToTaskHash(!signedOut && Boolean(data));
   if (signedOut) return <NeedSignIn area="Finished" />;
-  const emptyGratitudes = expiredGratitudes.length === 0;
   return (
     <section className="section">
       <h3 className="page-title">Finished</h3>
@@ -439,24 +448,6 @@ export function FinishedSection() {
           defaultRange="week"
           heading="Finished tasks"
         />
-      </div>
-
-      <div className="notes-box">
-        <h4>Past cooling window</h4>
-        {emptyGratitudes ? (
-          <p className="empty">No gratitudes have left the cooling window yet.</p>
-        ) : (
-          <GratitudeNoteList
-            entries={expiredGratitudes}
-            attachmentsByJournalId={data?.attachmentsByJournalId}
-            busy={busy}
-            onBusy={setBusy}
-            onError={setError}
-            onToast={setToast}
-            onChanged={refresh}
-            mode="expired"
-          />
-        )}
       </div>
     </section>
   );
@@ -983,12 +974,13 @@ export function SettingsSection() {
               &amp; gratitude duration.
             </li>
             <li>
-              Every saved gratitude appears here in chronological order (newest first), with cooling
-              status on each note. After a window ends it also lists under <strong>Finished</strong>.
+              Notes still inside their morning window stay under <strong>All notes</strong>, newest
+              first. After a window ends they move to <strong>Past cooling window</strong> at the
+              bottom of Gratitude.
             </li>
             <li>
-              Use the pencil and trash on each gratitude note to edit or delete it (same on Finished
-              past cooling).
+              Use the pencil and trash on each gratitude note to edit or delete it, including notes
+              in Past cooling window.
             </li>
           </ul>
         </article>
@@ -1048,10 +1040,6 @@ export function SettingsSection() {
               <strong>Week</strong> / <strong>All</strong> tabs. Uncheck to reopen; edit or delete
               with pencil and trash. Home shows the same Day/Week progress live, with a button to
               view all history.
-            </li>
-            <li>
-              <strong>Past cooling window</strong> lists gratitudes whose morning window has ended —
-              edit or delete those notes too.
             </li>
           </ul>
         </article>
