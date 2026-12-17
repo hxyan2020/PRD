@@ -4979,106 +4979,17 @@ function appendixAudit(entries: AoAuditEntry[], lang: AppLang, zh: boolean): str
   return out
 }
 
-const PRESET_LEAD: Record<AoQuestionId, RegExp> = {
-  threshold_real_risk: /告警阈值|Alert threshold|configured threshold/i,
-  quote_depth_anomaly: /报价|深度异常|Quote \/ depth/i,
-  mm_quality: /做市质量|Market-making quality/i,
-  fp_check: /结合标注列|误报与有效|FP \/ valid|FP vs valid/i,
-  table_overview: /表头有哪些|headers and purpose|缺失最多的列/i,
-}
-
-function followUpAnswerSections(args: {
-  followUps: AoFollowUpTurn[]
-  datasets: IngestedDataset[]
-  questionId?: AoQuestionId | null
-  zh: boolean
-  lang: AppLang
-}): string[] {
-  const { zh, datasets, lang } = args
-  const lead = args.questionId ? PRESET_LEAD[args.questionId] : null
-  const out: string[] = []
-  for (let i = 0; i < args.followUps.length; i++) {
-    const turn = args.followUps[i]!
-    if (turn.role !== 'user') continue
-    const q = turn.content.trim()
-    if (!q) continue
-    if (lead && lead.test(q)) continue
-    const reply = args.followUps.slice(i + 1).find((t) => t.role === 'assistant')?.content || ''
-    const title = /做市质量|Market-making quality/.test(q.slice(0, 16))
-      ? zh
-        ? '做市有没有达标'
-        : 'Whether market-making is on target'
-      : /报价／深度|报价\/深度|Quote \/ depth/.test(q.slice(0, 18))
-        ? zh
-          ? '报价和深度里的异常'
-          : 'Quote and depth anomalies'
-        : /结合标注列|FP \/ valid/.test(q.slice(0, 8))
-          ? zh
-            ? '误报和有效各占多少'
-            : 'False-positive and valid shares'
-          : /这张表的表头|What are the headers|表头有哪些/.test(q.slice(0, 12))
-            ? zh
-              ? '表的用途、规模和缺失'
-              : 'Purpose, size, and missing values'
-            : zh
-              ? `接着看：${q.replace(/\s+/g, ' ').slice(0, 32)}`
-              : `Follow-up: ${q.replace(/\s+/g, ' ').slice(0, 32)}`
-    out.push(`## ${title}`, '')
-    const asked = q.replace(/\s+/g, ' ').slice(0, 90)
-    out.push(zh ? `这一节接着回答：「${asked}」。` : `This section answers: “${asked}”.`)
-    if (/做市质量|Market-making quality/.test(q.slice(0, 16)) || /结合标注列/.test(q.slice(0, 8)) || /^误报|^誤報/.test(q)) {
-      out.push(...labelShareChart(datasets, zh, `fu_fp_${i}`))
-    } else if (/报价／深度|报价\/深度|Quote \/ depth/.test(q.slice(0, 18))) {
-      for (const ds of datasets.slice(0, 1)) {
-        const col = pickCol(ds.columns, /depth|深度/i) || pickCol(ds.columns, /spread|价差|價差/i)
-        if (col) out.push(...seriesChart(ds, col, zh))
-      }
-    } else if (/表头|缺失|header|missing/.test(q)) {
-      for (const ds of datasets) {
-        const profile = buildDatasetTableProfile(ds, lang)
-        const top = profile.missing.slice(0, 6)
-        out.push(
-          zh
-            ? `- **${profile.name}**：${profile.rowCount} 行，表头 ${profile.headers.slice(0, 8).join('、')}。`
-            : `- **${profile.name}**: ${profile.rowCount} rows, headers ${profile.headers.slice(0, 8).join(', ')}.`,
-        )
-        if (top.length >= 2) {
-          out.push(
-            ...chartFence(lang, {
-              id: `fu_miss_${i}_${ds.id}`,
-              title: zh ? '缺失率' : 'Missing rate',
-              kind: 'bar',
-              kindLabel: chartKindLabel('bar', lang),
-              labels: top.map((m) => m.column),
-              values: top.map((m) => m.pct),
-              xLabel: zh ? '字段' : 'Field',
-              yLabel: '%',
-              zeroBased: true,
-            }),
-          )
-        }
-      }
-    } else if (/深度|价差|價差|spread|depth/.test(q)) {
-      for (const ds of datasets.slice(0, 1)) {
-        const col = pickCol(ds.columns, /depth|深度/i) || pickCol(ds.columns, /spread|价差|價差/i)
-        if (col) out.push(...seriesChart(ds, col, zh))
-      }
-    } else if (/阈值|閾值|threshold/.test(q)) {
-      out.push(...thresholdCharts(datasets, zh))
-    }
-    const bullets = reply
-      .split('\n')
-      .map((l) => l.trim())
-      .filter((l) => /^[-*]/.test(l))
-      .slice(0, 5)
-    if (bullets.length) out.push(...bullets)
-    else if (!/表头|缺失|深度|价差|误报|阈值|spread|depth|threshold|header/i.test(q)) {
-      out.push(zh ? '这一问没有形成可写入主文的回答。' : 'This follow-up did not produce an answer for the body.')
-    }
-    out.push('')
+function appendixDialogue(followUps: AoFollowUpTurn[], zh: boolean): string[] {
+  const turns = followUps.filter((t) => t.content.trim())
+  if (!turns.length) return []
+  const out: string[] = [zh ? '## 附件 · 对话记录' : '## Appendix · Dialogue', '']
+  for (const turn of turns) {
+    const who = turn.role === 'user' ? (zh ? '你' : 'You') : zh ? '助手' : 'Assistant'
+    out.push(`**${who}**`, turn.content.trim(), '')
   }
   return out
 }
+
 
 function presetAnswerSections(args: {
   templateId: AoReportTemplateId
@@ -5222,13 +5133,6 @@ export function buildComprehensiveAoReport(args: {
       lang: args.lang,
       zh,
     }),
-    ...followUpAnswerSections({
-      followUps,
-      datasets: args.datasets,
-      questionId: args.questionId,
-      zh,
-      lang: args.lang,
-    }),
     ...sectionDefectsAndOptimize({
       zh,
       dataIssues: result.dataIssues,
@@ -5242,6 +5146,7 @@ export function buildComprehensiveAoReport(args: {
     ...appendixUploaded(profiles, zh),
     ...appendixDistribution(args.datasets, zh),
     ...appendixAudit(args.audit || [], args.lang, zh),
+    ...appendixDialogue(followUps, zh),
   ]
 
   const markdown = body.join('\n')

@@ -333,9 +333,12 @@ const beforeAppendix = bundle.markdown.split('## 附件')[0] || ''
 if (!/## 推荐操作/.test(beforeAppendix) || !/- \[ \] /.test(beforeAppendix)) {
   fails.push('main report should close with checkable recommended actions')
 }
-const main = bundle.markdown.split('## 附件')[0] || ''
-if (!/## 表的用途、规模和缺失/.test(main) || !/这一节接着回答：「表头有哪些/.test(main)) {
-  fails.push('follow-up should be its own section in the main report')
+const appendix = bundle.markdown.split('## 附件').slice(1).join('\n')
+if (!/对话记录/.test(appendix) || !/表头有哪些/.test(appendix)) {
+  fails.push('dialogue should be recorded in the appendix')
+}
+if (/这一节接着回答/.test(beforeAppendix)) {
+  fails.push('dialogue should not be a main-body section')
 }
 if (!bundle.plainText.includes('表头有哪些')) {
   fails.push('plainText missing Q&A')

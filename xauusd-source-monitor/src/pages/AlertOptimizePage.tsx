@@ -2715,39 +2715,10 @@ export function AlertOptimizePage() {
         </ol>
       </section>
 
-      {followUps.length || fullReport || result ? (
+      {fullReport ? (
         <section className="panel ao-output-frame">
           <h2>{t('aoOutputTitle')}</h2>
-          {result ? (
-            <div className="ao-output-notes">
-              {result.readback.length ? (
-                <>
-                  <h3>{t('aoReadbackTitle')}</h3>
-                  <ul className="ao-readback">
-                    {result.readback.map((line, i) => (
-                      <li
-                        key={i}
-                        dangerouslySetInnerHTML={{
-                          __html: line.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>'),
-                        }}
-                      />
-                    ))}
-                  </ul>
-                </>
-              ) : null}
-              {result.dataIssues.length ? (
-                <>
-                  <h3>{t('aoIssuesTitle')}</h3>
-                  <ul>
-                    {result.dataIssues.map((x, i) => (
-                      <li key={i}>{x}</li>
-                    ))}
-                  </ul>
-                </>
-              ) : null}
-            </div>
-          ) : null}
-          {fullReport ? <ReportDocument markdown={fullReport} /> : null}
+          <ReportDocument markdown={fullReport} />
         </section>
       ) : null}
 
