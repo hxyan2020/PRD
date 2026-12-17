@@ -329,6 +329,10 @@ if (!/附件 · 上传数据/.test(bundle.markdown) || !/附件 · 分布分析/
   fails.push('appendix should hold uploaded data, distributions, and the audit trail')
 }
 if (!/```ao-chart/.test(bundle.markdown)) fails.push('main report should include a chart')
+const beforeAppendix = bundle.markdown.split('## 附件')[0] || ''
+if (!/## 推荐操作/.test(beforeAppendix) || !/- \[ \] /.test(beforeAppendix)) {
+  fails.push('main report should close with checkable recommended actions')
+}
 const main = bundle.markdown.split('## 附件')[0] || ''
 if (!/## 表的用途、规模和缺失/.test(main) || !/这一节接着回答：「表头有哪些/.test(main)) {
   fails.push('follow-up should be its own section in the main report')

@@ -4269,21 +4269,89 @@ function seriesChart(ds: IngestedDataset, col: string, zh: boolean): string[] {
   })
 }
 
-/** Defects of the upload and what to change — exactly one report section. */
-function sectionDefectsAndOptimize(args: {
-  zh: boolean
-  dataIssues: string[]
-  optimizeSuggestions: string[]
-}): string[] {
+/** Defects stay one section. Recommended actions are the checkboxes that close the body. */
+function sectionDefectsAndOptimize(args: { zh: boolean; dataIssues: string[] }): string[] {
   const { zh } = args
   const out: string[] = [zh ? '## 数据缺陷与优化' : '## Data defects and optimization', '']
   out.push(zh ? '**缺陷**' : '**Defects**')
   const defects = args.dataIssues.map(asBullet).filter(Boolean)
   out.push(...(defects.length ? defects : [zh ? '- 未发现需要单独列出的数据缺陷。' : '- No data defects to list.']))
   out.push('')
-  out.push(zh ? '**优化**' : '**Optimization**')
-  const opts = args.optimizeSuggestions.map(asBullet).filter(Boolean)
-  out.push(...(opts.length ? opts : [zh ? '- 暂无优化动作。' : '- No optimization actions.']))
+  return out
+}
+
+function plainAction(text: string): string {
+  return text
+    .replace(/\*\*/g, '')
+    .replace(/^[-*]\s+/, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+function sectionRecommendedActions(args: {
+  zh: boolean
+  datasets: IngestedDataset[]
+  dataIssues: string[]
+  optimizeSuggestions: string[]
+}): string[] {
+  const { zh, datasets } = args
+  const items: string[] = []
+  const push = (text: string) => {
+    const line = plainAction(text)
+    if (!line) return
+    if (items.some((have) => have === line || have.includes(line.slice(0, 28)))) return
+    items.push(line)
+  }
+  for (const ds of datasets) {
+    const { groups, trigCol, thrCol } = thresholdBuckets(ds)
+    if (trigCol && thrCol) {
+      for (const [name, bucket] of groups) {
+        const verdict = slackVerdict(bucket, zh)
+        if (/偏紧|tight/.test(verdict)) {
+          push(
+            zh
+              ? `上调 ${name} 的阈值，或收窄触发条件。误报高，而且触发值贴着该行阈值。`
+              : `Raise the ${name} threshold or tighten the trigger. False positives are high and fires sit on the threshold.`,
+          )
+        } else if (/过松|loose/.test(verdict)) {
+          push(
+            zh
+              ? `复核 ${name} 的阈值是否过松。触发值普遍远高于该行阈值。`
+              : `Review whether the ${name} threshold is too loose. Triggers sit far above it.`,
+          )
+        }
+      }
+    }
+    const { labCol, fp, ok, blank } = countLabels(ds)
+    const labeled = fp + ok
+    if (labCol && blank > 0) {
+      push(
+        zh
+          ? `补齐 ${ds.name} 的空标注（${blank} 行）后再决定要不要改阈值。`
+          : `Fill the ${blank} blank labels in ${ds.name} before changing a threshold.`,
+      )
+    }
+    if (labCol && labeled && fp / labeled >= 0.4) {
+      push(
+        zh
+          ? `只上调误报高的告警，不要把全部规则一起抬。当前误报占已标注的 ${Math.round((fp / labeled) * 100)}%。`
+          : `Raise thresholds only on the noisy alerts. False positives are ${Math.round((fp / labeled) * 100)}% of labeled rows.`,
+      )
+    }
+  }
+  for (const issue of args.dataIssues) {
+    const line = plainAction(issue)
+    if (/空值|缺失|empty/i.test(line)) {
+      push(zh ? `补齐或剔除这条数据缺口：${line}` : `Fill or drop this data gap: ${line}`)
+    }
+  }
+  for (const suggestion of args.optimizeSuggestions) push(suggestion)
+  if (!items.length) {
+    push(zh ? '复核本页结论。若无需改动，勾选表示已确认。' : 'Review this report. Check to confirm no change is needed.')
+  }
+  const out: string[] = [zh ? '## 推荐操作' : '## Recommended actions', '']
+  out.push(zh ? '勾选表示这项已经人工处理。' : 'Check an item when someone has done it.')
+  for (const item of items.slice(0, 8)) out.push(`- [ ] ${item}`)
   out.push('')
   return out
 }
@@ -5164,6 +5232,11 @@ export function buildComprehensiveAoReport(args: {
     ...sectionDefectsAndOptimize({
       zh,
       dataIssues: result.dataIssues,
+    }),
+    ...sectionRecommendedActions({
+      zh,
+      datasets: args.datasets,
+      dataIssues: result.dataIssues,
       optimizeSuggestions: result.optimizeSuggestions,
     }),
     ...appendixUploaded(profiles, zh),
@@ -5269,10 +5342,19 @@ export function aoReportMarkdownToHtml(markdown: string, title: string): string 
     }
     if (lines.some((l) => /^[-*]\s+/.test(l))) {
       const items = lines.filter((l) => /^[-*]\s+/.test(l))
+      const checks = items.every((l) => /^[-*]\s+\[[ xX]\]\s+/.test(l))
       parts.push(
-        `<ul>${items
-          .map((l) => `<li>${escapeHtmlForAoReport(l.replace(/^[-*]\s+/, ''))}</li>`)
-          .join('')}</ul>`,
+        checks
+          ? `<ul>${items
+              .map((l) => {
+                const m = l.match(/^[-*]\s+\[([ xX])\]\s+(.*)$/)
+                const on = m && m[1]!.toLowerCase() !== ' '
+                return `<li><label><input type="checkbox"${on ? ' checked' : ''}/> ${escapeHtmlForAoReport(m?.[2] || '')}</label></li>`
+              })
+              .join('')}</ul>`
+          : `<ul>${items
+              .map((l) => `<li>${escapeHtmlForAoReport(l.replace(/^[-*]\s+/, ''))}</li>`)
+              .join('')}</ul>`,
       )
       const prose = lines.filter((l) => l.trim() && !/^[-*]\s+/.test(l))
       if (prose.length) {

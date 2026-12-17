@@ -370,6 +370,7 @@ function reportInline(text: string) {
 type ReportBlock =
   | { type: 'p'; text: string }
   | { type: 'ul'; items: string[] }
+  | { type: 'checks'; items: { text: string; checked: boolean }[] }
   | { type: 'table'; rows: string[][] }
   | { type: 'pre'; text: string }
   | { type: 'h3'; text: string }
@@ -386,6 +387,7 @@ function parseReportMarkdown(markdown: string): {
   const sections: { heading: string; blocks: ReportBlock[] }[] = []
   let current = sections[0]
   let list: string[] | null = null
+  let checks: { text: string; checked: boolean }[] | null = null
   let table: string[][] | null = null
   let pre: string[] | null = null
   let preKind: 'pre' | 'chart' | null = null
@@ -393,6 +395,10 @@ function parseReportMarkdown(markdown: string): {
   const flushList = () => {
     if (list?.length && current) current.blocks.push({ type: 'ul', items: list })
     list = null
+  }
+  const flushChecks = () => {
+    if (checks?.length && current) current.blocks.push({ type: 'checks', items: checks })
+    checks = null
   }
   const flushTable = () => {
     if (table?.length && current) current.blocks.push({ type: 'table', rows: table })
@@ -426,6 +432,7 @@ function parseReportMarkdown(markdown: string): {
     }
     if (line.startsWith('```')) {
       flushList()
+      flushChecks()
       flushTable()
       ensure()
       preKind = line.slice(3).trim() === 'ao-chart' ? 'chart' : 'pre'
@@ -434,17 +441,20 @@ function parseReportMarkdown(markdown: string): {
     }
     if (!line.trim()) {
       flushList()
+      flushChecks()
       flushTable()
       continue
     }
     if (line.startsWith('# ')) {
       flushList()
+      flushChecks()
       flushTable()
       title = line.slice(2).trim()
       continue
     }
     if (line.startsWith('## ')) {
       flushList()
+      flushChecks()
       flushTable()
       current = { heading: line.slice(3).trim(), blocks: [] }
       sections.push(current)
@@ -452,6 +462,7 @@ function parseReportMarkdown(markdown: string): {
     }
     if (line.startsWith('### ')) {
       flushList()
+      flushChecks()
       flushTable()
       ensure()
       current.blocks.push({ type: 'h3', text: line.slice(4).trim() })
@@ -461,6 +472,7 @@ function parseReportMarkdown(markdown: string): {
       if (/^\|\s*-+/.test(line.replace(/\|/g, '|').replace(/[^-|:\s]/g, ''))) continue
       if (/^\|\s*:?-+:?\s*(\|\s*:?-+:?\s*)+\|?\s*$/.test(line)) continue
       flushList()
+      flushChecks()
       const cells = line
         .replace(/^\|/, '')
         .replace(/\|$/, '')
@@ -470,7 +482,17 @@ function parseReportMarkdown(markdown: string): {
       table.push(cells)
       continue
     }
+    const checkLine = line.match(/^[-*]\s+\[([ xX])\]\s+(.*)$/)
+    if (checkLine) {
+      flushList()
+      flushTable()
+      ensure()
+      if (!checks) checks = []
+      checks.push({ checked: checkLine[1]!.toLowerCase() === 'x', text: checkLine[2] || '' })
+      continue
+    }
     if (/^[-*]\s+/.test(line)) {
+      flushChecks()
       flushTable()
       const item = line.replace(/^[-*]\s+/, '')
       if (!current) {
@@ -482,17 +504,25 @@ function parseReportMarkdown(markdown: string): {
       continue
     }
     flushList()
+    flushChecks()
     flushTable()
     ensure()
     current.blocks.push({ type: 'p', text: line.trim() })
   }
   flushList()
+  flushChecks()
   flushTable()
   return { title, meta, sections }
 }
 
 function ReportDocument({ markdown }: { markdown: string }) {
   const doc = parseReportMarkdown(markdown)
+  const [tickFor, setTickFor] = useState(markdown)
+  const [ticked, setTicked] = useState<Record<string, boolean>>({})
+  if (tickFor !== markdown) {
+    setTickFor(markdown)
+    setTicked({})
+  }
   return (
     <article className="ao-report-doc">
       <header className="ao-report-doc-head">
@@ -530,6 +560,28 @@ function ReportDocument({ markdown }: { markdown: string }) {
               )
             }
             if (block.type === 'h3') return <h5 key={bi}>{reportInline(block.text)}</h5>
+            if (block.type === 'checks') {
+              return (
+                <ul key={bi} className="ao-report-checks">
+                  {block.items.map((item, ii) => {
+                    const id = `${section.heading}:${item.text}`
+                    const on = ticked[id] ?? item.checked
+                    return (
+                      <li key={ii}>
+                        <label className="ao-report-check">
+                          <input
+                            type="checkbox"
+                            checked={on}
+                            onChange={() => setTicked((prev) => ({ ...prev, [id]: !on }))}
+                          />
+                          <span>{reportInline(item.text)}</span>
+                        </label>
+                      </li>
+                    )
+                  })}
+                </ul>
+              )
+            }
             if (block.type === 'ul') {
               return (
                 <ul key={bi}>
