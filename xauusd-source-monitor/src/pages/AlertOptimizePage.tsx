@@ -1087,7 +1087,8 @@ export function AlertOptimizePage() {
             })
           : grounded.answer
       let reply: string = localReply
-      if (settings.provider !== 'rules' && hasLlmCredentials(settings)) {
+      // Preset questions stay on the computed table answer. A free-text LLM reply was drifting off the question.
+      if (!questionId && settings.provider !== 'rules' && hasLlmCredentials(settings)) {
         try {
           const ctxBase =
             prior ||
@@ -1336,7 +1337,8 @@ export function AlertOptimizePage() {
     const beforeRows = totalRowCount(demo)
     const afterRows = totalRowCount(filtered)
     const nextProfiles = buildDatasetTableProfiles(filtered, appLang)
-    const preset = buildSuggestedQuestions(filtered, appLang)[0]
+    const presets = buildSuggestedQuestions(demo, appLang)
+    const preset = presets[0]
     const question = preset?.question || ''
     const retrieveDetail = `已套用 alert_name=mark_index_dev · ${beforeRows} → ${afterRows} 行`
     keepWorkingSet.current = true
@@ -1366,18 +1368,21 @@ export function AlertOptimizePage() {
         datasets: filtered,
         retrieveDetail,
       })
-      if (!question || !local) return
-      const grounded = answerUploadedDataQuestion({
-        question,
-        datasets: filtered,
-        lang: appLang,
-      })
-      const turns: AoFollowUpTurn[] = [
-        { role: 'user', content: question, at: Date.now() },
-        { role: 'assistant', content: grounded.answer, at: Date.now() + 1 },
-      ]
+      if (!local) return
+      let clock = Date.now()
+      const turns: AoFollowUpTurn[] = []
+      for (const item of presets) {
+        const grounded = answerUploadedDataQuestion({
+          question: item.question,
+          datasets: filtered,
+          lang: appLang,
+        })
+        turns.push({ role: 'user', content: item.question, at: clock })
+        turns.push({ role: 'assistant', content: grounded.answer, at: clock + 1 })
+        clock += 2
+      }
       setFollowUps(turns)
-      const merged = { ...local, answer: grounded.answer }
+      const merged = { ...local, answer: turns.find((t) => t.role === 'assistant')?.content || local.answer }
       setResult(merged)
       setReportBundle(
         buildComprehensiveAoReport({

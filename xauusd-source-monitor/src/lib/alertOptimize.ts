@@ -3342,7 +3342,10 @@ function groundedTopicSupplement(
   lang: AppLang,
 ): string {
   const zh = lang !== 'en'
-  const wantsThreshold = /阈值|閥值|threshold|过紧|過緊|过松|過鬆|真实风险|真實風險/.test(question)
+  const wantsThreshold =
+    /阈值是否|阈值有没有|有没有捕捉|过紧|過緊|过松|過鬆|真实风险|真實風險|configured threshold|should thresholds/i.test(
+      question,
+    )
   const wantsFp = /误报|誤報|false\s*positive|有效核对|有效核對/.test(question)
   const wantsDepth = /深度|价差|價差|报价|報價|\bspread\b|\bdepth\b|尖刺|离群|離群/.test(question)
   const wantsMm = /做市|达标|達標|质量|質量/.test(question)
@@ -3367,8 +3370,10 @@ function groundedTopicSupplement(
         const key = nameCol ? (row[nameCol] || '').trim() || '（空告警名）' : ds.name
         const bucket = groups.get(key) || { n: 0, above: 0, below: 0, fp: 0, ok: 0, slacks: [] }
         bucket.n += 1
-        const tv = Number(String(row[trigCol] ?? '').replace(/,/g, ''))
-        const th = Number(String(row[thrCol] ?? '').replace(/,/g, ''))
+        const tvRaw = String(row[trigCol] ?? '').trim()
+        const thRaw = String(row[thrCol] ?? '').trim()
+        const tv = tvRaw ? Number(tvRaw.replace(/,/g, '')) : Number.NaN
+        const th = thRaw ? Number(thRaw.replace(/,/g, '')) : Number.NaN
         if (Number.isFinite(tv) && Number.isFinite(th) && th !== 0) {
           if (tv >= th) bucket.above += 1
           else bucket.below += 1
@@ -3411,7 +3416,8 @@ function groundedTopicSupplement(
           : `### Threshold check (same row \`${trigCol}\` vs \`${thrCol}\`)`) +
           `\n${lines.join('\n')}`,
       )
-    } else if (wantsFp && labCol) {
+    }
+    if (wantsFp && labCol) {
       let fp = 0
       let ok = 0
       const byName = new Map<string, { fp: number; ok: number }>()
@@ -3445,21 +3451,75 @@ function groundedTopicSupplement(
       const spikeLines: string[] = []
       for (const col of [depthCol, spreadCol].filter(Boolean) as string[]) {
         const nums = ds.rows
-          .map((row, i) => ({ i, v: Number(String(row[col] ?? '').replace(/,/g, '')) }))
-          .filter((x) => Number.isFinite(x.v))
+          .map((row, i) => {
+            const raw = String(row[col] ?? '').trim()
+            if (!raw) return null
+            const v = Number(raw.replace(/,/g, ''))
+            const when = ds.columns.includes('ts') ? String(row.ts || '') : ''
+            const alert = ds.columns.includes('alert_name') ? String(row.alert_name || '') : ''
+            return Number.isFinite(v) ? { i, v, when, alert } : null
+          })
+          .filter((x): x is { i: number; v: number; when: string; alert: string } => Boolean(x))
           .sort((a, b) => a.v - b.v)
         if (nums.length < 3) continue
         const p90 = percentile(nums.map((x) => x.v), 0.9)
         const hi = nums.filter((x) => x.v >= p90).slice(-3)
         spikeLines.push(
           zh
-            ? `- \`${col}\` P90=${p90}；高位样本：${hi.map((x) => `第${x.i + 1}行=${x.v}`).join('、')}`
-            : `- \`${col}\` P90=${p90}; high samples: ${hi.map((x) => `row ${x.i + 1}=${x.v}`).join(', ')}`,
+            ? `- \`${col}\` P90=${fmtHintNum(p90)}；偏高样本：${hi
+                .map((x) => `${x.alert || '行' + (x.i + 1)} ${x.when ? shortTimeLabel(x.when) + ' ' : ''}${fmtHintNum(x.v)}`)
+                .join('、')}`
+            : `- \`${col}\` P90=${fmtHintNum(p90)}; high samples: ${hi
+                .map((x) => `${x.alert || 'row ' + (x.i + 1)} ${x.when ? shortTimeLabel(x.when) + ' ' : ''}${fmtHintNum(x.v)}`)
+                .join(', ')}`,
         )
       }
       if (spikeLines.length) {
-        blocks.push((zh ? '### 深度／价差可核对高位' : '### Depth / spread highs') + `\n${spikeLines.join('\n')}`)
+        blocks.push((zh ? '### 深度／价差里偏高的样本' : '### High depth / spread samples') + `\n${spikeLines.join('\n')}`)
       }
+    }
+    if (wantsMm && (depthCol || spreadCol || labCol)) {
+      const med = (col: string | undefined) => {
+        if (!col) return null
+        const nums = numericValues(ds, col).slice().sort((a, b) => a - b)
+        if (!nums.length) return null
+        return percentile(nums, 0.5)
+      }
+      const spreadMed = med(spreadCol)
+      const depthMed = med(depthCol)
+      let ok = 0
+      let fp = 0
+      if (labCol) {
+        for (const row of ds.rows) {
+          const lab = (row[labCol] || '').trim()
+          if (/误报|誤報|false|invalid|无效|無效/i.test(lab)) fp += 1
+          else if (/有效|true|valid|pass/i.test(lab)) ok += 1
+        }
+      }
+      const labeled = ok + fp
+      const okPct = labeled ? Math.round((ok / labeled) * 100) : null
+      blocks.push(
+        zh
+          ? [
+              '### 做市质量（只看表内价差、深度、有效标注）',
+              spreadMed != null ? `- 价差中位 ${fmtHintNum(spreadMed)} bps` : '- 没有价差列，无法判断价差是否达标',
+              depthMed != null ? `- 深度中位 ${fmtHintNum(depthMed)} USD` : '- 没有深度列，无法判断深度是否达标',
+              okPct != null ? `- 已标注里有效 ${ok}、误报 ${fp}（有效 ${okPct}%）` : '- 没有有效／误报标注，不能判断质量达标',
+              okPct != null && okPct < 60
+                ? '- 结论：有效占比低于 60%，不能算达标。'
+                : okPct != null
+                  ? '- 结论：有效占比不低于 60%，价差和深度见上面两个中位数，供你对照内部标准。'
+                  : '',
+            ]
+              .filter(Boolean)
+              .join('\n')
+          : [
+              '### MM quality (spread, depth, labels only)',
+              spreadMed != null ? `- Median spread ${fmtHintNum(spreadMed)} bps` : '- No spread column',
+              depthMed != null ? `- Median depth ${fmtHintNum(depthMed)} USD` : '- No depth column',
+              okPct != null ? `- Labels: valid ${ok}, FP ${fp} (${okPct}% valid)` : '- No valid/FP labels',
+            ].join('\n'),
+      )
     }
   }
   return blocks.join('\n\n')
@@ -3507,12 +3567,24 @@ export function answerUploadedDataQuestion(args: {
     }
   }
 
-  const base = [
-    groundedStatsAnswer(args.question, args.datasets, args.lang),
-    groundedTopicSupplement(args.question, args.datasets, args.lang),
-  ]
-    .filter(Boolean)
-    .join('\n\n')
+  const topic = groundedTopicSupplement(args.question, args.datasets, args.lang)
+  const overview = /表头|表頭|用途是什么|用途是什麼|headers and purpose|缺失最多|row count/i.test(
+    args.question,
+  )
+  const nRows = args.datasets.reduce((n, d) => n + d.rowCount, 0)
+  const scopeLine = zh
+    ? `依据已上传 ${args.datasets.length} 张表、共 ${nRows} 行作答，不编造表外数字。`
+    : `Answered from ${args.datasets.length} uploaded table(s), ${nRows} rows. No numbers beyond the table.`
+  const base = topic
+    ? `${scopeLine}\n\n${topic}`
+    : overview
+      ? `${scopeLine}\n\n${args.datasets
+          .map((d) => {
+            const p = buildDatasetTableProfile(d, args.lang)
+            return `### ${p.name}\n${p.summaryLines.map((line) => `- ${line}`).join('\n')}`
+          })
+          .join('\n\n')}`
+      : groundedStatsAnswer(args.question, args.datasets, args.lang)
   // Optional: only reuse prior bullets that mention matched columns — never free invent
   let prior = ''
   if (args.priorResult?.answer) {
