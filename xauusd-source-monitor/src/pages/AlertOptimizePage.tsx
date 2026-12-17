@@ -2269,10 +2269,50 @@ export function AlertOptimizePage() {
               {t('aoRetrieveReset')}
             </button>
           </div>
+          {filteredDatasets ? (
+            <div className="ao-retrieve-full">
+              <h3 className="ao-charts-heading">{t('aoRetrieveFullTable')}</h3>
+              {filteredDatasets.map((ds) => (
+                <div key={ds.id} className="ao-retrieve-full-block">
+                  <p className="ao-muted">
+                    {ds.name} · {ds.rowCount} × {ds.columns.length}
+                  </p>
+                  <div className="ao-row-preview-scroll">
+                    <table className="ao-row-preview-table">
+                      <thead>
+                        <tr>
+                          {ds.columns.map((h) => (
+                            <th key={h}>{h}</th>
+                          ))}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {ds.rows.length ? (
+                          ds.rows.map((row, ri) => (
+                            <tr key={ri}>
+                              {ds.columns.map((h) => (
+                                <td key={`${ri}-${h}`}>{row[h] ?? ''}</td>
+                              ))}
+                            </tr>
+                          ))
+                        ) : (
+                          <tr>
+                            <td colSpan={Math.max(1, ds.columns.length)} className="ao-muted">
+                              {t('aoPreviewEmpty')}
+                            </td>
+                          </tr>
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : null}
           {compareChart && filteredDatasets ? (
             <>
               <h3 className="ao-charts-heading">{t('aoChartsRetrieve')}</h3>
-              <ChartsGallery charts={[compareChart, ...stepCharts.slice(0, 4)]} emptyLabel={t('aoNoCharts')} />
+              <ChartsGallery charts={[compareChart]} emptyLabel={t('aoNoCharts')} />
             </>
           ) : null}
         </section>
@@ -2284,8 +2324,6 @@ export function AlertOptimizePage() {
           <p className="sub">
             {followUps.some((t) => t.role === 'assistant') ? t('aoAskContinueSub') : t('aoAskSub')}
           </p>
-          <h3 className="ao-charts-heading">{t('aoChartsAsk')}</h3>
-          <ChartsGallery charts={stepCharts.slice(0, 6)} emptyLabel={t('aoNoCharts')} />
           {suggestedQuestions.length ? (
             <div className={`ao-suggest${followUps.length ? ' ao-suggest-follow' : ''}`}>
               <p className="ao-muted ao-suggest-label">
