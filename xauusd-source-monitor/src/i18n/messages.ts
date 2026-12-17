@@ -240,7 +240,7 @@ const en: Dict = {
   aoIssuesTitle: 'Data issues',
   aoNoIssues: 'None flagged.',
   aoAssumptionsTitle: 'Assumptions',
-  aoFollowUpTitle: 'Q&A on uploaded data',
+  aoFollowUpTitle: 'Ask about the report',
   aoFollowUpSub:
     'Keep asking about the uploaded tables only. Out-of-scope questions are refused; answers stay grounded in the data (LLM when connected; otherwise local stats).',
   aoFollowUpEmpty: 'No questions yet — ask about headers, values, rows, or missing fields above.',
@@ -882,7 +882,7 @@ const zhHant: Dict = {
   aoIssuesTitle: '數據問題',
   aoNoIssues: '未標註問題。',
   aoAssumptionsTitle: '假設',
-  aoFollowUpTitle: '就上傳數據問答',
+  aoFollowUpTitle: '就報告提問',
   aoFollowUpSub:
     '僅圍繞已上傳表格追問。超出範圍會拒絕；答案 grounded 於數據（已接 LLM 走模型；否則本地統計）。',
   aoFollowUpEmpty: '尚無提問 — 請在上方就表頭、字段值、行數或缺失提問。',
@@ -1490,7 +1490,7 @@ const zhHans: Dict = {
   "aoIssuesTitle": "数据问题",
   "aoNoIssues": "未标注问题。",
   "aoAssumptionsTitle": "假设",
-  "aoFollowUpTitle": "就上传数据问答",
+  "aoFollowUpTitle": "就报告提问",
   "aoFollowUpSub": "仅围绕已上传表格追问。超出范围会拒绝；答案 grounded 于数据（已接 LLM 走模型；否则本地统计）。",
   "aoFollowUpEmpty": "尚无提问 — 请在上方就表头、字段值、行数或缺失提问。",
   "aoFollowUpPh": "例如：funding_bps 缺失率？mark_index_dev 有多少行？",
