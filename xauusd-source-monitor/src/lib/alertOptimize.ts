@@ -459,6 +459,10 @@ export type AoApiSourceConfig = {
   fieldFilter: string
   /** True once user saved/confirmed filter (even if empty = all fields). */
   fieldFilterConfirmed: boolean
+  /** Optional row filters sent as query params and applied to the returned rows. */
+  symbol?: string
+  dateFrom?: string
+  dateTo?: string
   lastColumns?: string[]
   datasetId?: string
   lastFetchedAt?: number
@@ -538,6 +542,72 @@ export function applyAoApiFieldFilter(
         }
       : dataset.preprocess,
   }
+}
+
+export function withAoApiQuery(
+  url: string,
+  filter: { symbol?: string; dateFrom?: string; dateTo?: string },
+): string {
+  const symbol = filter.symbol?.trim() || ''
+  const dateFrom = filter.dateFrom?.trim() || ''
+  const dateTo = filter.dateTo?.trim() || ''
+  if (!symbol && !dateFrom && !dateTo) return url
+  try {
+    const u = new URL(url)
+    if (symbol) u.searchParams.set('symbol', symbol)
+    if (dateFrom) u.searchParams.set('start', dateFrom)
+    if (dateTo) u.searchParams.set('end', dateTo)
+    return u.toString()
+  } catch {
+    return url
+  }
+}
+
+function rowDay(raw: string): string | null {
+  const s = raw.trim()
+  if (!s) return null
+  const m = s.match(/^(\d{4}-\d{2}-\d{2})/)
+  if (m) return m[1]!
+  const t = Date.parse(s)
+  if (!Number.isFinite(t)) return null
+  return new Date(t).toISOString().slice(0, 10)
+}
+
+/** Keep rows matching symbol and an inclusive start/end date when those columns exist. */
+export function applyAoApiQueryFilter(
+  dataset: IngestedDataset,
+  filter: { symbol?: string; dateFrom?: string; dateTo?: string },
+): IngestedDataset {
+  const symbol = filter.symbol?.trim() || ''
+  const dateFrom = filter.dateFrom?.trim() || ''
+  const dateTo = filter.dateTo?.trim() || ''
+  if (!symbol && !dateFrom && !dateTo) return dataset
+  const symbolCol = dataset.columns.find((c) => /^(symbol|instrument|pair|ticker|合约|品種|品种)$/i.test(c))
+  const timeCol = dataset.columns.find((c) => TIME_COL.test(c))
+  const issues = [...dataset.issues]
+  if (symbol && !symbolCol) issues.push(`API symbol filter: no symbol column for ${symbol}`)
+  if ((dateFrom || dateTo) && !timeCol) issues.push('API date filter: no time column')
+  if ((symbol && !symbolCol) || ((dateFrom || dateTo) && !timeCol && !symbolCol)) {
+    return { ...dataset, issues }
+  }
+  const rows = dataset.rows.filter((row) => {
+    if (symbol && symbolCol) {
+      if ((row[symbolCol] || '').trim().toLowerCase() !== symbol.toLowerCase()) return false
+    }
+    if ((dateFrom || dateTo) && timeCol) {
+      const day = rowDay(row[timeCol] || '')
+      if (!day) return false
+      if (dateFrom && day < dateFrom) return false
+      if (dateTo && day > dateTo) return false
+    }
+    return true
+  })
+  issues.push(
+    `API query filter ${dataset.rowCount} → ${rows.length}` +
+      (symbol ? ` symbol=${symbol}` : '') +
+      (dateFrom || dateTo ? ` ${dateFrom || '…'}→${dateTo || '…'}` : ''),
+  )
+  return { ...dataset, rows, rowCount: rows.length, issues }
 }
 
 export function apiSourceSettingsReady(cfg: Pick<AoApiSourceConfig, 'frequency' | 'fieldFilterConfirmed'>): boolean {

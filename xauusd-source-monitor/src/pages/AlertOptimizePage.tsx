@@ -7,7 +7,9 @@ import {
   answerUploadedDataQuestion,
   aoReportMarkdownToHtml,
   applyAoApiFieldFilter,
+  applyAoApiQueryFilter,
   applyRetrieveConditions,
+  withAoApiQuery,
   apiSourceSettingsReady,
   assessQuestionScope,
   aoApiFrequencyLabel,
@@ -735,6 +737,9 @@ export function AlertOptimizePage() {
   const [apiFrequency, setApiFrequency] = useState<AoApiPullFrequency | ''>('')
   const [apiFieldFilter, setApiFieldFilter] = useState('')
   const [apiFieldFilterConfirmed, setApiFieldFilterConfirmed] = useState(false)
+  const [apiSymbol, setApiSymbol] = useState('')
+  const [apiDateFrom, setApiDateFrom] = useState('')
+  const [apiDateTo, setApiDateTo] = useState('')
   const [apiSources, setApiSources] = useState<AoApiSourceConfig[]>([])
   const [apiPullBusyId, setApiPullBusyId] = useState<string | null>(null)
   /** Step-③ ask box (must stay about uploaded data). */
@@ -893,7 +898,9 @@ export function AlertOptimizePage() {
         truncated,
         needsConfirm,
         sizeWarnBytes,
-      } = await fetchViaProxy(url, cfg.headersJson, { acceptLarge: Boolean(opts?.acceptLarge) })
+      } = await fetchViaProxy(withAoApiQuery(url, cfg), cfg.headersJson, {
+        acceptLarge: Boolean(opts?.acceptLarge),
+      })
       if (needsConfirm) {
         appendAudit(
           'system',
@@ -928,7 +935,7 @@ export function AlertOptimizePage() {
         ds.issues.push(t('aoApiNonJson'))
       }
       const allColumns = ds.columns.slice()
-      ds = applyAoApiFieldFilter(ds, cfg.fieldFilter)
+      ds = applyAoApiQueryFilter(applyAoApiFieldFilter(ds, cfg.fieldFilter), cfg)
       ds.apiSourceId = cfg.id
       if (truncated) {
         ds.issues.push(
@@ -1002,6 +1009,9 @@ export function AlertOptimizePage() {
       frequency: apiFrequency,
       fieldFilter: apiFieldFilter,
       fieldFilterConfirmed: apiFieldFilterConfirmed,
+      symbol: apiSymbol.trim(),
+      dateFrom: apiDateFrom,
+      dateTo: apiDateTo,
     }
     if (!apiSourceSettingsReady(draft)) {
       setError(t('aoApiNeedSettings'))
@@ -1020,6 +1030,9 @@ export function AlertOptimizePage() {
                 frequency: draft.frequency,
                 fieldFilter: draft.fieldFilter,
                 fieldFilterConfirmed: draft.fieldFilterConfirmed,
+                symbol: draft.symbol,
+                dateFrom: draft.dateFrom,
+                dateTo: draft.dateTo,
               }
             : s,
         )
@@ -1040,6 +1053,9 @@ export function AlertOptimizePage() {
           frequency: draft.frequency,
           fieldFilter: draft.fieldFilter,
           fieldFilterConfirmed: draft.fieldFilterConfirmed,
+          symbol: draft.symbol,
+          dateFrom: draft.dateFrom,
+          dateTo: draft.dateTo,
         }
       : draft
     await ingestApiFromConfig(cfg, { acceptLarge: false })
@@ -2084,6 +2100,28 @@ export function AlertOptimizePage() {
               placeholder="https://…"
               onChange={(e) => setApiUrl(e.target.value)}
             />
+            <div className="ao-api-query">
+              <p className="ao-method-hint">{t('aoApiQueryTitle')}</p>
+              <div className="ao-api-query-grid">
+                <label className="ao-field">
+                  <span>{t('aoApiDateFrom')}</span>
+                  <input type="date" value={apiDateFrom} onChange={(e) => setApiDateFrom(e.target.value)} />
+                </label>
+                <label className="ao-field">
+                  <span>{t('aoApiDateTo')}</span>
+                  <input type="date" value={apiDateTo} onChange={(e) => setApiDateTo(e.target.value)} />
+                </label>
+              </div>
+              <label className="ao-field">
+                <span>{t('aoApiSymbol')}</span>
+                <input
+                  type="text"
+                  value={apiSymbol}
+                  placeholder="XAUUSDT"
+                  onChange={(e) => setApiSymbol(e.target.value)}
+                />
+              </label>
+            </div>
             <input
               type="text"
               value={apiName}
@@ -2189,6 +2227,35 @@ export function AlertOptimizePage() {
                 <h3>{src.name}</h3>
                 <span className="ao-muted ao-break-url">{src.url}</span>
               </header>
+              <div className="ao-api-query">
+                <div className="ao-api-query-grid">
+                  <label className="ao-field">
+                    <span>{t('aoApiDateFrom')}</span>
+                    <input
+                      type="date"
+                      value={src.dateFrom || ''}
+                      onChange={(e) => patchApiSource(src.id, { dateFrom: e.target.value })}
+                    />
+                  </label>
+                  <label className="ao-field">
+                    <span>{t('aoApiDateTo')}</span>
+                    <input
+                      type="date"
+                      value={src.dateTo || ''}
+                      onChange={(e) => patchApiSource(src.id, { dateTo: e.target.value })}
+                    />
+                  </label>
+                </div>
+                <label className="ao-field">
+                  <span>{t('aoApiSymbol')}</span>
+                  <input
+                    type="text"
+                    value={src.symbol || ''}
+                    placeholder="XAUUSDT"
+                    onChange={(e) => patchApiSource(src.id, { symbol: e.target.value })}
+                  />
+                </label>
+              </div>
               <label className="ao-field">
                 <span>{t('aoApiFrequency')}</span>
                 <select

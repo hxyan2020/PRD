@@ -3778,6 +3778,21 @@ td.mono,
   background: #0f766e;
   color: #f0fdfa;
 }
+.ao-api-query {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  margin: 0.15rem 0 0.35rem;
+  padding: 0.65rem 0.7rem 0.75rem;
+  border-radius: 10px;
+  border: 1px solid rgba(15, 118, 110, 0.35);
+  background: rgba(255, 255, 255, 0.72);
+}
+.ao-api-query-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.45rem;
+}
 .ao-file-pick input[type='file'] {
   width: 100%;
   padding: 0.85rem 0.7rem;

@@ -25,6 +25,8 @@ import {
   formatAoAuditLog,
   appendAuditToReport,
   applyAoApiFieldFilter,
+  applyAoApiQueryFilter,
+  withAoApiQuery,
   apiSourceSettingsReady,
   aoApiFrequencyMs,
   parseAoApiFieldFilter,
@@ -256,6 +258,26 @@ if (parseAoApiFieldFilter('a, b  c')?.join(',') !== 'a,b,c') fails.push('field f
 const filteredApi = applyAoApiFieldFilter(ds, 'alert_name,threshold')
 if (filteredApi.columns.join(',') !== 'alert_name,threshold') {
   fails.push(`field filter kept ${filteredApi.columns.join(',')}`)
+}
+const queriedUrl = withAoApiQuery('https://example.com/pull', {
+  symbol: 'XAUUSDT',
+  dateFrom: '2026-03-01',
+  dateTo: '2026-03-02',
+})
+if (!/symbol=XAUUSDT/.test(queriedUrl) || !/start=2026-03-01/.test(queriedUrl) || !/end=2026-03-02/.test(queriedUrl)) {
+  fails.push(`query url ${queriedUrl}`)
+}
+const apiRows = parseCsvText(
+  'symbol,ts,alert_name\nXAUUSDT,2026-03-01T01:00:00Z,a\nXAUUSDT,2026-03-02T01:00:00Z,b\nBTCUSDT,2026-03-01T01:00:00Z,c\n',
+  'api.csv',
+)
+const queried = applyAoApiQueryFilter(apiRows, {
+  symbol: 'XAUUSDT',
+  dateFrom: '2026-03-01',
+  dateTo: '2026-03-01',
+})
+if (queried.rowCount !== 1 || queried.rows[0]?.alert_name !== 'a') {
+  fails.push(`query filter kept ${queried.rowCount}`)
 }
 
 let audit = pushAoAudit([], 'human', 'ingest_csv', 'demo.csv 5×3')
