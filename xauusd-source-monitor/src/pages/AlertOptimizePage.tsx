@@ -2603,6 +2603,20 @@ export function AlertOptimizePage() {
           <p className="sub">
             {followUps.some((t) => t.role === 'assistant') ? t('aoAskContinueSub') : t('aoAskSub')}
           </p>
+          {followUps.length ? (
+            <div className="ao-followup-thread ao-ask-thread">
+              {followUps.map((turn, i) => (
+                <div key={`${turn.at}-${i}`} className={`ao-followup-turn ao-followup-${turn.role}`}>
+                  <div className="ao-followup-role">
+                    {turn.role === 'user' ? t('aoFollowUpYou') : t('aoFollowUpAssistant')}
+                  </div>
+                  <div className="ao-followup-body">
+                    {turn.role === 'assistant' ? renderAssistantBody(turn.content) : <p>{turn.content}</p>}
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : null}
           {suggestedQuestions.length ? (
             <div className={`ao-suggest${followUps.length ? ' ao-suggest-follow' : ''}`}>
               <p className="ao-muted ao-suggest-label">
@@ -2704,24 +2718,6 @@ export function AlertOptimizePage() {
       {followUps.length || fullReport || result ? (
         <section className="panel ao-output-frame">
           <h2>{t('aoOutputTitle')}</h2>
-          {followUps.length ? (
-            <div className="ao-followup-thread ao-ask-thread">
-              {followUps.map((turn, i) => (
-                <div key={`${turn.at}-${i}`} className={`ao-followup-turn ao-followup-${turn.role}`}>
-                  <div className="ao-followup-role">
-                    {turn.role === 'user' ? t('aoFollowUpYou') : t('aoFollowUpAssistant')}
-                  </div>
-                  <div className="ao-followup-body">
-                    {turn.role === 'assistant' ? (
-                      renderAssistantBody(turn.content)
-                    ) : (
-                      <p>{turn.content}</p>
-                    )}
-                  </div>
-                </div>
-              ))}
-            </div>
-          ) : null}
           {result ? (
             <div className="ao-output-notes">
               {result.readback.length ? (
