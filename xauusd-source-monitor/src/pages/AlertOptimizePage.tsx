@@ -716,7 +716,6 @@ XAUUSDT,perpetual,liq_cluster,0.6,2,误报,2648.3,2648.1,1.1,47000000,1.1,620000
 
 type SizeWarnPending =
   | { kind: 'files'; files: File[]; bytes: number }
-  | { kind: 'paste'; text: string; name: string; bytes: number }
   | { kind: 'api'; acceptLarge: boolean; bytes: number; apiConfigId?: string }
   | { kind: 'analyze'; bytes: number }
 
@@ -729,8 +728,6 @@ export function AlertOptimizePage() {
   const [demoActive, setDemoActive] = useState(false)
   const [demoBusy, setDemoBusy] = useState(false)
   const [auditOpen, setAuditOpen] = useState(false)
-  const [csvPaste, setCsvPaste] = useState('')
-  const [csvPasteName, setCsvPasteName] = useState('pasted.csv')
   const [apiUrl, setApiUrl] = useState('')
   const [apiHeaders, setApiHeaders] = useState('{}')
   const [apiName, setApiName] = useState('V Exchange API')
@@ -872,30 +869,6 @@ export function AlertOptimizePage() {
       return
     }
     await ingestCsvFiles(list)
-  }
-
-  const ingestPastedCsv = (text: string, name: string) => {
-    setError('')
-    const ds = parseCsvText(text, name)
-    appendAudit('human', 'ingest_paste', `${ds.name} (${ds.rowCount}×${ds.columns.length})`)
-    keepWorkingSet.current = false
-    setDemoActive(false)
-    setDatasets((d) => [...d.filter((x) => x.name !== AO_DEMO_NAME), ds])
-    setCsvPaste('')
-    setResult(null)
-  }
-
-  const addPastedCsv = () => {
-    const text = csvPaste.trim()
-    if (!text) return
-    const name = csvPasteName.trim() || 'pasted.csv'
-    const bytes = new TextEncoder().encode(text).length
-    if (exceedsAoSizeWarn(bytes)) {
-      appendAudit('system', 'size_warn_prompt', `paste ${formatAoBytes(bytes)}`)
-      setSizeWarn({ kind: 'paste', text, name, bytes })
-      return
-    }
-    ingestPastedCsv(text, name)
   }
 
   const ingestApiFromConfig = async (
@@ -1433,10 +1406,6 @@ export function AlertOptimizePage() {
     appendAudit('human', 'size_warn_accept', `${pending.kind} · ${formatAoBytes(pending.bytes)}`)
     if (pending.kind === 'files') {
       await ingestCsvFiles(pending.files)
-      return
-    }
-    if (pending.kind === 'paste') {
-      ingestPastedCsv(pending.text, pending.name)
       return
     }
     if (pending.kind === 'api') {
@@ -2090,10 +2059,12 @@ export function AlertOptimizePage() {
       <section className="panel ao-ingest">
         <h2>{t('aoIngestTitle')}</h2>
         <p className="sub">{t('aoIngestSub')}</p>
-        <div className="ao-grid">
-          <div className="ao-field ao-csv-block">
-            <label className="ao-field">
-              <span>{t('aoCsvUpload')}</span>
+        <div className="ao-ingest-methods">
+          <div className="ao-method-card ao-method-file">
+            <span className="ao-method-kicker">{t('aoMethodFile')}</span>
+            <h3>{t('aoCsvUpload')}</h3>
+            <p className="ao-muted ao-method-hint">{t('aoCsvMethodHint')}</p>
+            <label className="ao-file-pick">
               <input
                 type="file"
                 accept=".csv,text/csv"
@@ -2101,25 +2072,11 @@ export function AlertOptimizePage() {
                 onChange={(e) => void onCsvFiles(e.target.files)}
               />
             </label>
-            <span>{t('aoCsvPaste')}</span>
-            <input
-              type="text"
-              value={csvPasteName}
-              placeholder={t('aoCsvPasteNamePh')}
-              onChange={(e) => setCsvPasteName(e.target.value)}
-            />
-            <textarea
-              rows={4}
-              value={csvPaste}
-              onChange={(e) => setCsvPaste(e.target.value)}
-              placeholder={t('aoCsvPastePh')}
-              aria-label={t('aoCsvPaste')}
-            />
-            <button type="button" className="archive-btn" onClick={addPastedCsv}>
-              {t('aoCsvPasteAdd')}
-            </button>
           </div>
-          <div className="ao-field ao-api-block">
+          <div className="ao-method-card ao-method-api">
+            <span className="ao-method-kicker">{t('aoMethodApi')}</span>
+            <h3>{t('aoFetchApi')}</h3>
+            <p className="ao-muted ao-method-hint">{t('aoApiMethodHint')}</p>
             <span>{t('aoApiUrl')}</span>
             <input
               type="url"

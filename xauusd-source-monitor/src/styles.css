@@ -3730,11 +3730,60 @@ td.mono,
 }
 
 /* —— Alert optimize (告警优化) —— */
-.alert-optimize-page .ao-grid {
+.alert-optimize-page .ao-grid,
+.alert-optimize-page .ao-ingest-methods {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 1rem;
   margin-top: 0.75rem;
+}
+.ao-method-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  min-width: 0;
+  padding: 0.9rem 0.9rem 1rem;
+  border-radius: 14px;
+}
+.ao-method-card h3 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+.ao-method-hint {
+  margin: 0 0 0.35rem;
+  font-size: 0.84rem;
+  line-height: 1.4;
+}
+.ao-method-kicker {
+  align-self: flex-start;
+  padding: 0.12rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+.ao-method-file {
+  background: #fff;
+  border: 2px solid #1c1917;
+}
+.ao-method-file .ao-method-kicker {
+  background: #1c1917;
+  color: #fafaf9;
+}
+.ao-method-api {
+  background: #f0fdfa;
+  border: 2px dashed #0f766e;
+}
+.ao-method-api .ao-method-kicker {
+  background: #0f766e;
+  color: #f0fdfa;
+}
+.ao-file-pick input[type='file'] {
+  width: 100%;
+  padding: 0.85rem 0.7rem;
+  border: 1px dashed #a8a29e;
+  border-radius: 10px;
+  background: #fafaf9;
 }
 @media (max-width: 800px) {
   .alert-optimize-page {
@@ -3757,7 +3806,8 @@ td.mono,
     line-height: 1.4;
   }
 
-  .alert-optimize-page .ao-grid {
+  .alert-optimize-page .ao-grid,
+  .alert-optimize-page .ao-ingest-methods {
     grid-template-columns: 1fr;
     gap: 0.85rem;
   }

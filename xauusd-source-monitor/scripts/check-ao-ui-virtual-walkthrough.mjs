@@ -60,11 +60,15 @@ async function main() {
   if (await page.locator('.ao-mode-tabs').count()) fails.push('mode tabs should be gone')
   else pass.push('noModeTabs')
 
-  await page.locator('textarea').first().fill(csv)
-  await page.getByRole('button', { name: /加入贴上|Add pasted|加入貼上/i }).click()
+  await page.locator('input[type="file"]').setInputFiles({
+    name: 'virtual.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from(csv),
+  })
   await page.waitForTimeout(1000)
-  if (await page.locator('.ao-dataset-list li, .ao-profile-card').count()) pass.push('ingestPaste')
+  if (await page.locator('.ao-dataset-list li, .ao-profile-card').count()) pass.push('ingestFile')
   else fails.push('ingest missing')
+  if (await page.getByText(/贴上|貼上|paste CSV/i).count()) fails.push('paste CSV should be gone')
   await page.screenshot({ path: `${artifactDir}/ao-walk-ingest.png` })
 
   const row = page.locator('.ao-retrieve-row').first()
