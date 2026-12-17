@@ -233,21 +233,21 @@ async function fetchViaProxy(
   }
 }
 
-const AO_DEMO_NAME = 'demo-perp-alerts.csv'
-/** Default visit: simulated perp alert table so every analysis step has something to show. */
-const AO_DEMO_CSV = `alert_name,trigger_value,threshold,valid,spread_bps,depth_usd,ts
-depth_gap,12.5,8,误报,3.2,120000,2026-03-01T01:00:00Z
-depth_gap,22.1,8,有效,2.1,98000,2026-03-01T02:00:00Z
-spread_wide,3.2,5,有效,9.8,250000,2026-03-01T03:00:00Z
-depth_gap,,8,误报,4.0,110000,2026-03-01T04:00:00Z
-spread_wide,9.9,5,,11.2,80000,2026-03-01T05:00:00Z
-mm_skew,1.1,2,有效,1.5,500000,2026-03-01T06:00:00Z
-depth_gap,18.4,8,有效,6.4,76000,2026-03-01T07:00:00Z
-spread_wide,1.2,5,误报,14.5,42000,2026-03-01T08:00:00Z
-mm_skew,4.8,2,有效,2.2,310000,2026-03-01T09:00:00Z
-depth_gap,7.4,8,误报,3.8,145000,2026-03-01T10:00:00Z
-spread_wide,15.6,5,有效,18.1,36000,2026-03-01T11:00:00Z
-mm_skew,0.6,2,误报,1.1,620000,2026-03-01T12:00:00Z`
+const AO_DEMO_NAME = 'xauusdt-perp-alerts.csv'
+/** Sample XAUUSDT perpetual desk alerts: mark/index, funding, liquidation, book. */
+const AO_DEMO_CSV = `symbol,contract_type,alert_name,trigger_value,threshold,valid,mark_price,index_price,funding_bps,open_interest_usd,spread_bps,depth_usd,ts
+XAUUSDT,perpetual,mark_index_dev,12.5,8,误报,2650.2,2648.4,1.2,48000000,3.2,120000,2026-03-01T01:00:00Z
+XAUUSDT,perpetual,mark_index_dev,22.1,8,有效,2654.0,2648.1,1.8,47500000,2.1,98000,2026-03-01T02:00:00Z
+XAUUSDT,perpetual,funding_spike,3.2,5,有效,2651.0,2650.6,9.8,49000000,9.8,250000,2026-03-01T03:00:00Z
+XAUUSDT,perpetual,mark_index_dev,,8,误报,2649.5,2649.2,0.4,48200000,4.0,110000,2026-03-01T04:00:00Z
+XAUUSDT,perpetual,funding_spike,9.9,5,,2652.2,2651.8,11.2,50100000,11.2,80000,2026-03-01T05:00:00Z
+XAUUSDT,perpetual,liq_cluster,1.1,2,有效,2647.8,2647.6,1.5,46000000,1.5,500000,2026-03-01T06:00:00Z
+XAUUSDT,perpetual,mark_index_dev,18.4,8,有效,2658.1,2653.2,2.4,51000000,6.4,76000,2026-03-01T07:00:00Z
+XAUUSDT,perpetual,funding_spike,1.2,5,误报,2650.4,2650.1,14.5,48800000,14.5,42000,2026-03-01T08:00:00Z
+XAUUSDT,perpetual,liq_cluster,4.8,2,有效,2646.2,2646.0,2.2,45500000,2.2,310000,2026-03-01T09:00:00Z
+XAUUSDT,perpetual,mark_index_dev,7.4,8,误报,2649.0,2648.6,0.8,47900000,3.8,145000,2026-03-01T10:00:00Z
+XAUUSDT,perpetual,funding_spike,15.6,5,有效,2655.5,2654.9,18.1,52000000,18.1,36000,2026-03-01T11:00:00Z
+XAUUSDT,perpetual,liq_cluster,0.6,2,误报,2648.3,2648.1,1.1,47000000,1.1,620000,2026-03-01T12:00:00Z`
 
 type SizeWarnPending =
   | { kind: 'files'; files: File[]; bytes: number }
@@ -1128,7 +1128,7 @@ export function AlertOptimizePage() {
     const allConds = demo.flatMap((d) => buildRetrieveConditions(d, appLang))
     const focus = allConds.find((c) => c.column === 'alert_name')
     const enabledConds = allConds.map((c) =>
-      focus && c.id === focus.id ? { ...c, enabled: true, op: 'eq' as const, value: 'depth_gap' } : c,
+      focus && c.id === focus.id ? { ...c, enabled: true, op: 'eq' as const, value: 'mark_index_dev' } : c,
     )
     const filtered = applyRetrieveConditions(demo, enabledConds)
     const beforeRows = totalRowCount(demo)
@@ -1136,7 +1136,7 @@ export function AlertOptimizePage() {
     const nextProfiles = buildDatasetTableProfiles(filtered, appLang)
     const preset = buildSuggestedQuestions(filtered, appLang)[0]
     const question = preset?.question || ''
-    const retrieveDetail = `已套用 alert_name=depth_gap · ${beforeRows} → ${afterRows} 行`
+    const retrieveDetail = `已套用 alert_name=mark_index_dev · ${beforeRows} → ${afterRows} 行`
     keepWorkingSet.current = true
     setDemoActive(true)
     setDatasets(demo)

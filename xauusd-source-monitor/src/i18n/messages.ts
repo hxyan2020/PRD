@@ -242,7 +242,7 @@ const en: Dict = {
   aoFollowUpSub:
     'Keep asking about the uploaded tables only. Out-of-scope questions are refused; answers stay grounded in the data (LLM when connected; otherwise local stats).',
   aoFollowUpEmpty: 'No questions yet — ask about headers, values, rows, or missing fields above.',
-  aoFollowUpPh: 'e.g. Missing rate for trigger_value? Count of depth_gap rows?',
+  aoFollowUpPh: 'e.g. Missing rate for funding_bps? How many mark_index_dev rows?',
   aoFollowUpSend: 'Send',
   aoFollowUpSending: 'Thinking…',
   aoFollowUpYou: 'You',
@@ -881,7 +881,7 @@ const zhHant: Dict = {
   aoFollowUpSub:
     '僅圍繞已上傳表格追問。超出範圍會拒絕；答案 grounded 於數據（已接 LLM 走模型；否則本地統計）。',
   aoFollowUpEmpty: '尚無提問 — 請在上方就表頭、字段值、行數或缺失提問。',
-  aoFollowUpPh: '例如：trigger_value 缺失率？depth_gap 有多少行？',
+  aoFollowUpPh: '例如：funding_bps 缺失率？mark_index_dev 有多少行？',
   aoFollowUpSend: '發送',
   aoFollowUpSending: '思考中…',
   aoFollowUpYou: '你',
@@ -1485,7 +1485,7 @@ const zhHans: Dict = {
   "aoFollowUpTitle": "就上传数据问答",
   "aoFollowUpSub": "仅围绕已上传表格追问。超出范围会拒绝；答案 grounded 于数据（已接 LLM 走模型；否则本地统计）。",
   "aoFollowUpEmpty": "尚无提问 — 请在上方就表头、字段值、行数或缺失提问。",
-  "aoFollowUpPh": "例如：trigger_value 缺失率？depth_gap 有多少行？",
+  "aoFollowUpPh": "例如：funding_bps 缺失率？mark_index_dev 有多少行？",
   "aoFollowUpSend": "发送",
   "aoFollowUpSending": "思考中…",
   "aoFollowUpYou": "你",
