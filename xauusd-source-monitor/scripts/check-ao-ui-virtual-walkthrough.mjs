@@ -57,10 +57,8 @@ async function main() {
   if (!(await page.locator('.alert-optimize-page').count())) fails.push('AO page not found')
   else pass.push('page')
 
-  const tabs = page.locator('.ao-mode-tabs button')
-  await tabs.nth(1).click()
-  await tabs.nth(0).click()
-  pass.push('modeSwitch')
+  if (await page.locator('.ao-mode-tabs').count()) fails.push('mode tabs should be gone')
+  else pass.push('noModeTabs')
 
   await page.locator('textarea').first().fill(csv)
   await page.getByRole('button', { name: /加入贴上|Add pasted|加入貼上/i }).click()
@@ -133,12 +131,8 @@ async function main() {
   if (afterFu > beforeFu) pass.push('followUpTyped')
   else fails.push('followUpTyped failed')
 
-  const chips = page.locator('.ao-direction-chip')
-  if ((await chips.count()) >= 3) {
-    await chips.nth(1).click()
-    await chips.nth(2).click()
-    pass.push('directions')
-  } else fails.push('directions missing')
+  if (await page.locator('.ao-direction-chip').count()) fails.push('direction chips should be gone')
+  else pass.push('noDirectionChips')
 
   const analyzeBtn = page
     .locator('.panel')
@@ -186,8 +180,7 @@ async function main() {
   if (/超出|out of scope|不编造|不会编造|範圍|范围/i.test(body)) pass.push('oosUi')
   else fails.push('oosUi missing refuse text')
 
-  await tabs.nth(1).click()
-  pass.push('generalMode')
+  pass.push('generalOnly')
 
   writeFileSync(`${artifactDir}/ao-ui-walkthrough.json`, JSON.stringify({ pass, fails }, null, 2))
   console.log(JSON.stringify({ pass: pass.length, fails: fails.length, pass, fails }, null, 2))

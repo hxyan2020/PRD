@@ -3,8 +3,6 @@ import { useLocale } from '../i18n/locale'
 import {
   AO_API_FREQUENCY_OPTIONS,
   AO_SIZE_WARN_BYTES,
-  OPTIMIZE_DIRECTIONS,
-  analyzeAlertOptimize,
   analyzeLocally,
   answerUploadedDataQuestion,
   aoReportMarkdownToHtml,
@@ -24,10 +22,8 @@ import {
   buildRetrieveConditions,
   buildSuggestedQuestions,
   compressDatasetsForContinue,
-  directionLabel,
   estimateDatasetsBytes,
   exceedsAoSizeWarn,
-  extractAlertNames,
   followUpAlertOptimize,
   formatAoAuditLog,
   formatAoBytes,
@@ -50,9 +46,7 @@ import {
   type AoReportBundle,
   type ChartSpec,
   type DatasetTableProfile,
-  type DeskMode,
   type IngestedDataset,
-  type OptimizeDirectionId,
   type AoSuggestedQuestion,
   type RetrieveCondition,
   type StatusStep,
@@ -645,7 +639,7 @@ export function AlertOptimizePage() {
   const { t, lang } = useLocale()
   const appLang = lang
 
-  const [mode, setMode] = useState<DeskMode>('general')
+  const mode = 'general' as const
   const [datasets, setDatasets] = useState<IngestedDataset[]>([])
   const [demoActive, setDemoActive] = useState(false)
   const [demoBusy, setDemoBusy] = useState(false)
@@ -663,10 +657,6 @@ export function AlertOptimizePage() {
   const [apiPullBusyId, setApiPullBusyId] = useState<string | null>(null)
   /** Step-③ ask box (must stay about uploaded data). */
   const [askDraft, setAskDraft] = useState('')
-
-  const [alertName, setAlertName] = useState('')
-  const [directions, setDirections] = useState<OptimizeDirectionId[]>(['threshold'])
-  const [notes, setNotes] = useState('')
 
   const [profiles, setProfiles] = useState<DatasetTableProfile[]>([])
   const [retrieveConds, setRetrieveConds] = useState<RetrieveCondition[]>([])
@@ -697,7 +687,6 @@ export function AlertOptimizePage() {
   apiSourcesRef.current = apiSources
 
   const workingDatasets = filteredDatasets ?? datasets
-  const alertNameOptions = useMemo(() => extractAlertNames(workingDatasets), [workingDatasets])
   const stepCharts = useMemo(
     () => buildCharts(workingDatasets, appLang),
     [workingDatasets, appLang],
@@ -753,18 +742,6 @@ export function AlertOptimizePage() {
   useEffect(() => {
     refreshAutoTools(datasets)
   }, [datasets, refreshAutoTools])
-
-  const switchMode = (next: DeskMode) => {
-    appendAudit('human', 'switch_mode', `${mode} → ${next}`)
-    setMode(next)
-    setResult(null)
-    setReportBundle(null)
-    setSelectedQuestionId(null)
-    setFollowUps([])
-    setFollowUpDraft('')
-    setError('')
-    setSteps(initialStatusSteps(appLang, next))
-  }
 
   const ingestCsvFiles = async (files: File[]) => {
     setError('')
@@ -1065,14 +1042,6 @@ export function AlertOptimizePage() {
     setResult(null)
   }
 
-  const toggleDirection = (id: OptimizeDirectionId) => {
-    setDirections((prev) => {
-      const on = !prev.includes(id)
-      appendAudit('human', 'toggle_direction', `${id} → ${on ? 'on' : 'off'}`)
-      return on ? [...prev, id] : prev.filter((x) => x !== id)
-    })
-  }
-
   const patchCond = (id: string, patch: Partial<RetrieveCondition>) => {
     setRetrieveConds((prev) => prev.map((c) => (c.id === id ? { ...c, ...patch } : c)))
   }
@@ -1266,8 +1235,6 @@ export function AlertOptimizePage() {
               datasets: workingDatasets,
               lang: appLang,
               mode,
-              alertName: mode === 'alert_optimize' ? alertName : undefined,
-              directions: mode === 'alert_optimize' ? directions : undefined,
               conversationStarted: true,
             })
           : grounded.answer
@@ -1287,8 +1254,6 @@ export function AlertOptimizePage() {
               mode,
               result: ctxBase,
               datasets: workingDatasets,
-              alertName: mode === 'alert_optimize' ? alertName : undefined,
-              directions: mode === 'alert_optimize' ? directions : undefined,
               question: q,
               lang: appLang,
             }),
@@ -1456,7 +1421,7 @@ export function AlertOptimizePage() {
               : t('aoRetrieveReady')),
       })
 
-      const askText = presetQuestion || askDraft.trim() || notes.trim()
+      const askText = presetQuestion || askDraft.trim()
       setStep('question', { state: 'running', detail: askText.slice(0, 80) || '—' })
       await sleep(160)
       if (askText) {
@@ -1478,16 +1443,7 @@ export function AlertOptimizePage() {
 
       setStep('draft', { state: 'running' })
       await sleep(200)
-      const local =
-        mode === 'alert_optimize'
-          ? analyzeAlertOptimize({
-              datasets: active,
-              alertName,
-              directions,
-              notes: askText || notes,
-              lang: appLang,
-            })
-          : analyzeLocally({ datasets: active, question: askText, lang: appLang })
+      const local = analyzeLocally({ datasets: active, question: askText, lang: appLang })
       setResult(local)
       const bundle = assembleReportBundle(local)
       setReportBundle(bundle)
@@ -1575,9 +1531,6 @@ export function AlertOptimizePage() {
           lang: appLang,
           datasets: filtered,
           profiles: nextProfiles,
-          directions: mode === 'alert_optimize' ? directions : undefined,
-          alertName: mode === 'alert_optimize' ? alertName : undefined,
-          notes: '',
           result: merged,
           followUps: turns,
           steps: initialStatusSteps(appLang, mode).map((s) => ({
@@ -1619,9 +1572,6 @@ export function AlertOptimizePage() {
         lang: appLang,
         datasets: workingDatasets,
         profiles,
-        directions: mode === 'alert_optimize' ? directions : undefined,
-        alertName: mode === 'alert_optimize' ? alertName : undefined,
-        notes,
         result: base ?? result,
         followUps,
         audit: auditLog,
@@ -1636,9 +1586,6 @@ export function AlertOptimizePage() {
       appLang,
       workingDatasets,
       profiles,
-      directions,
-      alertName,
-      notes,
       result,
       followUps,
       auditLog,
@@ -1664,24 +1611,14 @@ export function AlertOptimizePage() {
     try {
       let base = result
       if (!base) {
-        base =
-          mode === 'alert_optimize'
-            ? analyzeAlertOptimize({
-                datasets: workingDatasets,
-                alertName,
-                directions,
-                notes: notes || askDraft,
-                lang: appLang,
-              })
-            : analyzeLocally({
-                datasets: workingDatasets,
-                question:
-                  notes ||
-                  askDraft ||
-                  [...followUps].reverse().find((x) => x.role === 'user')?.content ||
-                  '',
-                lang: appLang,
-              })
+        base = analyzeLocally({
+          datasets: workingDatasets,
+          question:
+            askDraft ||
+            [...followUps].reverse().find((x) => x.role === 'user')?.content ||
+            '',
+          lang: appLang,
+        })
         setResult(base)
         setStep('draft', { state: 'done', detail: t('aoGenReport') })
       }
@@ -1747,8 +1684,6 @@ export function AlertOptimizePage() {
             datasets: workingDatasets,
             lang: appLang,
             mode,
-            alertName: mode === 'alert_optimize' ? alertName : undefined,
-            directions: mode === 'alert_optimize' ? directions : undefined,
             conversationStarted: true,
           })
         : answerUploadedDataQuestion({
@@ -1764,9 +1699,7 @@ export function AlertOptimizePage() {
             mode,
             result,
             datasets: workingDatasets,
-            alertName: mode === 'alert_optimize' ? alertName : undefined,
-            directions: mode === 'alert_optimize' ? directions : undefined,
-            question: askDraft || notes,
+            question: askDraft,
             lang: appLang,
           })
           reply = await runLlm({
@@ -1965,26 +1898,6 @@ export function AlertOptimizePage() {
         </div>
       </header>
 
-      <div className="ao-mode-tabs" role="tablist" aria-label={t('aoModeLabel')}>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={mode === 'alert_optimize'}
-          className={mode === 'alert_optimize' ? 'active' : ''}
-          onClick={() => switchMode('alert_optimize')}
-        >
-          {t('aoModeAlert')}
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={mode === 'general'}
-          className={mode === 'general' ? 'active' : ''}
-          onClick={() => switchMode('general')}
-        >
-          {t('aoModeGeneral')}
-        </button>
-      </div>
       <p className="ao-muted ao-limits-hint">{t('aoLimitsHint')}</p>
       {workingDatasets.length && exceedsAoSizeWarn(workingBytes) && !largeDataPending ? (
         <p className="ao-size-banner" role="status">
@@ -2650,75 +2563,6 @@ export function AlertOptimizePage() {
           </div>
           <p className="ao-muted">{t('aoGenReportHint')}</p>
           {error && !result ? <p className="ao-error">{error}</p> : null}
-        </section>
-      ) : null}
-
-      {mode === 'alert_optimize' && datasets.length && !largeDataPending ? (
-        <section className="panel">
-          <h2>{t('aoScopeTitle')}</h2>
-          <p className="sub">{t('aoScopeSub')}</p>
-
-          <label className="ao-field">
-            <span>{t('aoAlertName')}</span>
-            <select
-              className="ao-select"
-              value={alertName}
-              onChange={(e) => setAlertName(e.target.value)}
-            >
-              <option value="">{t('aoAlertNameAny')}</option>
-              {alertNameOptions.map((n) => (
-                <option key={n} value={n}>
-                  {n}
-                </option>
-              ))}
-            </select>
-          </label>
-          {!alertNameOptions.length ? (
-            <p className="ao-muted">{t('aoAlertNameEmpty')}</p>
-          ) : null}
-
-          <fieldset className="ao-directions">
-            <legend>{t('aoDirections')}</legend>
-            <p className="sub">{t('aoDirectionsSub')}</p>
-            <div className="ao-direction-grid">
-              {OPTIMIZE_DIRECTIONS.map((d) => {
-                const label = directionLabel(d.id, appLang)
-                const checked = directions.includes(d.id)
-                return (
-                  <label key={d.id} className={`ao-direction-chip${checked ? ' on' : ''}`}>
-                    <input
-                      type="checkbox"
-                      checked={checked}
-                      onChange={() => toggleDirection(d.id)}
-                    />
-                    <span>{label}</span>
-                  </label>
-                )
-              })}
-            </div>
-          </fieldset>
-
-          <label className="ao-field">
-            <span>{t('aoNotes')}</span>
-            <textarea
-              className="ao-question"
-              rows={3}
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              placeholder={t('aoNotesPh')}
-            />
-          </label>
-
-          <div className="copilot-actions">
-            <button
-              type="button"
-              className="archive-btn"
-              disabled={running || askBusy}
-              onClick={() => void runAnalyze()}
-            >
-              {running ? t('aoAnalyzing') : t('aoAnalyze')}
-            </button>
-          </div>
         </section>
       ) : null}
 
