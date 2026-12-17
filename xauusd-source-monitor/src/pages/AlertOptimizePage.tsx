@@ -373,6 +373,7 @@ type ReportBlock =
   | { type: 'table'; rows: string[][] }
   | { type: 'pre'; text: string }
   | { type: 'h3'; text: string }
+  | { type: 'chart'; spec: ChartSpec }
 
 function parseReportMarkdown(markdown: string): {
   title: string
@@ -387,6 +388,7 @@ function parseReportMarkdown(markdown: string): {
   let list: string[] | null = null
   let table: string[][] | null = null
   let pre: string[] | null = null
+  let preKind: 'pre' | 'chart' | null = null
 
   const flushList = () => {
     if (list?.length && current) current.blocks.push({ type: 'ul', items: list })
@@ -405,17 +407,28 @@ function parseReportMarkdown(markdown: string): {
 
   for (const raw of lines) {
     const line = raw.trimEnd()
-    if (pre) {
+    if (preKind) {
       if (line.startsWith('```')) {
-        if (current) current.blocks.push({ type: 'pre', text: pre.join('\n') })
+        ensure()
+        if (preKind === 'chart') {
+          try {
+            current.blocks.push({ type: 'chart', spec: JSON.parse(pre?.join('\n') || '{}') as ChartSpec })
+          } catch {
+            current.blocks.push({ type: 'pre', text: pre?.join('\n') || '' })
+          }
+        } else if (current) {
+          current.blocks.push({ type: 'pre', text: pre?.join('\n') || '' })
+        }
         pre = null
-      } else pre.push(line)
+        preKind = null
+      } else pre?.push(line)
       continue
     }
     if (line.startsWith('```')) {
       flushList()
       flushTable()
       ensure()
+      preKind = line.slice(3).trim() === 'ao-chart' ? 'chart' : 'pre'
       pre = []
       continue
     }
@@ -493,9 +506,29 @@ function ReportDocument({ markdown }: { markdown: string }) {
         ) : null}
       </header>
       {doc.sections.map((section, si) => (
-        <section key={si} className="ao-report-section">
+        <section
+          key={si}
+          className={
+            /^(附件|Appendix)/.test(section.heading)
+              ? 'ao-report-section ao-report-appendix'
+              : 'ao-report-section'
+          }
+        >
           {section.heading ? <h4>{section.heading}</h4> : null}
           {section.blocks.map((block, bi) => {
+            if (block.type === 'chart') {
+              if (!block.spec?.labels || !block.spec.values) return null
+              return (
+                <figure key={bi} className="ao-report-chart">
+                  <figcaption>
+                    <strong>{block.spec.title}</strong>
+                    {block.spec.kindLabel ? <span className="ao-chart-kind">{block.spec.kindLabel}</span> : null}
+                  </figcaption>
+                  {block.spec.subtitle ? <p className="ao-chart-sub">{block.spec.subtitle}</p> : null}
+                  <MiniChart chart={block.spec} />
+                </figure>
+              )
+            }
             if (block.type === 'h3') return <h5 key={bi}>{reportInline(block.text)}</h5>
             if (block.type === 'ul') {
               return (
@@ -534,6 +567,7 @@ function ReportDocument({ markdown }: { markdown: string }) {
               )
             }
             if (block.type === 'pre') return <pre key={bi}>{block.text}</pre>
+            if (block.type !== 'p') return null
             return <p key={bi}>{reportInline(block.text)}</p>
           })}
         </section>
@@ -1552,7 +1586,7 @@ export function AlertOptimizePage() {
           datasets: filtered,
           profiles: nextProfiles,
           result: merged,
-          followUps: turns.slice(0, 2),
+          followUps: turns,
           steps: initialStatusSteps(appLang, mode).map((s) => ({
             ...s,
             state: 'done' as const,
@@ -1587,19 +1621,13 @@ export function AlertOptimizePage() {
 
   const assembleReportBundle = useCallback(
     (base?: AnalysisResult | null): AoReportBundle => {
-      const preset = selectedQuestionId
-        ? buildSuggestedQuestions(workingDatasets, appLang).find((q) => q.id === selectedQuestionId)
-        : undefined
-      const reportFollowUps = preset
-        ? followUps.filter((t) => t.content.includes(preset.question.slice(0, 48)))
-        : followUps
       return buildComprehensiveAoReport({
         mode,
         lang: appLang,
         datasets: workingDatasets,
         profiles,
         result: base ?? result,
-        followUps: reportFollowUps,
+        followUps,
         audit: auditLog,
         steps,
         retrieveDetail: retrieveDetailForReport,
@@ -1692,11 +1720,26 @@ export function AlertOptimizePage() {
           priorResult: result,
           conversationStarted,
         })
-        setFollowUps((prev) => [
-          ...prev,
-          { role: 'user', content: q, at: Date.now() },
-          { role: 'assistant', content: refused.answer, at: Date.now() + 1 },
-        ])
+        const refusedAt = Date.now()
+        const refusedTurns: AoFollowUpTurn[] = [
+          ...followUps,
+          { role: 'user', content: q, at: refusedAt },
+          { role: 'assistant', content: refused.answer, at: refusedAt + 1 },
+        ]
+        setFollowUps(refusedTurns)
+        setReportBundle(
+          buildComprehensiveAoReport({
+            mode,
+            lang: appLang,
+            datasets: workingDatasets,
+            profiles: profiles.length ? profiles : buildDatasetTableProfiles(workingDatasets, appLang),
+            result,
+            followUps: refusedTurns,
+            audit: auditLog,
+            retrieveDetail: retrieveDetailForReport,
+            questionId: selectedQuestionId,
+          }),
+        )
         appendAudit('system', 'report_followup_refused', t('aoOutOfScopeShort'))
         setFollowUpDraft('')
         return
@@ -1745,11 +1788,28 @@ export function AlertOptimizePage() {
           )
         }
       }
-      setFollowUps((prev) => [
-        ...prev,
-        { role: 'user', content: q, at: Date.now() },
-        { role: 'assistant', content: reply, at: Date.now() + 1 },
-      ])
+      const answeredAt = Date.now()
+      const nextTurns: AoFollowUpTurn[] = [
+        ...followUps,
+        { role: 'user', content: q, at: answeredAt },
+        { role: 'assistant', content: reply, at: answeredAt + 1 },
+      ]
+      setFollowUps(nextTurns)
+      const local =
+        result || analyzeLocally({ datasets: workingDatasets, question: q, lang: appLang })
+      setReportBundle(
+        buildComprehensiveAoReport({
+          mode,
+          lang: appLang,
+          datasets: workingDatasets,
+          profiles: profiles.length ? profiles : buildDatasetTableProfiles(workingDatasets, appLang),
+          result: local,
+          followUps: nextTurns,
+          audit: auditLog,
+          retrieveDetail: retrieveDetailForReport,
+          questionId: selectedQuestionId,
+        }),
+      )
       appendAudit('system', 'report_followup_answered', `chars=${reply.length}`)
       setFollowUpDraft('')
     } catch (e) {

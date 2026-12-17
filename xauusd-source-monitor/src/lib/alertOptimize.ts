@@ -4140,6 +4140,135 @@ function highSamples(
   return nums.filter((x) => x.v >= p90).slice(-3)
 }
 
+function chartFence(lang: AppLang, spec: ChartSpec): string[] {
+  return ['```ao-chart', JSON.stringify(finishChart(lang, spec)), '```', '']
+}
+
+function reportLang(zh: boolean): AppLang {
+  return zh ? 'zh-Hans' : 'en'
+}
+
+function thresholdCharts(datasets: IngestedDataset[], zh: boolean): string[] {
+  const lang = reportLang(zh)
+  const out: string[] = []
+  for (const ds of datasets) {
+    const { groups, labCol } = thresholdBuckets(ds)
+    if (!groups.size) continue
+    const labels = [...groups.keys()]
+    out.push(
+      ...chartFence(lang, {
+        id: `thr_above_${ds.id}`,
+        title: zh ? '触发不低于阈值的笔数' : 'Rows at or above the threshold',
+        subtitle: zh ? '按告警对比，用来看阈值有没有拦住触发' : 'By alert, to see whether the threshold is catching fires',
+        kind: 'bar',
+        kindLabel: chartKindLabel('bar', lang),
+        labels,
+        values: labels.map((name) => groups.get(name)?.above || 0),
+        xLabel: zh ? '告警' : 'Alert',
+        yLabel: zh ? '笔数' : 'Count',
+        zeroBased: true,
+      }),
+    )
+    if (!labCol) continue
+    let fp = 0
+    let ok = 0
+    for (const bucket of groups.values()) {
+      fp += bucket.fpAbove + bucket.fpBelow
+      ok += bucket.okAbove + bucket.okBelow
+    }
+    if (fp + ok > 0) {
+      out.push(
+        ...chartFence(lang, {
+          id: `thr_share_${ds.id}`,
+          title: zh ? '有效和误报占比' : 'Valid and false-positive share',
+          subtitle: zh ? '只统计有标注、且能和阈值比的行' : 'Labeled rows that can be compared with a threshold',
+          kind: 'pie',
+          kindLabel: chartKindLabel('pie', lang),
+          labels: zh ? ['有效', '误报'] : ['Valid', 'False positive'],
+          values: [ok, fp],
+          zeroBased: true,
+        }),
+      )
+    }
+  }
+  return out
+}
+
+function labelShareChart(datasets: IngestedDataset[], zh: boolean, id: string): string[] {
+  const lang = reportLang(zh)
+  let fp = 0
+  let ok = 0
+  const labels: string[] = []
+  const values: number[] = []
+  for (const ds of datasets) {
+    const counted = countLabels(ds)
+    fp += counted.fp
+    ok += counted.ok
+    for (const [name, s] of counted.byName) {
+      labels.push(name)
+      values.push(s.fp)
+    }
+  }
+  const out: string[] = []
+  if (ok + fp > 0) {
+    out.push(
+      ...chartFence(lang, {
+        id: `${id}_share`,
+        title: zh ? '有效与误报' : 'Valid vs false positive',
+        kind: 'pie',
+        kindLabel: chartKindLabel('pie', lang),
+        labels: zh ? ['有效', '误报'] : ['Valid', 'False positive'],
+        values: [ok, fp],
+        zeroBased: true,
+      }),
+    )
+  }
+  if (labels.length >= 2 && values.some((n) => n > 0)) {
+    out.push(
+      ...chartFence(lang, {
+        id: `${id}_by_alert`,
+        title: zh ? '各告警的误报笔数' : 'False positives by alert',
+        kind: 'bar',
+        kindLabel: chartKindLabel('bar', lang),
+        labels,
+        values,
+        xLabel: zh ? '告警' : 'Alert',
+        yLabel: zh ? '误报笔数' : 'False positives',
+        zeroBased: true,
+      }),
+    )
+  }
+  return out
+}
+
+function seriesChart(ds: IngestedDataset, col: string, zh: boolean): string[] {
+  const timeCol = pickCol(ds.columns, TIME_COL)
+  const pairs: { label: string; value: number }[] = []
+  for (const row of ds.rows) {
+    const raw = String(row[col] ?? '').trim()
+    if (!raw) continue
+    const n = Number(raw.replace(/,/g, ''))
+    if (!Number.isFinite(n)) continue
+    pairs.push({
+      label: timeCol ? shortTimeLabel(String(row[timeCol] || '')) : String(pairs.length + 1),
+      value: n,
+    })
+  }
+  if (pairs.length < 3) return []
+  const kind = chooseChartKind({ role: pairs.length >= 4 && timeCol ? 'series' : 'compare', n: pairs.length })
+  return chartFence(reportLang(zh), {
+    id: `series_${ds.id}_${col}`,
+    title: zh ? `${col} 的走势` : `${col} over the rows`,
+    kind,
+    kindLabel: chartKindLabel(kind, reportLang(zh)),
+    labels: pairs.map((p) => p.label),
+    values: pairs.map((p) => p.value),
+    xLabel: timeCol ? (zh ? '时间' : 'Time') : zh ? '顺序' : 'Order',
+    yLabel: col,
+    zeroBased: Math.min(...pairs.map((p) => p.value)) >= 0 && Math.min(...pairs.map((p) => p.value)) <= Math.max(...pairs.map((p) => p.value)) * 0.25,
+  })
+}
+
 /** Defects of the upload and what to change — exactly one report section. */
 function sectionDefectsAndOptimize(args: {
   zh: boolean
@@ -4203,6 +4332,7 @@ function thresholdAnswerSections(datasets: IngestedDataset[], zh: boolean): stri
     }
     out.push('')
   }
+  out.push(...thresholdCharts(datasets, zh))
 
   out.push(zh ? '## 有效告警和误报落在阈值哪一侧' : '## Where valid alerts and false positives sit', '')
   for (const ds of datasets) {
@@ -4239,6 +4369,7 @@ function falsePositiveAnswerSections(datasets: IngestedDataset[], zh: boolean): 
         : `- **${ds.name}** (\`${labCol}\`): valid ${ok}, FP ${fp}${pct != null ? `, FP ${pct}% of labeled rows` : ''}, blank ${blank}.`,
     )
   }
+  out.push(...labelShareChart(datasets, zh, 'fp'))
   out.push('')
   out.push(zh ? '## 哪个告警的误报最高' : '## Which alert has the most false positives', '')
   for (const ds of datasets) {
@@ -4310,6 +4441,9 @@ function quoteDepthAnswerSections(datasets: IngestedDataset[], zh: boolean): str
           : `- \`${col}\`: median ${fmtHintNum(med)}, P90 ${fmtHintNum(p90)}, max ${fmtHintNum(nums[nums.length - 1]!)}.`,
       )
     }
+    for (const col of [depthCol, spreadCol].filter(Boolean) as string[]) {
+      out.push(...seriesChart(ds, col, zh))
+    }
   }
   out.push('')
   out.push(zh ? '## 偏高样本落在哪些时间和告警' : '## High samples by time and alert', '')
@@ -4370,6 +4504,7 @@ function mmAnswerSections(datasets: IngestedDataset[], zh: boolean): string[] {
       )
     }
   }
+  out.push(...labelShareChart(datasets, zh, 'mm'))
   out.push('')
   out.push(zh ? '## 价差和深度现在是什么水平' : '## Where spread and depth sit', '')
   for (const ds of datasets) {
@@ -4445,6 +4580,21 @@ function profileAnswerSections(
         ? `- **${p.name}** 整体缺失约 ${p.missingOverallPct}%。最高的是 ${top.map((m) => `\`${m.column}\` ${m.pct}%`).join('、')}。`
         : `- **${p.name}** overall missing ~${p.missingOverallPct}%. Highest: ${top.map((m) => `\`${m.column}\` ${m.pct}%`).join(', ')}.`,
     )
+    if (top.length >= 2) {
+      out.push(
+        ...chartFence(lang, {
+          id: `miss_${p.datasetId}`,
+          title: zh ? `${p.name} 的缺失率` : `Missing rate in ${p.name}`,
+          kind: 'bar',
+          kindLabel: chartKindLabel('bar', lang),
+          labels: top.map((m) => m.column),
+          values: top.map((m) => m.pct),
+          xLabel: zh ? '字段' : 'Field',
+          yLabel: zh ? '缺失率 %' : 'Missing %',
+          zeroBased: true,
+        }),
+      )
+    }
   }
   out.push('')
   return out
@@ -4677,6 +4827,191 @@ function generalAnswerSections(
   return out
 }
 
+function mdTable(headers: string[], rows: Record<string, string>[]): string[] {
+  if (!headers.length || !rows.length) return []
+  const cell = (v: string) => v.replace(/\|/g, '\\|').replace(/\n/g, ' ').slice(0, 40)
+  return [
+    `| ${headers.join(' | ')} |`,
+    `| ${headers.map(() => '---').join(' | ')} |`,
+    ...rows.map((r) => `| ${headers.map((h) => cell(String(r[h] ?? ''))).join(' | ')} |`),
+    '',
+  ]
+}
+
+function appendixUploaded(profiles: DatasetTableProfile[], zh: boolean): string[] {
+  const out: string[] = [zh ? '## 附件 · 上传数据' : '## Appendix · Uploaded data', '']
+  if (!profiles.length) {
+    out.push(zh ? '- （无上传数据）' : '- (no uploaded data)', '')
+    return out
+  }
+  for (const p of profiles) {
+    out.push(`### ${p.name}`)
+    out.push(
+      zh
+        ? `- ${p.originalRowCount.toLocaleString()} 行进入工作集 ${p.rowCount.toLocaleString()} 行 × ${p.columnCount} 列。用途：${p.purpose}`
+        : `- Raw ${p.originalRowCount.toLocaleString()} → working ${p.rowCount.toLocaleString()} rows × ${p.columnCount} columns. Purpose: ${p.purpose}`,
+    )
+    out.push(zh ? `- 表头：${p.headers.join('、')}` : `- Headers: ${p.headers.join(', ')}`)
+    out.push(zh ? '**前 5 行**' : '**First 5 rows**')
+    out.push(...mdTable(p.rowPreview.headers, p.rowPreview.top))
+    out.push(zh ? '**后 5 行**' : '**Last 5 rows**')
+    out.push(...mdTable(p.rowPreview.headers, p.rowPreview.bottom))
+  }
+  return out
+}
+
+function appendixDistribution(datasets: IngestedDataset[], zh: boolean): string[] {
+  const lang = reportLang(zh)
+  const out: string[] = [zh ? '## 附件 · 分布分析' : '## Appendix · Distributions', '']
+  let any = false
+  for (const ds of datasets) {
+    const cols = ds.columns.filter((c) => numericValues(ds, c).length >= 3).slice(0, 6)
+    if (!cols.length) continue
+    any = true
+    out.push(`### ${ds.name}`)
+    out.push(zh ? '| 字段 | n | 最小 | P50 | P90 | 最大 |' : '| Field | n | Min | P50 | P90 | Max |')
+    out.push('| --- | --- | --- | --- | --- | --- |')
+    let drawn = 0
+    for (const col of cols) {
+      const nums = numericValues(ds, col).slice().sort((a, b) => a - b)
+      out.push(
+        `| ${col} | ${nums.length} | ${fmtHintNum(nums[0]!)} | ${fmtHintNum(percentile(nums, 0.5))} | ${fmtHintNum(percentile(nums, 0.9))} | ${fmtHintNum(nums[nums.length - 1]!)} |`,
+      )
+      const hist = buildHistogram(nums, 6)
+      if (drawn < 3 && hist.values.length >= 2 && hist.values.some((v) => v > 0)) {
+        drawn += 1
+        out.push(
+          ...chartFence(lang, {
+            id: `dist_${ds.id}_${col}`,
+            title: zh ? `${col} 的分布` : `Distribution of ${col}`,
+            kind: 'bar',
+            kindLabel: chartKindLabel('bar', lang),
+            labels: hist.labels,
+            values: hist.values,
+            xLabel: col,
+            yLabel: zh ? '笔数' : 'Count',
+            zeroBased: true,
+          }),
+        )
+      }
+    }
+    out.push('')
+  }
+  if (!any) out.push(zh ? '- 没有足够的数值列可做分布。' : '- Not enough numeric columns for a distribution.', '')
+  return out
+}
+
+function appendixAudit(entries: AoAuditEntry[], lang: AppLang, zh: boolean): string[] {
+  const out: string[] = [zh ? '## 附件 · 操作日志留痕' : '## Appendix · Audit trail', '']
+  if (!entries.length) {
+    out.push(zh ? '- 尚无操作留痕。' : '- No audit entries yet.', '')
+    return out
+  }
+  out.push('```', formatAoAuditLog(entries, lang), '```', '')
+  return out
+}
+
+const PRESET_LEAD: Record<AoQuestionId, RegExp> = {
+  threshold_real_risk: /告警阈值|Alert threshold|configured threshold/i,
+  quote_depth_anomaly: /报价|深度异常|Quote \/ depth/i,
+  mm_quality: /做市质量|Market-making quality/i,
+  fp_check: /结合标注列|误报与有效|FP \/ valid|FP vs valid/i,
+  table_overview: /表头有哪些|headers and purpose|缺失最多的列/i,
+}
+
+function followUpAnswerSections(args: {
+  followUps: AoFollowUpTurn[]
+  datasets: IngestedDataset[]
+  questionId?: AoQuestionId | null
+  zh: boolean
+  lang: AppLang
+}): string[] {
+  const { zh, datasets, lang } = args
+  const lead = args.questionId ? PRESET_LEAD[args.questionId] : null
+  const out: string[] = []
+  for (let i = 0; i < args.followUps.length; i++) {
+    const turn = args.followUps[i]!
+    if (turn.role !== 'user') continue
+    const q = turn.content.trim()
+    if (!q) continue
+    if (lead && lead.test(q)) continue
+    const reply = args.followUps.slice(i + 1).find((t) => t.role === 'assistant')?.content || ''
+    const title = /做市质量|Market-making quality/.test(q.slice(0, 16))
+      ? zh
+        ? '做市有没有达标'
+        : 'Whether market-making is on target'
+      : /报价／深度|报价\/深度|Quote \/ depth/.test(q.slice(0, 18))
+        ? zh
+          ? '报价和深度里的异常'
+          : 'Quote and depth anomalies'
+        : /结合标注列|FP \/ valid/.test(q.slice(0, 8))
+          ? zh
+            ? '误报和有效各占多少'
+            : 'False-positive and valid shares'
+          : /这张表的表头|What are the headers|表头有哪些/.test(q.slice(0, 12))
+            ? zh
+              ? '表的用途、规模和缺失'
+              : 'Purpose, size, and missing values'
+            : zh
+              ? `接着看：${q.replace(/\s+/g, ' ').slice(0, 32)}`
+              : `Follow-up: ${q.replace(/\s+/g, ' ').slice(0, 32)}`
+    out.push(`## ${title}`, '')
+    const asked = q.replace(/\s+/g, ' ').slice(0, 90)
+    out.push(zh ? `这一节接着回答：「${asked}」。` : `This section answers: “${asked}”.`)
+    if (/做市质量|Market-making quality/.test(q.slice(0, 16)) || /结合标注列/.test(q.slice(0, 8)) || /^误报|^誤報/.test(q)) {
+      out.push(...labelShareChart(datasets, zh, `fu_fp_${i}`))
+    } else if (/报价／深度|报价\/深度|Quote \/ depth/.test(q.slice(0, 18))) {
+      for (const ds of datasets.slice(0, 1)) {
+        const col = pickCol(ds.columns, /depth|深度/i) || pickCol(ds.columns, /spread|价差|價差/i)
+        if (col) out.push(...seriesChart(ds, col, zh))
+      }
+    } else if (/表头|缺失|header|missing/.test(q)) {
+      for (const ds of datasets) {
+        const profile = buildDatasetTableProfile(ds, lang)
+        const top = profile.missing.slice(0, 6)
+        out.push(
+          zh
+            ? `- **${profile.name}**：${profile.rowCount} 行，表头 ${profile.headers.slice(0, 8).join('、')}。`
+            : `- **${profile.name}**: ${profile.rowCount} rows, headers ${profile.headers.slice(0, 8).join(', ')}.`,
+        )
+        if (top.length >= 2) {
+          out.push(
+            ...chartFence(lang, {
+              id: `fu_miss_${i}_${ds.id}`,
+              title: zh ? '缺失率' : 'Missing rate',
+              kind: 'bar',
+              kindLabel: chartKindLabel('bar', lang),
+              labels: top.map((m) => m.column),
+              values: top.map((m) => m.pct),
+              xLabel: zh ? '字段' : 'Field',
+              yLabel: '%',
+              zeroBased: true,
+            }),
+          )
+        }
+      }
+    } else if (/深度|价差|價差|spread|depth/.test(q)) {
+      for (const ds of datasets.slice(0, 1)) {
+        const col = pickCol(ds.columns, /depth|深度/i) || pickCol(ds.columns, /spread|价差|價差/i)
+        if (col) out.push(...seriesChart(ds, col, zh))
+      }
+    } else if (/阈值|閾值|threshold/.test(q)) {
+      out.push(...thresholdCharts(datasets, zh))
+    }
+    const bullets = reply
+      .split('\n')
+      .map((l) => l.trim())
+      .filter((l) => /^[-*]/.test(l))
+      .slice(0, 5)
+    if (bullets.length) out.push(...bullets)
+    else if (!/表头|缺失|深度|价差|误报|阈值|spread|depth|threshold|header/i.test(q)) {
+      out.push(zh ? '这一问没有形成可写入主文的回答。' : 'This follow-up did not produce an answer for the body.')
+    }
+    out.push('')
+  }
+  return out
+}
+
 function presetAnswerSections(args: {
   templateId: AoReportTemplateId
   datasets: IngestedDataset[]
@@ -4777,9 +5112,6 @@ export function buildComprehensiveAoReport(args: {
     args.notes?.trim() ||
     [...followUps].reverse().find((t) => t.role === 'user')?.content ||
     ''
-  const userAsks = followUps
-    .filter((t) => t.role === 'user' && t.content.trim())
-    .map((t) => t.content.replace(/\s+/g, ' ').trim().slice(0, 160))
   const meta: string[] = [
     `# ${templateLabel}`,
     '',
@@ -4790,11 +5122,6 @@ export function buildComprehensiveAoReport(args: {
       ? zh
         ? `- 预设问题：\`${args.questionId}\``
         : `- Preset question: \`${args.questionId}\``
-      : '',
-    userAsks.length
-      ? zh
-        ? `- 已记录提问：${userAsks.join(' / ')}`
-        : `- Questions on record: ${userAsks.join(' / ')}`
       : '',
     args.mode === 'alert_optimize' && args.alertName
       ? zh
@@ -4827,16 +5154,27 @@ export function buildComprehensiveAoReport(args: {
       lang: args.lang,
       zh,
     }),
+    ...followUpAnswerSections({
+      followUps,
+      datasets: args.datasets,
+      questionId: args.questionId,
+      zh,
+      lang: args.lang,
+    }),
     ...sectionDefectsAndOptimize({
       zh,
       dataIssues: result.dataIssues,
       optimizeSuggestions: result.optimizeSuggestions,
     }),
+    ...appendixUploaded(profiles, zh),
+    ...appendixDistribution(args.datasets, zh),
+    ...appendixAudit(args.audit || [], args.lang, zh),
   ]
 
   const markdown = body.join('\n')
 
   const plainText = markdown
+    .replace(/```ao-chart[\s\S]*?```/g, '')
     .replace(/^#{1,6}\s+/gm, '')
     .replace(/\*\*(.+?)\*\*/g, '$1')
     .replace(/`([^`]+)`/g, '$1')
@@ -4939,6 +5277,25 @@ export function aoReportMarkdownToHtml(markdown: string, title: string): string 
       const prose = lines.filter((l) => l.trim() && !/^[-*]\s+/.test(l))
       if (prose.length) {
         parts.push(`<p>${prose.map((l) => escapeHtmlForAoReport(l)).join('<br/>')}</p>`)
+      }
+      continue
+    }
+    if (first.startsWith('```ao-chart')) {
+      const raw = lines.slice(1, -1).join('\n')
+      try {
+        const spec = JSON.parse(raw) as ChartSpec
+        const head = `<h3>${escapeHtmlForAoReport(spec.title || '')}</h3>`
+        const rows = (spec.labels || [])
+          .map(
+            (label, i) =>
+              `<tr><td>${escapeHtmlForAoReport(String(label))}</td><td>${escapeHtmlForAoReport(String(spec.values?.[i] ?? ''))}</td></tr>`,
+          )
+          .join('')
+        parts.push(
+          `${head}<table><tr><th>${escapeHtmlForAoReport(spec.xLabel || 'Label')}</th><th>${escapeHtmlForAoReport(spec.yLabel || spec.kind || '')}</th></tr>${rows}</table>`,
+        )
+      } catch {
+        parts.push(`<pre>${escapeHtmlForAoReport(raw)}</pre>`)
       }
       continue
     }

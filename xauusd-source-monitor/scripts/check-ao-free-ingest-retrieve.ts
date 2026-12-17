@@ -325,6 +325,14 @@ if (defectHeads.length !== 1) {
 if (/^## [一二三]、|^## 数据问题$/m.test(bundle.markdown)) {
   fails.push('report still uses the shared skeleton or a separate data-issues section')
 }
+if (!/附件 · 上传数据/.test(bundle.markdown) || !/附件 · 分布分析/.test(bundle.markdown) || !/附件 · 操作日志留痕/.test(bundle.markdown)) {
+  fails.push('appendix should hold uploaded data, distributions, and the audit trail')
+}
+if (!/```ao-chart/.test(bundle.markdown)) fails.push('main report should include a chart')
+const main = bundle.markdown.split('## 附件')[0] || ''
+if (!/## 表的用途、规模和缺失/.test(main) || !/这一节接着回答：「表头有哪些/.test(main)) {
+  fails.push('follow-up should be its own section in the main report')
+}
 if (!bundle.plainText.includes('表头有哪些')) {
   fails.push('plainText missing Q&A')
 }
