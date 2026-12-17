@@ -2505,24 +2505,6 @@ export function AlertOptimizePage() {
               ) : null}
             </div>
           ) : null}
-          {followUps.length ? (
-            <div className="ao-followup-thread ao-ask-thread">
-              {followUps.map((turn, i) => (
-                <div key={`${turn.at}-${i}`} className={`ao-followup-turn ao-followup-${turn.role}`}>
-                  <div className="ao-followup-role">
-                    {turn.role === 'user' ? t('aoFollowUpYou') : t('aoFollowUpAssistant')}
-                  </div>
-                  <div className="ao-followup-body">
-                    {turn.role === 'assistant' ? (
-                      renderAssistantBody(turn.content)
-                    ) : (
-                      <p>{turn.content}</p>
-                    )}
-                  </div>
-                </div>
-              ))}
-            </div>
-          ) : null}
           <textarea
             className="ao-question"
             rows={followUps.length ? 3 : 4}
@@ -2581,64 +2563,62 @@ export function AlertOptimizePage() {
         </ol>
       </section>
 
+      {followUps.length || fullReport || result ? (
+        <section className="panel ao-output-frame">
+          <h2>{t('aoOutputTitle')}</h2>
+          {followUps.length ? (
+            <div className="ao-followup-thread ao-ask-thread">
+              {followUps.map((turn, i) => (
+                <div key={`${turn.at}-${i}`} className={`ao-followup-turn ao-followup-${turn.role}`}>
+                  <div className="ao-followup-role">
+                    {turn.role === 'user' ? t('aoFollowUpYou') : t('aoFollowUpAssistant')}
+                  </div>
+                  <div className="ao-followup-body">
+                    {turn.role === 'assistant' ? (
+                      renderAssistantBody(turn.content)
+                    ) : (
+                      <p>{turn.content}</p>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : null}
+          {result ? (
+            <div className="ao-output-notes">
+              {result.readback.length ? (
+                <>
+                  <h3>{t('aoReadbackTitle')}</h3>
+                  <ul className="ao-readback">
+                    {result.readback.map((line, i) => (
+                      <li
+                        key={i}
+                        dangerouslySetInnerHTML={{
+                          __html: line.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>'),
+                        }}
+                      />
+                    ))}
+                  </ul>
+                </>
+              ) : null}
+              {result.dataIssues.length ? (
+                <>
+                  <h3>{t('aoIssuesTitle')}</h3>
+                  <ul>
+                    {result.dataIssues.map((x, i) => (
+                      <li key={i}>{x}</li>
+                    ))}
+                  </ul>
+                </>
+              ) : null}
+            </div>
+          ) : null}
+          {fullReport ? <ReportDocument markdown={fullReport} /> : null}
+        </section>
+      ) : null}
+
       {result ? (
         <>
-          <section className="panel">
-            <h2>{t('aoReadbackTitle')}</h2>
-            <ul className="ao-readback">
-              {result.readback.map((line, i) => (
-                <li
-                  key={i}
-                  dangerouslySetInnerHTML={{
-                    __html: line.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>'),
-                  }}
-                />
-              ))}
-            </ul>
-            <h3 className="ao-charts-heading">{t('aoChartsAnswer')}</h3>
-            <ChartsGallery
-              charts={result.charts.length ? result.charts : stepCharts}
-              emptyLabel={t('aoNoCharts')}
-            />
-          </section>
-
-          <section className="panel">
-            <h2>{t('aoPreprocessTitle')}</h2>
-            <ul className="ao-readback">
-              {result.preprocessNotes.map((line, i) => (
-                <li key={i}>{line.replace(/^\-\s*/, '')}</li>
-              ))}
-            </ul>
-            <h2>{t('aoOptimizeTitle')}</h2>
-            <ul>
-              {result.optimizeSuggestions.map((x, i) => (
-                <li key={i}>{x.replace(/^\-\s*/, '')}</li>
-              ))}
-            </ul>
-          </section>
-
-          <section className="panel">
-            <h2>{t('aoAnswerTitle')}</h2>
-            <div className="ao-answer">{renderAssistantBody(result.answer)}</div>
-          </section>
-
-          <section className="panel">
-            <h2>{t('aoIssuesTitle')}</h2>
-            <ul>
-              {result.dataIssues.length ? (
-                result.dataIssues.map((x, i) => <li key={i}>{x}</li>)
-              ) : (
-                <li className="ao-muted">{t('aoNoIssues')}</li>
-              )}
-            </ul>
-            <h2>{t('aoAssumptionsTitle')}</h2>
-            <ul>
-              {result.assumptions.map((x, i) => (
-                <li key={i}>{x}</li>
-              ))}
-            </ul>
-          </section>
-
           <section className="panel ao-followup">
             <h2>{t('aoFollowUpTitle')}</h2>
             <p className="sub">{t('aoFollowUpSub')}</p>
@@ -2717,7 +2697,6 @@ export function AlertOptimizePage() {
                 {t('aoDownloadPdf')}
               </button>
             </div>
-            {fullReport ? <ReportDocument markdown={fullReport} /> : null}
           </section>
         </>
       ) : null}
@@ -2757,7 +2736,6 @@ export function AlertOptimizePage() {
               {t('aoDownloadPdf')}
             </button>
           </div>
-          {fullReport ? <ReportDocument markdown={fullReport} /> : null}
         </section>
       ) : null}
     </div>

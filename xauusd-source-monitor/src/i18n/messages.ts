@@ -249,6 +249,7 @@ const en: Dict = {
   aoFollowUpSending: 'Thinking…',
   aoFollowUpYou: 'You',
   aoFollowUpAssistant: 'Assistant',
+  aoOutputTitle: 'Analysis and report',
   aoExportTitle: 'Export',
   aoExportIncludesFollowUp:
     'Report packs uploaded data, every analysis step, Q&A, and the final conclusion. Template follows analysis type.',
@@ -890,6 +891,7 @@ const zhHant: Dict = {
   aoFollowUpSending: '思考中…',
   aoFollowUpYou: '你',
   aoFollowUpAssistant: '助手',
+  aoOutputTitle: '分析與報告',
   aoExportTitle: '匯出',
   aoExportIncludesFollowUp: '報告打包上傳數據、每一步分析、問答與最終結論；模板隨分析類型切換。',
   aoGenReport: '一鍵生成完整報告',
@@ -1496,6 +1498,7 @@ const zhHans: Dict = {
   "aoFollowUpSending": "思考中…",
   "aoFollowUpYou": "你",
   "aoFollowUpAssistant": "助手",
+  "aoOutputTitle": "分析与报告",
   "aoExportTitle": "汇出",
   "aoExportIncludesFollowUp": "报告打包上传数据、每一步分析、问答与最终结论；模板随分析类型切换。",
   "aoGenReport": "一键生成完整报告",
