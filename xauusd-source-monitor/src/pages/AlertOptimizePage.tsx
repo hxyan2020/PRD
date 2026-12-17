@@ -649,6 +649,7 @@ export function AlertOptimizePage() {
   const [datasets, setDatasets] = useState<IngestedDataset[]>([])
   const [demoActive, setDemoActive] = useState(false)
   const [demoBusy, setDemoBusy] = useState(false)
+  const [auditOpen, setAuditOpen] = useState(false)
   const [csvPaste, setCsvPaste] = useState('')
   const [csvPasteName, setCsvPasteName] = useState('pasted.csv')
   const [apiUrl, setApiUrl] = useState('')
@@ -1908,7 +1909,7 @@ export function AlertOptimizePage() {
         <div>
           <h2>{t('aoTitle')}</h2>
           <p className="sub">{t('aoSub')}</p>
-          <div className="copilot-actions">
+          <div className="copilot-actions ao-head-actions">
             <button
               type="button"
               className="archive-btn primary-archive"
@@ -1917,7 +1918,45 @@ export function AlertOptimizePage() {
             >
               {t('aoDemoRun')}
             </button>
+            <button
+              type="button"
+              className={`archive-btn${auditOpen ? ' on' : ''}`}
+              aria-expanded={auditOpen}
+              onClick={() => setAuditOpen((open) => !open)}
+            >
+              {t('aoAuditTitle')}
+            </button>
           </div>
+          {auditOpen ? (
+            <section className="panel ao-audit ao-audit-pop">
+              <p className="sub">{t('aoAuditSub')}</p>
+              <pre className="ao-audit-log" aria-live="polite">
+                {auditLogText || t('aoAuditEmpty')}
+              </pre>
+              <div className="copilot-actions">
+                <button
+                  type="button"
+                  className="archive-btn"
+                  disabled={!auditLog.length}
+                  onClick={() => void copyAuditLog()}
+                >
+                  {copyFlash ? t('aoCopied') : t('aoAuditCopy')}
+                </button>
+                <button
+                  type="button"
+                  className="archive-btn"
+                  disabled={!auditLog.length}
+                  onClick={() => {
+                    setAuditLog([
+                      makeAoAuditEntry('human', 'audit_clear', `${auditLog.length} entries cleared`),
+                    ])
+                  }}
+                >
+                  {t('aoAuditClear')}
+                </button>
+              </div>
+            </section>
+          ) : null}
           {demoActive ? (
             <p className="ao-size-banner" role="status">
               {t('aoDemoNote')}
@@ -2696,36 +2735,6 @@ export function AlertOptimizePage() {
             </li>
           ))}
         </ol>
-      </section>
-
-      <section className="panel ao-audit">
-        <h2>{t('aoAuditTitle')}</h2>
-        <p className="sub">{t('aoAuditSub')}</p>
-        <pre className="ao-audit-log" aria-live="polite">
-          {auditLogText}
-        </pre>
-        <div className="copilot-actions">
-          <button
-            type="button"
-            className="archive-btn"
-            disabled={!auditLog.length}
-            onClick={() => void copyAuditLog()}
-          >
-            {copyFlash ? t('aoCopied') : t('aoAuditCopy')}
-          </button>
-          <button
-            type="button"
-            className="archive-btn"
-            disabled={!auditLog.length}
-            onClick={() => {
-              setAuditLog([
-                makeAoAuditEntry('human', 'audit_clear', `${auditLog.length} entries cleared`),
-              ])
-            }}
-          >
-            {t('aoAuditClear')}
-          </button>
-        </div>
       </section>
 
       {result ? (

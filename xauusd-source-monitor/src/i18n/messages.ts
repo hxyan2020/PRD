@@ -218,6 +218,7 @@ const en: Dict = {
   aoNeedData: 'Add at least one CSV or API dataset before analyzing.',
   aoLiveStatus: 'Live analysis status',
   aoAuditTitle: 'Audit trail',
+  aoAuditEmpty: 'No audit entries yet.',
   aoAuditSub:
     'Every pipeline step and human action is logged here (ingest, compress, retrieve, ask, export). Included in the downloaded report.',
   aoAuditCopy: 'Copy audit log',
@@ -859,6 +860,7 @@ const zhHant: Dict = {
   aoNeedData: '請先加入至少一個 CSV 或 API 數據集。',
   aoLiveStatus: '即時分析狀態',
   aoAuditTitle: '操作留痕日誌',
+  aoAuditEmpty: '尚無留痕。',
   aoAuditSub: '流水線步驟與人工操作均寫入此日誌（攝入、壓縮、檢索、提問、匯出），並附於下載報告。',
   aoAuditCopy: '複製留痕日誌',
   aoAuditClear: '清空日誌',
@@ -1465,6 +1467,7 @@ const zhHans: Dict = {
   "aoNeedData": "请先加入至少一个 CSV 或 API 数据集。",
   "aoLiveStatus": "即时分析状态",
   "aoAuditTitle": "操作留痕日志",
+  "aoAuditEmpty": "尚无留痕。",
   "aoAuditSub": "流水线步骤与人工操作均写入此日志（摄入、压缩、检索、提问、导出），并附于下载报告。",
   "aoAuditCopy": "复制留痕日志",
   "aoAuditClear": "清空日志",
