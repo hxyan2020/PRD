@@ -11,6 +11,7 @@ import {
 } from '../../../src/engine/hourlyScan.js'
 import { resolveFaviconImgKey } from './client.js'
 import { readDurableJson, writeDurableJson } from './durableJson.js'
+import { publicPath } from './runtimeConfig.js'
 import {
   fetchBtcTapeKline,
   fetchMultiAssetBoard,
@@ -45,7 +46,7 @@ function klineVenueLabel(kline: HourlyKlineSeries | null | undefined): string {
   return 'Binance'
 }
 
-const DESK_MARKET = 'https://quote-ai-troubleshooting-bot.vercel.app/#/market'
+const DESK_MARKET = () => publicPath('/#/market')
 
 /**
  * Default when conversation language is missing / unsupported.
@@ -924,7 +925,7 @@ function marketFooterBlock(
         ? '• **解读：** 公开行情快照 ≠ 投资建议。CFD 定价／LP→PE→MT 排查请贴告警或发 **排查**。'
         : '• **解读：** 公开行情快照 ≠ 投资建议。定价链路排查请贴告警或发 **investigate**。',
       '',
-      `• [打开网页 Market](${DESK_MARKET})`,
+      `• [打开网页 Market](${DESK_MARKET()})`,
     )
   } else if (lang === 'zh-Hant') {
     lines.push(
@@ -932,7 +933,7 @@ function marketFooterBlock(
         ? '• **解讀：** 公開行情快照 ≠ 投資建議。CFD 定價／LP→PE→MT 排查請貼告警或發 **排查**。'
         : '• **解讀：** 公開行情快照 ≠ 投資建議。定價鏈路排查請貼告警或發 **investigate**。',
       '',
-      `• [打開網頁 Market](${DESK_MARKET})`,
+      `• [打開網頁 Market](${DESK_MARKET()})`,
     )
   } else {
     lines.push(
@@ -940,7 +941,7 @@ function marketFooterBlock(
         ? '• **Guidance:** public snapshot ≠ investment advice. For CFD pricing / LP→PE→MT RCA paste an alert or type **investigate**.'
         : '• **Guidance:** public snapshot ≠ investment advice. For pricing-pipeline RCA paste an alert or type **investigate**.',
       '',
-      `• [Open web Market](${DESK_MARKET})`,
+      `• [Open web Market](${DESK_MARKET()})`,
     )
   }
   return lines.join('\n')

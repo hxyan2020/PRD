@@ -38,7 +38,7 @@ npx vercel env add LARK_APP_ID production
 # Enter when prompted: cli_ab8c9f207938df05
 
 npx vercel env add LARK_APP_SECRET production
-# Enter when prompted: hriPDyHLYsPIadXJVTDJGh1e1Q2ItHvb
+# Enter when prompted: <set in the host environment; rotate the old value>
 
 # Then redeploy
 npx vercel --prod --yes
@@ -50,7 +50,7 @@ npx vercel --prod --yes
 2. Click your project → Settings → Environment Variables
 3. Add:
    - `LARK_APP_ID` = `cli_ab8c9f207938df05`
-   - `LARK_APP_SECRET` = `hriPDyHLYsPIadXJVTDJGh1e1Q2ItHvb`
+   - `LARK_APP_SECRET` = `<set in the host environment; rotate the old value>`
 4. Deployments → Redeploy latest
 
 ## 🤖 Configure Lark

@@ -74,21 +74,11 @@ export function modelOptions(provider: LlmProvider): { id: string; label: string
   }
 }
 
-/** Permanent production host — SPA + server-side OpenAI via /api/chat. */
-export const PERM_VERCEL_ORIGIN = 'https://quote-ai-troubleshooting-bot.vercel.app'
-
 function proxyBases(settings: CopilotSettings): string[] {
   const configured = settings.proxyBase.replace(/\/$/, '')
   const bases: string[] = []
-  // Prefer same-origin when the desk is already on the Vercel host (or local Vite proxy).
-  if (typeof window !== 'undefined') {
-    const host = window.location.hostname
-    if (host.endsWith('vercel.app') || host === 'localhost' || host === '127.0.0.1') {
-      bases.push('')
-    }
-  }
+  if (typeof window !== 'undefined') bases.push('')
   if (configured) bases.push(configured)
-  if (!bases.includes(PERM_VERCEL_ORIGIN)) bases.push(PERM_VERCEL_ORIGIN)
   return [...new Set(bases)]
 }
 
@@ -127,9 +117,7 @@ export function hasLlmCredentials(settings: CopilotSettings): boolean {
   if (settings.provider === 'rules') return false
   if (settings.deskToken.trim()) return true
   if (settings.proxyBase.trim()) return true
-  if (typeof window !== 'undefined' && window.location.hostname.endsWith('vercel.app')) {
-    return true
-  }
+  if (typeof window !== 'undefined') return true
   return false
 }
 

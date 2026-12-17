@@ -6,8 +6,7 @@ import type { AlarmFeedback, SymbolConfig } from './types'
 import type { ImmediateDeskBreach } from './larkImmediate'
 import { serverBrandOf, serverRegionOf } from './quoteServers'
 
-export const PA_DAILY_SUMMARY_URL =
-  'https://quote-ai-troubleshooting-bot.vercel.app/api/lark/price-alarm-daily-summary'
+export const PA_DAILY_SUMMARY_URL = '/api/lark/price-alarm-daily-summary'
 
 export type DeskHistoryEvent =
   | {

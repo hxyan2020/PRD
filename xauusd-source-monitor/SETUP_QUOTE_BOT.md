@@ -8,7 +8,7 @@ Complete setup guide for deploying the Quote Troubleshooting Assistant Lark bot.
 |----------|-------|
 | **Bot Name** | 报价 bot |
 | **App ID** | `cli_ab8c9f207938df05` |
-| **App Secret** | `hriPDyHLYsPIadXJVTDJGh1e1Q2ItHvb` |
+| **App Secret** | `<set LARK_APP_SECRET in the environment; do not commit it>` |
 | **Purpose** | V-Exchange quote/pricing troubleshooting |
 
 ## Quick Start
@@ -36,7 +36,7 @@ Add these variables for **Production**:
 | Variable | Value |
 |----------|-------|
 | `LARK_APP_ID` | `cli_ab8c9f207938df05` |
-| `LARK_APP_SECRET` | `hriPDyHLYsPIadXJVTDJGh1e1Q2ItHvb` |
+| `LARK_APP_SECRET` | `<set LARK_APP_SECRET in the environment; do not commit it>` |
 | `OPENAI_API_KEY` | Your OpenAI API key (optional, for better responses) |
 
 ### 3. Configure Lark Developer Console

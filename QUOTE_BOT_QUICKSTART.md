@@ -45,7 +45,7 @@ In Vercel Dashboard → Settings → Environment Variables:
 | Variable | Value |
 |----------|-------|
 | `LARK_APP_ID` | `cli_ab8c9f207938df05` |
-| `LARK_APP_SECRET` | `hriPDyHLYsPIadXJVTDJGh1e1Q2ItHvb` |
+| `LARK_APP_SECRET` | `<set in the host environment; rotate the old value>` |
 | `OPENAI_API_KEY` | (Optional) Your OpenAI key for image analysis |
 
 ### 3. Configure Lark Bot

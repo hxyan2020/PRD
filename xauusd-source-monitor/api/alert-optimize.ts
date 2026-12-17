@@ -6,17 +6,7 @@
  */
 import { timingSafeEqual } from 'node:crypto'
 import type { VercelRequest, VercelResponse } from '@vercel/node'
-
-const ALLOWED_ORIGINS = new Set([
-  'https://quote-ai-troubleshooting-bot.vercel.app',
-  'https://hxyan2020.github.io',
-  'http://127.0.0.1:4173',
-  'http://127.0.0.1:5173',
-  'http://127.0.0.1:5180',
-  'http://localhost:5173',
-  'http://localhost:4173',
-  'http://localhost:5180',
-])
+import { isAllowedBrowserOrigin } from './lark/_lib/runtimeConfig.js'
 
 function safeEqual(a: string, b: string) {
   const aa = Buffer.from(a, 'utf8')
@@ -27,9 +17,7 @@ function safeEqual(a: string, b: string) {
 
 function applyCors(req: VercelRequest, res: VercelResponse) {
   const origin = String(req.headers.origin || '')
-  const allowed =
-    ALLOWED_ORIGINS.has(origin) ||
-    /^https:\/\/[\w-]+(?:-[\w]+)*\.vercel\.app$/.test(origin)
+  const allowed = isAllowedBrowserOrigin(origin)
   if (allowed) {
     res.setHeader('Access-Control-Allow-Origin', origin)
     res.setHeader('Vary', 'Origin')

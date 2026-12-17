@@ -1,4 +1,5 @@
 import { isZh } from './lang.js'
+import { publicPath } from './runtimeConfig.js'
 import { formatNodeBodyForLark } from './plain.js'
 import {
   countRiskVerdicts,
@@ -15,13 +16,13 @@ import type {
   SkillRec,
 } from './types.js'
 
-const SKILLS_URL = 'https://quote-ai-troubleshooting-bot.vercel.app/#/skills'
-const KNOWLEDGE_URL = 'https://quote-ai-troubleshooting-bot.vercel.app/#/knowledge'
-const MARKET_URL = 'https://quote-ai-troubleshooting-bot.vercel.app/#/market'
-const DASHBOARD_URL = 'https://quote-ai-troubleshooting-bot.vercel.app/#/reports'
-const ALERT_OPTIMIZE_URL = 'https://quote-ai-troubleshooting-bot.vercel.app/#/alert-optimize'
-const LP_QUALITY_URL = 'https://quote-ai-troubleshooting-bot.vercel.app/#/lp-quality'
-const RISK_DISCOVERY_URL = 'https://quote-ai-troubleshooting-bot.vercel.app/#/risk-discovery'
+const SKILLS_URL = () => publicPath('/#/skills')
+const KNOWLEDGE_URL = () => publicPath('/#/knowledge')
+const MARKET_URL = () => publicPath('/#/market')
+const DASHBOARD_URL = () => publicPath('/#/reports')
+const ALERT_OPTIMIZE_URL = () => publicPath('/#/alert-optimize')
+const LP_QUALITY_URL = () => publicPath('/#/lp-quality')
+const RISK_DISCOVERY_URL = () => publicPath('/#/risk-discovery')
 
 function deskUrlButton(label: string, url: string, type: 'primary' | 'default' = 'default') {
   return {
@@ -56,7 +57,7 @@ export function alertOptimizeCard(lang: Lang): Record<string, unknown> {
         '',
         '均可一键报告／复制。',
         '',
-        `[打开告警优化页](${ALERT_OPTIMIZE_URL})`,
+        `[打开告警优化页](${ALERT_OPTIMIZE_URL()})`,
       ].join('\n')
     : zh
       ? [
@@ -64,7 +65,7 @@ export function alertOptimizeCard(lang: Lang): Record<string, unknown> {
           '',
           '兩個入口：**告警優化**（三槽數據 + 告警名／優化方向）與 **通用分析**（CSV／API + 問題）；均含圖表與一鍵報告／複製。',
           '',
-          `[打開告警優化頁](${ALERT_OPTIMIZE_URL})`,
+          `[打開告警優化頁](${ALERT_OPTIMIZE_URL()})`,
         ].join('\n')
       : [
           '🛠️ **Alert optimize / General analysis (web desk)**',
@@ -75,7 +76,7 @@ export function alertOptimizeCard(lang: Lang): Record<string, unknown> {
           '',
           'One-click report / copy on both.',
           '',
-          `[Open Alert optimize](${ALERT_OPTIMIZE_URL})`,
+          `[Open Alert optimize](${ALERT_OPTIMIZE_URL()})`,
         ].join('\n')
   return simpleCard(title, body, 'turquoise')
 }
@@ -97,7 +98,7 @@ export function lpQualityCard(lang: Lang): Record<string, unknown> {
         '• 结合 Vantage 在用／候选 LP 与质量研究',
         '• 与 [lp-scanner.vercel.app](https://lp-scanner.vercel.app) 同一套工具',
         '',
-        `[打开 LP 质量自动评估](${LP_QUALITY_URL})`,
+        `[打开 LP 质量自动评估](${LP_QUALITY_URL()})`,
       ].join('\n')
     : zh
       ? [
@@ -107,7 +108,7 @@ export function lpQualityCard(lang: Lang): Record<string, unknown> {
           '• 結合 Vantage 在用／候選 LP 與質量研究',
           '• 與 [lp-scanner.vercel.app](https://lp-scanner.vercel.app) 同一套工具',
           '',
-          `[打開 LP 質量自動評估](${LP_QUALITY_URL})`,
+          `[打開 LP 質量自動評估](${LP_QUALITY_URL()})`,
         ].join('\n')
       : [
           '🧪 **LP quality auto-assess (web desk)**',
@@ -116,7 +117,7 @@ export function lpQualityCard(lang: Lang): Record<string, unknown> {
           '• Vantage-used + candidate LPs with quality research',
           '• Same toolkit as [lp-scanner.vercel.app](https://lp-scanner.vercel.app)',
           '',
-          `[Open LP quality desk](${LP_QUALITY_URL})`,
+          `[Open LP quality desk](${LP_QUALITY_URL()})`,
         ].join('\n')
   return {
     ...simpleCard(title, body, 'indigo'),
@@ -127,7 +128,7 @@ export function lpQualityCard(lang: Lang): Record<string, unknown> {
         actions: [
           deskUrlButton(
             hans ? '打开桌面' : zh ? '打開桌面' : 'Open desk',
-            LP_QUALITY_URL,
+            LP_QUALITY_URL(),
             'primary',
           ),
         ],
@@ -149,7 +150,7 @@ export function riskDiscoveryCard(lang: Lang): Record<string, unknown> {
         '• 候选入队 → MOCK 分析 → **人工 RO 复核**是否构成新风险',
         '• 核准不会自动部署（maker≠checker）',
         '',
-        `[打开未知风险发现](${RISK_DISCOVERY_URL})`,
+        `[打开未知风险发现](${RISK_DISCOVERY_URL()})`,
       ].join('\n')
     : zh
       ? [
@@ -159,7 +160,7 @@ export function riskDiscoveryCard(lang: Lang): Record<string, unknown> {
           '• 候選入隊 → MOCK 分析 → **人工 RO 複核**是否構成新風險',
           '• 核准不會自動部署（maker≠checker）',
           '',
-          `[打開未知風險發現](${RISK_DISCOVERY_URL})`,
+          `[打開未知風險發現](${RISK_DISCOVERY_URL()})`,
         ].join('\n')
       : [
           '🔎 **Unknown risk discovery (web desk · simulated)**',
@@ -168,7 +169,7 @@ export function riskDiscoveryCard(lang: Lang): Record<string, unknown> {
           '• Candidate queue → MOCK analyse → **human RO review** (is this a real new risk?)',
           '• Approve never auto-deploys (maker≠checker)',
           '',
-          `[Open risk discovery desk](${RISK_DISCOVERY_URL})`,
+          `[Open risk discovery desk](${RISK_DISCOVERY_URL()})`,
         ].join('\n')
   return {
     ...simpleCard(title, body, 'orange'),
@@ -179,7 +180,7 @@ export function riskDiscoveryCard(lang: Lang): Record<string, unknown> {
         actions: [
           deskUrlButton(
             hans ? '打开桌面' : zh ? '打開桌面' : 'Open desk',
-            RISK_DISCOVERY_URL,
+            RISK_DISCOVERY_URL(),
             'primary',
           ),
         ],
@@ -267,18 +268,18 @@ export function investigationCard(args: {
     ? [
         '📎 **参考（文末）**',
         `• **Skills：** ${skillLine}`,
-        `• [打开 Skills 桌面页](${SKILLS_URL})`,
+        `• [打开 Skills 桌面页](${SKILLS_URL()})`,
       ].join('\n')
     : zh
       ? [
           '📎 **參考（文末）**',
           `• **Skills：** ${skillLine}`,
-          `• [打開 Skills 桌面頁](${SKILLS_URL})`,
+          `• [打開 Skills 桌面頁](${SKILLS_URL()})`,
         ].join('\n')
       : [
           '📎 **References (end)**',
           `• **Skills:** ${skillLine}`,
-          `• [Open Skills desk](${SKILLS_URL})`,
+          `• [Open Skills desk](${SKILLS_URL()})`,
         ].join('\n')
 
   return {
@@ -513,18 +514,18 @@ export function investigationPathOverviewCard(args: {
     ? [
         '📎 **参考（文末）**',
         `• **Skills：** ${skillLine}`,
-        `• [打开 Skills 桌面页](${SKILLS_URL})`,
+        `• [打开 Skills 桌面页](${SKILLS_URL()})`,
       ].join('\n')
     : zh
       ? [
           '📎 **參考（文末）**',
           `• **Skills：** ${skillLine}`,
-          `• [打開 Skills 桌面頁](${SKILLS_URL})`,
+          `• [打開 Skills 桌面頁](${SKILLS_URL()})`,
         ].join('\n')
       : [
           '📎 **References (end)**',
           `• **Skills:** ${skillLine}`,
-          `• [Open Skills desk](${SKILLS_URL})`,
+          `• [Open Skills desk](${SKILLS_URL()})`,
         ].join('\n')
 
   return {
@@ -1484,10 +1485,10 @@ export function reviewCard(args: {
         text: {
           tag: 'lark_md',
           content: hans
-            ? `[打开看板桌面页](${DASHBOARD_URL})`
+            ? `[打开看板桌面页](${DASHBOARD_URL()})`
             : zh
-              ? `[打開看板桌面頁](${DASHBOARD_URL})`
-              : `[Open dashboard desk](${DASHBOARD_URL})`,
+              ? `[打開看板桌面頁](${DASHBOARD_URL()})`
+              : `[Open dashboard desk](${DASHBOARD_URL()})`,
         },
       },
     ],
@@ -1605,7 +1606,7 @@ export function incidentDetailCard(args: {
         '🕒 **互动时间线**',
         timeline,
         '',
-        `[打开看板桌面页](${DASHBOARD_URL})`,
+        `[打开看板桌面页](${DASHBOARD_URL()})`,
       ].join('\n')
     : zh
       ? [
@@ -1630,7 +1631,7 @@ export function incidentDetailCard(args: {
           '🕒 **互動時間線**',
           timeline,
           '',
-          `[打開看板桌面頁](${DASHBOARD_URL})`,
+          `[打開看板桌面頁](${DASHBOARD_URL()})`,
         ].join('\n')
       : [
           `${se} **Severity:** **${inc.severity}** · ${statusLabel}`,
@@ -1654,7 +1655,7 @@ export function incidentDetailCard(args: {
           '🕒 **Interaction timeline**',
           timeline,
           '',
-          `[Open dashboard desk](${DASHBOARD_URL})`,
+          `[Open dashboard desk](${DASHBOARD_URL()})`,
         ].join('\n')
 
   const title = hans
@@ -1758,10 +1759,10 @@ function deskFooterNote(lang: Lang): Record<string, unknown> {
   const hans = lang === 'zh-Hans'
   const zh = isZh(lang)
   const text = hans
-    ? `桌面完整页 · [Skills](${SKILLS_URL}) · [知识库](${KNOWLEDGE_URL}) · [看板](${DASHBOARD_URL}) · [行情](${MARKET_URL}) · [LP质量](${LP_QUALITY_URL}) · [未知风险](${RISK_DISCOVERY_URL})`
+    ? `桌面完整页 · [Skills](${SKILLS_URL()}) · [知识库](${KNOWLEDGE_URL()}) · [看板](${DASHBOARD_URL()}) · [行情](${MARKET_URL()}) · [LP质量](${LP_QUALITY_URL()}) · [未知风险](${RISK_DISCOVERY_URL()})`
     : zh
-      ? `桌面完整頁 · [Skills](${SKILLS_URL}) · [知識庫](${KNOWLEDGE_URL}) · [看板](${DASHBOARD_URL}) · [行情](${MARKET_URL}) · [LP質量](${LP_QUALITY_URL}) · [未知風險](${RISK_DISCOVERY_URL})`
-      : `Full desk · [Skills](${SKILLS_URL}) · [Knowledge](${KNOWLEDGE_URL}) · [Board](${DASHBOARD_URL}) · [Market](${MARKET_URL}) · [LP quality](${LP_QUALITY_URL}) · [Risk discovery](${RISK_DISCOVERY_URL})`
+      ? `桌面完整頁 · [Skills](${SKILLS_URL()}) · [知識庫](${KNOWLEDGE_URL()}) · [看板](${DASHBOARD_URL()}) · [行情](${MARKET_URL()}) · [LP質量](${LP_QUALITY_URL()}) · [未知風險](${RISK_DISCOVERY_URL()})`
+      : `Full desk · [Skills](${SKILLS_URL()}) · [Knowledge](${KNOWLEDGE_URL()}) · [Board](${DASHBOARD_URL()}) · [Market](${MARKET_URL()}) · [LP quality](${LP_QUALITY_URL()}) · [Risk discovery](${RISK_DISCOVERY_URL()})`
   return {
     tag: 'div',
     text: { tag: 'lark_md', content: text },
@@ -1789,12 +1790,12 @@ export function greetingCard(lang: Lang, body: string): Record<string, unknown> 
         actions: [
           deskUrlButton(
             hans ? 'LP 质量自动化筛查' : zh ? 'LP 質量自動化篩查' : 'LP quality',
-            LP_QUALITY_URL,
+            LP_QUALITY_URL(),
             'primary',
           ),
           deskUrlButton(
             hans ? '未知风险发现' : zh ? '未知風險發現' : 'Risk discovery',
-            RISK_DISCOVERY_URL,
+            RISK_DISCOVERY_URL(),
             'default',
           ),
         ],
@@ -1875,10 +1876,10 @@ export function skillsCatalogCard(args: {
         text: {
           tag: 'lark_md',
           content: hans
-            ? `[打开 Skills 桌面页](${SKILLS_URL})`
+            ? `[打开 Skills 桌面页](${SKILLS_URL()})`
             : zh
-              ? `[打開 Skills 桌面頁](${SKILLS_URL})`
-              : `[Open Skills desk](${SKILLS_URL})`,
+              ? `[打開 Skills 桌面頁](${SKILLS_URL()})`
+              : `[Open Skills desk](${SKILLS_URL()})`,
         },
       },
     ],
@@ -1933,10 +1934,10 @@ export function knowledgeCatalogCard(args: {
         text: {
           tag: 'lark_md',
           content: hans
-            ? `[打开知识库桌面页](${KNOWLEDGE_URL})`
+            ? `[打开知识库桌面页](${KNOWLEDGE_URL()})`
             : zh
-              ? `[打開知識庫桌面頁](${KNOWLEDGE_URL})`
-              : `[Open Knowledge desk](${KNOWLEDGE_URL})`,
+              ? `[打開知識庫桌面頁](${KNOWLEDGE_URL()})`
+              : `[Open Knowledge desk](${KNOWLEDGE_URL()})`,
         },
       },
     ],
@@ -1989,15 +1990,15 @@ export function nodeDetailCard(args: {
           content:
             args.kind === 'skill'
               ? hans
-                ? `[打开 Skills 桌面页](${SKILLS_URL})`
+                ? `[打开 Skills 桌面页](${SKILLS_URL()})`
                 : zh
-                  ? `[打開 Skills 桌面頁](${SKILLS_URL})`
-                  : `[Open Skills desk](${SKILLS_URL})`
+                  ? `[打開 Skills 桌面頁](${SKILLS_URL()})`
+                  : `[Open Skills desk](${SKILLS_URL()})`
               : hans
-                ? `[打开知识库桌面页](${KNOWLEDGE_URL})`
+                ? `[打开知识库桌面页](${KNOWLEDGE_URL()})`
                 : zh
-                  ? `[打開知識庫桌面頁](${KNOWLEDGE_URL})`
-                  : `[Open Knowledge desk](${KNOWLEDGE_URL})`,
+                  ? `[打開知識庫桌面頁](${KNOWLEDGE_URL()})`
+                  : `[Open Knowledge desk](${KNOWLEDGE_URL()})`,
         },
       },
     ],

@@ -2,7 +2,7 @@
  * Lark / Feishu event webhook — POST /api/lark/event
  *
  * Subscribe in Lark Developer Console:
- *   Event Request URL: https://quote-ai-troubleshooting-bot.vercel.app/api/lark/event
+ *   Event Request URL: ${PUBLIC_BASE_URL}/api/lark/event
  *   Events: im.message.receive_v1, card.action.trigger
  *   Card Request URL (消息卡片请求网址): same URL (or /api/lark/card)
  *   — without Card Request URL, tapping buttons shows
@@ -10,13 +10,14 @@
  *     step / report / archive / review buttons that call this handler.
  *
  * Minimum secrets: LARK_APP_ID + LARK_APP_SECRET (set on Vercel).
- * Optional: LARK_VERIFICATION_TOKEN (recommended), LARK_BOT_OPEN_ID (auto-fetched).
+ * Required on the public webhook: LARK_VERIFICATION_TOKEN. LARK_BOT_OPEN_ID is auto-fetched.
  * Keep Encrypt Key OFF in Lark console (encrypt envelope not supported).
  *
  * Web SPA remains unchanged at / — this endpoint is additive.
  */
 import type { VercelRequest, VercelResponse } from '@vercel/node'
-import { waitUntil } from '@vercel/functions'
+import { defer } from './_lib/background.js'
+import { publicPath } from './_lib/runtimeConfig.js'
 import { handleCardAction, handleMessage } from './_lib/agent.js'
 import {
   fetchUserDisplayName,
@@ -153,7 +154,7 @@ async function handleCardActionRequest(
     const callbackToken = String(
       args.event.token || (args.event as { action_token?: string }).action_token || '',
     ).trim()
-    waitUntil(
+    defer(
       (async () => {
         try {
           // Feishu: delayed update must run AFTER the toast HTTP response, not in parallel.
@@ -247,7 +248,7 @@ async function handleCardActionRequest(
         chatType: chatId.startsWith('oc_') ? 'group' : 'p2p',
       })
       if (messageId || chatId) {
-        waitUntil(dispatchReply(messageId, chatId, reply).then(() => undefined))
+        defer(dispatchReply(messageId, chatId, reply).then(() => undefined))
       }
       logInbound({
         at: new Date().toISOString(),
@@ -283,7 +284,7 @@ async function handleCardActionRequest(
     }
   }
 
-  waitUntil(
+  defer(
     (async () => {
       const typing = startTypingSession(messageId)
       try {
@@ -295,7 +296,7 @@ async function handleCardActionRequest(
           chatType: chatId.startsWith('oc_') ? 'group' : 'p2p',
         })
         await typing.stop()
-        let dispatched = { ok: false as boolean, via?: string, error?: string }
+        let dispatched: { ok: boolean; via?: string; error?: string } = { ok: false }
         if (messageId || chatId) {
           dispatched = await dispatchReply(messageId, chatId, reply)
         }
@@ -373,18 +374,20 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         openDmFeishu: BOT_APPLINK_FEISHU || null,
         openDmLark: BOT_APPLINK_LARK || null,
       },
-      webhook: 'https://quote-ai-troubleshooting-bot.vercel.app/api/lark/event',
+      webhook: publicPath('/api/lark/event'),
       endpoints: {
         event: '/api/lark/event',
         incidents: '/api/lark/incidents',
       },
-      web: 'https://quote-ai-troubleshooting-bot.vercel.app/',
+      web: publicPath('/'),
       nextStep: !secretsOk
-        ? 'Set LARK_APP_ID + LARK_APP_SECRET on Vercel.'
+        ? 'Set LARK_APP_ID + LARK_APP_SECRET on the host.'
+        : !process.env.LARK_VERIFICATION_TOKEN
+          ? 'Set LARK_VERIFICATION_TOKEN. The webhook rejects every event until it is set.'
         : !probe.tokenOk
           ? `Lark token failed: ${probe.error || 'check App ID/Secret'}`
           : !eventsSeen
-            ? 'CRITICAL: No Lark events have hit this webhook. In Developer Console → Event Subscription: choose “Send to developer server” (NOT long connection), set Request URL to https://quote-ai-troubleshooting-bot.vercel.app/api/lark/event, pass verification, Keep Encrypt Key OFF, subscribe im.message.receive_v1, then save & publish. Message the bot again.'
+            ? `CRITICAL: No Lark events have hit this webhook. In Developer Console → Event Subscription: choose “Send to developer server” (NOT long connection), set Request URL to ${publicPath('/api/lark/event')}, pass verification, Keep Encrypt Key OFF, subscribe im.message.receive_v1, then save & publish. Message the bot again.`
             : 'Events are arriving. @ the bot in a group or message it in DM.',
     })
   }
@@ -425,7 +428,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   // URL verification (challenge)
   if (body.type === 'url_verification' || body.challenge) {
     const token = String(body.token || '')
-    if (!verifyToken(token || undefined) && process.env.LARK_VERIFICATION_TOKEN) {
+    if (!verifyToken(token || undefined)) {
       logInbound({ at: new Date().toISOString(), kind: 'challenge_reject', result: 'bad_token' })
       return res.status(401).json({ error: 'invalid verification token' })
     }
@@ -437,7 +440,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const header = (body.header || {}) as Record<string, unknown>
   const eventType = String(header.event_type || body.type || '')
   const token = String(header.token || body.token || '')
-  if (process.env.LARK_VERIFICATION_TOKEN && !verifyToken(token)) {
+  if (!verifyToken(token)) {
     logInbound({ at: new Date().toISOString(), kind: 'auth_reject', eventType, result: 'bad_token' })
     return res.status(401).json({ error: 'invalid verification token' })
   }
@@ -506,7 +509,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             error: 'LARK_APP_ID / LARK_APP_SECRET not configured on host',
           })
         }
-        waitUntil(
+        defer(
           (async () => {
             const typing = startTypingSession(msg.messageId)
             try {

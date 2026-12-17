@@ -13,7 +13,7 @@ import {
   sendCardToChat,
   sendCardToOpenId,
 } from './_lib/client.js'
-import { allowCronOrDesk, isVercelCron, setCronRouteHeaders } from './_lib/cronAuth.js'
+import { allowCronOrDesk, isCronBearer, setCronRouteHeaders } from './_lib/cronAuth.js'
 import { touchCronHeartbeat } from './_lib/cronHeartbeat.js'
 import { readDurableJson, writeDurableJson } from './_lib/durableJson.js'
 import { shanghaiDayKey } from './_lib/market.js'
@@ -93,7 +93,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return res.status(405).json({ error: 'GET or POST only' })
   }
 
-  const cron = isVercelCron(req)
+  const cron = isCronBearer(req)
   const q = req.query || {}
   const body = (req.body || {}) as {
     force?: boolean

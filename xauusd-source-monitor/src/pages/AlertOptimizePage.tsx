@@ -23,7 +23,7 @@ import {
   type OptimizeDirectionId,
   type StatusStep,
 } from '../lib/alertOptimize'
-import { hasLlmCredentials, PERM_VERCEL_ORIGIN, runLlm } from '../copilot/engine/llm'
+import { hasLlmCredentials, runLlm } from '../copilot/engine/llm'
 import { loadSettings } from '../copilot/storage'
 
 function MiniChart({ chart }: { chart: ChartSpec }) {
@@ -82,7 +82,7 @@ async function fetchViaProxy(url: string, headersJson: string): Promise<{
   error?: string
 }> {
   const settings = loadSettings()
-  const base = (settings.proxyBase || PERM_VERCEL_ORIGIN).replace(/\/$/, '')
+  const base = (settings.proxyBase || '').replace(/\/$/, '')
   let headers: Record<string, string> = {}
   if (headersJson.trim()) {
     try {

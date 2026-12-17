@@ -112,7 +112,7 @@ export default defineConfig({
   base: pagesBase,
   plugins: [react(), deskApiPlugin()],
   define: {
-    // Non-secret URL only (e.g. https://xxx.vercel.app). Never bake API keys into the client.
+    // Optional absolute origin. Empty means the browser calls same-origin /api/chat.
     __VEX_LLM_PROXY_BASE__: JSON.stringify(process.env.LLM_PROXY_BASE || ''),
   },
   server: {

@@ -1,20 +1,63 @@
 /**
- * Durable JSON across Vercel serverless instances via Blob.
- * Falls back to /tmp when BLOB_READ_WRITE_TOKEN is missing (local/smoke).
- *
- * Store may be private — put/get must use access:'private' + token auth.
- * Public put fails on private stores and was silently dropping ack state
- * (card「知道了」looked OK on one instance while cron kept firing).
+ * Durable JSON for the long-running Node process.
+ * Production stores objects in S3 under ve-lark-durable/.
+ * Local runs without STATE_S3_BUCKET use /tmp and log a warning.
  */
+import { GetObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { tmpdir } from 'node:os'
-import { get, list, put } from '@vercel/blob'
+import { join } from 'node:path'
 
+const PREFIX = 've-lark-durable/'
 const TMP_DIR = join(tmpdir(), 've-lark-store')
 
+export type DurableStore = {
+  get(key: string): Promise<string | null>
+  put(key: string, body: string): Promise<void>
+}
+
+let testStore: DurableStore | null = null
+let warnedLocal = false
+let s3: S3Client | null = null
+
+/** Test-only stand-in. Production leaves this unset and uses S3. */
+export function __setDurableStoreForTests(store: DurableStore | null) {
+  testStore = store
+}
+
+export function stateBucket(): string {
+  return (process.env.STATE_S3_BUCKET || '').trim()
+}
+
+export function isLocalStateAllowed(): boolean {
+  return process.env.NODE_ENV !== 'production'
+}
+
+export function assertDurableStoreConfig(): void {
+  if (!stateBucket() && !isLocalStateAllowed()) {
+    throw new Error('STATE_S3_BUCKET is required when NODE_ENV=production')
+  }
+  if (!stateBucket() && !warnedLocal) {
+    warnedLocal = true
+    console.error(
+      JSON.stringify({
+        level: 'warn',
+        time: new Date().toISOString(),
+        message: 'STATE_S3_BUCKET is unset; durable state stays in /tmp and is lost when the process stops',
+      }),
+    )
+  }
+}
+
+export function durableObjectKey(name: string): string {
+  if (!name || name.includes('..') || name.includes('/') || name.includes('\\')) {
+    throw new Error('invalid durable name')
+  }
+  return `${PREFIX}${name}`
+}
+
 function tmpPath(name: string) {
-  return join(TMP_DIR, name)
+  return join(TMP_DIR, name.replace(/[^a-zA-Z0-9._-]/g, '_'))
 }
 
 function ensureTmp() {
@@ -40,85 +83,93 @@ export function writeTmpJson(name: string, value: unknown) {
   }
 }
 
-function blobToken(): string {
-  return (process.env.BLOB_READ_WRITE_TOKEN || '').trim()
+function s3Client(): S3Client {
+  if (!s3) {
+    s3 = new S3Client({
+      region: (process.env.AWS_REGION || 'us-east-1').trim() || 'us-east-1',
+    })
+  }
+  return s3
 }
 
-function blobPathname(name: string): string {
-  return `ve-lark-durable/${name}`
+function isMissingObject(err: unknown): boolean {
+  const name = (err as { name?: string }).name || ''
+  const status = (err as { $metadata?: { httpStatusCode?: number } }).$metadata?.httpStatusCode
+  return name === 'NoSuchKey' || name === 'NotFound' || status === 404
 }
 
-async function readFromBlobUrl<T>(url: string, token: string): Promise<T | null> {
-  const res = await fetch(url, {
-    cache: 'no-store',
-    headers: { Authorization: `Bearer ${token}` },
-  })
-  if (!res.ok) return null
-  return (await res.json()) as T
+async function readRemote(name: string): Promise<string | null> {
+  const key = durableObjectKey(name)
+  if (testStore) return testStore.get(key)
+  const out = await s3Client().send(
+    new GetObjectCommand({
+      Bucket: stateBucket(),
+      Key: key,
+    }),
+  )
+  const text = await out.Body?.transformToString()
+  return text ?? null
+}
+
+async function writeRemote(name: string, body: string): Promise<void> {
+  const key = durableObjectKey(name)
+  if (testStore) {
+    await testStore.put(key, body)
+    return
+  }
+  await s3Client().send(
+    new PutObjectCommand({
+      Bucket: stateBucket(),
+      Key: key,
+      Body: body,
+      ContentType: 'application/json',
+    }),
+  )
 }
 
 export async function readDurableJson<T>(name: string): Promise<T | null> {
-  const token = blobToken()
-  if (token) {
-    try {
-      const result = await get(blobPathname(name), { access: 'private', token })
-      if (result?.statusCode === 200 && result.stream) {
-        const text = await new Response(result.stream).text()
-        const data = JSON.parse(text) as T
-        writeTmpJson(name, data)
-        return data
-      }
-    } catch {
-      /* try list + authed fetch */
-    }
-    try {
-      const { blobs } = await list({ prefix: blobPathname(name), token, limit: 5 })
-      const hit = blobs.find((b) => b.pathname === blobPathname(name)) || blobs[0]
-      if (hit?.url) {
-        const data = await readFromBlobUrl<T>(hit.url, token)
-        if (data != null) {
-          writeTmpJson(name, data)
-          return data
-        }
-      }
-    } catch {
-      /* fall through to tmp */
-    }
+  if (!stateBucket() && !testStore) return readTmpJson<T>(name)
+  try {
+    const text = await readRemote(name)
+    if (text == null || text === '') return null
+    return JSON.parse(text) as T
+  } catch (err) {
+    if (isMissingObject(err)) return null
+    console.error(
+      JSON.stringify({
+        level: 'error',
+        time: new Date().toISOString(),
+        message: 'durable read failed',
+        name,
+        error: err instanceof Error ? err.message : String(err),
+      }),
+    )
+    return null
   }
-  return readTmpJson<T>(name)
 }
 
 /**
- * Persist JSON. Always writes /tmp. When BLOB_READ_WRITE_TOKEN is set, also
- * writes Blob and returns whether that remote write succeeded.
- * Callers that need cross-instance durability (cron beats / sent maps) must
- * treat `false` as failure so the next tick can retry.
+ * Persist JSON. Returns false when the remote write fails so callers can retry.
+ * Local /tmp mode (no bucket) returns true after the local write.
  */
 export async function writeDurableJson(name: string, value: unknown): Promise<boolean> {
-  writeTmpJson(name, value)
-  const token = blobToken()
-  if (!token) return true
-  const body = JSON.stringify(value)
-  const base = {
-    addRandomSuffix: false as const,
-    allowOverwrite: true as const,
-    contentType: 'application/json',
-    token,
+  if (!stateBucket() && !testStore) {
+    writeTmpJson(name, value)
+    return true
   }
   try {
-    await put(blobPathname(name), body, { ...base, access: 'private' })
+    await writeRemote(name, JSON.stringify(value))
     return true
-  } catch (privateErr) {
-    try {
-      await put(blobPathname(name), body, { ...base, access: 'public' })
-      return true
-    } catch {
-      console.error(
-        '[durableJson] blob write failed',
+  } catch (err) {
+    console.error(
+      JSON.stringify({
+        level: 'error',
+        time: new Date().toISOString(),
+        message: 'durable write failed',
         name,
-        privateErr instanceof Error ? privateErr.message : privateErr,
-      )
-      return false
-    }
+        error: err instanceof Error ? err.message : String(err),
+      }),
+    )
+    return false
   }
 }
