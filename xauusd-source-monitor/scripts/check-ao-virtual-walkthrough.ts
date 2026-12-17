@@ -353,7 +353,17 @@ const both = [alerts, under]
     })
     if (bundle.templateId !== AO_QUESTION_TEMPLATE[qid]) bad(`reportTpl:${qid}`, bundle.templateId)
     if (!bundle.customized) bad(`reportCustom:${qid}`, 'not customized')
-    if (!/追问定制|上传数据|分步分析/.test(bundle.markdown)) bad(`reportBody:${qid}`, 'sections')
+    const markers: Record<string, string> = {
+      threshold_real_risk: '阈值有没有抓住真实风险',
+      quote_depth_anomaly: '深度和价差的异常在哪里',
+      mm_quality: '做市质量达不达标',
+      fp_check: '误报和有效各占多少',
+      table_overview: '这张表是做什么的',
+    }
+    if (!bundle.markdown.includes(markers[qid] || '___')) bad(`reportBody:${qid}`, 'missing answer heading')
+    const defectHeads = bundle.markdown.match(/^## 数据缺陷与优化$/gm) || []
+    if (defectHeads.length !== 1) bad(`reportDefects:${qid}`, String(defectHeads.length))
+    if (/^## [一二三]、/m.test(bundle.markdown)) bad(`reportSkeleton:${qid}`, 'old shared sections')
     const html = aoReportMarkdownToHtml(bundle.markdown, bundle.templateLabel)
     if (!/<h1>/.test(html)) bad(`reportHtml:${qid}`, 'no h1')
     else ok(`report:${qid}`)

@@ -1294,11 +1294,31 @@ export function AlertOptimizePage() {
         }
       }
 
+      const askedAt = Date.now()
       setFollowUps((prev) => [
         ...prev,
-        { role: 'user', content: q, at: Date.now() },
-        { role: 'assistant', content: reply, at: Date.now() + 1 },
+        { role: 'user', content: q, at: askedAt },
+        { role: 'assistant', content: reply, at: askedAt + 1 },
       ])
+      if (questionId) {
+        const local = analyzeLocally({ datasets: workingDatasets, question: q, lang: appLang })
+        setResult(local)
+        setReportBundle(
+          buildComprehensiveAoReport({
+            mode,
+            lang: appLang,
+            datasets: workingDatasets,
+            profiles: profiles.length ? profiles : buildDatasetTableProfiles(workingDatasets, appLang),
+            result: local,
+            followUps: [
+              { role: 'user', content: q, at: askedAt },
+              { role: 'assistant', content: reply, at: askedAt + 1 },
+            ],
+            retrieveDetail: retrieveDetailForReport,
+            questionId,
+          }),
+        )
+      }
       appendAudit('system', 'ask_answered', `chars=${reply.length}`)
       setStep('draft', { state: 'done' })
       setAskDraft('')
@@ -1532,7 +1552,7 @@ export function AlertOptimizePage() {
           datasets: filtered,
           profiles: nextProfiles,
           result: merged,
-          followUps: turns,
+          followUps: turns.slice(0, 2),
           steps: initialStatusSteps(appLang, mode).map((s) => ({
             ...s,
             state: 'done' as const,
@@ -1567,13 +1587,19 @@ export function AlertOptimizePage() {
 
   const assembleReportBundle = useCallback(
     (base?: AnalysisResult | null): AoReportBundle => {
+      const preset = selectedQuestionId
+        ? buildSuggestedQuestions(workingDatasets, appLang).find((q) => q.id === selectedQuestionId)
+        : undefined
+      const reportFollowUps = preset
+        ? followUps.filter((t) => t.content.includes(preset.question.slice(0, 48)))
+        : followUps
       return buildComprehensiveAoReport({
         mode,
         lang: appLang,
         datasets: workingDatasets,
         profiles,
         result: base ?? result,
-        followUps,
+        followUps: reportFollowUps,
         audit: auditLog,
         steps,
         retrieveDetail: retrieveDetailForReport,

@@ -315,8 +315,15 @@ if (!bundle.customized) fails.push('follow-ups should mark report customized')
 if (!bundle.followUpThemes.includes('false_positive') && !bundle.followUpThemes.includes('data_profile')) {
   fails.push(`expected follow-up themes, got ${bundle.followUpThemes.join(',')}`)
 }
-if (!/上传数据|分步分析|追问定制|阈值/.test(bundle.markdown)) {
-  fails.push('comprehensive report missing required / customization sections')
+if (!/阈值有没有抓住真实风险/.test(bundle.markdown)) {
+  fails.push('threshold report missing its answer section')
+}
+const defectHeads = bundle.markdown.match(/^## 数据缺陷与优化$/gm) || []
+if (defectHeads.length !== 1) {
+  fails.push(`defects section should appear once, got ${defectHeads.length}`)
+}
+if (/^## [一二三]、|^## 数据问题$/m.test(bundle.markdown)) {
+  fails.push('report still uses the shared skeleton or a separate data-issues section')
 }
 if (!bundle.plainText.includes('表头有哪些')) {
   fails.push('plainText missing Q&A')
