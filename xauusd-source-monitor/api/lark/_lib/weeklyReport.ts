@@ -4,6 +4,7 @@
  */
 import { countRiskVerdicts, riskVerdictEmoji, riskVerdictLabel, type RiskVerdictCounts } from './riskVerdict.js'
 import type { IncidentRecord, Lang, RiskVerdict } from './types.js'
+import { publicPath } from './runtimeConfig.js'
 
 export type WeeklyWindow = {
   sinceMs: number
@@ -376,7 +377,7 @@ function formatWeeklyMarkdown(args: {
       '',
       ...recLines,
       '',
-      '🔗 **看板：** https://quote-ai-troubleshooting-bot.vercel.app/#/reports',
+      '🔗 **看板：** ' + publicPath('/#/reports'),
       '',
       '_自动推送：每周五 16:00（东八区）。也可发送 **weekly** / **周报** 立即查看。_',
     ].join('\n')
@@ -403,7 +404,7 @@ function formatWeeklyMarkdown(args: {
     '',
     ...recLines,
     '',
-    '🔗 **Board:** https://quote-ai-troubleshooting-bot.vercel.app/#/reports',
+    '🔗 **Board:** ' + publicPath('/#/reports'),
     '',
     '_Auto-push: Fridays 16:00 Asia/Shanghai. Or send **weekly** anytime._',
   ].join('\n')

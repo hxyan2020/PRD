@@ -4,7 +4,6 @@ import {
   VE_QUOTE_OPS_KB,
   VE_QUOTE_OPS_SOURCE,
 } from './data/catalog'
-import { PERM_VERCEL_ORIGIN } from './engine/llm'
 import type {
   CopilotSettings,
   IncidentRecord,
@@ -28,14 +27,7 @@ function builtInProxyBase(): string {
   if (typeof __VEX_LLM_PROXY_BASE__ === 'string' && __VEX_LLM_PROXY_BASE__.trim()) {
     return __VEX_LLM_PROXY_BASE__.replace(/\/$/, '')
   }
-  if (typeof window !== 'undefined') {
-    const host = window.location.hostname
-    // Same-origin /api/chat on the permanent Vercel host.
-    if (host.endsWith('vercel.app')) return ''
-    if (host === 'localhost' || host === '127.0.0.1') return 'http://127.0.0.1:8791'
-  }
-  // GitHub Pages / other static hosts → permanent Vercel gateway.
-  return PERM_VERCEL_ORIGIN
+  return ''
 }
 
 const DEFAULT_SETTINGS: CopilotSettings = {
@@ -344,13 +336,7 @@ export async function applyManagedLlmConfig(
       deskToken?: string
     }
     const fromCfg = (cfg.proxyBase ?? '').trim().replace(/\/$/, '')
-    let proxyBase = fromCfg
-    if (typeof window !== 'undefined' && window.location.hostname.endsWith('vercel.app')) {
-      // Permanent Vercel SPA uses same-origin /api/chat — ignore absolute proxyBase.
-      proxyBase = ''
-    } else if (!proxyBase) {
-      proxyBase = builtInProxyBase()
-    }
+    const proxyBase = fromCfg || builtInProxyBase()
     const next: CopilotSettings = {
       ...current,
       provider: cfg.provider || current.provider || 'openai',

@@ -36,7 +36,7 @@ type Instrument = {
   fetch: () => Promise<Omit<AssetQuote, 'id' | 'class' | 'symbol' | 'nameZh' | 'nameEn'> | null>
 }
 
-const UA = 'quote-ai-troubleshooting-bot/1.0 (+https://quote-ai-troubleshooting-bot.vercel.app)'
+const UA = 'quote-desk/1.0'
 
 async function getJson(url: string, timeoutMs = 12_000): Promise<unknown | null> {
   try {

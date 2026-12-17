@@ -2,8 +2,9 @@
  * Price-spread alarm evaluation + Lark card template (Yan Haixiang DM only).
  */
 import type { Lang } from './types.js'
+import { publicPath } from './runtimeConfig.js'
 
-const DESK_URL = 'https://quote-ai-troubleshooting-bot.vercel.app/#/price-alarm'
+const DESK_URL = () => publicPath('/#/price-alarm')
 
 export const DEFAULT_THRESHOLD_PCT = 5
 export const PRICE_ALARM_TOP_N = 8
@@ -518,7 +519,7 @@ export function buildPriceAlarmCard(
           more > 0 ? `\n_…另有 ${more} 个_` : '',
         ].join('\n')
 
-  const footer = `_仅推送给 **@Yan Haixiang** 私聊 · 不进群 · [打开桌面价差告警](${DESK_URL})_`
+  const footer = `_仅推送给 **@Yan Haixiang** 私聊 · 不进群 · [打开桌面价差告警](${DESK_URL()})_`
 
   const elements: Record<string, unknown>[] = [
     { tag: 'div', text: { tag: 'lark_md', content: headLine } },
@@ -539,10 +540,10 @@ export function buildPriceAlarmCard(
         },
         type: 'primary',
         multi_url: {
-          url: DESK_URL,
-          pc_url: DESK_URL,
-          android_url: DESK_URL,
-          ios_url: DESK_URL,
+          url: DESK_URL(),
+          pc_url: DESK_URL(),
+          android_url: DESK_URL(),
+          ios_url: DESK_URL(),
         },
       },
     ],
@@ -887,7 +888,7 @@ export function buildImmediateBreachCard(
     .filter((s) => s !== '')
     .join('\n')
 
-  const footer = `_仅推送给 **@Yan Haixiang** 私聊 · 不进群 · [打开价差告警面板](${DESK_URL})_`
+  const footer = `_仅推送给 **@Yan Haixiang** 私聊 · 不进群 · [打开价差告警面板](${DESK_URL()})_`
 
   return {
     config: { wide_screen_mode: true },
@@ -911,10 +912,10 @@ export function buildImmediateBreachCard(
             },
             type: 'primary',
             multi_url: {
-              url: DESK_URL,
-              pc_url: DESK_URL,
-              android_url: DESK_URL,
-              ios_url: DESK_URL,
+              url: DESK_URL(),
+              pc_url: DESK_URL(),
+              android_url: DESK_URL(),
+              ios_url: DESK_URL(),
             },
           },
         ],

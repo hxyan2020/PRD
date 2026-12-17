@@ -168,7 +168,7 @@ export const KITCO_GOLD_URL = 'https://www.kitco.com/charts/gold'
 export const BITGET_SUPPORT_URL = 'https://www.bitget.com/support'
 
 const CITE_PROBE_HEADERS: Record<string, string> = {
-  'User-Agent': 'Mozilla/5.0 (compatible; VE-RiskDesk/1.0; +https://quote-ai-troubleshooting-bot.vercel.app)',
+  'User-Agent': 'Mozilla/5.0 (compatible; VE-RiskDesk/1.0)',
   Accept: 'text/html,application/xhtml+xml,*/*;q=0.8',
 }
 
@@ -293,7 +293,7 @@ function humanLinkFor(id: string, probeUrl: string): string {
     default:
       // Never cite query1.finance.yahoo / api.* JSON hosts in reports
       if (/\/api\/|query1\.finance\.yahoo|gold-api\.com|ne-press\.json/i.test(probeUrl)) {
-        return 'https://quote-ai-troubleshooting-bot.vercel.app/#/market'
+        return '/#/market'
       }
       return probeUrl
   }
@@ -2101,7 +2101,7 @@ export async function generateHourlyScan(args: {
   sources.push(
     makeSource(
       'vex-monitor-composite',
-      'https://quote-ai-troubleshooting-bot.vercel.app/#/market/health',
+      '/#/market/health',
       args.composite != null
         ? `CFD pricing desk composite ${args.composite.toFixed(2)}; watch/alert=${alertSources.length}`
         : 'CFD pricing desk composite unavailable',

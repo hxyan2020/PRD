@@ -1,16 +1,14 @@
 /**
  * Shared auth for Lark cron / desk force endpoints.
  *
- * Vercel Cron hits the *deployment* hostname (not the production alias).
- * That host must NOT be covered by Vercel Authentication SSO, or every
- * scheduled fire gets a 302 to vercel.com/sso-api and never reaches us.
- * Prefer project SSO = preview-only (or off). Custom-domain traffic stays public.
- *
- * Also set Cache-Control: no-store — Vercel Cron treats cached GET responses
- * as successful deliveries without invoking the function (no runtime logs).
+ * Scheduled callers send Authorization: Bearer $CRON_SECRET.
+ * Browser callers send X-Desk-Token. Both are required to match when set.
+ * A missing DESK_GATEWAY_TOKEN does not allow the request.
+ * Platform cron headers are not accepted.
  */
 import { timingSafeEqual } from 'node:crypto'
 import type { VercelRequest, VercelResponse } from '@vercel/node'
+import { publicBaseUrl } from './runtimeConfig.js'
 
 function safeEqual(a: string, b: string) {
   const aa = Buffer.from(a, 'utf8')
@@ -19,36 +17,42 @@ function safeEqual(a: string, b: string) {
   return timingSafeEqual(aa, bb)
 }
 
-/** True when Vercel Cron (or a trusted caller) sets x-vercel-cron: 1. */
-export function isVercelCron(req: VercelRequest): boolean {
-  return String(req.headers['x-vercel-cron'] || '') === '1'
+function bearerToken(req: VercelRequest): string {
+  const auth = String(req.headers.authorization || '')
+  const match = /^Bearer\s+(\S+)\s*$/i.exec(auth)
+  return match?.[1] || ''
+}
+
+/** True when Authorization matches CRON_SECRET (constant-time). */
+export function isCronBearer(req: VercelRequest): boolean {
+  const cronSecret = (process.env.CRON_SECRET || '').trim()
+  if (!cronSecret) return false
+  return safeEqual(bearerToken(req), cronSecret)
 }
 
 /**
  * Desk token and/or CRON_SECRET bearer.
- * When CRON_SECRET is set, Vercel Cron also sends Authorization: Bearer <secret>.
+ * Rejects when DESK_GATEWAY_TOKEN is unset and the bearer does not match.
  */
 export function authorizeDeskOrCronSecret(req: VercelRequest): boolean {
-  const cronSecret = process.env.CRON_SECRET || ''
-  const auth = String(req.headers.authorization || '')
-  if (cronSecret && auth === `Bearer ${cronSecret}`) return true
-  const expected = process.env.DESK_GATEWAY_TOKEN || ''
-  if (!expected) return true
+  if (isCronBearer(req)) return true
+  const expected = (process.env.DESK_GATEWAY_TOKEN || '').trim()
+  if (!expected) return false
   const provided = String(req.headers['x-desk-token'] || '')
   return safeEqual(expected, provided)
 }
 
-/** Allow Vercel Cron header OR desk / CRON_SECRET bearer. */
+/** Desk token or CRON_SECRET. The Vercel cron header is ignored. */
 export function allowCronOrDesk(req: VercelRequest): boolean {
-  return isVercelCron(req) || authorizeDeskOrCronSecret(req)
+  return authorizeDeskOrCronSecret(req)
 }
 
-/** CORS + no-store so cron GETs are never served from CDN cache. */
+/** CORS + no-store so cron GETs are never served from a cache. */
 export function setCronRouteHeaders(res: VercelResponse) {
-  res.setHeader('Access-Control-Allow-Origin', '*')
+  const origin = publicBaseUrl()
+  if (origin) res.setHeader('Access-Control-Allow-Origin', origin)
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-Desk-Token, Authorization')
   res.setHeader('Cache-Control', 'no-store, max-age=0, must-revalidate')
   res.setHeader('CDN-Cache-Control', 'no-store')
-  res.setHeader('Vercel-CDN-Cache-Control', 'no-store')
 }

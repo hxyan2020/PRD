@@ -61,8 +61,8 @@ Production env on the `vex-llm-proxy` Vercel project:
 | Name | Required | Purpose |
 | --- | --- | --- |
 | `OPENAI_API_KEY` | yes | Server-side OpenAI key (never shipped to the browser) |
-| `DESK_GATEWAY_TOKEN` | yes | Must match `public/llm-config.json` → `deskToken` |
+| `DESK_GATEWAY_TOKEN` | yes | Browser sends it as `X-Desk-Token`. Enter it in desk settings; do not commit it. |
 | `DAILY_BUDGET_USD` | no | Default `10` |
 
-On Vercel the SPA uses **same-origin** `POST /api/chat`.  
-On GitHub Pages, `llm-config.json` → `proxyBase` points at `https://quote-ai-troubleshooting-bot.vercel.app`.
+The SPA calls **same-origin** `POST /api/chat`.  
+`llm-config.json` → `proxyBase` stays empty unless the API is on another host.

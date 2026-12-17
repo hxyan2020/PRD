@@ -10,19 +10,9 @@ import {
   estimateTokensFromText,
   recordTokenUsage,
 } from './lark/_lib/tokenUsage.js'
+import { isAllowedBrowserOrigin } from './lark/_lib/runtimeConfig.js'
 
 type Msg = { role: string; content: string }
-
-const ALLOWED_ORIGINS = new Set([
-  'https://quote-ai-troubleshooting-bot.vercel.app',
-  'https://hxyan2020.github.io',
-  'http://127.0.0.1:4173',
-  'http://127.0.0.1:5173',
-  'http://127.0.0.1:5180',
-  'http://localhost:5173',
-  'http://localhost:4173',
-  'http://localhost:5180',
-])
 
 const DAILY_BUDGET_USD = Number(process.env.DAILY_BUDGET_USD || 10)
 const RATE_LIMIT_PER_MIN = Number(process.env.RATE_LIMIT_PER_MIN || 30)
@@ -44,9 +34,7 @@ function safeEqual(a: string, b: string) {
 
 function applyCors(req: VercelRequest, res: VercelResponse) {
   const origin = String(req.headers.origin || '')
-  const allowed =
-    ALLOWED_ORIGINS.has(origin) ||
-    /^https:\/\/[\w-]+(?:-[\w]+)*\.vercel\.app$/.test(origin)
+  const allowed = isAllowedBrowserOrigin(origin)
   if (allowed) {
     res.setHeader('Access-Control-Allow-Origin', origin)
     res.setHeader('Vary', 'Origin')

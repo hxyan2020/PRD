@@ -1165,8 +1165,10 @@ async function main() {
         greetBlob.includes('@me + keyword') &&
         (greetBlob.includes('Natural language') || greetBlob.includes('keywords not required')) &&
         greetBlob.includes('lark_md') &&
-        greetBlob.includes('[Skills](https://quote-ai-troubleshooting-bot.vercel.app/#/skills)') &&
-        greetBlob.includes('[Knowledge](https://quote-ai-troubleshooting-bot.vercel.app/#/knowledge)') &&
+        greetBlob.includes('[Skills](') &&
+        greetBlob.includes('/#/skills') &&
+        greetBlob.includes('[Knowledge](') &&
+        greetBlob.includes('/#/knowledge') &&
         !greetBlob.includes('Screenshots welcome') &&
         !greetBlob.includes('Production actions need human approval'),
     ),
@@ -1202,8 +1204,10 @@ async function main() {
         greetZhBlob.includes('**知识库**') &&
         greetZhBlob.includes('@我') &&
         (greetZhBlob.includes('自然语言') || greetZhBlob.includes('不必先打出关键词')) &&
-        greetZhBlob.includes('[Skills](https://quote-ai-troubleshooting-bot.vercel.app/#/skills)') &&
-        greetZhBlob.includes('[知识库](https://quote-ai-troubleshooting-bot.vercel.app/#/knowledge)') &&
+        greetZhBlob.includes('[Skills](') &&
+        greetZhBlob.includes('/#/skills') &&
+        greetZhBlob.includes('[知识库](') &&
+        greetZhBlob.includes('/#/knowledge') &&
         greetZhBlob.includes('#/lp-quality') &&
         greetZhBlob.includes('#/risk-discovery') &&
         !greetZhBlob.includes('Token 消耗') &&
@@ -1248,7 +1252,7 @@ async function main() {
     'turn.alert_optimize_card',
     Boolean(aoTurn.reply?.card) &&
       (aoTurn.blob.includes('告警优化') || aoTurn.blob.includes('Alert optimize')) &&
-      aoTurn.blob.includes('quote-ai-troubleshooting-bot.vercel.app/#/alert-optimize'),
+      aoTurn.blob.includes('/#/alert-optimize'),
     aoTurn.blob.slice(0, 200),
   )
   clearSession('smoke_chat', 'lpq_cmd')
@@ -1257,7 +1261,7 @@ async function main() {
     'turn.lp_quality_card',
     Boolean(lpqTurn.reply?.card) &&
       (lpqTurn.blob.includes('LP 质量') || lpqTurn.blob.includes('LP quality')) &&
-      lpqTurn.blob.includes('quote-ai-troubleshooting-bot.vercel.app/#/lp-quality'),
+      lpqTurn.blob.includes('/#/lp-quality'),
     lpqTurn.blob.slice(0, 200),
   )
   clearSession('smoke_chat', 'rd_cmd')
@@ -1266,7 +1270,7 @@ async function main() {
     'turn.risk_discovery_card',
     Boolean(rdTurn.reply?.card) &&
       (rdTurn.blob.includes('未知风险') || rdTurn.blob.includes('risk discovery')) &&
-      rdTurn.blob.includes('quote-ai-troubleshooting-bot.vercel.app/#/risk-discovery'),
+      rdTurn.blob.includes('/#/risk-discovery'),
     rdTurn.blob.slice(0, 200),
   )
   clearSession('smoke_chat', 'help_zh')
@@ -1782,9 +1786,9 @@ async function main() {
         eventSrc.includes('kline_tf_async') &&
         eventSrc.includes('updateCardByCallbackToken') &&
         /正在切换到|Switching to/.test(eventSrc) &&
-        /isKlineTf[\s\S]{0,500}?waitUntil\([\s\S]{0,800}?await handleCardAction/.test(eventSrc) &&
+        /isKlineTf[\s\S]{0,500}?defer\([\s\S]{0,800}?await handleCardAction/.test(eventSrc) &&
         /isKlineTf[\s\S]{0,4000}?return res\.status\(200\)\.json\(\{\s*\n\s*toast:/.test(eventSrc),
-      'toast-first + waitUntil updateCardByCallbackToken',
+      'toast-first + deferred updateCardByCallbackToken',
     )
     const clientSrc = await import('node:fs').then((fs) =>
       fs.promises.readFile(new URL('../api/lark/_lib/client.ts', import.meta.url), 'utf8'),

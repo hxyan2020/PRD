@@ -1,3 +1,5 @@
+import { deskHref } from '../../lib/deskHref'
+
 /**
  * Past-24h price-alarm digest for Yan DM (18:00 SGT) — Summary Report.
  * Dimensions: symbol / region / LP / server / asset type / brand / alarm type,
@@ -47,7 +49,7 @@ export type PaHistoryFeedbackEvent = {
 
 export type PaHistoryEvent = PaHistoryAlarmEvent | PaHistoryFeedbackEvent
 
-const DESK_URL = 'https://quote-ai-troubleshooting-bot.vercel.app/#/price-alarm/logs'
+const deskLogsUrl = () => deskHref('/#/price-alarm/logs')
 const WINDOW_MS = 24 * 3600_000
 const TOP_N = 8
 const CLUSTER_N = 15
@@ -443,10 +445,10 @@ export function buildPriceAlarmDailySummaryCard(
         text: { tag: 'plain_text', content: '📂 打开日志' },
         type: 'primary',
         multi_url: {
-          url: DESK_URL,
-          pc_url: DESK_URL,
-          android_url: DESK_URL,
-          ios_url: DESK_URL,
+          url: deskLogsUrl(),
+          pc_url: deskLogsUrl(),
+          android_url: deskLogsUrl(),
+          ios_url: deskLogsUrl(),
         },
       },
     ],

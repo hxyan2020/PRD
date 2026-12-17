@@ -1,7 +1,6 @@
 /**
  * GET/POST /api/lark/cron-tick
- * Single entry cron that fans out to all Lark push jobs on the *public*
- * production alias (never the SSO-protected deployment host).
+ * Single entry cron that fans out to Lark push jobs on INTERNAL_BASE_URL.
  *
  * Schedule: every 5 minutes. Handlers stay idempotent.
  *
@@ -12,14 +11,14 @@
  * 4. Overall tick fails closed unless every path ends 200.
  */
 import type { VercelRequest, VercelResponse } from '@vercel/node'
-import { allowCronOrDesk, isVercelCron, setCronRouteHeaders } from './_lib/cronAuth.js'
+import { allowCronOrDesk, isCronBearer, setCronRouteHeaders } from './_lib/cronAuth.js'
 import { readCronBeatStore, touchCronHeartbeat } from './_lib/cronHeartbeat.js'
+import { internalBaseUrl } from './_lib/runtimeConfig.js'
 
 export const config = {
   maxDuration: 120,
 }
 
-const PUBLIC_BASE = 'https://quote-ai-troubleshooting-bot.vercel.app'
 const HEALTH_PATH = '/api/lark/cron-health'
 /** Per-child HTTP budget — leave headroom under maxDuration for a retry pass. */
 const CHILD_TIMEOUT_MS = 22_000
@@ -94,12 +93,13 @@ async function hitPath(
 ): Promise<HitResult> {
   const pass = opts?.pass || 'primary'
   const qs = opts?.force ? '?force=1' : ''
-  const url = `${PUBLIC_BASE}${path}${qs}`
+  const url = `${internalBaseUrl()}${path}${qs}`
+  const cronSecret = (process.env.CRON_SECRET || '').trim()
   try {
     const r = await fetch(url, {
       method: 'GET',
       headers: {
-        'x-vercel-cron': '1',
+        ...(cronSecret ? { authorization: `Bearer ${cronSecret}` } : {}),
         'user-agent': 'vex-lark-cron-tick/4',
         'cache-control': 'no-store',
       },
@@ -148,7 +148,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return res.status(405).json({ error: 'GET or POST only' })
   }
 
-  const cron = isVercelCron(req)
+  const cron = isCronBearer(req)
   const q = req.query || {}
   const dry = String(q.dry || '') === '1'
 
@@ -161,7 +161,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       ok: true,
       dry: true,
       paths: PATHS,
-      base: PUBLIC_BASE,
+      base: internalBaseUrl(),
       schedule:
         'Every 5 min → health-first, parallel others, watchdog force on fail/stale',
       healthFirst: true,

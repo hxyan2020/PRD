@@ -5,6 +5,7 @@
  * Do NOT enable Encrypt Key in Lark console unless LARK_ENCRYPT_KEY decrypt is added.
  */
 
+import { timingSafeEqual } from 'node:crypto'
 import { plainCard, toPlainText } from './plain.js'
 
 let cachedToken: { token: string; expireAt: number } | null = null
@@ -700,9 +701,13 @@ export async function resolveFaviconImgKey(
 }
 
 export function verifyToken(token: string | undefined): boolean {
-  const expected = process.env.LARK_VERIFICATION_TOKEN || ''
-  if (!expected) return true // allow if not configured — ID/secret alone is enough
-  return Boolean(token && token === expected)
+  const expected = (process.env.LARK_VERIFICATION_TOKEN || '').trim()
+  const provided = (token || '').trim()
+  if (!expected || !provided) return false
+  const aa = Buffer.from(provided, 'utf8')
+  const bb = Buffer.from(expected, 'utf8')
+  if (aa.length !== bb.length) return false
+  return timingSafeEqual(aa, bb)
 }
 
 /**

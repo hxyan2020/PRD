@@ -6,6 +6,7 @@ import type { VercelRequest, VercelResponse } from '@vercel/node'
 import { larkConfigured, probeLarkConnection } from './lark/_lib/client.js'
 import { readInbound } from './lark/_lib/inboundLog.js'
 import { listWikiSpaces } from './lark/_lib/larkDocs.js'
+import { publicBaseUrl, publicPath } from './lark/_lib/runtimeConfig.js'
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== 'GET') return res.status(405).json({ error: 'GET only' })
@@ -32,12 +33,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     wikiSpaceCount: wiki.spaces.length,
     wikiSpaceNames: wiki.spaces.slice(0, 8).map((s) => s.name),
     wikiError: wiki.ok ? null : wiki.error || null,
-    webhook: 'https://quote-ai-troubleshooting-bot.vercel.app/api/lark/event',
-    webhookAliases: [
-      'https://quote-ai-troubleshooting-bot.vercel.app/api/lark/event',
-      'https://quote-ai-troubleshooting-bot.vercel.app/api/lark/events',
-    ],
-    deskBase: 'https://quote-ai-troubleshooting-bot.vercel.app',
-    runtime: 'vercel',
+    webhook: publicPath('/api/lark/event'),
+    webhookAliases: [publicPath('/api/lark/event'), publicPath('/api/lark/events')],
+    deskBase: publicBaseUrl() || null,
+    runtime: 'node',
   })
 }

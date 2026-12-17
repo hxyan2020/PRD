@@ -38,7 +38,17 @@ export function logInbound(entry: InboundEntry) {
   } catch {
     /* ignore */
   }
-  console.log('[lark/inbound]', JSON.stringify(entry))
+  console.log(
+    JSON.stringify({
+      level: 'info',
+      time: entry.at,
+      message: 'lark.inbound',
+      kind: entry.kind,
+      eventType: entry.eventType,
+      result: entry.result,
+      error: entry.error,
+    }),
+  )
 }
 
 export function readInbound(limit = 20): InboundEntry[] {

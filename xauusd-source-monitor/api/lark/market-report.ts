@@ -11,7 +11,7 @@ import {
   sendCardToChat,
   sendCardToOpenId,
 } from './_lib/client.js'
-import { allowCronOrDesk, isVercelCron, setCronRouteHeaders } from './_lib/cronAuth.js'
+import { allowCronOrDesk, isCronBearer, setCronRouteHeaders } from './_lib/cronAuth.js'
 import { touchCronHeartbeat } from './_lib/cronHeartbeat.js'
 import { readDurableJson, writeDurableJson } from './_lib/durableJson.js'
 import {
@@ -62,7 +62,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   setCronRouteHeaders(res)
   if (req.method === 'OPTIONS') return res.status(204).end()
 
-  const cron = isVercelCron(req)
+  const cron = isCronBearer(req)
   if (!allowCronOrDesk(req)) return res.status(401).json({ error: 'Unauthorized' })
 
   if (req.method !== 'GET' && req.method !== 'POST') {

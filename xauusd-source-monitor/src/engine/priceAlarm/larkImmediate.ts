@@ -1,7 +1,7 @@
 import { loadSettings } from '../../copilot/storage'
 import { isOurPriceNotUpdated } from './parseQuoteApi'
 
-export const PA_LARK_URL = 'https://quote-ai-troubleshooting-bot.vercel.app/api/lark/price-alarm-alert'
+export const PA_LARK_URL = '/api/lark/price-alarm-alert'
 
 const DEDUPE_KEY = 'cfd-desk-price-alarm-lark-dedupe-v1'
 /** Don't re-DM the same symbol+reason within this window unless spread moved. */

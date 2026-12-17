@@ -44,7 +44,7 @@ npx vercel env add LARK_APP_ID production
 # When prompted, enter: cli_ab8c9f207938df05
 
 npx vercel env add LARK_APP_SECRET production
-# When prompted, enter: hriPDyHLYsPIadXJVTDJGh1e1Q2ItHvb
+# When prompted, enter: <set in the host environment; rotate the old value>
 
 # Optional: OpenAI key for image analysis
 npx vercel env add OPENAI_API_KEY production
@@ -58,7 +58,7 @@ npx vercel env add OPENAI_API_KEY production
 3. Go to **Settings** → **Environment Variables**
 4. Add:
    - `LARK_APP_ID` = `cli_ab8c9f207938df05`
-   - `LARK_APP_SECRET` = `hriPDyHLYsPIadXJVTDJGh1e1Q2ItHvb`
+   - `LARK_APP_SECRET` = `<set in the host environment; rotate the old value>`
    - `OPENAI_API_KEY` = (your key - optional)
 
 ### Step 4: Redeploy to Apply Environment Variables

@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
 import { useLocale } from '../i18n/locale'
 
-const EVENT_URL = 'https://quote-ai-troubleshooting-bot.vercel.app/api/lark/event'
-const INCIDENTS_URL = 'https://quote-ai-troubleshooting-bot.vercel.app/api/lark/incidents'
+const origin = typeof window !== 'undefined' ? window.location.origin : ''
+const EVENT_URL = `${origin}/api/lark/event`
+const INCIDENTS_URL = `${origin}/api/lark/incidents`
 
 type Status = {
   ok?: boolean

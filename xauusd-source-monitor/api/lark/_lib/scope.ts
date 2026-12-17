@@ -1,4 +1,5 @@
 import { detectSafetyViolation } from './safety.js'
+import { publicPath } from './runtimeConfig.js'
 import type { Intent, Lang } from './types.js'
 
 export { detectLang, isZh } from './lang.js'
@@ -689,7 +690,7 @@ export function deskFaqReply(lang: Lang, question: string): string | null {
       '• **只读角色：** Ops／Analyst／一般用户可 **查看** 知识库与 Skills，并仍可做 **investigate**。',
       '• **需要开通 Admin：** 请联系 **@Yan Haixiang**。',
       '',
-      '_桌面页：[知识库](https://quote-ai-troubleshooting-bot.vercel.app/#/knowledge) · [Skills](https://quote-ai-troubleshooting-bot.vercel.app/#/skills)_',
+      '_桌面页：[知识库](' + publicPath('/#/knowledge') + ') · [Skills](' + publicPath('/#/skills') + ')_',
     ].join('\n')
   }
   if (lang === 'zh-Hant') {
@@ -701,7 +702,7 @@ export function deskFaqReply(lang: Lang, question: string): string | null {
       '• **只讀角色：** Ops／Analyst／一般用戶可 **查看** 知識庫與 Skills，並仍可做 **investigate**。',
       '• **需要開通 Admin：** 請聯繫 **@Yan Haixiang**。',
       '',
-      '_桌面頁：[知識庫](https://quote-ai-troubleshooting-bot.vercel.app/#/knowledge) · [Skills](https://quote-ai-troubleshooting-bot.vercel.app/#/skills)_',
+      '_桌面頁：[知識庫](' + publicPath('/#/knowledge') + ') · [Skills](' + publicPath('/#/skills') + ')_',
     ].join('\n')
   }
   return [
@@ -712,7 +713,7 @@ export function deskFaqReply(lang: Lang, question: string): string | null {
     '• **Read access:** Ops / Analyst / general users can **view** knowledge & Skills and still run **investigate**.',
     '• **Need Admin:** contact **@Yan Haixiang**.',
     '',
-    '_Desk: [Knowledge](https://quote-ai-troubleshooting-bot.vercel.app/#/knowledge) · [Skills](https://quote-ai-troubleshooting-bot.vercel.app/#/skills)_',
+    '_Desk: [Knowledge](' + publicPath('/#/knowledge') + ') · [Skills](' + publicPath('/#/skills') + ')_',
   ].join('\n')
 }
 
