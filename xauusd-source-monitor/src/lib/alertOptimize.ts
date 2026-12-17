@@ -1312,6 +1312,14 @@ function formatBytes(n: number): string {
   return formatAoBytes(n)
 }
 
+function fmtHintNum(n: number): string {
+  if (!Number.isFinite(n)) return ''
+  const abs = Math.abs(n)
+  if (abs >= 100) return String(Math.round(n))
+  const rounded = Number(n.toPrecision(4))
+  return String(rounded)
+}
+
 /** Best-effort byte estimate across datasets (raw preview / row samples). */
 export function estimateDatasetsBytes(datasets: IngestedDataset[]): number {
   return datasets.reduce((n, d) => n + estimateDatasetBytes(d), 0)
@@ -1532,8 +1540,8 @@ export function buildRetrieveConditions(
         enabled: false,
         fieldKind,
         hint: zh
-          ? `数值列 · 建议区间 min…P90（${col.min}…${col.p90 ?? col.max}）`
-          : `Numeric · suggested min…P90 (${col.min}…${col.p90 ?? col.max})`,
+          ? `数值列 · 建议区间 min…P90（${fmtHintNum(col.min)}…${fmtHintNum(col.p90 ?? col.max)}）`
+          : `Numeric · suggested min…P90 (${fmtHintNum(col.min)}…${fmtHintNum(col.p90 ?? col.max)})`,
       })
       continue
     }
