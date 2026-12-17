@@ -12,6 +12,7 @@ import { InvestigatePage } from './pages/InvestigatePage'
 import { ReportsDashboardPage } from './pages/ReportsDashboardPage'
 import { LarkBotPage } from './pages/LarkBotPage'
 import { AlertOptimizePage } from './pages/AlertOptimizePage'
+import { AccessPage } from './pages/AccessPage'
 
 const NAV = [
   { to: '/investigate', full: 'navInvestigate', short: 'navInvestigateShort' },
@@ -35,7 +36,7 @@ const BOTTOM_NAV = NAV.filter(
 
 export default function App() {
   const { t, lang, setLang, langLabel } = useLocale()
-  const { user, logout } = useAuth()
+  const { user, logout, canManageAccess, roleName } = useAuth()
   const mon = useMonitor(lang)
   const [menuOpen, setMenuOpen] = useState(false)
 
@@ -54,8 +55,12 @@ export default function App() {
 
   if (!user) return <LoginPage />
 
+  const navItems = canManageAccess
+    ? [...NAV, { to: '/access', full: 'navAccess', short: 'navAccessShort' } as const]
+    : NAV
+
   const renderNavLinks = (
-    items: typeof NAV | typeof BOTTOM_NAV,
+    items: typeof navItems,
     keyPrefix: string,
     onNavigate?: () => void,
   ) =>
@@ -99,12 +104,7 @@ export default function App() {
             {langSwitch}
             <div className="user-chip">
               <span className="user-chip-name">
-                {user.name} · {user.email} ·{' '}
-                {user.role === 'admin'
-                  ? t('roleAdmin')
-                  : user.role === 'analyst'
-                    ? t('roleAnalyst')
-                    : t('roleOps')}
+                {user.name} · {user.email} · {roleName}
               </span>
               <button type="button" className="archive-btn" onClick={logout}>
                 {t('authLogout')}
@@ -181,7 +181,7 @@ export default function App() {
         <section className="menu-section menu-nav-section">
           <h3>{t('menuNav')}</h3>
           <nav className="menu-nav" aria-label="Menu navigation">
-            {renderNavLinks(NAV, 'menu', () => setMenuOpen(false))}
+            {renderNavLinks(navItems, 'menu', () => setMenuOpen(false))}
           </nav>
         </section>
 
@@ -192,7 +192,7 @@ export default function App() {
       </aside>
 
       <nav className="nav main-nav desktop-nav" aria-label="Primary">
-        {renderNavLinks(NAV, 'd')}
+        {renderNavLinks(navItems, 'd')}
       </nav>
 
       <main className="app-main">
@@ -206,6 +206,7 @@ export default function App() {
           <Route path="/stats" element={<Navigate to="/reports" replace />} />
           <Route path="/alerts" element={<Navigate to="/reports" replace />} />
           <Route path="/lark" element={<LarkBotPage />} />
+          <Route path="/access" element={<AccessPage />} />
           <Route path="/" element={<Navigate to="/investigate" replace />} />
           <Route path="/health" element={<Navigate to="/market/health" replace />} />
           <Route path="/rules" element={<Navigate to="/market/rules" replace />} />

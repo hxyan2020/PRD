@@ -1,4 +1,4 @@
-import { canDirectWriteKnowledgeSkills } from '../auth/users'
+import { effectiveRole } from '../auth/access'
 import {
   DEFAULT_KB,
   SKILLS_34,
@@ -74,7 +74,9 @@ export function canAdminWriteMemory(): boolean {
     const raw = localStorage.getItem(AUTH_SESSION_KEY)
     if (!raw) return false
     const session = JSON.parse(raw) as { role?: string; email?: string }
-    return canDirectWriteKnowledgeSkills(session?.email, session?.role)
+    if (!session?.email || !session.role) return false
+    const desk = effectiveRole(session.email, session.role)
+    return desk.rights.skills || desk.rights.knowledge
   } catch {
     return false
   }

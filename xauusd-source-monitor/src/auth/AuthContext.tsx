@@ -2,13 +2,19 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useState,
   type ReactNode,
 } from 'react'
 import {
+  ACCESS_CHANGED,
+  canManageRoles,
+  effectiveRole,
+  type ConfigArea,
+} from './access'
+import {
   authenticate,
-  canDirectWriteKnowledgeSkills,
   type DemoUser,
   type UserRole,
 } from './users'
@@ -25,8 +31,11 @@ export interface AuthSession {
 type AuthCtx = {
   user: AuthSession | null
   role: UserRole | null
+  roleName: string
   isAdmin: boolean
-  /** Direct write to Knowledge / Skills (any signed-in user). */
+  canManageAccess: boolean
+  canConfigure: (area: ConfigArea) => boolean
+  /** Direct write to Knowledge / Skills when the role allows either. */
   canWriteKnowledgeSkills: boolean
   login: (email: string, password: string) => { ok: true } | { ok: false; error: string }
   logout: () => void
@@ -72,6 +81,17 @@ function toSession(user: DemoUser): AuthSession {
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthSession | null>(() => readSession())
+  const [accessTick, setAccessTick] = useState(0)
+
+  useEffect(() => {
+    const bump = () => setAccessTick((n) => n + 1)
+    window.addEventListener(ACCESS_CHANGED, bump)
+    window.addEventListener('storage', bump)
+    return () => {
+      window.removeEventListener(ACCESS_CHANGED, bump)
+      window.removeEventListener('storage', bump)
+    }
+  }, [])
 
   const login = useCallback((email: string, password: string) => {
     const found = authenticate(email, password)
@@ -92,17 +112,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(null)
   }, [])
 
-  const value = useMemo(
-    () => ({
+  const value = useMemo(() => {
+    const desk = user ? effectiveRole(user.email, user.role) : null
+    const canConfigure = (area: ConfigArea) => Boolean(desk?.rights[area])
+    return {
       user,
       role: user?.role ?? null,
+      roleName: desk?.name || '',
       isAdmin: user?.role === 'admin',
-      canWriteKnowledgeSkills: canDirectWriteKnowledgeSkills(user?.email, user?.role),
+      canManageAccess: canManageRoles(user?.email),
+      canConfigure,
+      canWriteKnowledgeSkills: canConfigure('knowledge') || canConfigure('skills'),
       login,
       logout,
-    }),
-    [user, login, logout],
-  )
+    }
+  }, [user, login, logout, accessTick])
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }
 

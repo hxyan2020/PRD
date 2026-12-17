@@ -25,6 +25,8 @@ import {
   formatAoAuditLog,
   appendAuditToReport,
   applyAoApiFieldFilter,
+  applyAoApiQueryFilter,
+  withAoApiQuery,
   apiSourceSettingsReady,
   aoApiFrequencyMs,
   parseAoApiFieldFilter,
@@ -257,6 +259,26 @@ const filteredApi = applyAoApiFieldFilter(ds, 'alert_name,threshold')
 if (filteredApi.columns.join(',') !== 'alert_name,threshold') {
   fails.push(`field filter kept ${filteredApi.columns.join(',')}`)
 }
+const queriedUrl = withAoApiQuery('https://example.com/pull', {
+  symbol: 'XAUUSDT',
+  dateFrom: '2026-03-01',
+  dateTo: '2026-03-02',
+})
+if (!/symbol=XAUUSDT/.test(queriedUrl) || !/start=2026-03-01/.test(queriedUrl) || !/end=2026-03-02/.test(queriedUrl)) {
+  fails.push(`query url ${queriedUrl}`)
+}
+const apiRows = parseCsvText(
+  'symbol,ts,alert_name\nXAUUSDT,2026-03-01T01:00:00Z,a\nXAUUSDT,2026-03-02T01:00:00Z,b\nBTCUSDT,2026-03-01T01:00:00Z,c\n',
+  'api.csv',
+)
+const queried = applyAoApiQueryFilter(apiRows, {
+  symbol: 'XAUUSDT',
+  dateFrom: '2026-03-01',
+  dateTo: '2026-03-01',
+})
+if (queried.rowCount !== 1 || queried.rows[0]?.alert_name !== 'a') {
+  fails.push(`query filter kept ${queried.rowCount}`)
+}
 
 let audit = pushAoAudit([], 'human', 'ingest_csv', 'demo.csv 5×3')
 audit = pushAoAudit(audit, 'step', 'step_retrieve', 'done · skipped')
@@ -315,8 +337,30 @@ if (!bundle.customized) fails.push('follow-ups should mark report customized')
 if (!bundle.followUpThemes.includes('false_positive') && !bundle.followUpThemes.includes('data_profile')) {
   fails.push(`expected follow-up themes, got ${bundle.followUpThemes.join(',')}`)
 }
-if (!/上传数据|分步分析|追问定制|阈值/.test(bundle.markdown)) {
-  fails.push('comprehensive report missing required / customization sections')
+if (!/阈值有没有抓住真实风险/.test(bundle.markdown)) {
+  fails.push('threshold report missing its answer section')
+}
+const defectHeads = bundle.markdown.match(/^## 数据缺陷与优化$/gm) || []
+if (defectHeads.length !== 1) {
+  fails.push(`defects section should appear once, got ${defectHeads.length}`)
+}
+if (/^## [一二三]、|^## 数据问题$/m.test(bundle.markdown)) {
+  fails.push('report still uses the shared skeleton or a separate data-issues section')
+}
+if (!/附件 · 上传数据/.test(bundle.markdown) || !/附件 · 分布分析/.test(bundle.markdown) || !/附件 · 操作日志留痕/.test(bundle.markdown)) {
+  fails.push('appendix should hold uploaded data, distributions, and the audit trail')
+}
+if (!/```ao-chart/.test(bundle.markdown)) fails.push('main report should include a chart')
+const beforeAppendix = bundle.markdown.split('## 附件')[0] || ''
+if (!/## 推荐操作/.test(beforeAppendix) || !/- \[ \] /.test(beforeAppendix)) {
+  fails.push('main report should close with checkable recommended actions')
+}
+const appendix = bundle.markdown.split('## 附件').slice(1).join('\n')
+if (!/对话记录/.test(appendix) || !/表头有哪些/.test(appendix)) {
+  fails.push('dialogue should be recorded in the appendix')
+}
+if (/这一节接着回答/.test(beforeAppendix)) {
+  fails.push('dialogue should not be a main-body section')
 }
 if (!bundle.plainText.includes('表头有哪些')) {
   fails.push('plainText missing Q&A')
@@ -349,11 +393,14 @@ for (const L of langs) {
   const miss = enAo.filter((k) => !(k in messages[L]))
   if (miss.length) fails.push(`${L} missing AO keys: ${miss.slice(0, 6).join(',')}`)
 }
-if (!/風險/.test(messages['zh-Hant'].aoTitle || '') && !/優化/.test(messages['zh-Hant'].aoTitle || '')) {
+if (!/數據分析/.test(messages['zh-Hant'].aoTitle || '')) {
   fails.push(`zh-Hant aoTitle not Traditional: ${messages['zh-Hant'].aoTitle}`)
 }
-if (!/风险/.test(messages['zh-Hans'].aoTitle || '') && !/优化/.test(messages['zh-Hans'].aoTitle || '')) {
+if (!/数据分析/.test(messages['zh-Hans'].aoTitle || '') || /據/.test(messages['zh-Hans'].aoTitle || '')) {
   fails.push(`zh-Hans aoTitle not Simplified: ${messages['zh-Hans'].aoTitle}`)
+}
+if (messages['zh-Hans'].navAlertOptimize !== '通用数据分析') {
+  fails.push(`nav Hans ${messages['zh-Hans'].navAlertOptimize}`)
 }
 if (/画像/.test(messages['zh-Hant'].aoProfileTitle || '')) {
   fails.push(`zh-Hant aoProfileTitle still simplified 画像`)

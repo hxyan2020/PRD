@@ -15,6 +15,7 @@ import {
   type ImportedBriefing,
 } from '../copilot/storage'
 import type { CopilotSettings, IncidentRecord, SeverityChoice } from '../copilot/types'
+import { useAuth } from '../auth/AuthContext'
 import { useLocale } from '../i18n/locale'
 
 function briefingToFacts(b: ImportedBriefing): string {
@@ -84,6 +85,8 @@ function normalizeSev(raw: string): SeverityChoice | '待判定' {
 
 export function InvestigatePage() {
   const { t, lang } = useLocale()
+  const { canConfigure } = useAuth()
+  const canInvestigate = canConfigure('investigate')
   const [settings, setSettings] = useState<CopilotSettings>(() => loadSettings())
   const [history, setHistory] = useState<IncidentRecord[]>(() => loadHistory())
   const [title, setTitle] = useState('')
@@ -492,11 +495,12 @@ export function InvestigatePage() {
 
           <p className="sub">{t('investigateSeverityHint')}</p>
 
+          {!canInvestigate ? <p className="banner-warn">{t('accessDenied')}</p> : null}
           <p className="copilot-actions">
             <button
               type="button"
               className="primary-archive archive-btn"
-              disabled={busy}
+              disabled={busy || !canInvestigate}
               onClick={() => void runAnalysis()}
             >
               {busy ? t('copilotAnalyzing') : t('investigateRun')}
@@ -702,7 +706,7 @@ export function InvestigatePage() {
               <button
                 type="button"
                 className="archive-btn"
-                disabled={busy}
+                disabled={busy || !canInvestigate}
                 onClick={() => void sendFollowUp()}
               >
                 {t('copilotSendFollowUp')}

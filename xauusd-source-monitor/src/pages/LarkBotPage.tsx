@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useAuth } from '../auth/AuthContext'
 import { useLocale } from '../i18n/locale'
 import { isZh, zhUi } from '../i18n/zh'
 
@@ -30,6 +31,8 @@ type Status = {
 
 export function LarkBotPage() {
   const { t, lang } = useLocale()
+  const { canConfigure } = useAuth()
+  const canLark = canConfigure('lark')
   const [status, setStatus] = useState<Status | null>(null)
   const [smokeOut, setSmokeOut] = useState<string>('')
   const [smokeBusy, setSmokeBusy] = useState(false)
@@ -230,7 +233,7 @@ export function LarkBotPage() {
           <button
             type="button"
             className="archive-btn"
-            disabled={smokeBusy}
+            disabled={smokeBusy || !canLark}
             onClick={() => runSmoke(zh ? z('今天黄金行情怎么样') : 'What are gold market trends today?')}
           >
             {zh ? z('測市況') : 'Test market'}
@@ -238,7 +241,7 @@ export function LarkBotPage() {
           <button
             type="button"
             className="archive-btn"
-            disabled={smokeBusy}
+            disabled={smokeBusy || !canLark}
             onClick={() =>
               runSmoke(
                 zh

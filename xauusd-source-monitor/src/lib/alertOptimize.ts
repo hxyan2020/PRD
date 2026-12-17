@@ -459,6 +459,10 @@ export type AoApiSourceConfig = {
   fieldFilter: string
   /** True once user saved/confirmed filter (even if empty = all fields). */
   fieldFilterConfirmed: boolean
+  /** Optional row filters sent as query params and applied to the returned rows. */
+  symbol?: string
+  dateFrom?: string
+  dateTo?: string
   lastColumns?: string[]
   datasetId?: string
   lastFetchedAt?: number
@@ -538,6 +542,72 @@ export function applyAoApiFieldFilter(
         }
       : dataset.preprocess,
   }
+}
+
+export function withAoApiQuery(
+  url: string,
+  filter: { symbol?: string; dateFrom?: string; dateTo?: string },
+): string {
+  const symbol = filter.symbol?.trim() || ''
+  const dateFrom = filter.dateFrom?.trim() || ''
+  const dateTo = filter.dateTo?.trim() || ''
+  if (!symbol && !dateFrom && !dateTo) return url
+  try {
+    const u = new URL(url)
+    if (symbol) u.searchParams.set('symbol', symbol)
+    if (dateFrom) u.searchParams.set('start', dateFrom)
+    if (dateTo) u.searchParams.set('end', dateTo)
+    return u.toString()
+  } catch {
+    return url
+  }
+}
+
+function rowDay(raw: string): string | null {
+  const s = raw.trim()
+  if (!s) return null
+  const m = s.match(/^(\d{4}-\d{2}-\d{2})/)
+  if (m) return m[1]!
+  const t = Date.parse(s)
+  if (!Number.isFinite(t)) return null
+  return new Date(t).toISOString().slice(0, 10)
+}
+
+/** Keep rows matching symbol and an inclusive start/end date when those columns exist. */
+export function applyAoApiQueryFilter(
+  dataset: IngestedDataset,
+  filter: { symbol?: string; dateFrom?: string; dateTo?: string },
+): IngestedDataset {
+  const symbol = filter.symbol?.trim() || ''
+  const dateFrom = filter.dateFrom?.trim() || ''
+  const dateTo = filter.dateTo?.trim() || ''
+  if (!symbol && !dateFrom && !dateTo) return dataset
+  const symbolCol = dataset.columns.find((c) => /^(symbol|instrument|pair|ticker|合约|品種|品种)$/i.test(c))
+  const timeCol = dataset.columns.find((c) => TIME_COL.test(c))
+  const issues = [...dataset.issues]
+  if (symbol && !symbolCol) issues.push(`API symbol filter: no symbol column for ${symbol}`)
+  if ((dateFrom || dateTo) && !timeCol) issues.push('API date filter: no time column')
+  if ((symbol && !symbolCol) || ((dateFrom || dateTo) && !timeCol && !symbolCol)) {
+    return { ...dataset, issues }
+  }
+  const rows = dataset.rows.filter((row) => {
+    if (symbol && symbolCol) {
+      if ((row[symbolCol] || '').trim().toLowerCase() !== symbol.toLowerCase()) return false
+    }
+    if ((dateFrom || dateTo) && timeCol) {
+      const day = rowDay(row[timeCol] || '')
+      if (!day) return false
+      if (dateFrom && day < dateFrom) return false
+      if (dateTo && day > dateTo) return false
+    }
+    return true
+  })
+  issues.push(
+    `API query filter ${dataset.rowCount} → ${rows.length}` +
+      (symbol ? ` symbol=${symbol}` : '') +
+      (dateFrom || dateTo ? ` ${dateFrom || '…'}→${dateTo || '…'}` : ''),
+  )
+  return { ...dataset, rows, rowCount: rows.length, issues }
 }
 
 export function apiSourceSettingsReady(cfg: Pick<AoApiSourceConfig, 'frequency' | 'fieldFilterConfirmed'>): boolean {
@@ -643,12 +713,41 @@ export type RetrieveCondition = {
   hint?: string
 }
 
+export type ChartKind = 'bar' | 'line' | 'pie' | 'radar' | 'heatmap'
+
 export type ChartSpec = {
   id: string
+  /** Plain-language title, not a raw file · column string. */
   title: string
-  kind: 'bar' | 'line'
+  subtitle?: string
+  kindLabel?: string
+  kind: ChartKind
+  /** Category / time / axis names. */
   labels: string[]
   values: number[]
+  xLabel?: string
+  yLabel?: string
+  /** Counts and rates start at 0. Prices and large levels do not. */
+  zeroBased?: boolean
+  /** Radar: one polygon per series. `labels` are the axes. */
+  series?: { name: string; values: number[] }[]
+  /** Heatmap counts. `labels` unused. */
+  heat?: { rows: string[]; cols: string[]; values: number[][] }
+}
+
+/**
+ * Pick a chart from the shape of the data before drawing.
+ * Shares → pie, ordered series → line, matrix → heatmap, multi-metric profile → radar, bins → bar.
+ */
+export function chooseChartKind(input: {
+  role: 'series' | 'share' | 'distribution' | 'matrix' | 'profile' | 'compare'
+  n: number
+}): ChartKind {
+  if (input.role === 'matrix') return 'heatmap'
+  if (input.role === 'profile') return 'radar'
+  if (input.role === 'share' && input.n >= 2 && input.n <= 8) return 'pie'
+  if (input.role === 'series' && input.n >= 4) return 'line'
+  return 'bar'
 }
 
 export type AnalysisResult = {
@@ -1312,6 +1411,14 @@ function formatBytes(n: number): string {
   return formatAoBytes(n)
 }
 
+function fmtHintNum(n: number): string {
+  if (!Number.isFinite(n)) return ''
+  const abs = Math.abs(n)
+  if (abs >= 100) return String(Math.round(n))
+  const rounded = Number(n.toPrecision(4))
+  return String(rounded)
+}
+
 /** Best-effort byte estimate across datasets (raw preview / row samples). */
 export function estimateDatasetsBytes(datasets: IngestedDataset[]): number {
   return datasets.reduce((n, d) => n + estimateDatasetBytes(d), 0)
@@ -1332,20 +1439,22 @@ export function inferTablePurpose(
   const hasUnderlying =
     /depth|spread|mark|index|funding|price|mid|bid|ask|底层|底層|行情|盘口|盤口/.test(blob)
 
+  const hasThreshold = columns.some((c) => /threshold|阈值|閥值|门限|門限/i.test(c))
+  // Logs that also carry a valid/FP column stay alert logs, and say so.
+  if (hasAlert && (hasValue || hasThreshold || hasTime || /severity|trigger|fire|触发/.test(blob))) {
+    return {
+      kind: 'alert_logs',
+      purpose: zh
+        ? `告警日志表 — 含规则／告警名与触发相关字段${hasLabel ? '，并带有效／误报标注，可对照阈值与误报' : ''}，记录告警历史。`
+        : `Alert-log table — rule/alert name plus fire-related fields${hasLabel ? ' and valid/FP labels' : ''}.`,
+    }
+  }
   if (hasLabel && (hasAlert || /label|标注|標註|valid|误报/.test(blob))) {
     return {
       kind: 'human_labels',
       purpose: zh
         ? '人工标注表 — 含有效／误报等标注字段，用于核对告警是否成立。'
         : 'Human-label table — valid/FP-style fields for checking whether alerts were real.',
-    }
-  }
-  if (hasAlert && (hasValue || hasTime || /severity|trigger|fire|触发/.test(blob))) {
-    return {
-      kind: 'alert_logs',
-      purpose: zh
-        ? '告警日志表 — 含规则／告警名与触发相关字段，记录告警历史。'
-        : 'Alert-log table — rule/alert name plus fire-related fields (history of alerts).',
     }
   }
   if (hasUnderlying || (hasValue && hasTime && !hasAlert)) {
@@ -1530,8 +1639,8 @@ export function buildRetrieveConditions(
         enabled: false,
         fieldKind,
         hint: zh
-          ? `数值列 · 建议区间 min…P90（${col.min}…${col.p90 ?? col.max}）`
-          : `Numeric · suggested min…P90 (${col.min}…${col.p90 ?? col.max})`,
+          ? `数值列 · 建议区间 min…P90（${fmtHintNum(col.min)}…${fmtHintNum(col.p90 ?? col.max)}）`
+          : `Numeric · suggested min…P90 (${fmtHintNum(col.min)}…${fmtHintNum(col.p90 ?? col.max)})`,
       })
       continue
     }
@@ -1687,17 +1796,12 @@ export function applyRetrieveConditions(
   })
 }
 
-function pickChartColumns(profiles: ColumnProfile[]): ColumnProfile[] {
-  return profiles
-    .filter((p) => p.numericCount >= Math.max(3, Math.floor(p.nonEmpty * 0.5)))
-    .sort((a, b) => b.numericCount - a.numericCount)
-    .slice(0, 4)
-}
-
 function numericValues(ds: IngestedDataset, col: string): number[] {
   const out: number[] = []
   for (const r of ds.rows) {
-    const n = Number(String(r[col] || '').replace(/,/g, ''))
+    const raw = String(r[col] ?? '').trim()
+    if (!raw) continue
+    const n = Number(raw.replace(/,/g, ''))
     if (Number.isFinite(n)) out.push(n)
   }
   return out
@@ -1750,34 +1854,85 @@ export function buildCompareRowsChart(args: {
   }
 }
 
+const CHART_COL_LABEL: Record<string, { en: string; zh: string }> = {
+  trigger_value: { en: 'Trigger value', zh: '触发值' },
+  threshold: { en: 'Threshold', zh: '阈值' },
+  mark_price: { en: 'Mark price', zh: '标记价' },
+  index_price: { en: 'Index price', zh: '指数价' },
+  funding_bps: { en: 'Funding (bps)', zh: '资金费（bps）' },
+  open_interest_usd: { en: 'Open interest (USD)', zh: '持仓量（USD）' },
+  spread_bps: { en: 'Spread (bps)', zh: '买卖价差（bps）' },
+  depth_usd: { en: 'Book depth (USD)', zh: '盘口深度（USD）' },
+  valid: { en: 'Valid / false positive', zh: '是否有效' },
+  alert_name: { en: 'Alert type', zh: '告警类型' },
+  symbol: { en: 'Contract', zh: '合约' },
+  contract_type: { en: 'Contract type', zh: '合约类型' },
+  ts: { en: 'Time', zh: '时间' },
+}
+
+function chartColLabel(name: string, lang: AppLang): string {
+  const row = CHART_COL_LABEL[name]
+  if (row) return aoCopy(lang, row.en, row.zh)
+  return name.replace(/_/g, ' ')
+}
+
+function chartKindLabel(kind: ChartKind, lang: AppLang): string {
+  if (kind === 'line') return aoCopy(lang, 'Line chart', '折线图')
+  if (kind === 'pie') return aoCopy(lang, 'Pie chart', '饼图')
+  if (kind === 'radar') return aoCopy(lang, 'Radar chart', '雷达图')
+  if (kind === 'heatmap') return aoCopy(lang, 'Heatmap', '热力图')
+  return aoCopy(lang, 'Bar chart', '柱状图')
+}
+
+function shortTimeLabel(raw: string): string {
+  const m = raw.match(/(\d{4})-(\d{2})-(\d{2})T(\d{2}:\d{2})/)
+  if (m) return `${m[2]}-${m[3]} ${m[4]}`
+  const t = raw.match(/T(\d{2}:\d{2})/)
+  if (t) return t[1]
+  return raw.length > 12 ? `${raw.slice(0, 10)}…` : raw
+}
+
+function finishChart(lang: AppLang, spec: ChartSpec): ChartSpec {
+  return {
+    ...spec,
+    title: aoNormalize(lang, spec.title),
+    subtitle: spec.subtitle ? aoNormalize(lang, spec.subtitle) : spec.subtitle,
+    kindLabel: aoNormalize(lang, spec.kindLabel || chartKindLabel(spec.kind, lang)),
+    xLabel: spec.xLabel ? aoNormalize(lang, spec.xLabel) : spec.xLabel,
+    yLabel: spec.yLabel ? aoNormalize(lang, spec.yLabel) : spec.yLabel,
+  }
+}
+
 /**
- * Charts for every analysis step that can be visualized:
- * dataset sizes, missing %, category counts, numeric series + histograms.
+ * Charts for every analysis step that can be visualized.
+ * The kind is chosen from the data shape, then titled in desk language.
  */
 export function buildCharts(datasets: IngestedDataset[], lang: AppLang = 'zh-Hans'): ChartSpec[] {
   const zh = lang !== 'en'
   const charts: ChartSpec[] = []
   if (!datasets.length) return charts
 
-  if (datasets.length >= 1) {
-    charts.push({
-      id: 'ao_dataset_rows',
-      title: zh ? '各表行数' : 'Rows per table',
-      kind: 'bar',
-      labels: datasets.map((d) => d.name.slice(0, 16)),
-      values: datasets.map((d) => d.rowCount),
-    })
-    charts.push({
-      id: 'ao_dataset_cols',
-      title: zh ? '各表列数' : 'Columns per table',
-      kind: 'bar',
-      labels: datasets.map((d) => d.name.slice(0, 16)),
-      values: datasets.map((d) => d.columns.length),
-    })
+  if (datasets.length > 1) {
+    const rowKind = chooseChartKind({ role: 'compare', n: datasets.length })
+    charts.push(
+      finishChart(lang, {
+        id: 'ao_dataset_rows',
+        title: zh ? '各表行数' : 'Rows per table',
+        subtitle: zh ? '每张已上传表有多少行' : 'How many rows each uploaded table has',
+        kind: rowKind,
+        kindLabel: chartKindLabel(rowKind, lang),
+        labels: datasets.map((d) => d.name.replace(/\.csv$/i, '').slice(0, 18)),
+        values: datasets.map((d) => d.rowCount),
+        xLabel: zh ? '数据表' : 'Table',
+        yLabel: zh ? '行数' : 'Rows',
+        zeroBased: true,
+      }),
+    )
   }
 
   for (const ds of datasets) {
     const profiles = profileColumns(ds)
+    const timeCol = ds.columns.find((c) => TIME_COL.test(c))
     const missing = profiles
       .map((p) => {
         const total = p.empty + p.nonEmpty
@@ -1786,77 +1941,190 @@ export function buildCharts(datasets: IngestedDataset[], lang: AppLang = 'zh-Han
       })
       .filter((m) => m.empty > 0)
       .sort((a, b) => b.pct - a.pct)
-      .slice(0, 10)
+      .slice(0, 8)
     if (missing.length >= 2) {
-      charts.push({
-        id: `${ds.id}_missing_pct`,
-        title: zh ? `${ds.name} · 缺失率%` : `${ds.name} · missing %`,
-        kind: 'bar',
-        labels: missing.map((m) => m.name.slice(0, 14)),
-        values: missing.map((m) => m.pct),
-      })
+      const kind = chooseChartKind({ role: 'distribution', n: missing.length })
+      charts.push(
+        finishChart(lang, {
+          id: `${ds.id}_missing_pct`,
+          title: zh ? '各字段缺失率' : 'Missing rate by field',
+          subtitle: zh ? '空单元格占该列的百分比' : 'Empty cells as a percent of the column',
+          kind,
+          kindLabel: chartKindLabel(kind, lang),
+          labels: missing.map((m) => chartColLabel(m.name, lang)),
+          values: missing.map((m) => m.pct),
+          xLabel: zh ? '字段' : 'Field',
+          yLabel: zh ? '缺失率 %' : 'Missing %',
+          zeroBased: true,
+        }),
+      )
     }
 
-    const numeric = pickChartColumns(profiles)
-    for (const col of numeric) {
-      const vals = numericValues(ds, col.name)
-      const pairs = ds.rows
-        .map((r, i) => {
-          const n = Number(String(r[col.name] || '').replace(/,/g, ''))
-          if (!Number.isFinite(n)) return null
-          const labelCol =
-            ds.columns.find((c) => c !== col.name && (r[c] || '').trim()) || `#${i + 1}`
-          const label = String(r[labelCol] || `#${i + 1}`).slice(0, 18)
-          return { label, value: n }
-        })
-        .filter(Boolean) as { label: string; value: number }[]
-      const sample = pairs.slice(0, 24)
-      if (sample.length >= 2) {
-        charts.push({
-          id: `${ds.id}_${col.name}`,
-          title: `${ds.name} · ${col.name}`,
-          kind: sample.length >= 8 ? 'line' : 'bar',
-          labels: sample.map((p) => p.label),
-          values: sample.map((p) => p.value),
-        })
+    const linePriority = [
+      'trigger_value',
+      'mark_price',
+      'funding_bps',
+      'spread_bps',
+      'depth_usd',
+      'index_price',
+      'open_interest_usd',
+    ]
+    let lines = 0
+    for (const name of linePriority) {
+      if (!ds.columns.includes(name) || !timeCol || lines >= 3) continue
+      const pairs: { label: string; value: number }[] = []
+      for (const row of ds.rows) {
+        const raw = String(row[name] ?? '').trim()
+        if (!raw) continue
+        const n = Number(raw.replace(/,/g, ''))
+        if (!Number.isFinite(n)) continue
+        pairs.push({ label: shortTimeLabel(String(row[timeCol] || '')), value: n })
       }
-      const hist = buildHistogram(vals, 8)
-      if (hist.values.length >= 2 && hist.values.some((v) => v > 0)) {
-        charts.push({
-          id: `${ds.id}_hist_${col.name}`,
-          title: zh ? `${ds.name} · ${col.name} 分布` : `${ds.name} · ${col.name} distribution`,
-          kind: 'bar',
+      if (pairs.length < 4) continue
+      const lo = Math.min(...pairs.map((p) => p.value))
+      const hi = Math.max(...pairs.map((p) => p.value))
+      if (lo === hi) continue
+      const metric = chartColLabel(name, lang)
+      const kind = chooseChartKind({ role: 'series', n: pairs.length })
+      const nearZero = lo >= 0 && lo <= hi * 0.25
+      charts.push(
+        finishChart(lang, {
+          id: `${ds.id}_line_${name}`,
+          title: zh ? `${metric}随时间` : `${metric} over time`,
+          subtitle: zh ? `横轴是时间，纵轴是${metric}` : `Time on the horizontal axis, ${metric} on the vertical`,
+          kind,
+          kindLabel: chartKindLabel(kind, lang),
+          labels: pairs.map((p) => p.label),
+          values: pairs.map((p) => p.value),
+          xLabel: chartColLabel(timeCol, lang),
+          yLabel: metric,
+          zeroBased: nearZero,
+        }),
+      )
+      lines += 1
+    }
+
+    const triggerVals = ds.columns.includes('trigger_value') ? numericValues(ds, 'trigger_value') : []
+    const hist = buildHistogram(triggerVals, 6)
+    if (hist.values.length >= 2 && hist.values.some((v) => v > 0)) {
+      const kind = chooseChartKind({ role: 'distribution', n: hist.values.length })
+      charts.push(
+        finishChart(lang, {
+          id: `${ds.id}_hist_trigger`,
+          title: zh ? '触发值分布' : 'Trigger-value distribution',
+          subtitle: zh ? '每个区间里有多少笔告警' : 'How many alerts fall in each bin',
+          kind,
+          kindLabel: chartKindLabel(kind, lang),
           labels: hist.labels,
           values: hist.values,
-        })
+          xLabel: zh ? '触发值区间' : 'Trigger bin',
+          yLabel: zh ? '笔数' : 'Count',
+          zeroBased: true,
+        }),
+      )
+    }
+
+    for (const catName of ['valid', 'alert_name', 'contract_type', 'symbol']) {
+      if (!ds.columns.includes(catName)) continue
+      const counts = new Map<string, number>()
+      for (const row of ds.rows) {
+        const v = (row[catName] || '').trim() || (zh ? '（空）' : '(empty)')
+        counts.set(v, (counts.get(v) || 0) + 1)
+      }
+      const entries = [...counts.entries()].sort((a, b) => b[1] - a[1])
+      if (entries.length < 2 || entries.length > 8) continue
+      const metric = chartColLabel(catName, lang)
+      const kind = chooseChartKind({ role: 'share', n: entries.length })
+      charts.push(
+        finishChart(lang, {
+          id: `${ds.id}_share_${catName}`,
+          title: zh ? `${metric}占比` : `${metric} share`,
+          subtitle: zh ? '各类占全部行的比例' : 'Share of rows in each category',
+          kind,
+          kindLabel: chartKindLabel(kind, lang),
+          labels: entries.map(([k]) => k),
+          values: entries.map(([, v]) => v),
+        }),
+      )
+    }
+
+    if (ds.columns.includes('alert_name') && ds.columns.includes('valid')) {
+      const rowKeys = [...new Set(ds.rows.map((r) => (r.alert_name || '').trim()).filter(Boolean))]
+      const colKeys = [...new Set(ds.rows.map((r) => (r.valid || '').trim() || (zh ? '（空）' : '(empty)')))]
+      if (rowKeys.length >= 2 && colKeys.length >= 2) {
+        const grid = rowKeys.map((rk) =>
+          colKeys.map(
+            (ck) =>
+              ds.rows.filter(
+                (r) => (r.alert_name || '').trim() === rk && ((r.valid || '').trim() || (zh ? '（空）' : '(empty)')) === ck,
+              ).length,
+          ),
+        )
+        const kind = chooseChartKind({ role: 'matrix', n: rowKeys.length * colKeys.length })
+        charts.push(
+          finishChart(lang, {
+            id: `${ds.id}_heat_alert_valid`,
+            title: zh ? '告警类型 × 是否有效' : 'Alert type × valid label',
+            subtitle: zh ? '颜色越深，笔数越多' : 'Darker cells mean more rows',
+            kind,
+            kindLabel: chartKindLabel(kind, lang),
+            labels: [],
+            values: [],
+            xLabel: chartColLabel('valid', lang),
+            yLabel: chartColLabel('alert_name', lang),
+            heat: { rows: rowKeys, cols: colKeys, values: grid },
+          }),
+        )
       }
     }
 
-    const cats = profiles
-      .filter((p) => p.unique >= 2 && p.unique <= 16 && p.numericCount < p.nonEmpty * 0.4)
-      .sort((a, b) => a.unique - b.unique)
-      .slice(0, 2)
-    for (const cat of cats) {
-      const counts = new Map<string, number>()
-      for (const r of ds.rows) {
-        const v = (r[cat.name] || '').trim() || '(empty)'
-        counts.set(v, (counts.get(v) || 0) + 1)
-      }
-      const entries = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10)
-      if (entries.length >= 2) {
-        charts.push({
-          id: `${ds.id}_cat_${cat.name}`,
-          title: zh
-            ? `${ds.name} · ${cat.name}（计数）`
-            : `${ds.name} · ${cat.name} (count)`,
-          kind: 'bar',
-          labels: entries.map(([k]) => k.slice(0, 18)),
-          values: entries.map(([, v]) => v),
+    const radarMetrics = ['trigger_value', 'funding_bps', 'spread_bps', 'depth_usd'].filter((c) =>
+      ds.columns.includes(c),
+    )
+    const alertCol = ds.columns.includes('alert_name') ? 'alert_name' : ''
+    if (radarMetrics.length >= 3 && alertCol) {
+      const groups = [...new Set(ds.rows.map((r) => (r[alertCol] || '').trim()).filter(Boolean))].slice(0, 4)
+      if (groups.length >= 1) {
+        const means = groups.map((g) => {
+          const rows = ds.rows.filter((r) => (r[alertCol] || '').trim() === g)
+          return radarMetrics.map((m) => {
+            const nums = rows
+              .map((r) => Number(String(r[m] ?? '').replace(/,/g, '')))
+              .filter((n) => Number.isFinite(n))
+            if (!nums.length) return 0
+            return nums.reduce((a, b) => a + b, 0) / nums.length
+          })
         })
+        const series = groups.map((name, gi) => ({
+          name,
+          values: radarMetrics.map((_, mi) => {
+            const col = means.map((row) => row[mi]!)
+            const lo = Math.min(...col)
+            const hi = Math.max(...col)
+            if (hi === lo) return 60
+            return Math.round(((means[gi]![mi]! - lo) / (hi - lo)) * 100)
+          }),
+        }))
+        const kind = chooseChartKind({ role: 'profile', n: radarMetrics.length })
+        charts.push(
+          finishChart(lang, {
+            id: `${ds.id}_radar_alerts`,
+            title: zh ? '各告警的指标轮廓' : 'Alert metric profile',
+            subtitle: zh
+              ? '每条轴都按该指标的最小～最大缩放到 0–100，便于比较形状'
+              : 'Each axis is scaled 0–100 from that metric’s min to max',
+            kind,
+            kindLabel: chartKindLabel(kind, lang),
+            labels: radarMetrics.map((m) => chartColLabel(m, lang)),
+            values: series[0]?.values || [],
+            series,
+          }),
+        )
       }
     }
   }
-  return charts.slice(0, 14).map((c) => ({ ...c, title: aoNormalize(lang, c.title) }))
+
+  return charts.slice(0, 9)
 }
 
 export function slotLabel(slot: AlertDataSlot, lang: AppLang): string {
@@ -2651,25 +2919,25 @@ export function initialStatusSteps(
   // Shared path: ingest → profile → optional retrieve → grounded Q&A
   void mode
   const steps: StatusStep[] = [
-    { id: 'ingest', label: zh ? '① 摄入 CSV／API 数据' : '① Ingest CSV / API data', state: 'pending' },
+    { id: 'ingest', label: zh ? '1. 摄入 CSV／API 数据' : '1. Ingest CSV / API data', state: 'pending' },
     {
       id: 'profile',
-      label: zh ? '① 自动画像（表头／用途／容量／缺失）' : '① Auto profile (headers / purpose / capacity / missing)',
+      label: zh ? '2. 自动画像（表头／用途／容量／缺失）' : '2. Auto profile (headers / purpose / capacity / missing)',
       state: 'pending',
     },
     {
       id: 'retrieve',
-      label: zh ? '② 检索过滤（可跳过）' : '② Retrieve filters (skippable)',
+      label: zh ? '3. 检索过滤（可跳过）' : '3. Retrieve filters (skippable)',
       state: 'pending',
     },
     {
       id: 'question',
-      label: zh ? '③ 就已上传数据提问' : '③ Ask about uploaded data',
+      label: zh ? '4. 就已上传数据提问' : '4. Ask about uploaded data',
       state: 'pending',
     },
     {
       id: 'draft',
-      label: zh ? '基于数据作答（不超范围、不编造）' : 'Answer from data only (no inventing)',
+      label: zh ? '5. 作答并生成报告' : '5. Answer and build the report',
       state: 'pending',
     },
   ]
@@ -3003,14 +3271,8 @@ export function assessQuestionScope(
         : 'Question is unrelated to the uploaded data.',
     }
   }
-  if (META_QUESTION.test(q)) {
-    return {
-      inScope: true,
-      matched: ['meta'],
-      reason: zh ? '问题涉及表结构／质量／概览。' : 'Question covers table structure / quality / overview.',
-    }
-  }
-  if (opts?.conversationStarted && AO_FOLLOW_UP_REF.test(q)) {
+  const metaHit = META_QUESTION.test(q)
+  if (opts?.conversationStarted && AO_FOLLOW_UP_REF.test(q) && !metaHit) {
     return {
       inScope: true,
       matched: ['follow_up'],
@@ -3070,13 +3332,21 @@ export function assessQuestionScope(
     matched.add('suggested')
   }
 
+  if (metaHit) matched.add('meta')
+
   if (matched.size) {
+    const names = [...matched].filter((m) => m !== 'meta')
+    const shown = (names.length ? names : [...matched]).slice(0, 6)
     return {
       inScope: true,
       matched: [...matched].slice(0, 12),
-      reason: zh
-        ? `问题命中已上传字段／样本：${[...matched].slice(0, 6).join('、')}`
-        : `Question matches uploaded fields/samples: ${[...matched].slice(0, 6).join(', ')}`,
+      reason: metaHit && !names.length
+        ? zh
+          ? '问题涉及表结构／质量／概览。'
+          : 'Question covers table structure / quality / overview.'
+        : zh
+          ? `问题命中已上传字段／样本：${shown.join('、')}`
+          : `Question matches uploaded fields/samples: ${shown.join(', ')}`,
     }
   }
 
@@ -3135,6 +3405,196 @@ function groundedStatsAnswer(
   return parts.join('\n')
 }
 
+/** Topic verdicts computed only from cells that exist on the uploaded rows. */
+function groundedTopicSupplement(
+  question: string,
+  datasets: IngestedDataset[],
+  lang: AppLang,
+): string {
+  const zh = lang !== 'en'
+  const wantsThreshold =
+    /阈值是否|阈值有没有|有没有捕捉|过紧|過緊|过松|過鬆|真实风险|真實風險|configured threshold|should thresholds/i.test(
+      question,
+    )
+  const wantsFp = /误报|誤報|false\s*positive|有效核对|有效核對/.test(question)
+  const wantsDepth = /深度|价差|價差|报价|報價|\bspread\b|\bdepth\b|尖刺|离群|離群/.test(question)
+  const wantsMm = /做市|达标|達標|质量|質量/.test(question)
+  if (!wantsThreshold && !wantsFp && !wantsDepth && !wantsMm) return ''
+
+  const blocks: string[] = []
+  for (const ds of datasets) {
+    const nameCol = pickCol(ds.columns, ALERT_NAME_COLS)
+    const trigCol =
+      pickCol(ds.columns, /^trigger[_\s-]?value$/i) || pickCol(ds.columns, VALUE_COL)
+    const thrCol = pickCol(ds.columns, /threshold|阈值|閥值|门限|門限/i)
+    const labCol = pickCol(ds.columns, LABEL_VALID_COLS)
+    const depthCol = pickCol(ds.columns, /depth|深度/i)
+    const spreadCol = pickCol(ds.columns, /spread|价差|價差/i)
+
+    if (wantsThreshold && trigCol && thrCol) {
+      const groups = new Map<
+        string,
+        { n: number; above: number; below: number; fp: number; ok: number; slacks: number[] }
+      >()
+      for (const row of ds.rows) {
+        const key = nameCol ? (row[nameCol] || '').trim() || '（空告警名）' : ds.name
+        const bucket = groups.get(key) || { n: 0, above: 0, below: 0, fp: 0, ok: 0, slacks: [] }
+        bucket.n += 1
+        const tvRaw = String(row[trigCol] ?? '').trim()
+        const thRaw = String(row[thrCol] ?? '').trim()
+        const tv = tvRaw ? Number(tvRaw.replace(/,/g, '')) : Number.NaN
+        const th = thRaw ? Number(thRaw.replace(/,/g, '')) : Number.NaN
+        if (Number.isFinite(tv) && Number.isFinite(th) && th !== 0) {
+          if (tv >= th) bucket.above += 1
+          else bucket.below += 1
+          bucket.slacks.push((tv - th) / Math.abs(th))
+        }
+        const lab = labCol ? (row[labCol] || '').trim() : ''
+        if (/误报|誤報|false|invalid|无效|無效/i.test(lab)) bucket.fp += 1
+        else if (/有效|true|valid|pass/i.test(lab)) bucket.ok += 1
+        groups.set(key, bucket)
+      }
+      const lines = [...groups.entries()].map(([name, s]) => {
+        const med = s.slacks.length
+          ? percentile(s.slacks.slice().sort((a, b) => a - b), 0.5)
+          : Number.NaN
+        const fpRate = s.fp / Math.max(1, s.fp + s.ok)
+        let verdict = zh ? '可核对样本不足' : 'not enough paired samples'
+        if (s.slacks.length) {
+          if (fpRate >= 0.4 && med < 0.35) {
+            verdict = zh
+              ? '偏紧：误报占比高，且触发值贴近该行阈值'
+              : 'tight: high FP share and triggers sit close to the row threshold'
+          } else if (med > 0.8 && s.below === 0) {
+            verdict = zh
+              ? '可能过松：触发值普遍远高于该行阈值'
+              : 'possibly loose: triggers sit far above the row threshold'
+          } else {
+            verdict = zh
+              ? '大致匹配：触发相对该行阈值有余量'
+              : 'roughly aligned: triggers have slack vs the row threshold'
+          }
+        }
+        const slackTxt = Number.isFinite(med) ? `${(med * 100).toFixed(0)}%` : '—'
+        return zh
+          ? `- **${name}**：n=${s.n}，触发≥阈值 ${s.above}，低于阈值 ${s.below}，有效 ${s.ok}／误报 ${s.fp}，中位相对余量 ${slackTxt} → ${verdict}`
+          : `- **${name}**: n=${s.n}, trigger≥threshold ${s.above}, below ${s.below}, valid ${s.ok} / FP ${s.fp}, median slack ${slackTxt} → ${verdict}`
+      })
+      blocks.push(
+        (zh
+          ? `### 阈值对照（同一行 \`${trigCol}\` vs \`${thrCol}\`）`
+          : `### Threshold check (same row \`${trigCol}\` vs \`${thrCol}\`)`) +
+          `\n${lines.join('\n')}`,
+      )
+    }
+    if (wantsFp && labCol) {
+      let fp = 0
+      let ok = 0
+      const byName = new Map<string, { fp: number; ok: number }>()
+      for (const row of ds.rows) {
+        const lab = (row[labCol] || '').trim()
+        const key = nameCol ? (row[nameCol] || '').trim() || '（空）' : ds.name
+        const bucket = byName.get(key) || { fp: 0, ok: 0 }
+        if (/误报|誤報|false|invalid|无效|無效/i.test(lab)) {
+          fp += 1
+          bucket.fp += 1
+        } else if (/有效|true|valid|pass/i.test(lab)) {
+          ok += 1
+          bucket.ok += 1
+        }
+        byName.set(key, bucket)
+      }
+      const lines = [...byName.entries()].map(([name, s]) => {
+        const pct = Math.round((s.fp / Math.max(1, s.fp + s.ok)) * 100)
+        return zh
+          ? `- **${name}**：有效 ${s.ok}，误报 ${s.fp}（误报占比 ${pct}%）`
+          : `- **${name}**: valid ${s.ok}, FP ${s.fp} (${pct}% FP)`
+      })
+      blocks.push(
+        (zh
+          ? `### 误报／有效（列 \`${labCol}\`，合计有效 ${ok}／误报 ${fp}）`
+          : `### FP vs valid (\`${labCol}\`, valid ${ok} / FP ${fp})`) + `\n${lines.join('\n')}`,
+      )
+    }
+
+    if ((wantsDepth || wantsMm) && (depthCol || spreadCol)) {
+      const spikeLines: string[] = []
+      for (const col of [depthCol, spreadCol].filter(Boolean) as string[]) {
+        const nums = ds.rows
+          .map((row, i) => {
+            const raw = String(row[col] ?? '').trim()
+            if (!raw) return null
+            const v = Number(raw.replace(/,/g, ''))
+            const when = ds.columns.includes('ts') ? String(row.ts || '') : ''
+            const alert = ds.columns.includes('alert_name') ? String(row.alert_name || '') : ''
+            return Number.isFinite(v) ? { i, v, when, alert } : null
+          })
+          .filter((x): x is { i: number; v: number; when: string; alert: string } => Boolean(x))
+          .sort((a, b) => a.v - b.v)
+        if (nums.length < 3) continue
+        const p90 = percentile(nums.map((x) => x.v), 0.9)
+        const hi = nums.filter((x) => x.v >= p90).slice(-3)
+        spikeLines.push(
+          zh
+            ? `- \`${col}\` P90=${fmtHintNum(p90)}；偏高样本：${hi
+                .map((x) => `${x.alert || '行' + (x.i + 1)} ${x.when ? shortTimeLabel(x.when) + ' ' : ''}${fmtHintNum(x.v)}`)
+                .join('、')}`
+            : `- \`${col}\` P90=${fmtHintNum(p90)}; high samples: ${hi
+                .map((x) => `${x.alert || 'row ' + (x.i + 1)} ${x.when ? shortTimeLabel(x.when) + ' ' : ''}${fmtHintNum(x.v)}`)
+                .join(', ')}`,
+        )
+      }
+      if (spikeLines.length) {
+        blocks.push((zh ? '### 深度／价差里偏高的样本' : '### High depth / spread samples') + `\n${spikeLines.join('\n')}`)
+      }
+    }
+    if (wantsMm && (depthCol || spreadCol || labCol)) {
+      const med = (col: string | undefined) => {
+        if (!col) return null
+        const nums = numericValues(ds, col).slice().sort((a, b) => a - b)
+        if (!nums.length) return null
+        return percentile(nums, 0.5)
+      }
+      const spreadMed = med(spreadCol)
+      const depthMed = med(depthCol)
+      let ok = 0
+      let fp = 0
+      if (labCol) {
+        for (const row of ds.rows) {
+          const lab = (row[labCol] || '').trim()
+          if (/误报|誤報|false|invalid|无效|無效/i.test(lab)) fp += 1
+          else if (/有效|true|valid|pass/i.test(lab)) ok += 1
+        }
+      }
+      const labeled = ok + fp
+      const okPct = labeled ? Math.round((ok / labeled) * 100) : null
+      blocks.push(
+        zh
+          ? [
+              '### 做市质量（只看表内价差、深度、有效标注）',
+              spreadMed != null ? `- 价差中位 ${fmtHintNum(spreadMed)} bps` : '- 没有价差列，无法判断价差是否达标',
+              depthMed != null ? `- 深度中位 ${fmtHintNum(depthMed)} USD` : '- 没有深度列，无法判断深度是否达标',
+              okPct != null ? `- 已标注里有效 ${ok}、误报 ${fp}（有效 ${okPct}%）` : '- 没有有效／误报标注，不能判断质量达标',
+              okPct != null && okPct < 60
+                ? '- 结论：有效占比低于 60%，不能算达标。'
+                : okPct != null
+                  ? '- 结论：有效占比不低于 60%，价差和深度见上面两个中位数，供你对照内部标准。'
+                  : '',
+            ]
+              .filter(Boolean)
+              .join('\n')
+          : [
+              '### MM quality (spread, depth, labels only)',
+              spreadMed != null ? `- Median spread ${fmtHintNum(spreadMed)} bps` : '- No spread column',
+              depthMed != null ? `- Median depth ${fmtHintNum(depthMed)} USD` : '- No depth column',
+              okPct != null ? `- Labels: valid ${ok}, FP ${fp} (${okPct}% valid)` : '- No valid/FP labels',
+            ].join('\n'),
+      )
+    }
+  }
+  return blocks.join('\n\n')
+}
+
 /** Step-③ grounded Q&A: refuse out-of-scope; never invent. */
 export function answerUploadedDataQuestion(args: {
   question: string
@@ -3177,7 +3637,24 @@ export function answerUploadedDataQuestion(args: {
     }
   }
 
-  const base = groundedStatsAnswer(args.question, args.datasets, args.lang)
+  const topic = groundedTopicSupplement(args.question, args.datasets, args.lang)
+  const overview = /表头|表頭|用途是什么|用途是什麼|headers and purpose|缺失最多|row count/i.test(
+    args.question,
+  )
+  const nRows = args.datasets.reduce((n, d) => n + d.rowCount, 0)
+  const scopeLine = zh
+    ? `依据已上传 ${args.datasets.length} 张表、共 ${nRows} 行作答，不编造表外数字。`
+    : `Answered from ${args.datasets.length} uploaded table(s), ${nRows} rows. No numbers beyond the table.`
+  const base = topic
+    ? `${scopeLine}\n\n${topic}`
+    : overview
+      ? `${scopeLine}\n\n${args.datasets
+          .map((d) => {
+            const p = buildDatasetTableProfile(d, args.lang)
+            return `### ${p.name}\n${p.summaryLines.map((line) => `- ${line}`).join('\n')}`
+          })
+          .join('\n\n')}`
+      : groundedStatsAnswer(args.question, args.datasets, args.lang)
   // Optional: only reuse prior bullets that mention matched columns — never free invent
   let prior = ''
   if (args.priorResult?.answer) {
@@ -3588,313 +4065,1293 @@ export function aoReportTemplateLabel(id: AoReportTemplateId, lang: AppLang): st
   }
 }
 
-function formatPreviewTable(
-  preview: DatasetRowPreview,
-  which: 'top' | 'bottom',
-  zh: boolean,
-): string[] {
-  const rows = which === 'top' ? preview.top : preview.bottom
-  if (!rows.length) return [zh ? '- （无）' : '- (none)']
-  const headers = preview.headers
-  const lines = [
-    `| ${headers.join(' | ')} |`,
-    `| ${headers.map(() => '---').join(' | ')} |`,
-  ]
-  for (const r of rows) {
-    lines.push(`| ${headers.map((h) => String(r[h] ?? '').replace(/\|/g, '\\|').slice(0, 48)).join(' | ')} |`)
-  }
-  return lines
+function labelKind(lab: string): 'fp' | 'ok' | 'blank' | 'other' {
+  const s = lab.trim()
+  if (!s) return 'blank'
+  if (/误报|誤報|false|invalid|无效|無效/i.test(s)) return 'fp'
+  if (/有效|true|valid|pass/i.test(s)) return 'ok'
+  return 'other'
 }
 
-function sectionUploadedData(
-  profiles: DatasetTableProfile[],
+function asBullet(s: string): string {
+  const t = s.trim()
+  if (!t) return ''
+  return t.startsWith('-') ? t : `- ${t}`
+}
+
+type ThrBucket = {
+  n: number
+  above: number
+  below: number
+  fpAbove: number
+  fpBelow: number
+  okAbove: number
+  okBelow: number
+  slacks: number[]
+}
+
+function thresholdBuckets(ds: IngestedDataset): {
+  trigCol?: string
+  thrCol?: string
+  labCol?: string
+  groups: Map<string, ThrBucket>
+} {
+  const nameCol = pickCol(ds.columns, ALERT_NAME_COLS)
+  const trigCol = pickCol(ds.columns, /^trigger[_\s-]?value$/i) || pickCol(ds.columns, VALUE_COL)
+  const thrCol = pickCol(ds.columns, /threshold|阈值|閥值|门限|門限/i)
+  const labCol = pickCol(ds.columns, LABEL_VALID_COLS)
+  const groups = new Map<string, ThrBucket>()
+  if (!trigCol || !thrCol) return { trigCol, thrCol, labCol, groups }
+  for (const row of ds.rows) {
+    const key = nameCol ? (row[nameCol] || '').trim() || '（空告警名）' : ds.name
+    const bucket = groups.get(key) || {
+      n: 0,
+      above: 0,
+      below: 0,
+      fpAbove: 0,
+      fpBelow: 0,
+      okAbove: 0,
+      okBelow: 0,
+      slacks: [],
+    }
+    bucket.n += 1
+    const tvRaw = String(row[trigCol] ?? '').trim()
+    const thRaw = String(row[thrCol] ?? '').trim()
+    const tv = tvRaw ? Number(tvRaw.replace(/,/g, '')) : Number.NaN
+    const th = thRaw ? Number(thRaw.replace(/,/g, '')) : Number.NaN
+    const kind = labelKind(labCol ? String(row[labCol] ?? '') : '')
+    if (Number.isFinite(tv) && Number.isFinite(th) && th !== 0) {
+      const above = tv >= th
+      if (above) bucket.above += 1
+      else bucket.below += 1
+      bucket.slacks.push((tv - th) / Math.abs(th))
+      if (kind === 'fp') {
+        if (above) bucket.fpAbove += 1
+        else bucket.fpBelow += 1
+      } else if (kind === 'ok') {
+        if (above) bucket.okAbove += 1
+        else bucket.okBelow += 1
+      }
+    }
+    groups.set(key, bucket)
+  }
+  return { trigCol, thrCol, labCol, groups }
+}
+
+function slackVerdict(bucket: ThrBucket, zh: boolean): string {
+  if (!bucket.slacks.length) return zh ? '可核对样本不足' : 'not enough paired samples'
+  const med = percentile(bucket.slacks.slice().sort((a, b) => a - b), 0.5)
+  const labeled = bucket.fpAbove + bucket.fpBelow + bucket.okAbove + bucket.okBelow
+  const fpRate = labeled ? (bucket.fpAbove + bucket.fpBelow) / labeled : 0
+  if (fpRate >= 0.4 && med < 0.35) {
+    return zh ? '偏紧：误报多，触发值贴着该行阈值' : 'tight: many false positives sit on the threshold'
+  }
+  if (med > 0.8 && bucket.below === 0) {
+    return zh ? '可能过松：触发值普遍远高于该行阈值' : 'possibly loose: triggers sit far above the threshold'
+  }
+  return zh ? '大致匹配：触发相对该行阈值有余量' : 'roughly aligned with the row threshold'
+}
+
+function countLabels(ds: IngestedDataset): {
+  labCol?: string
+  nameCol?: string
+  fp: number
+  ok: number
+  blank: number
+  byName: Map<string, { fp: number; ok: number; blank: number }>
+} {
+  const labCol = pickCol(ds.columns, LABEL_VALID_COLS)
+  const nameCol = pickCol(ds.columns, ALERT_NAME_COLS)
+  const byName = new Map<string, { fp: number; ok: number; blank: number }>()
+  let fp = 0
+  let ok = 0
+  let blank = 0
+  for (const row of ds.rows) {
+    const kind = labelKind(labCol ? String(row[labCol] ?? '') : '')
+    const key = nameCol ? (row[nameCol] || '').trim() || '（空告警名）' : ds.name
+    const bucket = byName.get(key) || { fp: 0, ok: 0, blank: 0 }
+    if (kind === 'fp') {
+      fp += 1
+      bucket.fp += 1
+    } else if (kind === 'ok') {
+      ok += 1
+      bucket.ok += 1
+    } else if (kind === 'blank') {
+      blank += 1
+      bucket.blank += 1
+    }
+    byName.set(key, bucket)
+  }
+  return { labCol, nameCol, fp, ok, blank, byName }
+}
+
+function highSamples(
+  ds: IngestedDataset,
+  col: string,
+): { alert: string; when: string; v: number }[] {
+  const timeCol = pickCol(ds.columns, TIME_COL)
+  const nameCol = pickCol(ds.columns, ALERT_NAME_COLS)
+  const nums = ds.rows
+    .map((row) => {
+      const raw = String(row[col] ?? '').trim()
+      if (!raw) return null
+      const v = Number(raw.replace(/,/g, ''))
+      if (!Number.isFinite(v)) return null
+      return {
+        v,
+        when: timeCol ? shortTimeLabel(String(row[timeCol] || '')) : '',
+        alert: nameCol ? String(row[nameCol] || '').trim() : '',
+      }
+    })
+    .filter((x): x is { v: number; when: string; alert: string } => Boolean(x))
+    .sort((a, b) => a.v - b.v)
+  if (nums.length < 3) return []
+  const p90 = percentile(nums.map((x) => x.v), 0.9)
+  return nums.filter((x) => x.v >= p90).slice(-3)
+}
+
+function chartFence(lang: AppLang, spec: ChartSpec): string[] {
+  return ['```ao-chart', JSON.stringify(finishChart(lang, spec)), '```', '']
+}
+
+function reportLang(zh: boolean): AppLang {
+  return zh ? 'zh-Hans' : 'en'
+}
+
+function thresholdCharts(datasets: IngestedDataset[], zh: boolean): string[] {
+  const lang = reportLang(zh)
+  const out: string[] = []
+  for (const ds of datasets) {
+    const { groups, labCol } = thresholdBuckets(ds)
+    if (!groups.size) continue
+    const labels = [...groups.keys()]
+    out.push(
+      ...chartFence(lang, {
+        id: `thr_above_${ds.id}`,
+        title: zh ? '触发不低于阈值的笔数' : 'Rows at or above the threshold',
+        subtitle: zh ? '按告警对比，用来看阈值有没有拦住触发' : 'By alert, to see whether the threshold is catching fires',
+        kind: 'bar',
+        kindLabel: chartKindLabel('bar', lang),
+        labels,
+        values: labels.map((name) => groups.get(name)?.above || 0),
+        xLabel: zh ? '告警' : 'Alert',
+        yLabel: zh ? '笔数' : 'Count',
+        zeroBased: true,
+      }),
+    )
+    if (!labCol) continue
+    let fp = 0
+    let ok = 0
+    for (const bucket of groups.values()) {
+      fp += bucket.fpAbove + bucket.fpBelow
+      ok += bucket.okAbove + bucket.okBelow
+    }
+    if (fp + ok > 0) {
+      out.push(
+        ...chartFence(lang, {
+          id: `thr_share_${ds.id}`,
+          title: zh ? '有效和误报占比' : 'Valid and false-positive share',
+          subtitle: zh ? '只统计有标注、且能和阈值比的行' : 'Labeled rows that can be compared with a threshold',
+          kind: 'pie',
+          kindLabel: chartKindLabel('pie', lang),
+          labels: zh ? ['有效', '误报'] : ['Valid', 'False positive'],
+          values: [ok, fp],
+          zeroBased: true,
+        }),
+      )
+    }
+  }
+  return out
+}
+
+function labelShareChart(datasets: IngestedDataset[], zh: boolean, id: string): string[] {
+  const lang = reportLang(zh)
+  let fp = 0
+  let ok = 0
+  const labels: string[] = []
+  const values: number[] = []
+  for (const ds of datasets) {
+    const counted = countLabels(ds)
+    fp += counted.fp
+    ok += counted.ok
+    for (const [name, s] of counted.byName) {
+      labels.push(name)
+      values.push(s.fp)
+    }
+  }
+  const out: string[] = []
+  if (ok + fp > 0) {
+    out.push(
+      ...chartFence(lang, {
+        id: `${id}_share`,
+        title: zh ? '有效与误报' : 'Valid vs false positive',
+        kind: 'pie',
+        kindLabel: chartKindLabel('pie', lang),
+        labels: zh ? ['有效', '误报'] : ['Valid', 'False positive'],
+        values: [ok, fp],
+        zeroBased: true,
+      }),
+    )
+  }
+  if (labels.length >= 2 && values.some((n) => n > 0)) {
+    out.push(
+      ...chartFence(lang, {
+        id: `${id}_by_alert`,
+        title: zh ? '各告警的误报笔数' : 'False positives by alert',
+        kind: 'bar',
+        kindLabel: chartKindLabel('bar', lang),
+        labels,
+        values,
+        xLabel: zh ? '告警' : 'Alert',
+        yLabel: zh ? '误报笔数' : 'False positives',
+        zeroBased: true,
+      }),
+    )
+  }
+  return out
+}
+
+function seriesChart(ds: IngestedDataset, col: string, zh: boolean): string[] {
+  const timeCol = pickCol(ds.columns, TIME_COL)
+  const pairs: { label: string; value: number }[] = []
+  for (const row of ds.rows) {
+    const raw = String(row[col] ?? '').trim()
+    if (!raw) continue
+    const n = Number(raw.replace(/,/g, ''))
+    if (!Number.isFinite(n)) continue
+    pairs.push({
+      label: timeCol ? shortTimeLabel(String(row[timeCol] || '')) : String(pairs.length + 1),
+      value: n,
+    })
+  }
+  if (pairs.length < 3) return []
+  const kind = chooseChartKind({ role: pairs.length >= 4 && timeCol ? 'series' : 'compare', n: pairs.length })
+  return chartFence(reportLang(zh), {
+    id: `series_${ds.id}_${col}`,
+    title: zh ? `${col} 的走势` : `${col} over the rows`,
+    kind,
+    kindLabel: chartKindLabel(kind, reportLang(zh)),
+    labels: pairs.map((p) => p.label),
+    values: pairs.map((p) => p.value),
+    xLabel: timeCol ? (zh ? '时间' : 'Time') : zh ? '顺序' : 'Order',
+    yLabel: col,
+    zeroBased: Math.min(...pairs.map((p) => p.value)) >= 0 && Math.min(...pairs.map((p) => p.value)) <= Math.max(...pairs.map((p) => p.value)) * 0.25,
+  })
+}
+
+/** Defects stay one section. Recommended actions are the checkboxes that close the body. */
+function sectionDefectsAndOptimize(args: { zh: boolean; dataIssues: string[] }): string[] {
+  const { zh } = args
+  const out: string[] = [zh ? '## 数据缺陷与优化' : '## Data defects and optimization', '']
+  out.push(zh ? '**缺陷**' : '**Defects**')
+  const defects = args.dataIssues.map(asBullet).filter(Boolean)
+  out.push(...(defects.length ? defects : [zh ? '- 未发现需要单独列出的数据缺陷。' : '- No data defects to list.']))
+  out.push('')
+  return out
+}
+
+function plainAction(text: string): string {
+  return text
+    .replace(/\*\*/g, '')
+    .replace(/^[-*]\s+/, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+function sectionRecommendedActions(args: {
+  zh: boolean
+  datasets: IngestedDataset[]
+  dataIssues: string[]
+  optimizeSuggestions: string[]
+}): string[] {
+  const { zh, datasets } = args
+  const items: string[] = []
+  const push = (text: string) => {
+    const line = plainAction(text)
+    if (!line) return
+    if (items.some((have) => have === line || have.includes(line.slice(0, 28)))) return
+    items.push(line)
+  }
+  for (const ds of datasets) {
+    const { groups, trigCol, thrCol } = thresholdBuckets(ds)
+    if (trigCol && thrCol) {
+      for (const [name, bucket] of groups) {
+        const verdict = slackVerdict(bucket, zh)
+        if (/偏紧|tight/.test(verdict)) {
+          push(
+            zh
+              ? `上调 ${name} 的阈值，或收窄触发条件。误报高，而且触发值贴着该行阈值。`
+              : `Raise the ${name} threshold or tighten the trigger. False positives are high and fires sit on the threshold.`,
+          )
+        } else if (/过松|loose/.test(verdict)) {
+          push(
+            zh
+              ? `复核 ${name} 的阈值是否过松。触发值普遍远高于该行阈值。`
+              : `Review whether the ${name} threshold is too loose. Triggers sit far above it.`,
+          )
+        }
+      }
+    }
+    const { labCol, fp, ok, blank } = countLabels(ds)
+    const labeled = fp + ok
+    if (labCol && blank > 0) {
+      push(
+        zh
+          ? `补齐 ${ds.name} 的空标注（${blank} 行）后再决定要不要改阈值。`
+          : `Fill the ${blank} blank labels in ${ds.name} before changing a threshold.`,
+      )
+    }
+    if (labCol && labeled && fp / labeled >= 0.4) {
+      push(
+        zh
+          ? `只上调误报高的告警，不要把全部规则一起抬。当前误报占已标注的 ${Math.round((fp / labeled) * 100)}%。`
+          : `Raise thresholds only on the noisy alerts. False positives are ${Math.round((fp / labeled) * 100)}% of labeled rows.`,
+      )
+    }
+  }
+  for (const issue of args.dataIssues) {
+    const line = plainAction(issue)
+    if (/空值|缺失|empty/i.test(line)) {
+      push(zh ? `补齐或剔除这条数据缺口：${line}` : `Fill or drop this data gap: ${line}`)
+    }
+  }
+  for (const suggestion of args.optimizeSuggestions) push(suggestion)
+  if (!items.length) {
+    push(zh ? '复核本页结论。若无需改动，勾选表示已确认。' : 'Review this report. Check to confirm no change is needed.')
+  }
+  const out: string[] = [zh ? '## 推荐操作' : '## Recommended actions', '']
+  out.push(zh ? '勾选表示这项已经人工处理。' : 'Check an item when someone has done it.')
+  for (const item of items.slice(0, 8)) out.push(`- [ ] ${item}`)
+  out.push('')
+  return out
+}
+
+function thresholdAnswerSections(datasets: IngestedDataset[], zh: boolean): string[] {
+  const out: string[] = [zh ? '## 阈值有没有抓住真实风险' : '## Did the threshold catch real risk', '']
+  let any = false
+  for (const ds of datasets) {
+    const { trigCol, thrCol, groups } = thresholdBuckets(ds)
+    if (!trigCol || !thrCol || !groups.size) {
+      out.push(
+        zh
+          ? `- **${ds.name}**：没有成对的触发值与阈值列，回答不了“有没有抓住真实风险”。`
+          : `- **${ds.name}**: no paired trigger and threshold columns, so this question cannot be answered.`,
+      )
+      continue
+    }
+    any = true
+    out.push(zh ? `对照 \`${trigCol}\` 与 \`${thrCol}\`（${ds.name}）。` : `Comparing \`${trigCol}\` with \`${thrCol}\` (${ds.name}).`)
+    for (const [name, bucket] of groups) {
+      const med = bucket.slacks.length
+        ? percentile(bucket.slacks.slice().sort((a, b) => a - b), 0.5)
+        : Number.NaN
+      const slackTxt = Number.isFinite(med) ? `${(med * 100).toFixed(0)}%` : '—'
+      out.push(
+        zh
+          ? `- **${name}**：${slackVerdict(bucket, true)}。n=${bucket.n}，触发≥阈值 ${bucket.above}，低于阈值 ${bucket.below}，中位相对余量 ${slackTxt}。`
+          : `- **${name}**: ${slackVerdict(bucket, false)}. n=${bucket.n}, trigger≥threshold ${bucket.above}, below ${bucket.below}, median slack ${slackTxt}.`,
+      )
+    }
+  }
+  if (!any && !datasets.length) out.push(zh ? '- （无数据）' : '- (no data)')
+  out.push('')
+
+  out.push(zh ? '## 各告警的触发余量' : '## Slack by alert', '')
+  for (const ds of datasets) {
+    const { groups } = thresholdBuckets(ds)
+    if (!groups.size) continue
+    out.push(zh ? '| 告警 | 行数 | 触发≥阈值 | 低于阈值 | 中位余量 | 判断 |' : '| Alert | Rows | At/above | Below | Median slack | Verdict |')
+    out.push('| --- | --- | --- | --- | --- | --- |')
+    for (const [name, bucket] of groups) {
+      const med = bucket.slacks.length
+        ? `${(percentile(bucket.slacks.slice().sort((a, b) => a - b), 0.5) * 100).toFixed(0)}%`
+        : '—'
+      out.push(`| ${name} | ${bucket.n} | ${bucket.above} | ${bucket.below} | ${med} | ${slackVerdict(bucket, zh)} |`)
+    }
+    out.push('')
+  }
+  out.push(...thresholdCharts(datasets, zh))
+
+  out.push(zh ? '## 有效告警和误报落在阈值哪一侧' : '## Where valid alerts and false positives sit', '')
+  for (const ds of datasets) {
+    const { labCol, groups } = thresholdBuckets(ds)
+    if (!labCol) {
+      out.push(zh ? `- **${ds.name}**：没有有效／误报标注列，分不出两侧。` : `- **${ds.name}**: no valid/FP label column.`)
+      continue
+    }
+    for (const [name, bucket] of groups) {
+      out.push(
+        zh
+          ? `- **${name}**：误报在阈值上 ${bucket.fpAbove}、阈值下 ${bucket.fpBelow}；有效在阈值上 ${bucket.okAbove}、阈值下 ${bucket.okBelow}。`
+          : `- **${name}**: FP above ${bucket.fpAbove} / below ${bucket.fpBelow}; valid above ${bucket.okAbove} / below ${bucket.okBelow}.`,
+      )
+    }
+  }
+  out.push('')
+  return out
+}
+
+function falsePositiveAnswerSections(datasets: IngestedDataset[], zh: boolean): string[] {
+  const out: string[] = [zh ? '## 误报和有效各占多少' : '## False-positive and valid shares', '']
+  for (const ds of datasets) {
+    const { labCol, fp, ok, blank } = countLabels(ds)
+    if (!labCol) {
+      out.push(zh ? `- **${ds.name}**：没有标注列，算不出误报占比。` : `- **${ds.name}**: no label column, so FP share is unknown.`)
+      continue
+    }
+    const labeled = fp + ok
+    const pct = labeled ? Math.round((fp / labeled) * 100) : null
+    out.push(
+      zh
+        ? `- **${ds.name}**（\`${labCol}\`）：有效 ${ok}，误报 ${fp}${pct != null ? `，误报占已标注的 ${pct}%` : ''}，空标注 ${blank}。`
+        : `- **${ds.name}** (\`${labCol}\`): valid ${ok}, FP ${fp}${pct != null ? `, FP ${pct}% of labeled rows` : ''}, blank ${blank}.`,
+    )
+  }
+  out.push(...labelShareChart(datasets, zh, 'fp'))
+  out.push('')
+  out.push(zh ? '## 哪个告警的误报最高' : '## Which alert has the most false positives', '')
+  for (const ds of datasets) {
+    const { byName, labCol } = countLabels(ds)
+    if (!labCol || !byName.size) continue
+    const ranked = [...byName.entries()].sort((a, b) => b[1].fp - a[1].fp || b[1].fp + b[1].ok - (a[1].fp + a[1].ok))
+    for (const [name, s] of ranked) {
+      const labeled = s.fp + s.ok
+      const pct = labeled ? Math.round((s.fp / labeled) * 100) : null
+      out.push(
+        zh
+          ? `- **${name}**：误报 ${s.fp}，有效 ${s.ok}${pct != null ? `（${pct}%）` : ''}，空标注 ${s.blank}。`
+          : `- **${name}**: FP ${s.fp}, valid ${s.ok}${pct != null ? ` (${pct}%)` : ''}, blank ${s.blank}.`,
+      )
+    }
+  }
+  out.push('')
+  out.push(zh ? '## 按现有标注，阈值要不要上调' : '## Should the threshold rise, given these labels', '')
+  for (const ds of datasets) {
+    const { fp, ok, labCol } = countLabels(ds)
+    const { groups } = thresholdBuckets(ds)
+    if (!labCol) {
+      out.push(zh ? `- **${ds.name}**：没有标注，不能建议上调或保持。` : `- **${ds.name}**: no labels, so no raise/keep call.`)
+      continue
+    }
+    const labeled = fp + ok
+    const pct = labeled ? fp / labeled : 0
+    const tight = [...groups.values()].some((b) => /偏紧|tight/.test(slackVerdict(b, zh)))
+    if (!labeled) {
+      out.push(zh ? `- **${ds.name}**：标注都是空的，先补标注再谈上调。` : `- **${ds.name}**: labels are blank; fill them before raising a threshold.`)
+    } else if (pct >= 0.4 || tight) {
+      out.push(
+        zh
+          ? `- **${ds.name}**：已标注里误报 ${Math.round(pct * 100)}%。误报高的告警应上调阈值或收窄条件，误报不高的不要一起抬。`
+          : `- **${ds.name}**: FP is ${Math.round(pct * 100)}% of labeled rows. Raise the threshold only on the noisy alerts.`,
+      )
+    } else {
+      out.push(
+        zh
+          ? `- **${ds.name}**：已标注里误报 ${Math.round(pct * 100)}%，证据不够支持整体上调。`
+          : `- **${ds.name}**: FP is ${Math.round(pct * 100)}% of labeled rows. That does not support a blanket raise.`,
+      )
+    }
+  }
+  out.push('')
+  return out
+}
+
+function quoteDepthAnswerSections(datasets: IngestedDataset[], zh: boolean): string[] {
+  const out: string[] = [zh ? '## 深度和价差的异常在哪里' : '## Where depth and spread look abnormal', '']
+  for (const ds of datasets) {
+    const depthCol = pickCol(ds.columns, /depth|深度/i)
+    const spreadCol = pickCol(ds.columns, /spread|价差|價差/i)
+    if (!depthCol && !spreadCol) {
+      out.push(zh ? `- **${ds.name}**：没有深度或价差列。` : `- **${ds.name}**: no depth or spread column.`)
+      continue
+    }
+    for (const col of [depthCol, spreadCol].filter(Boolean) as string[]) {
+      const nums = numericValues(ds, col).slice().sort((a, b) => a - b)
+      if (nums.length < 3) {
+        out.push(zh ? `- \`${col}\` 可计算的值少于 3 个。` : `- \`${col}\` has fewer than 3 numeric values.`)
+        continue
+      }
+      const med = percentile(nums, 0.5)
+      const p90 = percentile(nums, 0.9)
+      out.push(
+        zh
+          ? `- \`${col}\`：中位 ${fmtHintNum(med)}，P90 ${fmtHintNum(p90)}，最大 ${fmtHintNum(nums[nums.length - 1]!)}。`
+          : `- \`${col}\`: median ${fmtHintNum(med)}, P90 ${fmtHintNum(p90)}, max ${fmtHintNum(nums[nums.length - 1]!)}.`,
+      )
+    }
+    for (const col of [depthCol, spreadCol].filter(Boolean) as string[]) {
+      out.push(...seriesChart(ds, col, zh))
+    }
+  }
+  out.push('')
+  out.push(zh ? '## 偏高样本落在哪些时间和告警' : '## High samples by time and alert', '')
+  for (const ds of datasets) {
+    const depthCol = pickCol(ds.columns, /depth|深度/i)
+    const spreadCol = pickCol(ds.columns, /spread|价差|價差/i)
+    for (const col of [depthCol, spreadCol].filter(Boolean) as string[]) {
+      const hi = highSamples(ds, col)
+      if (!hi.length) continue
+      out.push(
+        zh
+          ? `- \`${col}\` 偏高：${hi.map((x) => `${x.alert || '未命名'} ${x.when} ${fmtHintNum(x.v)}`.trim()).join('、')}`
+          : `- \`${col}\` high: ${hi.map((x) => `${x.alert || 'unnamed'} ${x.when} ${fmtHintNum(x.v)}`.trim()).join(', ')}`,
+      )
+    }
+  }
+  out.push('')
+  out.push(zh ? '## 这些异常相对中位数偏了多少' : '## How far those highs sit from the median', '')
+  for (const ds of datasets) {
+    const depthCol = pickCol(ds.columns, /depth|深度/i)
+    const spreadCol = pickCol(ds.columns, /spread|价差|價差/i)
+    for (const col of [depthCol, spreadCol].filter(Boolean) as string[]) {
+      const nums = numericValues(ds, col).slice().sort((a, b) => a - b)
+      if (nums.length < 3) continue
+      const med = percentile(nums, 0.5)
+      const p90 = percentile(nums, 0.9)
+      const ratio = med !== 0 ? p90 / med : Number.NaN
+      out.push(
+        zh
+          ? `- \`${col}\` 的 P90 是中位数的 ${Number.isFinite(ratio) ? ratio.toFixed(2) : '—'} 倍。`
+          : `- \`${col}\` P90 is ${Number.isFinite(ratio) ? ratio.toFixed(2) : '—'}× the median.`,
+      )
+    }
+  }
+  out.push('')
+  return out
+}
+
+function mmAnswerSections(datasets: IngestedDataset[], zh: boolean): string[] {
+  const out: string[] = [zh ? '## 做市质量达不达标' : '## Is market-making quality on target', '']
+  for (const ds of datasets) {
+    const { labCol, fp, ok } = countLabels(ds)
+    const labeled = fp + ok
+    const okPct = labeled ? Math.round((ok / labeled) * 100) : null
+    if (okPct == null) {
+      out.push(
+        zh
+          ? `- **${ds.name}**：没有有效／误报标注${labCol ? '' : '列'}，不能判断达标。`
+          : `- **${ds.name}**: no valid/FP labels, so on-target cannot be judged.`,
+      )
+    } else if (okPct < 60) {
+      out.push(zh ? `- **${ds.name}**：有效占比 ${okPct}%，低于 60%，不算达标。` : `- **${ds.name}**: valid share ${okPct}% is under 60%, so not on target.`)
+    } else {
+      out.push(
+        zh
+          ? `- **${ds.name}**：有效占比 ${okPct}%，不低于 60%。价差和深度见下一节，对照内部标准。`
+          : `- **${ds.name}**: valid share ${okPct}% is at least 60%. Compare spread and depth in the next section with the desk standard.`,
+      )
+    }
+  }
+  out.push(...labelShareChart(datasets, zh, 'mm'))
+  out.push('')
+  out.push(zh ? '## 价差和深度现在是什么水平' : '## Where spread and depth sit', '')
+  for (const ds of datasets) {
+    const spreadCol = pickCol(ds.columns, /spread|价差|價差/i)
+    const depthCol = pickCol(ds.columns, /depth|深度/i)
+    for (const [col, unit] of [
+      [spreadCol, 'bps'],
+      [depthCol, 'USD'],
+    ] as const) {
+      if (!col) {
+        out.push(zh ? `- **${ds.name}**：缺 ${unit === 'bps' ? '价差' : '深度'}列。` : `- **${ds.name}**: missing ${unit === 'bps' ? 'spread' : 'depth'} column.`)
+        continue
+      }
+      const nums = numericValues(ds, col).slice().sort((a, b) => a - b)
+      if (!nums.length) {
+        out.push(zh ? `- \`${col}\` 没有可计算的数字。` : `- \`${col}\` has no numeric values.`)
+        continue
+      }
+      out.push(
+        zh
+          ? `- \`${col}\` 中位 ${fmtHintNum(percentile(nums, 0.5))} ${unit}，P90 ${fmtHintNum(percentile(nums, 0.9))} ${unit}。`
+          : `- \`${col}\` median ${fmtHintNum(percentile(nums, 0.5))} ${unit}, P90 ${fmtHintNum(percentile(nums, 0.9))} ${unit}.`,
+      )
+    }
+  }
+  out.push('')
+  out.push(zh ? '## 有效标注能不能支撑达标判断' : '## Do the labels support that call', '')
+  for (const ds of datasets) {
+    const { labCol, fp, ok, blank } = countLabels(ds)
+    if (!labCol) continue
+    const labeled = fp + ok
+    out.push(
+      zh
+        ? `- **${ds.name}**：已标注 ${labeled} 行（有效 ${ok}、误报 ${fp}），空标注 ${blank}。${blank > labeled ? '空标注多于已标注，达标结论要打折。' : '已标注够用来做这次判断。'}`
+        : `- **${ds.name}**: labeled ${labeled} (valid ${ok}, FP ${fp}), blank ${blank}. ${blank > labeled ? 'Blanks outnumber labels, so discount the call.' : 'Labels are enough for this call.'}`,
+    )
+  }
+  out.push('')
+  return out
+}
+
+function profileAnswerSections(
   datasets: IngestedDataset[],
+  profiles: DatasetTableProfile[],
+  lang: AppLang,
   zh: boolean,
 ): string[] {
-  const out: string[] = [zh ? '## 一、上传数据' : '## 1. Uploaded data', '']
-  if (!profiles.length && !datasets.length) {
+  const list = profiles.length ? profiles : datasets.map((d) => buildDatasetTableProfile(d, lang))
+  const out: string[] = [zh ? '## 这张表是做什么的' : '## What this table is for', '']
+  if (!list.length) out.push(zh ? '- （无数据）' : '- (no data)')
+  for (const p of list) {
+    out.push(zh ? `- **${p.name}**：${p.purpose}` : `- **${p.name}**: ${p.purpose}`)
+  }
+  out.push('')
+  out.push(zh ? '## 表头、行数和列数' : '## Headers, rows, and columns', '')
+  for (const p of list) {
+    out.push(
+      zh
+        ? `- **${p.name}**：${p.rowCount.toLocaleString()} 行 × ${p.columnCount} 列。表头：${p.headers.join('、')}。`
+        : `- **${p.name}**: ${p.rowCount.toLocaleString()} rows × ${p.columnCount} columns. Headers: ${p.headers.join(', ')}.`,
+    )
+  }
+  out.push('')
+  out.push(zh ? '## 缺失最多的列是哪些' : '## Columns with the most missing values', '')
+  for (const p of list) {
+    const top = p.missing.slice(0, 5)
+    if (!top.length) {
+      out.push(zh ? `- **${p.name}**：没有缺失。` : `- **${p.name}**: no missing values.`)
+      continue
+    }
+    out.push(
+      zh
+        ? `- **${p.name}** 整体缺失约 ${p.missingOverallPct}%。最高的是 ${top.map((m) => `\`${m.column}\` ${m.pct}%`).join('、')}。`
+        : `- **${p.name}** overall missing ~${p.missingOverallPct}%. Highest: ${top.map((m) => `\`${m.column}\` ${m.pct}%`).join(', ')}.`,
+    )
+    if (top.length >= 2) {
+      out.push(
+        ...chartFence(lang, {
+          id: `miss_${p.datasetId}`,
+          title: zh ? `${p.name} 的缺失率` : `Missing rate in ${p.name}`,
+          kind: 'bar',
+          kindLabel: chartKindLabel('bar', lang),
+          labels: top.map((m) => m.column),
+          values: top.map((m) => m.pct),
+          xLabel: zh ? '字段' : 'Field',
+          yLabel: zh ? '缺失率 %' : 'Missing %',
+          zeroBased: true,
+        }),
+      )
+    }
+  }
+  out.push('')
+  return out
+}
+
+function labelAuditAnswerSections(datasets: IngestedDataset[], zh: boolean): string[] {
+  const out: string[] = [zh ? '## 标注能不能用来复核' : '## Can the labels be audited', '']
+  for (const ds of datasets) {
+    const { labCol, fp, ok, blank } = countLabels(ds)
+    out.push(
+      labCol
+        ? zh
+          ? `- **${ds.name}**：标注列 \`${labCol}\` 可用。有效 ${ok}，误报 ${fp}，空 ${blank}。`
+          : `- **${ds.name}**: label column \`${labCol}\` is usable. Valid ${ok}, FP ${fp}, blank ${blank}.`
+        : zh
+          ? `- **${ds.name}**：没有标注列，复核做不了。`
+          : `- **${ds.name}**: no label column, so an audit cannot start.`,
+    )
+  }
+  out.push('')
+  out.push(zh ? '## 有效、误报和空标注各有多少' : '## Valid, false-positive, and blank counts', '')
+  for (const ds of datasets) {
+    const { byName, labCol } = countLabels(ds)
+    if (!labCol) continue
+    for (const [name, s] of byName) {
+      out.push(zh ? `- **${name}**：有效 ${s.ok}，误报 ${s.fp}，空 ${s.blank}。` : `- **${name}**: valid ${s.ok}, FP ${s.fp}, blank ${s.blank}.`)
+    }
+  }
+  out.push('')
+  out.push(zh ? '## 哪些告警的标注最不干净' : '## Which alerts have the messiest labels', '')
+  for (const ds of datasets) {
+    const ranked = [...countLabels(ds).byName.entries()].sort(
+      (a, b) => b[1].blank + b[1].fp - (a[1].blank + a[1].fp),
+    )
+    const top = ranked[0]
+    if (!top) continue
+    out.push(
+      zh
+        ? `- 最不干净的是 **${top[0]}**（空 ${top[1].blank} + 误报 ${top[1].fp}）。`
+        : `- Messiest is **${top[0]}** (blank ${top[1].blank} + FP ${top[1].fp}).`,
+    )
+  }
+  out.push('')
+  return out
+}
+
+function marketSeriesAnswerSections(datasets: IngestedDataset[], zh: boolean): string[] {
+  const out: string[] = [zh ? '## 序列的水平和波动' : '## Level and variation of the series', '']
+  for (const ds of datasets) {
+    const cols = ds.columns.filter((c) => numericValues(ds, c).length >= 3).slice(0, 4)
+    if (!cols.length) {
+      out.push(zh ? `- **${ds.name}**：没有足够的数值列。` : `- **${ds.name}**: not enough numeric columns.`)
+      continue
+    }
+    for (const col of cols) {
+      const nums = numericValues(ds, col).slice().sort((a, b) => a - b)
+      out.push(
+        zh
+          ? `- \`${col}\` 中位 ${fmtHintNum(percentile(nums, 0.5))}，P90 ${fmtHintNum(percentile(nums, 0.9))}，最小 ${fmtHintNum(nums[0]!)}，最大 ${fmtHintNum(nums[nums.length - 1]!)}。`
+          : `- \`${col}\` median ${fmtHintNum(percentile(nums, 0.5))}, P90 ${fmtHintNum(percentile(nums, 0.9))}, min ${fmtHintNum(nums[0]!)}, max ${fmtHintNum(nums[nums.length - 1]!)}.`,
+      )
+    }
+  }
+  out.push('')
+  out.push(zh ? '## 极值出现在什么位置' : '## Where the extremes land', '')
+  for (const ds of datasets) {
+    const timeCol = pickCol(ds.columns, TIME_COL)
+    const nameCol = pickCol(ds.columns, ALERT_NAME_COLS)
+    const cols = ds.columns.filter((c) => numericValues(ds, c).length >= 3).slice(0, 3)
+    for (const col of cols) {
+      let best: { v: number; when: string; alert: string } | null = null
+      for (const row of ds.rows) {
+        const raw = String(row[col] ?? '').trim()
+        if (!raw) continue
+        const v = Number(raw.replace(/,/g, ''))
+        if (!Number.isFinite(v)) continue
+        if (!best || v > best.v) {
+          best = {
+            v,
+            when: timeCol ? shortTimeLabel(String(row[timeCol] || '')) : '',
+            alert: nameCol ? String(row[nameCol] || '') : '',
+          }
+        }
+      }
+      if (!best) continue
+      out.push(
+        zh
+          ? `- \`${col}\` 最大 ${fmtHintNum(best.v)}，出现在 ${best.alert || '未命名'} ${best.when}。`
+          : `- \`${col}\` max ${fmtHintNum(best.v)} at ${best.alert || 'unnamed'} ${best.when}.`,
+      )
+    }
+  }
+  out.push('')
+  out.push(zh ? '## 时间上有没有断档' : '## Are there gaps in time', '')
+  for (const ds of datasets) {
+    const timeCol = pickCol(ds.columns, TIME_COL)
+    if (!timeCol) {
+      out.push(zh ? `- **${ds.name}**：没有时间列，看不出断档。` : `- **${ds.name}**: no time column, so gaps are unknown.`)
+      continue
+    }
+    const stamps = ds.rows.map((r) => Date.parse(String(r[timeCol] || ''))).filter((n) => Number.isFinite(n)).sort((a, b) => a - b)
+    if (stamps.length < 2) {
+      out.push(zh ? `- **${ds.name}**：可解析的时间点少于 2 个。` : `- **${ds.name}**: fewer than 2 parseable timestamps.`)
+      continue
+    }
+    let maxGap = 0
+    for (let i = 1; i < stamps.length; i++) maxGap = Math.max(maxGap, stamps[i]! - stamps[i - 1]!)
+    const hours = maxGap / 36e5
+    out.push(
+      zh
+        ? `- **${ds.name}**：${stamps.length} 个时间点，最大间隔约 ${hours.toFixed(1)} 小时。`
+        : `- **${ds.name}**: ${stamps.length} timestamps, largest gap about ${hours.toFixed(1)} hours.`,
+    )
+  }
+  out.push('')
+  return out
+}
+
+function alertLogAnswerSections(datasets: IngestedDataset[], zh: boolean): string[] {
+  const out: string[] = [zh ? '## 日志里有哪些告警' : '## Which alerts are in the log', '']
+  for (const ds of datasets) {
+    const { byName, nameCol } = countLabels(ds)
+    if (!nameCol) {
+      out.push(zh ? `- **${ds.name}**：没有告警名列，共 ${ds.rowCount} 行。` : `- **${ds.name}**: no alert-name column, ${ds.rowCount} rows.`)
+      continue
+    }
+    const bits = [...byName.entries()].map(([name, s]) => `${name} ${s.fp + s.ok + s.blank}`)
+    out.push(zh ? `- **${ds.name}**：${bits.join('、')}。` : `- **${ds.name}**: ${bits.join(', ')}.`)
+  }
+  out.push('')
+  out.push(zh ? '## 触发值相对阈值处在什么位置' : '## Where triggers sit versus thresholds', '')
+  out.push(...thresholdAnswerSections(datasets, zh).filter((line) => !line.startsWith('## ')))
+  out.push(zh ? '## 有效标注在告警之间怎么分布' : '## How valid labels split across alerts', '')
+  for (const ds of datasets) {
+    const { byName, labCol } = countLabels(ds)
+    if (!labCol) {
+      out.push(zh ? `- **${ds.name}**：没有标注列。` : `- **${ds.name}**: no label column.`)
+      continue
+    }
+    for (const [name, s] of byName) {
+      out.push(zh ? `- **${name}**：有效 ${s.ok}，误报 ${s.fp}。` : `- **${name}**: valid ${s.ok}, FP ${s.fp}.`)
+    }
+  }
+  out.push('')
+  return out
+}
+
+function coverageAnswerSections(datasets: IngestedDataset[], zh: boolean): string[] {
+  const expected: { re: RegExp; zh: string; en: string }[] = [
+    { re: /mark/i, zh: '标记价格', en: 'mark price' },
+    { re: /index/i, zh: '指数价格', en: 'index price' },
+    { re: /funding/i, zh: '资金费率', en: 'funding' },
+    { re: /open_interest|持仓/i, zh: '持仓量', en: 'open interest' },
+    { re: /liq|强平/i, zh: '强平', en: 'liquidation' },
+    { re: /spread|价差|價差/i, zh: '价差', en: 'spread' },
+    { re: /depth|深度/i, zh: '深度', en: 'depth' },
+  ]
+  const out: string[] = [zh ? '## 现有字段覆盖了哪些永续风险' : '## Which perp risks the columns already cover', '']
+  for (const ds of datasets) {
+    const hit = expected.filter((e) => ds.columns.some((c) => e.re.test(c)))
+    out.push(
+      zh
+        ? `- **${ds.name}** 已有：${hit.length ? hit.map((e) => e.zh).join('、') : '没有对上常见永续风险字段'}。`
+        : `- **${ds.name}** covers: ${hit.length ? hit.map((e) => e.en).join(', ') : 'none of the usual perp risk fields'}.`,
+    )
+  }
+  out.push('')
+  out.push(zh ? '## 表里还缺哪些常见风险字段' : '## Which usual risk fields are absent', '')
+  for (const ds of datasets) {
+    const miss = expected.filter((e) => !ds.columns.some((c) => e.re.test(c)))
+    out.push(
+      zh
+        ? `- **${ds.name}** 缺少：${miss.length ? miss.map((e) => e.zh).join('、') : '上述常见字段都在'}。`
+        : `- **${ds.name}** missing: ${miss.length ? miss.map((e) => e.en).join(', ') : 'none of the usual fields'}.`,
+    )
+  }
+  out.push('')
+  out.push(zh ? '## 已有字段里哪些几乎是空的' : '## Which present fields are nearly empty', '')
+  for (const ds of datasets) {
+    const profiles = profileColumns(ds)
+    const hot = profiles.filter((p) => p.empty / Math.max(1, p.empty + p.nonEmpty) >= 0.2)
+    out.push(
+      hot.length
+        ? zh
+          ? `- **${ds.name}**：${hot.map((p) => `\`${p.name}\` 空 ${Math.round((p.empty / Math.max(1, p.empty + p.nonEmpty)) * 100)}%`).join('、')}。`
+          : `- **${ds.name}**: ${hot.map((p) => `\`${p.name}\` ${Math.round((p.empty / Math.max(1, p.empty + p.nonEmpty)) * 100)}% empty`).join(', ')}.`
+        : zh
+          ? `- **${ds.name}**：没有空值超过 20% 的列。`
+          : `- **${ds.name}**: no column is more than 20% empty.`,
+    )
+  }
+  out.push('')
+  return out
+}
+
+function generalAnswerSections(
+  datasets: IngestedDataset[],
+  profiles: DatasetTableProfile[],
+  question: string,
+  lang: AppLang,
+  zh: boolean,
+): string[] {
+  const out: string[] = [zh ? '## 对这个问题的回答' : '## Answer to the question', '']
+  const q = question.trim()
+  if (q) out.push(zh ? `问题：${q.slice(0, 240)}` : `Question: ${q.slice(0, 240)}`)
+  const topic = q ? groundedTopicSupplement(q, datasets, lang) : ''
+  if (topic) {
+    for (const line of topic.split('\n')) {
+      const m = line.match(/^#{1,6}\s+(.*)$/)
+      out.push(m ? `**${m[1]}**` : line)
+    }
+  } else {
+    const list = profiles.length ? profiles : datasets.map((d) => buildDatasetTableProfile(d, lang))
+    for (const p of list) {
+      out.push(zh ? `- **${p.name}**：${p.purpose}` : `- **${p.name}**: ${p.purpose}`)
+    }
+    if (!list.length) out.push(zh ? '- （无数据）' : '- (no data)')
+  }
+  out.push('')
+  out.push(zh ? '## 表内能核对的依据' : '## Facts you can check in the table', '')
+  const list = profiles.length ? profiles : datasets.map((d) => buildDatasetTableProfile(d, lang))
+  for (const p of list) {
+    out.push(
+      zh
+        ? `- **${p.name}**：${p.rowCount.toLocaleString()} 行 × ${p.columnCount} 列，表头 ${p.headers.slice(0, 8).join('、')}。`
+        : `- **${p.name}**: ${p.rowCount.toLocaleString()} rows × ${p.columnCount} columns, headers ${p.headers.slice(0, 8).join(', ')}.`,
+    )
+  }
+  out.push('')
+  return out
+}
+
+function mdTable(headers: string[], rows: Record<string, string>[]): string[] {
+  if (!headers.length || !rows.length) return []
+  const cell = (v: string) => v.replace(/\|/g, '\\|').replace(/\n/g, ' ').slice(0, 40)
+  return [
+    `| ${headers.join(' | ')} |`,
+    `| ${headers.map(() => '---').join(' | ')} |`,
+    ...rows.map((r) => `| ${headers.map((h) => cell(String(r[h] ?? ''))).join(' | ')} |`),
+    '',
+  ]
+}
+
+function appendixUploaded(profiles: DatasetTableProfile[], zh: boolean): string[] {
+  const out: string[] = [zh ? '## 附件 · 上传数据' : '## Appendix · Uploaded data', '']
+  if (!profiles.length) {
     out.push(zh ? '- （无上传数据）' : '- (no uploaded data)', '')
     return out
   }
-  const list = profiles.length
-    ? profiles
-    : datasets.map((d) => ({
-        name: d.name,
-        purpose: '',
-        purposeKind: 'generic' as TablePurposeKind,
-        headers: d.columns,
-        rowCount: d.rowCount,
-        originalRowCount: d.preprocess?.originalRowCount || d.rowCount,
-        columnCount: d.columns.length,
-        capacityLabel: formatAoBytes(estimateDatasetBytes(d)),
-        missingOverallPct: 0,
-        missing: [] as DatasetTableProfile['missing'],
-        sourceLabel: d.sourceLabel,
-        kind: d.kind,
-        rowPreview: peekDatasetRows(d),
-      }))
-  for (const p of list) {
+  for (const p of profiles) {
     out.push(`### ${p.name}`)
     out.push(
       zh
-        ? `- 来源：${'sourceLabel' in p ? p.sourceLabel : ''}（${'kind' in p ? p.kind : ''}）`
-        : `- Source: ${'sourceLabel' in p ? p.sourceLabel : ''} (${'kind' in p ? p.kind : ''})`,
+        ? `- ${p.originalRowCount.toLocaleString()} 行进入工作集 ${p.rowCount.toLocaleString()} 行 × ${p.columnCount} 列。用途：${p.purpose}`
+        : `- Raw ${p.originalRowCount.toLocaleString()} → working ${p.rowCount.toLocaleString()} rows × ${p.columnCount} columns. Purpose: ${p.purpose}`,
     )
-    if ('purpose' in p && p.purpose) {
-      out.push(zh ? `- 用途：${p.purpose}（${p.purposeKind}）` : `- Purpose: ${p.purpose} (${p.purposeKind})`)
-    }
-    out.push(
-      zh
-        ? `- 规模：原始 ${p.originalRowCount.toLocaleString()} 行 → 工作集 ${p.rowCount.toLocaleString()} 行 × ${p.columnCount} 列；容量 ${p.capacityLabel}`
-        : `- Scale: raw ${p.originalRowCount.toLocaleString()} → working ${p.rowCount.toLocaleString()} rows × ${p.columnCount} cols; ${p.capacityLabel}`,
-    )
-    out.push(zh ? `- 表头：${p.headers.join(', ')}` : `- Headers: ${p.headers.join(', ')}`)
-    if (p.missing.length) {
+    out.push(zh ? `- 表头：${p.headers.join('、')}` : `- Headers: ${p.headers.join(', ')}`)
+    out.push(zh ? '**前 5 行**' : '**First 5 rows**')
+    out.push(...mdTable(p.rowPreview.headers, p.rowPreview.top))
+    out.push(zh ? '**后 5 行**' : '**Last 5 rows**')
+    out.push(...mdTable(p.rowPreview.headers, p.rowPreview.bottom))
+  }
+  return out
+}
+
+function appendixDistribution(datasets: IngestedDataset[], zh: boolean): string[] {
+  const lang = reportLang(zh)
+  const out: string[] = [zh ? '## 附件 · 分布分析' : '## Appendix · Distributions', '']
+  let any = false
+  for (const ds of datasets) {
+    const cols = ds.columns.filter((c) => numericValues(ds, c).length >= 3).slice(0, 6)
+    if (!cols.length) continue
+    any = true
+    out.push(`### ${ds.name}`)
+    out.push(zh ? '| 字段 | n | 最小 | P50 | P90 | 最大 |' : '| Field | n | Min | P50 | P90 | Max |')
+    out.push('| --- | --- | --- | --- | --- | --- |')
+    let drawn = 0
+    for (const col of cols) {
+      const nums = numericValues(ds, col).slice().sort((a, b) => a - b)
       out.push(
-        zh
-          ? `- 缺失：整体约 ${p.missingOverallPct}%；突出列：${p.missing
-              .slice(0, 6)
-              .map((m) => `${m.column} ${m.pct}%`)
-              .join('；')}`
-          : `- Missing: ~${p.missingOverallPct}% overall; hot columns: ${p.missing
-              .slice(0, 6)
-              .map((m) => `${m.column} ${m.pct}%`)
-              .join('; ')}`,
+        `| ${col} | ${nums.length} | ${fmtHintNum(nums[0]!)} | ${fmtHintNum(percentile(nums, 0.5))} | ${fmtHintNum(percentile(nums, 0.9))} | ${fmtHintNum(nums[nums.length - 1]!)} |`,
+      )
+      const hist = buildHistogram(nums, 6)
+      if (drawn < 3 && hist.values.length >= 2 && hist.values.some((v) => v > 0)) {
+        drawn += 1
+        out.push(
+          ...chartFence(lang, {
+            id: `dist_${ds.id}_${col}`,
+            title: zh ? `${col} 的分布` : `Distribution of ${col}`,
+            kind: 'bar',
+            kindLabel: chartKindLabel('bar', lang),
+            labels: hist.labels,
+            values: hist.values,
+            xLabel: col,
+            yLabel: zh ? '笔数' : 'Count',
+            zeroBased: true,
+          }),
+        )
+      }
+    }
+    out.push('')
+  }
+  if (!any) out.push(zh ? '- 没有足够的数值列可做分布。' : '- Not enough numeric columns for a distribution.', '')
+  return out
+}
+
+function appendixAudit(entries: AoAuditEntry[], lang: AppLang, zh: boolean): string[] {
+  const out: string[] = [zh ? '## 附件 · 操作日志留痕' : '## Appendix · Audit trail', '']
+  if (!entries.length) {
+    out.push(zh ? '- 尚无操作留痕。' : '- No audit entries yet.', '')
+    return out
+  }
+  out.push('```', formatAoAuditLog(entries, lang), '```', '')
+  return out
+}
+
+function appendixDialogue(followUps: AoFollowUpTurn[], zh: boolean): string[] {
+  const turns = followUps.filter((t) => t.content.trim())
+  if (!turns.length) return []
+  const out: string[] = [zh ? '## 附件 · 对话记录' : '## Appendix · Dialogue', '']
+  for (const turn of turns) {
+    const who = turn.role === 'user' ? (zh ? '你' : 'You') : zh ? '助手' : 'Assistant'
+    out.push(`**${who}**`, turn.content.trim(), '')
+  }
+  return out
+}
+
+
+function mdCell(v: string): string {
+  const t = v.replace(/\|/g, '\\|').replace(/\n/g, ' ').trim()
+  return (t || '—').slice(0, 72)
+}
+
+function rowWhenAlert(ds: IngestedDataset, row: Record<string, string>): { when: string; alert: string } {
+  const timeCol = pickCol(ds.columns, TIME_COL)
+  const nameCol = pickCol(ds.columns, ALERT_NAME_COLS)
+  return {
+    when: timeCol ? shortTimeLabel(String(row[timeCol] || '')) || '—' : '—',
+    alert: nameCol ? String(row[nameCol] || '').trim() || '—' : ds.name,
+  }
+}
+
+function numCell(row: Record<string, string>, col?: string): number {
+  if (!col) return Number.NaN
+  const raw = String(row[col] ?? '').trim()
+  if (!raw) return Number.NaN
+  const n = Number(raw.replace(/,/g, ''))
+  return Number.isFinite(n) ? n : Number.NaN
+}
+
+/** Row-level reading for the main text: what each fire did relative to its threshold. */
+function thresholdRowSection(datasets: IngestedDataset[], zh: boolean): string[] {
+  const out: string[] = [zh ? '## 逐行看阈值有没有拦住' : '## Each row against its threshold', '']
+  let any = false
+  for (const ds of datasets) {
+    const trigCol = pickCol(ds.columns, /^trigger[_\s-]?value$/i) || pickCol(ds.columns, VALUE_COL)
+    const thrCol = pickCol(ds.columns, /threshold|阈值|閥值|门限|門限/i)
+    const labCol = pickCol(ds.columns, LABEL_VALID_COLS)
+    if (!trigCol || !thrCol) continue
+    any = true
+    let crossedValid = 0
+    let crossedFp = 0
+    let crossedOpen = 0
+    let belowValid = 0
+    let belowOther = 0
+    let missing = 0
+    const lines: string[] = []
+    const cap = 24
+    for (const row of ds.rows) {
+      if (lines.length >= cap) break
+      const tv = numCell(row, trigCol)
+      const th = numCell(row, thrCol)
+      const lab = labCol ? String(row[labCol] ?? '').trim() : ''
+      const kind = labelKind(lab)
+      const { when, alert } = rowWhenAlert(ds, row)
+      let slack = '—'
+      let note = zh ? '缺触发值或阈值，这一行不能判断' : 'Missing trigger or threshold, so this row cannot be judged'
+      if (Number.isFinite(tv) && Number.isFinite(th) && th !== 0) {
+        slack = `${(((tv - th) / Math.abs(th)) * 100).toFixed(0)}%`
+        if (tv >= th && kind === 'ok') {
+          crossedValid += 1
+          note = zh ? '越过阈值，并标为有效' : 'Crossed the threshold and is labeled valid'
+        } else if (tv >= th && kind === 'fp') {
+          crossedFp += 1
+          note = zh ? '越过阈值，但标成误报' : 'Crossed the threshold but is labeled a false positive'
+        } else if (tv >= th) {
+          crossedOpen += 1
+          note = zh ? '越过阈值，没有有效／误报标注' : 'Crossed the threshold with no valid/FP label'
+        } else if (kind === 'ok') {
+          belowValid += 1
+          note = zh ? '没有越过阈值，却标为有效，要防漏报' : 'Stayed under the threshold but is labeled valid'
+        } else {
+          belowOther += 1
+          note = zh ? '没有越过阈值' : 'Stayed under the threshold'
+        }
+      } else missing += 1
+      lines.push(
+        `| ${mdCell(when)} | ${mdCell(alert)} | ${Number.isFinite(tv) ? fmtHintNum(tv) : '—'} | ${Number.isFinite(th) ? fmtHintNum(th) : '—'} | ${slack} | ${mdCell(lab || '—')} | ${note} |`,
       )
     }
-    out.push(zh ? '**前 5 行**' : '**Top 5 rows**')
-    out.push(...formatPreviewTable(p.rowPreview, 'top', zh))
-    out.push(zh ? '**后 5 行**' : '**Bottom 5 rows**')
-    out.push(...formatPreviewTable(p.rowPreview, 'bottom', zh))
+    const judged = crossedValid + crossedFp + crossedOpen + belowValid + belowOther
+    out.push(
+      zh
+        ? `${ds.name} 共 ${ds.rowCount} 行。能对照的 ${judged} 行里，越过且有效 ${crossedValid}，越过但误报 ${crossedFp}，越过但没标注 ${crossedOpen}，没越过却标有效 ${belowValid}，没越过 ${belowOther}，缺数 ${missing}。相对余量 = (触发值 − 阈值) / |阈值|。`
+        : `${ds.name} has ${ds.rowCount} rows. Of ${judged} comparable rows: crossed and valid ${crossedValid}, crossed and false positive ${crossedFp}, crossed unlabeled ${crossedOpen}, under but valid ${belowValid}, under ${belowOther}, missing ${missing}. Slack = (trigger − threshold) / |threshold|.`,
+    )
+    out.push(
+      zh
+        ? '| 时间 | 告警 | 触发值 | 阈值 | 相对余量 | 标注 | 这一行说明什么 |'
+        : '| Time | Alert | Trigger | Threshold | Slack | Label | What this row says |',
+    )
+    out.push('| --- | --- | --- | --- | --- | --- | --- |')
+    out.push(...lines)
+    if (ds.rowCount > lines.length) {
+      out.push(
+        zh
+          ? `只展开前 ${lines.length} 行，其余 ${ds.rowCount - lines.length} 行没有逐条写入。`
+          : `Only the first ${lines.length} rows are listed; ${ds.rowCount - lines.length} more are not spelled out.`,
+      )
+    }
     out.push('')
+    out.push(...seriesChart(ds, trigCol, zh))
   }
+  if (!any) out.push(zh ? '- 没有成对的触发值和阈值，做不了逐行对照。' : '- No paired trigger and threshold, so rows cannot be read this way.')
+  out.push('')
   return out
 }
 
-function baseTemplateFocusBullets(templateId: AoReportTemplateId, zh: boolean): string[] {
-  if (templateId === 'threshold_optimize') {
-    return [
+function depthRowSection(datasets: IngestedDataset[], zh: boolean): string[] {
+  const out: string[] = [zh ? '## 逐行看深度和价差' : '## Each row of depth and spread', '']
+  let any = false
+  for (const ds of datasets) {
+    const depthCol = pickCol(ds.columns, /depth|深度/i)
+    const spreadCol = pickCol(ds.columns, /spread|价差|價差/i)
+    if (!depthCol && !spreadCol) continue
+    any = true
+    const depthNums = depthCol ? numericValues(ds, depthCol).slice().sort((a, b) => a - b) : []
+    const spreadNums = spreadCol ? numericValues(ds, spreadCol).slice().sort((a, b) => a - b) : []
+    const depthMed = depthNums.length ? percentile(depthNums, 0.5) : Number.NaN
+    const spreadMed = spreadNums.length ? percentile(spreadNums, 0.5) : Number.NaN
+    let depthHigh = 0
+    let spreadHigh = 0
+    const lines: string[] = []
+    for (const row of ds.rows) {
+      if (lines.length >= 24) break
+      const depth = numCell(row, depthCol)
+      const spread = numCell(row, spreadCol)
+      if (Number.isFinite(depth) && Number.isFinite(depthMed) && depth > depthMed) depthHigh += 1
+      if (Number.isFinite(spread) && Number.isFinite(spreadMed) && spread > spreadMed) spreadHigh += 1
+      const { when, alert } = rowWhenAlert(ds, row)
+      const depthNote = !Number.isFinite(depth)
+        ? '—'
+        : Number.isFinite(depthMed) && depthMed !== 0
+          ? `${((depth / depthMed) * 100).toFixed(0)}%`
+          : fmtHintNum(depth)
+      const spreadNote = !Number.isFinite(spread)
+        ? '—'
+        : Number.isFinite(spreadMed) && spreadMed !== 0
+          ? `${((spread / spreadMed) * 100).toFixed(0)}%`
+          : fmtHintNum(spread)
+      lines.push(
+        `| ${mdCell(when)} | ${mdCell(alert)} | ${Number.isFinite(depth) ? fmtHintNum(depth) : '—'} | ${depthNote} | ${Number.isFinite(spread) ? fmtHintNum(spread) : '—'} | ${spreadNote} |`,
+      )
+    }
+    out.push(
       zh
-        ? '对照触发值与分位数；检查观察窗口与扫描频率是否过宽／过窄。'
-        : 'Compare triggers vs percentiles; check whether windows / scan frequency are too wide or tight.',
-    ]
-  }
-  if (templateId === 'false_positive' || templateId === 'label_audit') {
-    return [
+        ? `${ds.name}：深度中位 ${Number.isFinite(depthMed) ? fmtHintNum(depthMed) : '—'}，价差中位 ${Number.isFinite(spreadMed) ? fmtHintNum(spreadMed) : '—'}。下表「占中位」高于 100% 就是比该列中位数更高。深度高于中位 ${depthHigh} 行，价差高于中位 ${spreadHigh} 行。`
+        : `${ds.name}: depth median ${Number.isFinite(depthMed) ? fmtHintNum(depthMed) : '—'}, spread median ${Number.isFinite(spreadMed) ? fmtHintNum(spreadMed) : '—'}. A share above 100% is higher than that column’s median. Depth above median: ${depthHigh} rows. Spread above median: ${spreadHigh} rows.`,
+    )
+    out.push(
       zh
-        ? '结合标注列与重复触发；优先降噪而非盲目抬阈值。'
-        : 'Use label columns and repeat fires; prefer noise reduction over blindly raising thresholds.',
-    ]
+        ? '| 时间 | 告警 | 深度 | 深度占中位 | 价差 | 价差占中位 |'
+        : '| Time | Alert | Depth | Depth vs median | Spread | Spread vs median |',
+    )
+    out.push('| --- | --- | --- | --- | --- | --- |')
+    out.push(...lines)
+    out.push('')
   }
-  if (templateId === 'coverage_gap') {
-    return [
-      zh
-        ? '标出无告警但波动异常的字段／时段；建议补监控点。'
-        : 'Flag volatile fields/periods without alerts; propose coverage additions.',
-    ]
-  }
-  if (templateId === 'quote_depth' || templateId === 'market_series') {
-    return [
-      zh
-        ? '列出可核对的深度／报价尖刺与离群；阈值建议相对自身均值／分位。'
-        : 'Cite depth/quote spikes and outliers; prefer relative moves vs own mean/percentiles.',
-    ]
-  }
-  if (templateId === 'mm_quality') {
-    return [
-      zh
-        ? '用价差／深度／有效性列判断做市是否达标；缺列须明示。'
-        : 'Judge MM quality from spread/depth/validity columns; state missing fields explicitly.',
-    ]
-  }
-  if (templateId === 'data_profile') {
-    return [
-      zh
-        ? '先交代表头、用途、行数与高缺失列，再谈优化结论。'
-        : 'Lead with headers, purpose, rows, and high-missing columns before optimize conclusions.',
-    ]
-  }
-  return []
+  if (!any) out.push(zh ? '- 没有深度或价差列。' : '- No depth or spread column.')
+  out.push('')
+  return out
 }
 
-function sectionStepAnalyses(args: {
-  zh: boolean
-  lang: AppLang
-  steps?: StatusStep[]
-  retrieveDetail?: string
+function mmRowSection(datasets: IngestedDataset[], zh: boolean): string[] {
+  const out: string[] = [zh ? '## 逐行看价差、深度和标注' : '## Each row of spread, depth, and label', '']
+  let any = false
+  for (const ds of datasets) {
+    const spreadCol = pickCol(ds.columns, /spread|价差|價差/i)
+    const depthCol = pickCol(ds.columns, /depth|深度/i)
+    const labCol = pickCol(ds.columns, LABEL_VALID_COLS)
+    if (!spreadCol && !depthCol && !labCol) continue
+    any = true
+    const spreadNums = spreadCol ? numericValues(ds, spreadCol).slice().sort((a, b) => a - b) : []
+    const depthNums = depthCol ? numericValues(ds, depthCol).slice().sort((a, b) => a - b) : []
+    const spreadMed = spreadNums.length ? percentile(spreadNums, 0.5) : Number.NaN
+    const depthMed = depthNums.length ? percentile(depthNums, 0.5) : Number.NaN
+    let wideAndFp = 0
+    let thinAndValid = 0
+    const lines: string[] = []
+    for (const row of ds.rows) {
+      if (lines.length >= 24) break
+      const spread = numCell(row, spreadCol)
+      const depth = numCell(row, depthCol)
+      const lab = labCol ? String(row[labCol] ?? '').trim() : ''
+      const kind = labelKind(lab)
+      const wide = Number.isFinite(spread) && Number.isFinite(spreadMed) && spread > spreadMed
+      const thin = Number.isFinite(depth) && Number.isFinite(depthMed) && depth < depthMed
+      if (wide && kind === 'fp') wideAndFp += 1
+      if (thin && kind === 'ok') thinAndValid += 1
+      const { when, alert } = rowWhenAlert(ds, row)
+      const note = [
+        wide ? (zh ? '价差高于中位' : 'spread above median') : '',
+        thin ? (zh ? '深度低于中位' : 'depth below median') : '',
+        kind === 'fp' ? (zh ? '误报' : 'false positive') : kind === 'ok' ? (zh ? '有效' : 'valid') : '',
+      ]
+        .filter(Boolean)
+        .join(zh ? '，' : ', ')
+      lines.push(
+        `| ${mdCell(when)} | ${mdCell(alert)} | ${Number.isFinite(spread) ? fmtHintNum(spread) : '—'} | ${Number.isFinite(depth) ? fmtHintNum(depth) : '—'} | ${mdCell(lab || '—')} | ${note || '—'} |`,
+      )
+    }
+    out.push(
+      zh
+        ? `${ds.name} 的价差中位 ${Number.isFinite(spreadMed) ? fmtHintNum(spreadMed) : '—'} bps，深度中位 ${Number.isFinite(depthMed) ? fmtHintNum(depthMed) : '—'}。价差高于中位且标为误报 ${wideAndFp} 行；深度低于中位且标为有效 ${thinAndValid} 行。`
+        : `${ds.name}: spread median ${Number.isFinite(spreadMed) ? fmtHintNum(spreadMed) : '—'} bps, depth median ${Number.isFinite(depthMed) ? fmtHintNum(depthMed) : '—'}. Wide spread and false positive: ${wideAndFp}. Thin depth and valid: ${thinAndValid}.`,
+    )
+    out.push(
+      zh
+        ? '| 时间 | 告警 | 价差 | 深度 | 标注 | 相对中位 |'
+        : '| Time | Alert | Spread | Depth | Label | Versus median |',
+    )
+    out.push('| --- | --- | --- | --- | --- | --- |')
+    out.push(...lines)
+    out.push('')
+    if (spreadCol) out.push(...seriesChart(ds, spreadCol, zh))
+  }
+  if (!any) out.push(zh ? '- 没有价差、深度或标注列。' : '- No spread, depth, or label column.')
+  out.push('')
+  return out
+}
+
+function columnDetailSection(datasets: IngestedDataset[], lang: AppLang, zh: boolean): string[] {
+  const out: string[] = [zh ? '## 每一列现在长什么样' : '## What each column looks like', '']
+  for (const ds of datasets) {
+    const cols = profileColumns(ds)
+    const purpose = inferTablePurpose(ds.columns, ds.name, lang).purpose
+    out.push(`### ${ds.name}`)
+    out.push(zh ? `- 用途：${purpose}` : `- Purpose: ${purpose}`)
+    out.push(zh ? '| 字段 | 非空 | 空值 | 缺失率 | 例子 |' : '| Field | Filled | Empty | Missing | Example |')
+    out.push('| --- | --- | --- | --- | --- |')
+    const complete: string[] = []
+    const thin: string[] = []
+    for (const c of cols) {
+      const total = c.empty + c.nonEmpty
+      const pct = total ? Math.round((c.empty / total) * 100) : 0
+      const example = ds.rows.map((r) => String(r[c.name] ?? '').trim()).find(Boolean) || '—'
+      out.push(`| ${mdCell(c.name)} | ${c.nonEmpty} | ${c.empty} | ${pct}% | ${mdCell(example)} |`)
+      if (pct === 0) complete.push(c.name)
+      else if (pct >= 20) thin.push(`${c.name} ${pct}%`)
+    }
+    out.push('')
+    out.push(
+      zh
+        ? `整表 ${ds.rowCount} 行、${cols.length} 列。没有空值的列：${complete.slice(0, 10).join('、') || '无'}。空值达到 20% 的列：${thin.join('、') || '无'}。`
+        : `${ds.rowCount} rows and ${cols.length} columns. No empties: ${complete.slice(0, 10).join(', ') || 'none'}. At least 20% empty: ${thin.join(', ') || 'none'}.`,
+    )
+    out.push('')
+  }
+  if (!datasets.length) out.push(zh ? '- （无数据）' : '- (no data)', '')
+  return out
+}
+
+function presetAnswerSections(args: {
+  templateId: AoReportTemplateId
+  datasets: IngestedDataset[]
   profiles: DatasetTableProfile[]
-  charts: ChartSpec[]
-  preprocessNotes: string[]
-  optimizeSuggestions: string[]
-  followUps: AoFollowUpTurn[]
-  templateId: AoReportTemplateId
-  questionId?: AoQuestionId | null
-  followUpThemes: AoFollowUpTheme[]
-}): string[] {
-  const { zh } = args
-  const out: string[] = [zh ? '## 二、分步分析' : '## 2. Step-by-step analysis', '']
-
-  out.push(zh ? '### ① 摄入与画像' : '### ① Ingest & profile')
-  if (args.profiles.length) {
-    for (const p of args.profiles) {
-      out.push(`- **${p.name}**: ${p.summaryLines?.join(' · ') || p.purpose}`)
-    }
-  } else {
-    out.push(zh ? '- （尚无画像）' : '- (no profile yet)')
-  }
-  out.push('')
-
-  out.push(zh ? '### ② 检索过滤' : '### ② Retrieve filters')
-  out.push(`- ${args.retrieveDetail || (zh ? '未应用／已跳过' : 'none / skipped')}`)
-  out.push('')
-
-  out.push(zh ? '### ③ 可视化要点' : '### ③ Chart highlights')
-  if (args.charts.length) {
-    for (const c of args.charts.slice(0, 12)) {
-      const peek = c.labels
-        .slice(0, 4)
-        .map((l, i) => `${l}=${c.values[i]}`)
-        .join(', ')
-      out.push(`- ${c.title} (${c.kind}): ${peek}${c.labels.length > 4 ? '…' : ''}`)
-    }
-  } else {
-    out.push(zh ? '- （无可绘制列）' : '- (no plottable columns)')
-  }
-  out.push('')
-
-  if (args.preprocessNotes.length || args.optimizeSuggestions.length) {
-    out.push(zh ? '### 预处理与优化线索' : '### Preprocess & optimize cues')
-    for (const n of args.preprocessNotes) out.push(n.startsWith('-') ? n : `- ${n}`)
-    for (const s of args.optimizeSuggestions) out.push(s.startsWith('-') ? s : `- ${s}`)
-    out.push('')
-  }
-
-  out.push(zh ? '### ④ 问答过程' : '### ④ Q&A thread')
-  if (!args.followUps.length) {
-    out.push(zh ? '- （用户未提问，直接生成报告）' : '- (no questions — report generated directly)')
-  } else {
-    for (const t of args.followUps) {
-      const who = t.role === 'user' ? (zh ? '用户' : 'User') : zh ? '助手' : 'Assistant'
-      out.push(`**${who}:** ${t.content}`)
-      out.push('')
-    }
-  }
-
-  if (args.steps?.length) {
-    out.push(zh ? '### 流水线状态' : '### Pipeline status')
-    for (const s of args.steps) {
-      out.push(`- [${s.state}] ${s.label}${s.detail ? ` — ${s.detail}` : ''}`)
-    }
-    out.push('')
-  }
-
-  const baseFocus = baseTemplateFocusBullets(args.templateId, zh)
-  out.push(zh ? '### 模板焦点（基线）' : '### Template focus (baseline)')
-  if (args.questionId) {
-    out.push(
-      zh
-        ? `- 由预设问题 \`${args.questionId}\` 选定基线模板 \`${args.templateId}\``
-        : `- Baseline template \`${args.templateId}\` from preset question \`${args.questionId}\``,
-    )
-  }
-  if (baseFocus.length) {
-    for (const b of baseFocus) out.push(`- ${b}`)
-  } else {
-    out.push(zh ? '- 综合告警优化路径。' : '- General alert-optimize path.')
-  }
-  out.push('')
-
-  if (args.followUpThemes.length) {
-    out.push(zh ? '### 追问定制（非死板套用）' : '### Follow-up customization (not a rigid template)')
-    out.push(
-      zh
-        ? `- 检测到追问主题：${args.followUpThemes.map((th) => followUpThemeLabel(th, args.lang)).join('、')}`
-        : `- Follow-up themes: ${args.followUpThemes.map((th) => followUpThemeLabel(th, args.lang)).join(', ')}`,
-    )
-    for (const th of args.followUpThemes) {
-      for (const b of followUpThemeFocusBullets(th, args.lang)) out.push(`- ${b}`)
-    }
-    out.push(
-      zh
-        ? '- 结论与建议须回应上述追问，而不是只复述基线模板段落。'
-        : '- Conclusions must answer these follow-ups — do not only dump the baseline template.',
-    )
-    out.push('')
-  }
-
-  return out
-}
-
-function sectionConclusion(args: {
-  zh: boolean
+  question: string
   lang: AppLang
-  templateId: AoReportTemplateId
-  answer: string
-  dataIssues: string[]
-  assumptions: string[]
-  readback: string[]
-  followUpThemes: AoFollowUpTheme[]
-  customized: boolean
+  zh: boolean
 }): string[] {
-  const { zh } = args
-  const heading =
-    args.templateId === 'false_positive' || args.templateId === 'label_audit'
-      ? zh
-        ? '## 三、误报治理结论'
-        : '## 3. False-positive conclusion'
-      : args.templateId === 'threshold_optimize'
-        ? zh
-          ? '## 三、阈值优化结论'
-          : '## 3. Threshold conclusion'
-        : args.templateId === 'coverage_gap'
-          ? zh
-            ? '## 三、覆盖与风险结论'
-            : '## 3. Coverage conclusion'
-          : args.templateId === 'quote_depth'
-            ? zh
-              ? '## 三、报价／深度异常结论'
-              : '## 3. Quote / depth conclusion'
-            : args.templateId === 'mm_quality'
-              ? zh
-                ? '## 三、做市质量结论'
-                : '## 3. Market-making quality conclusion'
-              : args.templateId === 'data_profile'
-                ? zh
-                  ? '## 三、表画像结论'
-                  : '## 3. Table-profile conclusion'
-                : zh
-                  ? '## 三、最终结论'
-                  : '## 3. Final conclusion'
-
-  const out: string[] = [heading, '', args.answer || (zh ? '（尚无结论）' : '(no conclusion yet)'), '']
-
-  if (args.customized && args.followUpThemes.length) {
-    out.push(zh ? '### 追问回应要点' : '### Follow-up response points')
-    for (const th of args.followUpThemes) {
-      out.push(`- **${followUpThemeLabel(th, args.lang)}**`)
-      for (const b of followUpThemeFocusBullets(th, args.lang)) out.push(`  - ${b}`)
-    }
-    out.push('')
-  }
-
-  if (args.readback.length) {
-    out.push(zh ? '### 数据回读摘要' : '### Readback digest')
-    for (const r of args.readback.slice(0, 24)) out.push(`- ${r.replace(/^\-\s*/, '')}`)
-    out.push('')
-  }
-  out.push(zh ? '### 数据问题' : '### Data issues')
-  if (args.dataIssues.length) for (const x of args.dataIssues) out.push(`- ${x}`)
-  else out.push(zh ? '- 无' : '- none')
-  out.push('')
-  out.push(zh ? '### 假设' : '### Assumptions')
-  for (const a of args.assumptions) out.push(`- ${a}`)
-  out.push('')
-  return out
+  const { zh, datasets, lang } = args
+  const base =
+    args.templateId === 'threshold_optimize'
+      ? thresholdAnswerSections(datasets, zh)
+      : args.templateId === 'false_positive'
+        ? falsePositiveAnswerSections(datasets, zh)
+        : args.templateId === 'quote_depth'
+          ? quoteDepthAnswerSections(datasets, zh)
+          : args.templateId === 'mm_quality'
+            ? mmAnswerSections(datasets, zh)
+            : args.templateId === 'data_profile'
+              ? profileAnswerSections(datasets, args.profiles, lang, zh)
+              : args.templateId === 'label_audit'
+                ? labelAuditAnswerSections(datasets, zh)
+                : args.templateId === 'market_series'
+                  ? marketSeriesAnswerSections(datasets, zh)
+                  : args.templateId === 'alert_log_review'
+                    ? alertLogAnswerSections(datasets, zh)
+                    : args.templateId === 'coverage_gap'
+                      ? coverageAnswerSections(datasets, zh)
+                      : generalAnswerSections(datasets, args.profiles, args.question, lang, zh)
+  const extra =
+    args.templateId === 'quote_depth' || args.templateId === 'market_series'
+      ? depthRowSection(datasets, zh)
+      : args.templateId === 'mm_quality'
+        ? mmRowSection(datasets, zh)
+        : args.templateId === 'threshold_optimize' ||
+            args.templateId === 'false_positive' ||
+            args.templateId === 'label_audit' ||
+            args.templateId === 'alert_log_review'
+          ? thresholdRowSection(datasets, zh)
+          : columnDetailSection(datasets, lang, zh)
+  return [...base, ...extra]
 }
+
 
 /**
- * Full desk report: uploaded data + step analyses + conclusion.
- * Base template from preset question (or mode/purpose); follow-ups customize sections.
+ * Full report for one preset (or heuristic template).
+ * Answer sections differ by template. Data defects and optimization are a single section.
  */
 export function buildComprehensiveAoReport(args: {
   mode: DeskMode
@@ -3918,7 +5375,10 @@ export function buildComprehensiveAoReport(args: {
     args.profiles?.length ? args.profiles : buildDatasetTableProfiles(args.datasets, args.lang)
   const followUps = args.followUps || []
   const followUpThemes = deriveFollowUpThemes(followUps)
-  const customized = followUpThemes.length > 0 && followUps.some((t) => t.role === 'user')
+  const extraAsks = followUps.filter(
+    (t) => t.role === 'user' && t.content.trim() && !/^【|^\[/.test(t.content.trim()),
+  )
+  const customized = followUpThemes.length > 0 && extraAsks.length > 0
   const templateId = resolveAoReportTemplate({
     mode: args.mode,
     datasets: args.datasets,
@@ -3951,7 +5411,10 @@ export function buildComprehensiveAoReport(args: {
           lang: args.lang,
         }))
 
-  const charts = args.charts?.length ? args.charts : result.charts
+  const asked =
+    args.notes?.trim() ||
+    [...followUps].reverse().find((t) => t.role === 'user')?.content ||
+    ''
   const meta: string[] = [
     `# ${templateLabel}`,
     '',
@@ -3963,22 +5426,20 @@ export function buildComprehensiveAoReport(args: {
         ? `- 预设问题：\`${args.questionId}\``
         : `- Preset question: \`${args.questionId}\``
       : '',
-    followUpThemes.length
-      ? zh
-        ? `- 追问主题：${followUpThemes.map((th) => followUpThemeLabel(th, args.lang)).join('、')}`
-        : `- Follow-up themes: ${followUpThemes.map((th) => followUpThemeLabel(th, args.lang)).join(', ')}`
-      : '',
-    args.alertName
+    args.mode === 'alert_optimize' && args.alertName
       ? zh
         ? `- 告警名称：${args.alertName}`
         : `- Alert: ${args.alertName}`
-      : zh
-        ? '- 告警名称：（全体）'
-        : '- Alert: (all)',
-    args.directions?.length
+      : '',
+    args.mode === 'alert_optimize' && args.directions?.length
       ? zh
         ? `- 优化方向：${args.directions.map((d) => directionLabel(d, args.lang)).join('、')}`
         : `- Directions: ${args.directions.map((d) => directionLabel(d, 'en')).join(', ')}`
+      : '',
+    args.retrieveDetail
+      ? zh
+        ? `- 检索：${args.retrieveDetail}`
+        : `- Retrieve: ${args.retrieveDetail}`
       : '',
     zh
       ? `- 生成时间：${new Date().toISOString()}`
@@ -3988,40 +5449,34 @@ export function buildComprehensiveAoReport(args: {
 
   const body = [
     ...meta,
-    ...sectionUploadedData(profiles, args.datasets, zh),
-    ...sectionStepAnalyses({
-      zh,
-      lang: args.lang,
-      steps: args.steps,
-      retrieveDetail: args.retrieveDetail,
+    ...presetAnswerSections({
+      templateId,
+      datasets: args.datasets,
       profiles,
-      charts,
-      preprocessNotes: result.preprocessNotes,
-      optimizeSuggestions: result.optimizeSuggestions,
-      followUps,
-      templateId,
-      questionId: args.questionId,
-      followUpThemes,
-    }),
-    ...sectionConclusion({
-      zh,
+      question: asked,
       lang: args.lang,
-      templateId,
-      answer: result.answer,
-      dataIssues: result.dataIssues,
-      assumptions: result.assumptions,
-      readback: result.readback,
-      followUpThemes,
-      customized,
+      zh,
     }),
+    ...sectionDefectsAndOptimize({
+      zh,
+      dataIssues: result.dataIssues,
+    }),
+    ...sectionRecommendedActions({
+      zh,
+      datasets: args.datasets,
+      dataIssues: result.dataIssues,
+      optimizeSuggestions: result.optimizeSuggestions,
+    }),
+    ...appendixUploaded(profiles, zh),
+    ...appendixDistribution(args.datasets, zh),
+    ...appendixAudit(args.audit || [], args.lang, zh),
+    ...appendixDialogue(followUps, zh),
   ]
 
-  let markdown = body.join('\n')
-  if (args.audit?.length) {
-    markdown = appendAuditToReport(markdown, args.audit, args.lang)
-  }
+  const markdown = body.join('\n')
 
   const plainText = markdown
+    .replace(/```ao-chart[\s\S]*?```/g, '')
     .replace(/^#{1,6}\s+/gm, '')
     .replace(/\*\*(.+?)\*\*/g, '$1')
     .replace(/`([^`]+)`/g, '$1')
@@ -4116,14 +5571,42 @@ export function aoReportMarkdownToHtml(markdown: string, title: string): string 
     }
     if (lines.some((l) => /^[-*]\s+/.test(l))) {
       const items = lines.filter((l) => /^[-*]\s+/.test(l))
+      const checks = items.every((l) => /^[-*]\s+\[[ xX]\]\s+/.test(l))
       parts.push(
-        `<ul>${items
-          .map((l) => `<li>${escapeHtmlForAoReport(l.replace(/^[-*]\s+/, ''))}</li>`)
-          .join('')}</ul>`,
+        checks
+          ? `<ul>${items
+              .map((l) => {
+                const m = l.match(/^[-*]\s+\[([ xX])\]\s+(.*)$/)
+                const on = m && m[1]!.toLowerCase() !== ' '
+                return `<li><label><input type="checkbox"${on ? ' checked' : ''}/> ${escapeHtmlForAoReport(m?.[2] || '')}</label></li>`
+              })
+              .join('')}</ul>`
+          : `<ul>${items
+              .map((l) => `<li>${escapeHtmlForAoReport(l.replace(/^[-*]\s+/, ''))}</li>`)
+              .join('')}</ul>`,
       )
       const prose = lines.filter((l) => l.trim() && !/^[-*]\s+/.test(l))
       if (prose.length) {
         parts.push(`<p>${prose.map((l) => escapeHtmlForAoReport(l)).join('<br/>')}</p>`)
+      }
+      continue
+    }
+    if (first.startsWith('```ao-chart')) {
+      const raw = lines.slice(1, -1).join('\n')
+      try {
+        const spec = JSON.parse(raw) as ChartSpec
+        const head = `<h3>${escapeHtmlForAoReport(spec.title || '')}</h3>`
+        const rows = (spec.labels || [])
+          .map(
+            (label, i) =>
+              `<tr><td>${escapeHtmlForAoReport(String(label))}</td><td>${escapeHtmlForAoReport(String(spec.values?.[i] ?? ''))}</td></tr>`,
+          )
+          .join('')
+        parts.push(
+          `${head}<table><tr><th>${escapeHtmlForAoReport(spec.xLabel || 'Label')}</th><th>${escapeHtmlForAoReport(spec.yLabel || spec.kind || '')}</th></tr>${rows}</table>`,
+        )
+      } catch {
+        parts.push(`<pre>${escapeHtmlForAoReport(raw)}</pre>`)
       }
       continue
     }

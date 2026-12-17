@@ -3,6 +3,7 @@ import { ArchivedBriefingsPage, BriefingArchive } from '../components/BriefingAr
 import { HealthDashboard } from '../components/HealthDashboard'
 import { HourlyScanReport } from '../components/HourlyScanReport'
 import { RulesPanel } from '../components/RulesPanel'
+import { useAuth } from '../auth/AuthContext'
 import { useLocale } from '../i18n/locale'
 import type { useMonitor } from '../hooks/useMonitor'
 
@@ -10,6 +11,7 @@ type MonitorApi = ReturnType<typeof useMonitor>
 
 export function MarketConditionPage({ mon }: { mon: MonitorApi }) {
   const { t } = useLocale()
+  const { canConfigure } = useAuth()
 
   return (
     <div className="market-condition">
@@ -62,7 +64,10 @@ export function MarketConditionPage({ mon }: { mon: MonitorApi }) {
             />
           }
         />
-        <Route path="rules" element={<RulesPanel rules={mon.rules} setRules={mon.setRules} />} />
+        <Route
+          path="rules"
+          element={<RulesPanel rules={mon.rules} setRules={mon.setRules} readOnly={!canConfigure('market')} />}
+        />
         <Route
           path="archive"
           element={
