@@ -4162,6 +4162,102 @@ td.mono,
   margin: 0 0 0.75rem;
   line-height: 1.55;
 }
+.ao-report-doc {
+  margin-top: 1rem;
+  background: #fffefb;
+  color: #1c1917;
+  border: 1px solid #e7e5e4;
+  border-radius: 16px;
+  padding: 1.15rem 1rem 1.4rem;
+  box-shadow: 0 10px 28px rgba(28, 25, 23, 0.06);
+}
+.ao-report-doc-head h3 {
+  margin: 0 0 0.65rem;
+  font-size: 1.35rem;
+  line-height: 1.3;
+}
+.ao-report-meta {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+}
+.ao-report-meta li {
+  margin: 0;
+  padding: 0.28rem 0.55rem;
+  border-radius: 999px;
+  background: #f5f5f4;
+  font-size: 0.78rem;
+  line-height: 1.35;
+}
+.ao-report-section {
+  margin-top: 1rem;
+  padding-top: 0.85rem;
+  border-top: 1px solid #e7e5e4;
+}
+.ao-report-section h4 {
+  margin: 0 0 0.55rem;
+  font-size: 1.05rem;
+  color: #0f766e;
+}
+.ao-report-section h5 {
+  margin: 0.85rem 0 0.35rem;
+  font-size: 0.95rem;
+}
+.ao-report-section p,
+.ao-report-section li {
+  font-size: 0.9rem;
+  line-height: 1.55;
+}
+.ao-report-section ul {
+  margin: 0.35rem 0 0.6rem;
+  padding-left: 1.15rem;
+}
+.ao-report-section code {
+  font-size: 0.82em;
+  background: #f5f5f4;
+  padding: 0.05rem 0.28rem;
+  border-radius: 4px;
+}
+.ao-report-table-scroll {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  margin: 0.4rem 0 0.75rem;
+}
+.ao-report-doc table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.78rem;
+}
+.ao-report-doc th,
+.ao-report-doc td {
+  border: 1px solid #e7e5e4;
+  padding: 0.35rem 0.45rem;
+  text-align: left;
+  vertical-align: top;
+  white-space: nowrap;
+}
+.ao-report-doc th {
+  background: #f5f5f4;
+}
+.ao-report-doc pre {
+  white-space: pre-wrap;
+  background: #f5f5f4;
+  border-radius: 8px;
+  padding: 0.7rem 0.8rem;
+  font-size: 0.78rem;
+}
+@media (max-width: 800px) {
+  .ao-report-doc {
+    padding: 0.9rem 0.75rem 1.1rem;
+    border-radius: 12px;
+  }
+  .ao-report-doc-head h3 {
+    font-size: 1.15rem;
+  }
+}
 .ao-report-preview {
   margin-top: 0.75rem;
   max-height: 280px;

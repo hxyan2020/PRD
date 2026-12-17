@@ -364,6 +364,190 @@ function ChartsGallery({
   )
 }
 
+function reportInline(text: string) {
+  const bits = text.split(/(\*\*[^*]+\*\*|`[^`]+`)/g)
+  return bits.map((bit, i) => {
+    if (bit.startsWith('**') && bit.endsWith('**')) return <strong key={i}>{bit.slice(2, -2)}</strong>
+    if (bit.startsWith('`') && bit.endsWith('`')) return <code key={i}>{bit.slice(1, -1)}</code>
+    return <span key={i}>{bit}</span>
+  })
+}
+
+type ReportBlock =
+  | { type: 'p'; text: string }
+  | { type: 'ul'; items: string[] }
+  | { type: 'table'; rows: string[][] }
+  | { type: 'pre'; text: string }
+  | { type: 'h3'; text: string }
+
+function parseReportMarkdown(markdown: string): {
+  title: string
+  meta: string[]
+  sections: { heading: string; blocks: ReportBlock[] }[]
+} {
+  const lines = markdown.replace(/\r\n/g, '\n').split('\n')
+  let title = ''
+  const meta: string[] = []
+  const sections: { heading: string; blocks: ReportBlock[] }[] = []
+  let current = sections[0]
+  let list: string[] | null = null
+  let table: string[][] | null = null
+  let pre: string[] | null = null
+
+  const flushList = () => {
+    if (list?.length && current) current.blocks.push({ type: 'ul', items: list })
+    list = null
+  }
+  const flushTable = () => {
+    if (table?.length && current) current.blocks.push({ type: 'table', rows: table })
+    table = null
+  }
+  const ensure = () => {
+    if (!current) {
+      current = { heading: '', blocks: [] }
+      sections.push(current)
+    }
+  }
+
+  for (const raw of lines) {
+    const line = raw.trimEnd()
+    if (pre) {
+      if (line.startsWith('```')) {
+        if (current) current.blocks.push({ type: 'pre', text: pre.join('\n') })
+        pre = null
+      } else pre.push(line)
+      continue
+    }
+    if (line.startsWith('```')) {
+      flushList()
+      flushTable()
+      ensure()
+      pre = []
+      continue
+    }
+    if (!line.trim()) {
+      flushList()
+      flushTable()
+      continue
+    }
+    if (line.startsWith('# ')) {
+      flushList()
+      flushTable()
+      title = line.slice(2).trim()
+      continue
+    }
+    if (line.startsWith('## ')) {
+      flushList()
+      flushTable()
+      current = { heading: line.slice(3).trim(), blocks: [] }
+      sections.push(current)
+      continue
+    }
+    if (line.startsWith('### ')) {
+      flushList()
+      flushTable()
+      ensure()
+      current.blocks.push({ type: 'h3', text: line.slice(4).trim() })
+      continue
+    }
+    if (/^\|/.test(line)) {
+      if (/^\|\s*-+/.test(line.replace(/\|/g, '|').replace(/[^-|:\s]/g, ''))) continue
+      if (/^\|\s*:?-+:?\s*(\|\s*:?-+:?\s*)+\|?\s*$/.test(line)) continue
+      flushList()
+      const cells = line
+        .replace(/^\|/, '')
+        .replace(/\|$/, '')
+        .split('|')
+        .map((c) => c.trim())
+      if (!table) table = []
+      table.push(cells)
+      continue
+    }
+    if (/^[-*]\s+/.test(line)) {
+      flushTable()
+      const item = line.replace(/^[-*]\s+/, '')
+      if (!current) {
+        meta.push(item)
+        continue
+      }
+      if (!list) list = []
+      list.push(item)
+      continue
+    }
+    flushList()
+    flushTable()
+    ensure()
+    current.blocks.push({ type: 'p', text: line.trim() })
+  }
+  flushList()
+  flushTable()
+  return { title, meta, sections }
+}
+
+function ReportDocument({ markdown }: { markdown: string }) {
+  const doc = parseReportMarkdown(markdown)
+  return (
+    <article className="ao-report-doc">
+      <header className="ao-report-doc-head">
+        <h3>{doc.title || 'Report'}</h3>
+        {doc.meta.length ? (
+          <ul className="ao-report-meta">
+            {doc.meta.map((item, i) => (
+              <li key={i}>{reportInline(item)}</li>
+            ))}
+          </ul>
+        ) : null}
+      </header>
+      {doc.sections.map((section, si) => (
+        <section key={si} className="ao-report-section">
+          {section.heading ? <h4>{section.heading}</h4> : null}
+          {section.blocks.map((block, bi) => {
+            if (block.type === 'h3') return <h5 key={bi}>{reportInline(block.text)}</h5>
+            if (block.type === 'ul') {
+              return (
+                <ul key={bi}>
+                  {block.items.map((item, ii) => (
+                    <li key={ii}>{reportInline(item)}</li>
+                  ))}
+                </ul>
+              )
+            }
+            if (block.type === 'table') {
+              const [head, ...body] = block.rows
+              return (
+                <div key={bi} className="ao-report-table-scroll">
+                  <table>
+                    {head ? (
+                      <thead>
+                        <tr>
+                          {head.map((cell, ci) => (
+                            <th key={ci}>{reportInline(cell)}</th>
+                          ))}
+                        </tr>
+                      </thead>
+                    ) : null}
+                    <tbody>
+                      {body.map((row, ri) => (
+                        <tr key={ri}>
+                          {row.map((cell, ci) => (
+                            <td key={ci}>{reportInline(cell)}</td>
+                          ))}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )
+            }
+            if (block.type === 'pre') return <pre key={bi}>{block.text}</pre>
+            return <p key={bi}>{reportInline(block.text)}</p>
+          })}
+        </section>
+      ))}
+    </article>
+  )
+}
+
 async function fetchViaProxy(
   url: string,
   headersJson: string,
@@ -2680,9 +2864,7 @@ export function AlertOptimizePage() {
                 {t('aoDownloadPdf')}
               </button>
             </div>
-            {fullReport ? (
-              <pre className="ao-report-preview">{fullReport}</pre>
-            ) : null}
+            {fullReport ? <ReportDocument markdown={fullReport} /> : null}
           </section>
         </>
       ) : null}
@@ -2722,7 +2904,7 @@ export function AlertOptimizePage() {
               {t('aoDownloadPdf')}
             </button>
           </div>
-          {fullReport ? <pre className="ao-report-preview">{fullReport}</pre> : null}
+          {fullReport ? <ReportDocument markdown={fullReport} /> : null}
         </section>
       ) : null}
     </div>
