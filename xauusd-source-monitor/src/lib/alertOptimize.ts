@@ -643,12 +643,41 @@ export type RetrieveCondition = {
   hint?: string
 }
 
+export type ChartKind = 'bar' | 'line' | 'pie' | 'radar' | 'heatmap'
+
 export type ChartSpec = {
   id: string
+  /** Plain-language title, not a raw file · column string. */
   title: string
-  kind: 'bar' | 'line'
+  subtitle?: string
+  kindLabel?: string
+  kind: ChartKind
+  /** Category / time / axis names. */
   labels: string[]
   values: number[]
+  xLabel?: string
+  yLabel?: string
+  /** Counts and rates start at 0. Prices and large levels do not. */
+  zeroBased?: boolean
+  /** Radar: one polygon per series. `labels` are the axes. */
+  series?: { name: string; values: number[] }[]
+  /** Heatmap counts. `labels` unused. */
+  heat?: { rows: string[]; cols: string[]; values: number[][] }
+}
+
+/**
+ * Pick a chart from the shape of the data before drawing.
+ * Shares → pie, ordered series → line, matrix → heatmap, multi-metric profile → radar, bins → bar.
+ */
+export function chooseChartKind(input: {
+  role: 'series' | 'share' | 'distribution' | 'matrix' | 'profile' | 'compare'
+  n: number
+}): ChartKind {
+  if (input.role === 'matrix') return 'heatmap'
+  if (input.role === 'profile') return 'radar'
+  if (input.role === 'share' && input.n >= 2 && input.n <= 8) return 'pie'
+  if (input.role === 'series' && input.n >= 4) return 'line'
+  return 'bar'
 }
 
 export type AnalysisResult = {
@@ -1697,17 +1726,12 @@ export function applyRetrieveConditions(
   })
 }
 
-function pickChartColumns(profiles: ColumnProfile[]): ColumnProfile[] {
-  return profiles
-    .filter((p) => p.numericCount >= Math.max(3, Math.floor(p.nonEmpty * 0.5)))
-    .sort((a, b) => b.numericCount - a.numericCount)
-    .slice(0, 4)
-}
-
 function numericValues(ds: IngestedDataset, col: string): number[] {
   const out: number[] = []
   for (const r of ds.rows) {
-    const n = Number(String(r[col] || '').replace(/,/g, ''))
+    const raw = String(r[col] ?? '').trim()
+    if (!raw) continue
+    const n = Number(raw.replace(/,/g, ''))
     if (Number.isFinite(n)) out.push(n)
   }
   return out
@@ -1760,34 +1784,85 @@ export function buildCompareRowsChart(args: {
   }
 }
 
+const CHART_COL_LABEL: Record<string, { en: string; zh: string }> = {
+  trigger_value: { en: 'Trigger value', zh: '触发值' },
+  threshold: { en: 'Threshold', zh: '阈值' },
+  mark_price: { en: 'Mark price', zh: '标记价' },
+  index_price: { en: 'Index price', zh: '指数价' },
+  funding_bps: { en: 'Funding (bps)', zh: '资金费（bps）' },
+  open_interest_usd: { en: 'Open interest (USD)', zh: '持仓量（USD）' },
+  spread_bps: { en: 'Spread (bps)', zh: '买卖价差（bps）' },
+  depth_usd: { en: 'Book depth (USD)', zh: '盘口深度（USD）' },
+  valid: { en: 'Valid / false positive', zh: '是否有效' },
+  alert_name: { en: 'Alert type', zh: '告警类型' },
+  symbol: { en: 'Contract', zh: '合约' },
+  contract_type: { en: 'Contract type', zh: '合约类型' },
+  ts: { en: 'Time', zh: '时间' },
+}
+
+function chartColLabel(name: string, lang: AppLang): string {
+  const row = CHART_COL_LABEL[name]
+  if (row) return aoCopy(lang, row.en, row.zh)
+  return name.replace(/_/g, ' ')
+}
+
+function chartKindLabel(kind: ChartKind, lang: AppLang): string {
+  if (kind === 'line') return aoCopy(lang, 'Line chart', '折线图')
+  if (kind === 'pie') return aoCopy(lang, 'Pie chart', '饼图')
+  if (kind === 'radar') return aoCopy(lang, 'Radar chart', '雷达图')
+  if (kind === 'heatmap') return aoCopy(lang, 'Heatmap', '热力图')
+  return aoCopy(lang, 'Bar chart', '柱状图')
+}
+
+function shortTimeLabel(raw: string): string {
+  const m = raw.match(/(\d{4})-(\d{2})-(\d{2})T(\d{2}:\d{2})/)
+  if (m) return `${m[2]}-${m[3]} ${m[4]}`
+  const t = raw.match(/T(\d{2}:\d{2})/)
+  if (t) return t[1]
+  return raw.length > 12 ? `${raw.slice(0, 10)}…` : raw
+}
+
+function finishChart(lang: AppLang, spec: ChartSpec): ChartSpec {
+  return {
+    ...spec,
+    title: aoNormalize(lang, spec.title),
+    subtitle: spec.subtitle ? aoNormalize(lang, spec.subtitle) : spec.subtitle,
+    kindLabel: aoNormalize(lang, spec.kindLabel || chartKindLabel(spec.kind, lang)),
+    xLabel: spec.xLabel ? aoNormalize(lang, spec.xLabel) : spec.xLabel,
+    yLabel: spec.yLabel ? aoNormalize(lang, spec.yLabel) : spec.yLabel,
+  }
+}
+
 /**
- * Charts for every analysis step that can be visualized:
- * dataset sizes, missing %, category counts, numeric series + histograms.
+ * Charts for every analysis step that can be visualized.
+ * The kind is chosen from the data shape, then titled in desk language.
  */
 export function buildCharts(datasets: IngestedDataset[], lang: AppLang = 'zh-Hans'): ChartSpec[] {
   const zh = lang !== 'en'
   const charts: ChartSpec[] = []
   if (!datasets.length) return charts
 
-  if (datasets.length >= 1) {
-    charts.push({
-      id: 'ao_dataset_rows',
-      title: zh ? '各表行数' : 'Rows per table',
-      kind: 'bar',
-      labels: datasets.map((d) => d.name.slice(0, 16)),
-      values: datasets.map((d) => d.rowCount),
-    })
-    charts.push({
-      id: 'ao_dataset_cols',
-      title: zh ? '各表列数' : 'Columns per table',
-      kind: 'bar',
-      labels: datasets.map((d) => d.name.slice(0, 16)),
-      values: datasets.map((d) => d.columns.length),
-    })
+  if (datasets.length > 1) {
+    const rowKind = chooseChartKind({ role: 'compare', n: datasets.length })
+    charts.push(
+      finishChart(lang, {
+        id: 'ao_dataset_rows',
+        title: zh ? '各表行数' : 'Rows per table',
+        subtitle: zh ? '每张已上传表有多少行' : 'How many rows each uploaded table has',
+        kind: rowKind,
+        kindLabel: chartKindLabel(rowKind, lang),
+        labels: datasets.map((d) => d.name.replace(/\.csv$/i, '').slice(0, 18)),
+        values: datasets.map((d) => d.rowCount),
+        xLabel: zh ? '数据表' : 'Table',
+        yLabel: zh ? '行数' : 'Rows',
+        zeroBased: true,
+      }),
+    )
   }
 
   for (const ds of datasets) {
     const profiles = profileColumns(ds)
+    const timeCol = ds.columns.find((c) => TIME_COL.test(c))
     const missing = profiles
       .map((p) => {
         const total = p.empty + p.nonEmpty
@@ -1796,77 +1871,190 @@ export function buildCharts(datasets: IngestedDataset[], lang: AppLang = 'zh-Han
       })
       .filter((m) => m.empty > 0)
       .sort((a, b) => b.pct - a.pct)
-      .slice(0, 10)
+      .slice(0, 8)
     if (missing.length >= 2) {
-      charts.push({
-        id: `${ds.id}_missing_pct`,
-        title: zh ? `${ds.name} · 缺失率%` : `${ds.name} · missing %`,
-        kind: 'bar',
-        labels: missing.map((m) => m.name.slice(0, 14)),
-        values: missing.map((m) => m.pct),
-      })
+      const kind = chooseChartKind({ role: 'distribution', n: missing.length })
+      charts.push(
+        finishChart(lang, {
+          id: `${ds.id}_missing_pct`,
+          title: zh ? '各字段缺失率' : 'Missing rate by field',
+          subtitle: zh ? '空单元格占该列的百分比' : 'Empty cells as a percent of the column',
+          kind,
+          kindLabel: chartKindLabel(kind, lang),
+          labels: missing.map((m) => chartColLabel(m.name, lang)),
+          values: missing.map((m) => m.pct),
+          xLabel: zh ? '字段' : 'Field',
+          yLabel: zh ? '缺失率 %' : 'Missing %',
+          zeroBased: true,
+        }),
+      )
     }
 
-    const numeric = pickChartColumns(profiles)
-    for (const col of numeric) {
-      const vals = numericValues(ds, col.name)
-      const pairs = ds.rows
-        .map((r, i) => {
-          const n = Number(String(r[col.name] || '').replace(/,/g, ''))
-          if (!Number.isFinite(n)) return null
-          const labelCol =
-            ds.columns.find((c) => c !== col.name && (r[c] || '').trim()) || `#${i + 1}`
-          const label = String(r[labelCol] || `#${i + 1}`).slice(0, 18)
-          return { label, value: n }
-        })
-        .filter(Boolean) as { label: string; value: number }[]
-      const sample = pairs.slice(0, 24)
-      if (sample.length >= 2) {
-        charts.push({
-          id: `${ds.id}_${col.name}`,
-          title: `${ds.name} · ${col.name}`,
-          kind: sample.length >= 8 ? 'line' : 'bar',
-          labels: sample.map((p) => p.label),
-          values: sample.map((p) => p.value),
-        })
+    const linePriority = [
+      'trigger_value',
+      'mark_price',
+      'funding_bps',
+      'spread_bps',
+      'depth_usd',
+      'index_price',
+      'open_interest_usd',
+    ]
+    let lines = 0
+    for (const name of linePriority) {
+      if (!ds.columns.includes(name) || !timeCol || lines >= 3) continue
+      const pairs: { label: string; value: number }[] = []
+      for (const row of ds.rows) {
+        const raw = String(row[name] ?? '').trim()
+        if (!raw) continue
+        const n = Number(raw.replace(/,/g, ''))
+        if (!Number.isFinite(n)) continue
+        pairs.push({ label: shortTimeLabel(String(row[timeCol] || '')), value: n })
       }
-      const hist = buildHistogram(vals, 8)
-      if (hist.values.length >= 2 && hist.values.some((v) => v > 0)) {
-        charts.push({
-          id: `${ds.id}_hist_${col.name}`,
-          title: zh ? `${ds.name} · ${col.name} 分布` : `${ds.name} · ${col.name} distribution`,
-          kind: 'bar',
+      if (pairs.length < 4) continue
+      const lo = Math.min(...pairs.map((p) => p.value))
+      const hi = Math.max(...pairs.map((p) => p.value))
+      if (lo === hi) continue
+      const metric = chartColLabel(name, lang)
+      const kind = chooseChartKind({ role: 'series', n: pairs.length })
+      const nearZero = lo >= 0 && lo <= hi * 0.25
+      charts.push(
+        finishChart(lang, {
+          id: `${ds.id}_line_${name}`,
+          title: zh ? `${metric}随时间` : `${metric} over time`,
+          subtitle: zh ? `横轴是时间，纵轴是${metric}` : `Time on the horizontal axis, ${metric} on the vertical`,
+          kind,
+          kindLabel: chartKindLabel(kind, lang),
+          labels: pairs.map((p) => p.label),
+          values: pairs.map((p) => p.value),
+          xLabel: chartColLabel(timeCol, lang),
+          yLabel: metric,
+          zeroBased: nearZero,
+        }),
+      )
+      lines += 1
+    }
+
+    const triggerVals = ds.columns.includes('trigger_value') ? numericValues(ds, 'trigger_value') : []
+    const hist = buildHistogram(triggerVals, 6)
+    if (hist.values.length >= 2 && hist.values.some((v) => v > 0)) {
+      const kind = chooseChartKind({ role: 'distribution', n: hist.values.length })
+      charts.push(
+        finishChart(lang, {
+          id: `${ds.id}_hist_trigger`,
+          title: zh ? '触发值分布' : 'Trigger-value distribution',
+          subtitle: zh ? '每个区间里有多少笔告警' : 'How many alerts fall in each bin',
+          kind,
+          kindLabel: chartKindLabel(kind, lang),
           labels: hist.labels,
           values: hist.values,
-        })
+          xLabel: zh ? '触发值区间' : 'Trigger bin',
+          yLabel: zh ? '笔数' : 'Count',
+          zeroBased: true,
+        }),
+      )
+    }
+
+    for (const catName of ['valid', 'alert_name', 'contract_type', 'symbol']) {
+      if (!ds.columns.includes(catName)) continue
+      const counts = new Map<string, number>()
+      for (const row of ds.rows) {
+        const v = (row[catName] || '').trim() || (zh ? '（空）' : '(empty)')
+        counts.set(v, (counts.get(v) || 0) + 1)
+      }
+      const entries = [...counts.entries()].sort((a, b) => b[1] - a[1])
+      if (entries.length < 2 || entries.length > 8) continue
+      const metric = chartColLabel(catName, lang)
+      const kind = chooseChartKind({ role: 'share', n: entries.length })
+      charts.push(
+        finishChart(lang, {
+          id: `${ds.id}_share_${catName}`,
+          title: zh ? `${metric}占比` : `${metric} share`,
+          subtitle: zh ? '各类占全部行的比例' : 'Share of rows in each category',
+          kind,
+          kindLabel: chartKindLabel(kind, lang),
+          labels: entries.map(([k]) => k),
+          values: entries.map(([, v]) => v),
+        }),
+      )
+    }
+
+    if (ds.columns.includes('alert_name') && ds.columns.includes('valid')) {
+      const rowKeys = [...new Set(ds.rows.map((r) => (r.alert_name || '').trim()).filter(Boolean))]
+      const colKeys = [...new Set(ds.rows.map((r) => (r.valid || '').trim() || (zh ? '（空）' : '(empty)')))]
+      if (rowKeys.length >= 2 && colKeys.length >= 2) {
+        const grid = rowKeys.map((rk) =>
+          colKeys.map(
+            (ck) =>
+              ds.rows.filter(
+                (r) => (r.alert_name || '').trim() === rk && ((r.valid || '').trim() || (zh ? '（空）' : '(empty)')) === ck,
+              ).length,
+          ),
+        )
+        const kind = chooseChartKind({ role: 'matrix', n: rowKeys.length * colKeys.length })
+        charts.push(
+          finishChart(lang, {
+            id: `${ds.id}_heat_alert_valid`,
+            title: zh ? '告警类型 × 是否有效' : 'Alert type × valid label',
+            subtitle: zh ? '颜色越深，笔数越多' : 'Darker cells mean more rows',
+            kind,
+            kindLabel: chartKindLabel(kind, lang),
+            labels: [],
+            values: [],
+            xLabel: chartColLabel('valid', lang),
+            yLabel: chartColLabel('alert_name', lang),
+            heat: { rows: rowKeys, cols: colKeys, values: grid },
+          }),
+        )
       }
     }
 
-    const cats = profiles
-      .filter((p) => p.unique >= 2 && p.unique <= 16 && p.numericCount < p.nonEmpty * 0.4)
-      .sort((a, b) => a.unique - b.unique)
-      .slice(0, 2)
-    for (const cat of cats) {
-      const counts = new Map<string, number>()
-      for (const r of ds.rows) {
-        const v = (r[cat.name] || '').trim() || '(empty)'
-        counts.set(v, (counts.get(v) || 0) + 1)
-      }
-      const entries = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10)
-      if (entries.length >= 2) {
-        charts.push({
-          id: `${ds.id}_cat_${cat.name}`,
-          title: zh
-            ? `${ds.name} · ${cat.name}（计数）`
-            : `${ds.name} · ${cat.name} (count)`,
-          kind: 'bar',
-          labels: entries.map(([k]) => k.slice(0, 18)),
-          values: entries.map(([, v]) => v),
+    const radarMetrics = ['trigger_value', 'funding_bps', 'spread_bps', 'depth_usd'].filter((c) =>
+      ds.columns.includes(c),
+    )
+    const alertCol = ds.columns.includes('alert_name') ? 'alert_name' : ''
+    if (radarMetrics.length >= 3 && alertCol) {
+      const groups = [...new Set(ds.rows.map((r) => (r[alertCol] || '').trim()).filter(Boolean))].slice(0, 4)
+      if (groups.length >= 1) {
+        const means = groups.map((g) => {
+          const rows = ds.rows.filter((r) => (r[alertCol] || '').trim() === g)
+          return radarMetrics.map((m) => {
+            const nums = rows
+              .map((r) => Number(String(r[m] ?? '').replace(/,/g, '')))
+              .filter((n) => Number.isFinite(n))
+            if (!nums.length) return 0
+            return nums.reduce((a, b) => a + b, 0) / nums.length
+          })
         })
+        const series = groups.map((name, gi) => ({
+          name,
+          values: radarMetrics.map((_, mi) => {
+            const col = means.map((row) => row[mi]!)
+            const lo = Math.min(...col)
+            const hi = Math.max(...col)
+            if (hi === lo) return 60
+            return Math.round(((means[gi]![mi]! - lo) / (hi - lo)) * 100)
+          }),
+        }))
+        const kind = chooseChartKind({ role: 'profile', n: radarMetrics.length })
+        charts.push(
+          finishChart(lang, {
+            id: `${ds.id}_radar_alerts`,
+            title: zh ? '各告警的指标轮廓' : 'Alert metric profile',
+            subtitle: zh
+              ? '每条轴都按该指标的最小～最大缩放到 0–100，便于比较形状'
+              : 'Each axis is scaled 0–100 from that metric’s min to max',
+            kind,
+            kindLabel: chartKindLabel(kind, lang),
+            labels: radarMetrics.map((m) => chartColLabel(m, lang)),
+            values: series[0]?.values || [],
+            series,
+          }),
+        )
       }
     }
   }
-  return charts.slice(0, 14).map((c) => ({ ...c, title: aoNormalize(lang, c.title) }))
+
+  return charts.slice(0, 9)
 }
 
 export function slotLabel(slot: AlertDataSlot, lang: AppLang): string {

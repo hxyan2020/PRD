@@ -60,78 +60,280 @@ import {
 import { hasLlmCredentials, PERM_VERCEL_ORIGIN, runLlm } from '../copilot/engine/llm'
 import { loadSettings } from '../copilot/storage'
 
+function fmtAxis(n: number, span = Number.POSITIVE_INFINITY): string {
+  if (!Number.isFinite(n)) return ''
+  const abs = Math.abs(n)
+  if (span < Math.max(abs, 1) * 0.08) {
+    const digits = span < 1 ? 2 : 1
+    return n.toFixed(digits)
+  }
+  if (abs >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`
+  if (abs >= 10_000) return `${Math.round(n / 1000)}k`
+  if (abs >= 1000) return `${(n / 1000).toFixed(1)}k`
+  if (abs >= 100) return String(Math.round(n))
+  if (Number.isInteger(n)) return String(n)
+  return String(Number(n.toPrecision(3)))
+}
+
+function axisRange(values: number[], zeroBased: boolean): { min: number; max: number } {
+  const finite = values.filter((v) => Number.isFinite(v))
+  if (!finite.length) return { min: 0, max: 1 }
+  const lo = Math.min(...finite)
+  const hi = Math.max(...finite)
+  if (zeroBased || (lo >= 0 && hi > 0 && lo <= hi * 0.2)) {
+    return { min: 0, max: hi <= 0 ? 1 : hi }
+  }
+  const pad = (hi - lo) * 0.12 || Math.abs(hi) * 0.05 || 1
+  return { min: lo - pad, max: hi + pad }
+}
+
 function MiniChart({ chart }: { chart: ChartSpec }) {
-  const w = 360
-  const h = 150
-  const padL = 36
-  const padR = 12
-  const padT = 10
-  const padB = 28
-  const max = Math.max(...chart.values, 1)
-  const n = chart.values.length
+  const w = 420
+  const h = chart.kind === 'heatmap' || chart.kind === 'radar' || chart.kind === 'pie' ? 220 : 210
+  if (chart.kind === 'pie') return <PieChart chart={chart} w={w} h={h} />
+  if (chart.kind === 'radar') return <RadarChart chart={chart} w={w} h={h} />
+  if (chart.kind === 'heatmap' && chart.heat) return <HeatChart chart={chart} w={w} h={h} />
+  return <AxisChart chart={chart} w={w} h={h} />
+}
+
+function AxisChart({ chart, w, h }: { chart: ChartSpec; w: number; h: number }) {
+  const padL = 58
+  const padR = 16
+  const padT = 16
+  const padB = 58
+  const n = Math.max(chart.values.length, 1)
+  const { min, max } = axisRange(chart.values, chart.zeroBased !== false)
+  const span = max - min || 1
   const plotW = w - padL - padR
   const plotH = h - padT - padB
-  if (chart.kind === 'line' && n >= 2) {
-    const pts = chart.values
-      .map((v, i) => {
-        const x = padL + (i * plotW) / Math.max(1, n - 1)
-        const y = padT + plotH - (v / max) * plotH
-        return `${x},${y}`
-      })
-      .join(' ')
-    return (
-      <svg className="ao-chart" viewBox={`0 0 ${w} ${h}`} role="img" aria-label={chart.title}>
-        <line
-          x1={padL}
-          y1={padT + plotH}
-          x2={padL + plotW}
-          y2={padT + plotH}
-          stroke="currentColor"
-          opacity={0.25}
-        />
-        <text x={4} y={padT + 8} className="ao-chart-axis" fill="currentColor">
-          {max >= 100 ? Math.round(max) : max.toFixed(1)}
-        </text>
-        <polyline fill="none" stroke="currentColor" strokeWidth="2" points={pts} />
-        {chart.values.map((v, i) => {
-          const x = padL + (i * plotW) / Math.max(1, n - 1)
-          const y = padT + plotH - (v / max) * plotH
-          return <circle key={i} cx={x} cy={y} r="2.5" fill="currentColor" />
-        })}
-      </svg>
-    )
-  }
-  const barW = plotW / Math.max(1, n)
+  const yOf = (v: number) => padT + plotH - ((v - min) / span) * plotH
+  const xOf = (i: number) =>
+    chart.kind === 'line'
+      ? padL + (n === 1 ? plotW / 2 : (i * plotW) / (n - 1))
+      : padL + ((i + 0.5) * plotW) / n
+  const integerScale =
+    chart.zeroBased !== false &&
+    span <= 8 &&
+    chart.values.every((v) => Number.isInteger(v))
+  const ticks = integerScale
+    ? Array.from({ length: Math.floor(max) - Math.ceil(min) + 1 }, (_, i) => Math.ceil(min) + i)
+    : [0, 1, 2, 3].map((i) => min + (span * i) / 3)
+  const labelStep = n > 8 ? Math.ceil(n / 6) : 1
+  const barW = plotW / n
   return (
     <svg className="ao-chart" viewBox={`0 0 ${w} ${h}`} role="img" aria-label={chart.title}>
-      <line
-        x1={padL}
-        y1={padT + plotH}
-        x2={padL + plotW}
-        y2={padT + plotH}
-        stroke="currentColor"
-        opacity={0.25}
-      />
-      <text x={4} y={padT + 8} className="ao-chart-axis" fill="currentColor">
-        {max >= 100 ? Math.round(max) : max.toFixed(1)}
-      </text>
-      {chart.values.map((v, i) => {
-        const bh = (v / max) * plotH
-        const x = padL + i * barW + 2
-        const y = padT + plotH - bh
-        return (
-          <rect
-            key={i}
-            x={x}
-            y={y}
-            width={Math.max(2, barW - 4)}
-            height={Math.max(0, bh)}
-            rx="2"
-            fill="currentColor"
-            opacity={0.75}
+      {ticks.map((t) => (
+        <g key={t}>
+          <line x1={padL} y1={yOf(t)} x2={padL + plotW} y2={yOf(t)} stroke="currentColor" opacity={0.15} />
+          <text x={padL - 6} y={yOf(t) + 3} textAnchor="end" fontSize="11" fill="currentColor">
+            {fmtAxis(t, span)}
+          </text>
+        </g>
+      ))}
+      <line x1={padL} y1={padT} x2={padL} y2={padT + plotH} stroke="currentColor" opacity={0.35} />
+      <line x1={padL} y1={padT + plotH} x2={padL + plotW} y2={padT + plotH} stroke="currentColor" opacity={0.35} />
+      {chart.yLabel ? (
+        <text
+          x={14}
+          y={padT + plotH / 2}
+          textAnchor="middle"
+          fontSize="11"
+          fill="currentColor"
+          transform={`rotate(-90 14 ${padT + plotH / 2})`}
+        >
+          {chart.yLabel}
+        </text>
+      ) : null}
+      {chart.kind === 'line' ? (
+        <>
+          <polyline
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            points={chart.values.map((v, i) => `${xOf(i)},${yOf(v)}`).join(' ')}
           />
+          {chart.values.map((v, i) => (
+            <circle key={i} cx={xOf(i)} cy={yOf(v)} r="3" fill="currentColor" />
+          ))}
+        </>
+      ) : (
+        chart.values.map((v, i) => {
+          const y = yOf(Math.max(v, min))
+          const base = yOf(min)
+          return (
+            <rect
+              key={i}
+              x={padL + i * barW + 3}
+              y={Math.min(y, base)}
+              width={Math.max(2, barW - 6)}
+              height={Math.max(0, Math.abs(base - y))}
+              rx="2"
+              fill="currentColor"
+              opacity={0.8}
+            />
+          )
+        })
+      )}
+      {chart.labels.map((lab, i) =>
+        i % labelStep === 0 || i === n - 1 ? (
+          <text
+            key={lab + i}
+            x={xOf(i)}
+            y={padT + plotH + 14}
+            textAnchor="end"
+            fontSize="10"
+            fill="currentColor"
+            transform={`rotate(-32 ${xOf(i)} ${padT + plotH + 14})`}
+          >
+            {lab.length > 14 ? `${lab.slice(0, 12)}…` : lab}
+          </text>
+        ) : null,
+      )}
+      {chart.xLabel ? (
+        <text x={padL + plotW / 2} y={h - 6} textAnchor="middle" fontSize="11" fill="currentColor">
+          {chart.xLabel}
+        </text>
+      ) : null}
+    </svg>
+  )
+}
+
+const PIE_COLORS = ['#0f766e', '#b45309', '#1d4ed8', '#be123c', '#65a30d', '#7c3aed', '#0e7490']
+
+function PieChart({ chart, w, h }: { chart: ChartSpec; w: number; h: number }) {
+  const total = chart.values.reduce((a, b) => a + b, 0) || 1
+  const cx = 100
+  const cy = h / 2
+  const r = 68
+  let angle = -Math.PI / 2
+  const slices = chart.values.map((v, i) => {
+    const sweep = (v / total) * Math.PI * 2
+    const start = angle
+    angle += sweep
+    const large = sweep > Math.PI ? 1 : 0
+    const x1 = cx + r * Math.cos(start)
+    const y1 = cy + r * Math.sin(start)
+    const x2 = cx + r * Math.cos(start + sweep)
+    const y2 = cy + r * Math.sin(start + sweep)
+    const d = `M ${cx} ${cy} L ${x1} ${y1} A ${r} ${r} 0 ${large} 1 ${x2} ${y2} Z`
+    return { d, color: PIE_COLORS[i % PIE_COLORS.length], label: chart.labels[i] || '', pct: Math.round((v / total) * 100) }
+  })
+  return (
+    <svg className="ao-chart" viewBox={`0 0 ${w} ${h}`} role="img" aria-label={chart.title}>
+      {slices.map((s, i) => (
+        <path key={i} d={s.d} fill={s.color} />
+      ))}
+      {slices.map((s, i) => (
+        <g key={`l-${i}`}>
+          <rect x={190} y={28 + i * 22} width={12} height={12} fill={s.color} rx="2" />
+          <text x={208} y={38 + i * 22} fontSize="12" fill="currentColor">
+            {`${s.label} ${s.pct}%`}
+          </text>
+        </g>
+      ))}
+    </svg>
+  )
+}
+
+function RadarChart({ chart, w, h }: { chart: ChartSpec; w: number; h: number }) {
+  const axes = chart.labels
+  const series = chart.series?.length ? chart.series : [{ name: '', values: chart.values }]
+  const n = Math.max(axes.length, 3)
+  const cx = 150
+  const cy = h / 2 + 4
+  const R = 72
+  const pt = (i: number, ratio: number) => {
+    const a = -Math.PI / 2 + (i * 2 * Math.PI) / n
+    return [cx + R * ratio * Math.cos(a), cy + R * ratio * Math.sin(a)]
+  }
+  return (
+    <svg className="ao-chart" viewBox={`0 0 ${w} ${h}`} role="img" aria-label={chart.title}>
+      {[0.25, 0.5, 0.75, 1].map((level) => (
+        <polygon
+          key={level}
+          fill="none"
+          stroke="currentColor"
+          opacity={0.2}
+          points={Array.from({ length: n }, (_, i) => pt(i, level).join(',')).join(' ')}
+        />
+      ))}
+      {axes.map((lab, i) => {
+        const [x, y] = pt(i, 1.18)
+        return (
+          <text key={lab} x={x} y={y} textAnchor="middle" fontSize="11" fill="currentColor">
+            {lab}
+          </text>
         )
       })}
+      {series.map((s, si) => (
+        <polygon
+          key={s.name || si}
+          fill={PIE_COLORS[si % PIE_COLORS.length]}
+          fillOpacity={0.2}
+          stroke={PIE_COLORS[si % PIE_COLORS.length]}
+          strokeWidth="2"
+          points={s.values.map((v, i) => pt(i, Math.max(0, Math.min(100, v)) / 100).join(',')).join(' ')}
+        />
+      ))}
+      {series.map((s, si) => (
+        <text key={`n-${s.name}`} x={w - 12} y={h - 16 - (series.length - 1 - si) * 16} textAnchor="end" fontSize="11" fill={PIE_COLORS[si % PIE_COLORS.length]}>
+          {s.name}
+        </text>
+      ))}
+    </svg>
+  )
+}
+
+function HeatChart({ chart, w, h }: { chart: ChartSpec; w: number; h: number }) {
+  const heat = chart.heat!
+  const rows = heat.rows
+  const cols = heat.cols
+  const flat = heat.values.flat()
+  const max = Math.max(...flat, 1)
+  const padL = 108
+  const padT = 36
+  const cellW = Math.min(64, (w - padL - 12) / Math.max(1, cols.length))
+  const cellH = Math.min(36, (h - padT - 16) / Math.max(1, rows.length))
+  return (
+    <svg className="ao-chart" viewBox={`0 0 ${w} ${h}`} role="img" aria-label={chart.title}>
+      {cols.map((c, ci) => (
+        <text key={c} x={padL + ci * cellW + cellW / 2} y={22} textAnchor="middle" fontSize="11" fill="currentColor">
+          {c}
+        </text>
+      ))}
+      {rows.map((r, ri) => (
+        <g key={r}>
+          <text x={padL - 8} y={padT + ri * cellH + cellH / 2 + 4} textAnchor="end" fontSize="11" fill="currentColor">
+            {r}
+          </text>
+          {cols.map((_, ci) => {
+            const v = heat.values[ri]?.[ci] ?? 0
+            const t = v / max
+            return (
+              <g key={ci}>
+                <rect
+                  x={padL + ci * cellW}
+                  y={padT + ri * cellH}
+                  width={cellW - 3}
+                  height={cellH - 3}
+                  rx="3"
+                  fill="#0f766e"
+                  opacity={0.12 + t * 0.88}
+                />
+                <text
+                  x={padL + ci * cellW + (cellW - 3) / 2}
+                  y={padT + ri * cellH + (cellH - 3) / 2 + 4}
+                  textAnchor="middle"
+                  fontSize="11"
+                  fill={t > 0.55 ? '#f8fafc' : 'currentColor'}
+                >
+                  {v}
+                </text>
+              </g>
+            )
+          })}
+        </g>
+      ))}
     </svg>
   )
 }
@@ -150,12 +352,12 @@ function ChartsGallery({
     <div className="ao-charts">
       {charts.map((c) => (
         <figure key={c.id} className="ao-chart-card">
-          <figcaption>{c.title}</figcaption>
+          <figcaption>
+            <strong>{c.title}</strong>
+            {c.kindLabel ? <span className="ao-chart-kind">{c.kindLabel}</span> : null}
+          </figcaption>
+          {c.subtitle ? <p className="ao-muted ao-chart-sub">{c.subtitle}</p> : null}
           <MiniChart chart={c} />
-          <p className="ao-muted ao-chart-labels">
-            {c.labels.slice(0, 6).join(' · ')}
-            {c.labels.length > 6 ? '…' : ''}
-          </p>
         </figure>
       ))}
     </div>
@@ -2258,7 +2460,7 @@ export function AlertOptimizePage() {
         <h4>{t('aoLiveStatus')}</h4>
         <ol className="ao-steps">
           {steps.map((s) => (
-            <li key={s.id} data-state={s.state}>
+            <li key={s.id} className="ao-step-box" data-state={s.state}>
               <span className="ao-step-mark">
                 {s.state === 'done' ? '✓' : s.state === 'running' ? '…' : s.state === 'error' ? '!' : '○'}
               </span>
