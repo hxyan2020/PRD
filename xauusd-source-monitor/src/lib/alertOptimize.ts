@@ -2849,25 +2849,25 @@ export function initialStatusSteps(
   // Shared path: ingest → profile → optional retrieve → grounded Q&A
   void mode
   const steps: StatusStep[] = [
-    { id: 'ingest', label: zh ? '① 摄入 CSV／API 数据' : '① Ingest CSV / API data', state: 'pending' },
+    { id: 'ingest', label: zh ? '1. 摄入 CSV／API 数据' : '1. Ingest CSV / API data', state: 'pending' },
     {
       id: 'profile',
-      label: zh ? '① 自动画像（表头／用途／容量／缺失）' : '① Auto profile (headers / purpose / capacity / missing)',
+      label: zh ? '2. 自动画像（表头／用途／容量／缺失）' : '2. Auto profile (headers / purpose / capacity / missing)',
       state: 'pending',
     },
     {
       id: 'retrieve',
-      label: zh ? '② 检索过滤（可跳过）' : '② Retrieve filters (skippable)',
+      label: zh ? '3. 检索过滤（可跳过）' : '3. Retrieve filters (skippable)',
       state: 'pending',
     },
     {
       id: 'question',
-      label: zh ? '③ 就已上传数据提问' : '③ Ask about uploaded data',
+      label: zh ? '4. 就已上传数据提问' : '4. Ask about uploaded data',
       state: 'pending',
     },
     {
       id: 'draft',
-      label: zh ? '基于数据作答（不超范围、不编造）' : 'Answer from data only (no inventing)',
+      label: zh ? '5. 作答并生成报告' : '5. Answer and build the report',
       state: 'pending',
     },
   ]
@@ -4141,7 +4141,21 @@ function sectionStepAnalyses(args: {
   const { zh } = args
   const out: string[] = [zh ? '## 二、分步分析' : '## 2. Step-by-step analysis', '']
 
-  out.push(zh ? '### ① 摄入与画像' : '### ① Ingest & profile')
+  out.push(zh ? '### 1. 摄入' : '### 1. Ingest')
+  if (args.profiles.length) {
+    for (const p of args.profiles) {
+      out.push(
+        zh
+          ? `- **${p.name}**：${p.originalRowCount.toLocaleString()} 行进入工作集 ${p.rowCount.toLocaleString()} 行`
+          : `- **${p.name}**: raw ${p.originalRowCount.toLocaleString()} → working ${p.rowCount.toLocaleString()} rows`,
+      )
+    }
+  } else {
+    out.push(zh ? '- （尚无数据）' : '- (no data yet)')
+  }
+  out.push('')
+
+  out.push(zh ? '### 2. 画像' : '### 2. Profile')
   if (args.profiles.length) {
     for (const p of args.profiles) {
       out.push(`- **${p.name}**: ${p.summaryLines?.join(' · ') || p.purpose}`)
@@ -4151,11 +4165,11 @@ function sectionStepAnalyses(args: {
   }
   out.push('')
 
-  out.push(zh ? '### ② 检索过滤' : '### ② Retrieve filters')
+  out.push(zh ? '### 3. 检索过滤' : '### 3. Retrieve filters')
   out.push(`- ${args.retrieveDetail || (zh ? '未应用／已跳过' : 'none / skipped')}`)
   out.push('')
 
-  out.push(zh ? '### ③ 可视化要点' : '### ③ Chart highlights')
+  out.push(zh ? '**步骤 2 的图表**' : '**Charts for step 2**')
   if (args.charts.length) {
     for (const c of args.charts.slice(0, 12)) {
       const peek = c.labels
@@ -4176,7 +4190,7 @@ function sectionStepAnalyses(args: {
     out.push('')
   }
 
-  out.push(zh ? '### ④ 问答过程' : '### ④ Q&A thread')
+  out.push(zh ? '### 4. 提问与作答' : '### 4. Questions and answers')
   if (!args.followUps.length) {
     out.push(zh ? '- （用户未提问，直接生成报告）' : '- (no questions — report generated directly)')
   } else {
