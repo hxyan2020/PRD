@@ -351,8 +351,10 @@ export function AlertOptimizePage() {
     [],
   )
 
+  const keepWorkingSet = useRef(false)
   const refreshAutoTools = useCallback(
     (list: IngestedDataset[]) => {
+      if (keepWorkingSet.current) return
       setProfiles(buildDatasetTableProfiles(list, appLang))
       setRetrieveConds(list.flatMap((d) => buildRetrieveConditions(d, appLang)))
       setFilteredDatasets(null)
@@ -394,6 +396,7 @@ export function AlertOptimizePage() {
       'ingest_csv',
       next.map((d) => `${d.name} (${d.rowCount}×${d.columns.length})`).join('; '),
     )
+    keepWorkingSet.current = false
     setDemoActive(false)
     setDatasets((d) => [...d.filter((x) => x.name !== AO_DEMO_NAME), ...next])
     setResult(null)
@@ -417,6 +420,7 @@ export function AlertOptimizePage() {
     setError('')
     const ds = parseCsvText(text, name)
     appendAudit('human', 'ingest_paste', `${ds.name} (${ds.rowCount}×${ds.columns.length})`)
+    keepWorkingSet.current = false
     setDemoActive(false)
     setDatasets((d) => [...d.filter((x) => x.name !== AO_DEMO_NAME), ds])
     setCsvPaste('')
@@ -664,6 +668,7 @@ export function AlertOptimizePage() {
     const hit = datasets.find((d) => d.id === id)
     appendAudit('human', 'remove_dataset', hit ? `${hit.name} (${hit.id})` : id)
     if (hit?.name === AO_DEMO_NAME) setDemoActive(false)
+    keepWorkingSet.current = false
     setDatasets((d) => d.filter((x) => x.id !== id))
     if (hit?.apiSourceId) {
       setApiSources((prev) =>
@@ -996,6 +1001,7 @@ export function AlertOptimizePage() {
     skipSizeWarn?: boolean
     question?: string
     datasets?: IngestedDataset[]
+    retrieveDetail?: string
   }): Promise<AnalysisResult | null> => {
     const active = opts?.datasets ?? workingDatasets
     if (!opts?.skipSizeWarn && needsLargeDataOptimize(active) && !largeDataAck) {
@@ -1044,18 +1050,22 @@ export function AlertOptimizePage() {
       setProfiles(nextProfiles)
       setStep('profile', {
         state: 'done',
-        detail: nextProfiles.map((p) => p.purposeKind).join(', '),
+        detail: nextProfiles
+          .map((p) => `${p.purposeKind} · ${p.rowCount} rows · missing ${p.missing.length}`)
+          .join('; '),
       })
 
       setStep('retrieve', { state: 'running' })
       await sleep(120)
       setStep('retrieve', {
         state: 'done',
-        detail: retrieveSkipped
-          ? t('aoRetrieveSkipped')
-          : enabledRetrieveCount
-            ? t('aoRetrieveApplied').replace('{n}', String(enabledRetrieveCount))
-            : t('aoRetrieveReady'),
+        detail:
+          opts?.retrieveDetail ||
+          (retrieveSkipped
+            ? t('aoRetrieveSkipped')
+            : enabledRetrieveCount
+              ? t('aoRetrieveApplied').replace('{n}', String(enabledRetrieveCount))
+              : t('aoRetrieveReady')),
       })
 
       const askText = presetQuestion || askDraft.trim() || notes.trim()
@@ -1069,7 +1079,11 @@ export function AlertOptimizePage() {
           setRunning(false)
           return null
         }
-        setStep('question', { state: 'done', detail: scope.matched.slice(0, 4).join(', ') })
+        const shown = scope.matched.filter((m) => m !== 'meta')
+        setStep('question', {
+          state: 'done',
+          detail: (shown.length ? shown : scope.matched).slice(0, 4).join(', '),
+        })
       } else {
         setStep('question', { state: 'done', detail: t('aoQuestionOptionalForReport') })
       }
@@ -1111,24 +1125,49 @@ export function AlertOptimizePage() {
     if (running || askBusy || demoBusy) return
     setDemoBusy(true)
     const demo = [parseCsvText(AO_DEMO_CSV, AO_DEMO_NAME)]
-    const nextProfiles = buildDatasetTableProfiles(demo, appLang)
-    const preset = buildSuggestedQuestions(demo, appLang)[0]
+    const allConds = demo.flatMap((d) => buildRetrieveConditions(d, appLang))
+    const focus = allConds.find((c) => c.column === 'alert_name')
+    const enabledConds = allConds.map((c) =>
+      focus && c.id === focus.id ? { ...c, enabled: true, op: 'eq' as const, value: 'depth_gap' } : c,
+    )
+    const filtered = applyRetrieveConditions(demo, enabledConds)
+    const beforeRows = totalRowCount(demo)
+    const afterRows = totalRowCount(filtered)
+    const nextProfiles = buildDatasetTableProfiles(filtered, appLang)
+    const preset = buildSuggestedQuestions(filtered, appLang)[0]
     const question = preset?.question || ''
+    const retrieveDetail = `已套用 alert_name=depth_gap · ${beforeRows} → ${afterRows} 行`
+    keepWorkingSet.current = true
     setDemoActive(true)
     setDatasets(demo)
     setProfiles(nextProfiles)
-    setRetrieveConds(demo.flatMap((d) => buildRetrieveConditions(d, appLang)))
-    setFilteredDatasets(null)
+    setRetrieveConds(enabledConds)
+    setFilteredDatasets(filtered)
     setRetrieveSkipped(false)
+    setCompareChart(
+      buildCompareRowsChart({
+        id: `demo_retrieve_${Date.now()}`,
+        title: t('aoChartRetrieveCompare'),
+        beforeLabel: t('aoChartBefore'),
+        afterLabel: t('aoChartAfter'),
+        before: beforeRows,
+        after: afterRows,
+      }),
+    )
     setSelectedQuestionId(preset?.id ?? null)
     setReportBundle(null)
     setFollowUps([])
     try {
-      const local = await runAnalyze({ skipSizeWarn: true, question, datasets: demo })
+      const local = await runAnalyze({
+        skipSizeWarn: true,
+        question,
+        datasets: filtered,
+        retrieveDetail,
+      })
       if (!question || !local) return
       const grounded = answerUploadedDataQuestion({
         question,
-        datasets: demo,
+        datasets: filtered,
         lang: appLang,
       })
       const turns: AoFollowUpTurn[] = [
@@ -1136,26 +1175,31 @@ export function AlertOptimizePage() {
         { role: 'assistant', content: grounded.answer, at: Date.now() + 1 },
       ]
       setFollowUps(turns)
+      const merged = { ...local, answer: grounded.answer }
+      setResult(merged)
       setReportBundle(
         buildComprehensiveAoReport({
           mode,
           lang: appLang,
-          datasets: demo,
+          datasets: filtered,
           profiles: nextProfiles,
           directions: mode === 'alert_optimize' ? directions : undefined,
           alertName: mode === 'alert_optimize' ? alertName : undefined,
           notes: '',
-          result: local,
+          result: merged,
           followUps: turns,
-          audit: [],
           steps: initialStatusSteps(appLang, mode).map((s) => ({
             ...s,
             state: 'done' as const,
             detail:
               s.id === 'question' ? question.slice(0, 80) : s.id === 'ingest' ? `${demo.length}` : undefined,
           })),
-          retrieveDetail: t('aoRetrieveReady'),
-          charts: local.charts?.length ? local.charts : buildCharts(demo, appLang),
+          retrieveDetail,
+          charts: local.charts?.length ? local.charts : buildCharts(filtered, appLang),
+          audit: [
+            makeAoAuditEntry('human', 'demo_run', retrieveDetail),
+            makeAoAuditEntry('system', 'ask_answered', question.slice(0, 160)),
+          ],
           questionId: preset?.id ?? null,
         }),
       )
@@ -2392,7 +2436,7 @@ export function AlertOptimizePage() {
               </button>
             </div>
             {fullReport ? (
-              <pre className="ao-report-preview">{fullReport.slice(0, 2400)}</pre>
+              <pre className="ao-report-preview">{fullReport}</pre>
             ) : null}
           </section>
         </>
@@ -2433,7 +2477,7 @@ export function AlertOptimizePage() {
               {t('aoDownloadPdf')}
             </button>
           </div>
-          {fullReport ? <pre className="ao-report-preview">{fullReport.slice(0, 2400)}</pre> : null}
+          {fullReport ? <pre className="ao-report-preview">{fullReport}</pre> : null}
         </section>
       ) : null}
     </div>

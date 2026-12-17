@@ -1332,20 +1332,22 @@ export function inferTablePurpose(
   const hasUnderlying =
     /depth|spread|mark|index|funding|price|mid|bid|ask|底层|底層|行情|盘口|盤口/.test(blob)
 
+  const hasThreshold = columns.some((c) => /threshold|阈值|閥值|门限|門限/i.test(c))
+  // Logs that also carry a valid/FP column stay alert logs, and say so.
+  if (hasAlert && (hasValue || hasThreshold || hasTime || /severity|trigger|fire|触发/.test(blob))) {
+    return {
+      kind: 'alert_logs',
+      purpose: zh
+        ? `告警日志表 — 含规则／告警名与触发相关字段${hasLabel ? '，并带有效／误报标注，可对照阈值与误报' : ''}，记录告警历史。`
+        : `Alert-log table — rule/alert name plus fire-related fields${hasLabel ? ' and valid/FP labels' : ''}.`,
+    }
+  }
   if (hasLabel && (hasAlert || /label|标注|標註|valid|误报/.test(blob))) {
     return {
       kind: 'human_labels',
       purpose: zh
         ? '人工标注表 — 含有效／误报等标注字段，用于核对告警是否成立。'
         : 'Human-label table — valid/FP-style fields for checking whether alerts were real.',
-    }
-  }
-  if (hasAlert && (hasValue || hasTime || /severity|trigger|fire|触发/.test(blob))) {
-    return {
-      kind: 'alert_logs',
-      purpose: zh
-        ? '告警日志表 — 含规则／告警名与触发相关字段，记录告警历史。'
-        : 'Alert-log table — rule/alert name plus fire-related fields (history of alerts).',
     }
   }
   if (hasUnderlying || (hasValue && hasTime && !hasAlert)) {
@@ -3003,14 +3005,8 @@ export function assessQuestionScope(
         : 'Question is unrelated to the uploaded data.',
     }
   }
-  if (META_QUESTION.test(q)) {
-    return {
-      inScope: true,
-      matched: ['meta'],
-      reason: zh ? '问题涉及表结构／质量／概览。' : 'Question covers table structure / quality / overview.',
-    }
-  }
-  if (opts?.conversationStarted && AO_FOLLOW_UP_REF.test(q)) {
+  const metaHit = META_QUESTION.test(q)
+  if (opts?.conversationStarted && AO_FOLLOW_UP_REF.test(q) && !metaHit) {
     return {
       inScope: true,
       matched: ['follow_up'],
@@ -3070,13 +3066,21 @@ export function assessQuestionScope(
     matched.add('suggested')
   }
 
+  if (metaHit) matched.add('meta')
+
   if (matched.size) {
+    const names = [...matched].filter((m) => m !== 'meta')
+    const shown = (names.length ? names : [...matched]).slice(0, 6)
     return {
       inScope: true,
       matched: [...matched].slice(0, 12),
-      reason: zh
-        ? `问题命中已上传字段／样本：${[...matched].slice(0, 6).join('、')}`
-        : `Question matches uploaded fields/samples: ${[...matched].slice(0, 6).join(', ')}`,
+      reason: metaHit && !names.length
+        ? zh
+          ? '问题涉及表结构／质量／概览。'
+          : 'Question covers table structure / quality / overview.'
+        : zh
+          ? `问题命中已上传字段／样本：${shown.join('、')}`
+          : `Question matches uploaded fields/samples: ${shown.join(', ')}`,
     }
   }
 
@@ -3135,6 +3139,136 @@ function groundedStatsAnswer(
   return parts.join('\n')
 }
 
+/** Topic verdicts computed only from cells that exist on the uploaded rows. */
+function groundedTopicSupplement(
+  question: string,
+  datasets: IngestedDataset[],
+  lang: AppLang,
+): string {
+  const zh = lang !== 'en'
+  const wantsThreshold = /阈值|閥值|threshold|过紧|過緊|过松|過鬆|真实风险|真實風險/.test(question)
+  const wantsFp = /误报|誤報|false\s*positive|有效核对|有效核對/.test(question)
+  const wantsDepth = /深度|价差|價差|报价|報價|\bspread\b|\bdepth\b|尖刺|离群|離群/.test(question)
+  const wantsMm = /做市|达标|達標|质量|質量/.test(question)
+  if (!wantsThreshold && !wantsFp && !wantsDepth && !wantsMm) return ''
+
+  const blocks: string[] = []
+  for (const ds of datasets) {
+    const nameCol = pickCol(ds.columns, ALERT_NAME_COLS)
+    const trigCol =
+      pickCol(ds.columns, /^trigger[_\s-]?value$/i) || pickCol(ds.columns, VALUE_COL)
+    const thrCol = pickCol(ds.columns, /threshold|阈值|閥值|门限|門限/i)
+    const labCol = pickCol(ds.columns, LABEL_VALID_COLS)
+    const depthCol = pickCol(ds.columns, /depth|深度/i)
+    const spreadCol = pickCol(ds.columns, /spread|价差|價差/i)
+
+    if (wantsThreshold && trigCol && thrCol) {
+      const groups = new Map<
+        string,
+        { n: number; above: number; below: number; fp: number; ok: number; slacks: number[] }
+      >()
+      for (const row of ds.rows) {
+        const key = nameCol ? (row[nameCol] || '').trim() || '（空告警名）' : ds.name
+        const bucket = groups.get(key) || { n: 0, above: 0, below: 0, fp: 0, ok: 0, slacks: [] }
+        bucket.n += 1
+        const tv = Number(String(row[trigCol] ?? '').replace(/,/g, ''))
+        const th = Number(String(row[thrCol] ?? '').replace(/,/g, ''))
+        if (Number.isFinite(tv) && Number.isFinite(th) && th !== 0) {
+          if (tv >= th) bucket.above += 1
+          else bucket.below += 1
+          bucket.slacks.push((tv - th) / Math.abs(th))
+        }
+        const lab = labCol ? (row[labCol] || '').trim() : ''
+        if (/误报|誤報|false|invalid|无效|無效/i.test(lab)) bucket.fp += 1
+        else if (/有效|true|valid|pass/i.test(lab)) bucket.ok += 1
+        groups.set(key, bucket)
+      }
+      const lines = [...groups.entries()].map(([name, s]) => {
+        const med = s.slacks.length
+          ? percentile(s.slacks.slice().sort((a, b) => a - b), 0.5)
+          : Number.NaN
+        const fpRate = s.fp / Math.max(1, s.fp + s.ok)
+        let verdict = zh ? '可核对样本不足' : 'not enough paired samples'
+        if (s.slacks.length) {
+          if (fpRate >= 0.4 && med < 0.35) {
+            verdict = zh
+              ? '偏紧：误报占比高，且触发值贴近该行阈值'
+              : 'tight: high FP share and triggers sit close to the row threshold'
+          } else if (med > 0.8 && s.below === 0) {
+            verdict = zh
+              ? '可能过松：触发值普遍远高于该行阈值'
+              : 'possibly loose: triggers sit far above the row threshold'
+          } else {
+            verdict = zh
+              ? '大致匹配：触发相对该行阈值有余量'
+              : 'roughly aligned: triggers have slack vs the row threshold'
+          }
+        }
+        const slackTxt = Number.isFinite(med) ? `${(med * 100).toFixed(0)}%` : '—'
+        return zh
+          ? `- **${name}**：n=${s.n}，触发≥阈值 ${s.above}，低于阈值 ${s.below}，有效 ${s.ok}／误报 ${s.fp}，中位相对余量 ${slackTxt} → ${verdict}`
+          : `- **${name}**: n=${s.n}, trigger≥threshold ${s.above}, below ${s.below}, valid ${s.ok} / FP ${s.fp}, median slack ${slackTxt} → ${verdict}`
+      })
+      blocks.push(
+        (zh
+          ? `### 阈值对照（同一行 \`${trigCol}\` vs \`${thrCol}\`）`
+          : `### Threshold check (same row \`${trigCol}\` vs \`${thrCol}\`)`) +
+          `\n${lines.join('\n')}`,
+      )
+    } else if (wantsFp && labCol) {
+      let fp = 0
+      let ok = 0
+      const byName = new Map<string, { fp: number; ok: number }>()
+      for (const row of ds.rows) {
+        const lab = (row[labCol] || '').trim()
+        const key = nameCol ? (row[nameCol] || '').trim() || '（空）' : ds.name
+        const bucket = byName.get(key) || { fp: 0, ok: 0 }
+        if (/误报|誤報|false|invalid|无效|無效/i.test(lab)) {
+          fp += 1
+          bucket.fp += 1
+        } else if (/有效|true|valid|pass/i.test(lab)) {
+          ok += 1
+          bucket.ok += 1
+        }
+        byName.set(key, bucket)
+      }
+      const lines = [...byName.entries()].map(([name, s]) => {
+        const pct = Math.round((s.fp / Math.max(1, s.fp + s.ok)) * 100)
+        return zh
+          ? `- **${name}**：有效 ${s.ok}，误报 ${s.fp}（误报占比 ${pct}%）`
+          : `- **${name}**: valid ${s.ok}, FP ${s.fp} (${pct}% FP)`
+      })
+      blocks.push(
+        (zh
+          ? `### 误报／有效（列 \`${labCol}\`，合计有效 ${ok}／误报 ${fp}）`
+          : `### FP vs valid (\`${labCol}\`, valid ${ok} / FP ${fp})`) + `\n${lines.join('\n')}`,
+      )
+    }
+
+    if ((wantsDepth || wantsMm) && (depthCol || spreadCol)) {
+      const spikeLines: string[] = []
+      for (const col of [depthCol, spreadCol].filter(Boolean) as string[]) {
+        const nums = ds.rows
+          .map((row, i) => ({ i, v: Number(String(row[col] ?? '').replace(/,/g, '')) }))
+          .filter((x) => Number.isFinite(x.v))
+          .sort((a, b) => a.v - b.v)
+        if (nums.length < 3) continue
+        const p90 = percentile(nums.map((x) => x.v), 0.9)
+        const hi = nums.filter((x) => x.v >= p90).slice(-3)
+        spikeLines.push(
+          zh
+            ? `- \`${col}\` P90=${p90}；高位样本：${hi.map((x) => `第${x.i + 1}行=${x.v}`).join('、')}`
+            : `- \`${col}\` P90=${p90}; high samples: ${hi.map((x) => `row ${x.i + 1}=${x.v}`).join(', ')}`,
+        )
+      }
+      if (spikeLines.length) {
+        blocks.push((zh ? '### 深度／价差可核对高位' : '### Depth / spread highs') + `\n${spikeLines.join('\n')}`)
+      }
+    }
+  }
+  return blocks.join('\n\n')
+}
+
 /** Step-③ grounded Q&A: refuse out-of-scope; never invent. */
 export function answerUploadedDataQuestion(args: {
   question: string
@@ -3177,7 +3311,12 @@ export function answerUploadedDataQuestion(args: {
     }
   }
 
-  const base = groundedStatsAnswer(args.question, args.datasets, args.lang)
+  const base = [
+    groundedStatsAnswer(args.question, args.datasets, args.lang),
+    groundedTopicSupplement(args.question, args.datasets, args.lang),
+  ]
+    .filter(Boolean)
+    .join('\n\n')
   // Optional: only reuse prior bullets that mention matched columns — never free invent
   let prior = ''
   if (args.priorResult?.answer) {
