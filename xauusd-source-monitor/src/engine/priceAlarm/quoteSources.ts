@@ -1,4 +1,18 @@
 import type { AssetClass, QuoteSourceMeta } from './types'
+import {
+  QUOTE_HUB_LOGO_DOMAIN,
+  QUOTE_HUB_SOURCES_BY_CLASS,
+  isQuoteHubSource,
+} from './quoteHubCatalog'
+
+export {
+  ALL_QUOTE_HUB_SOURCES,
+  QUOTE_HUB_REGION_LABEL,
+  QUOTE_HUB_SOURCES_BY_CLASS,
+  isQuoteHubSource,
+  isQuoteHubSourceId,
+  quoteHubSourceId,
+} from './quoteHubCatalog'
 
 function src(
   partial: Omit<QuoteSourceMeta, 'liveFetch'> & { liveFetch?: QuoteSourceMeta['liveFetch'] },
@@ -10,8 +24,9 @@ function src(
  * ≥10 quote sources per asset class.
  * `popularity` = editorial brand heat (lower = hotter) — fine tie-break only.
  * Default desk order uses `sourceFailoverScore` / `sourcesForClass` (live + API first).
+ * Quote Hub region-bound LPs are appended from `QUOTE_HUB_SOURCES_BY_CLASS`.
  */
-export const SOURCES_BY_CLASS: Record<Exclude<AssetClass, 'unmatched'>, QuoteSourceMeta[]> = {
+const BASE_SOURCES_BY_CLASS: Record<Exclude<AssetClass, 'unmatched'>, QuoteSourceMeta[]> = {
   forex: [
     src({
       id: 'fx-yahoo',
@@ -830,8 +845,24 @@ export const SOURCES_BY_CLASS: Record<Exclude<AssetClass, 'unmatched'>, QuoteSou
   ],
 }
 
+function mergeQuoteHub(
+  base: Record<Exclude<AssetClass, 'unmatched'>, QuoteSourceMeta[]>,
+): Record<Exclude<AssetClass, 'unmatched'>, QuoteSourceMeta[]> {
+  const acs = Object.keys(base) as Exclude<AssetClass, 'unmatched'>[]
+  const out = { ...base }
+  for (const ac of acs) {
+    const hub = QUOTE_HUB_SOURCES_BY_CLASS[ac] || []
+    const seen = new Set(base[ac].map((s) => s.id))
+    out[ac] = [...base[ac], ...hub.filter((s) => !seen.has(s.id))]
+  }
+  return out
+}
+
+export const SOURCES_BY_CLASS = mergeQuoteHub(BASE_SOURCES_BY_CLASS)
+
 /** Official brand domains used for favicon / logo lookup on 友商源. */
 export const SOURCE_LOGO_DOMAIN: Record<string, string> = {
+  ...QUOTE_HUB_LOGO_DOMAIN,
   'fx-yahoo': 'yahoo.com',
   'fx-lmax': 'lmax.com',
   'fx-refinitiv': 'lseg.com',
@@ -1001,6 +1032,16 @@ export function sourceApiStatus(meta: QuoteSourceMeta | null | undefined): Sourc
     return { available: false, url: null, live: false, unavailableCode: 'no_public_api' }
   }
   const live = Boolean(meta.liveFetch && meta.liveFetch !== 'none')
+  // Quote Hub peers are connectable via region distributor (ApiKey); not public HTTP mid yet.
+  if (isQuoteHubSource(meta) && meta.quoteHub) {
+    const listed = (meta.publicApi || '').trim()
+    return {
+      available: true,
+      url: listed || `quotehub://${meta.quoteHub.region}/${meta.quoteHub.source}`,
+      live,
+      unavailableCode: null,
+    }
+  }
   const listed = (meta.publicApi || '').trim()
   if (listed) return { available: true, url: listed, live, unavailableCode: null }
   if (live) {

@@ -445,6 +445,13 @@ export function resolveSourceApiForSymbol(
   meta: QuoteSourceMeta | null | undefined,
 ): { url: string | null; note?: string } {
   if (!meta) return { url: null }
+  if (meta.quoteHub) {
+    const { region, source } = meta.quoteHub
+    return {
+      url: (meta.publicApi || '').trim() || `quotehub://${region}/${source}`,
+      note: `Quote Hub · ${region} · subscribe source=${source} (desk symbol ${symbol})`,
+    }
+  }
   const live = meta.liveFetch || 'none'
 
   if (live === 'binance') {
