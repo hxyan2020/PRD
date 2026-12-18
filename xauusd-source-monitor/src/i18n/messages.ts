@@ -254,6 +254,9 @@ const en: Dict = {
   paSourceClosed: 'Market closed',
   paSourceClosedHint: 'Peer session closed — no spread / stale alarms',
   paSourceClosedVerified: 'Verified',
+  paQuoteHubBadge: 'Quote Hub',
+  paQuoteHubBadgeTip:
+    'Hytech Quote Hub feed — region-bound LP (London / Hong Kong / Tokyo / New York). Not a public Yahoo/Binance mid.',
   paSrcHoursSource: 'Hours source',
   paTipColInternal: 'Our bid–ask width %',
   paTipColApiMid: 'Our mid = (bid+ask)/2',
@@ -1269,6 +1272,9 @@ const zhHant: Dict = {
   paSourceClosed: '休市',
   paSourceClosedHint: '報價源休市時段 — 不發價差／未更新告警',
   paSourceClosedVerified: '核對',
+  paQuoteHubBadge: 'Quote Hub',
+  paQuoteHubBadgeTip:
+    'Hytech Quote Hub 行情 — 按地區綁定的 LP（London／Hong Kong／tokyo／New York）。非 Yahoo／Binance 公開中間價。',
   paSrcHoursSource: '時段來源',
   paTipColInternal: '我方買賣價寬度 %',
   paTipColApiMid: '我方中間價 = (bid+ask)/2',
@@ -2151,6 +2157,9 @@ const zhHans: Dict = {
   paSourceClosed: '休市',
   paSourceClosedHint: '报价源休市时段 — 不发价差／未更新告警',
   paSourceClosedVerified: '核对',
+  paQuoteHubBadge: 'Quote Hub',
+  paQuoteHubBadgeTip:
+    'Hytech Quote Hub 行情 — 按地区绑定的 LP（London／Hong Kong／tokyo／New York）。非 Yahoo／Binance 公开中间价。',
   paSrcHoursSource: '时段来源',
   paTipColInternal: '我方买卖价宽度 %',
   paTipColApiMid: '我方中间价 = (bid+ask)/2',
