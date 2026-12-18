@@ -163,6 +163,9 @@ const en: Dict = {
   paIngestHint:
     'LAN URLs (e.g. 192.168.x) cannot be proxied from Vercel HTTPS — paste JSON, use sample, or open the desk over HTTP on the same network.',
   paApiUrl: 'Quote API URL',
+  paHourlyAuto: 'Auto pull at each SGT hour',
+  paHourlyAutoHint:
+    'When Quote API is set, pull catalog servers on every Asia/Singapore hour, compare peer mids, and push anomalies to Lark.',
   paPull: 'Pull data',
   paPulling: 'Pulling…',
   paPullProgress: 'Pulling {done}/{total} · {server}',
@@ -1176,6 +1179,9 @@ const zhHant: Dict = {
   paIngestTitle: 'API 接入與存檔',
   paIngestHint: '內網地址（如 192.168.x）無法經 Vercel HTTPS 代理 — 請貼 JSON、載入樣例，或在同網段用 HTTP 打開桌面再拉取。',
   paApiUrl: 'Quote API 連結',
+  paHourlyAuto: '新加坡整點自動拉取',
+  paHourlyAutoHint:
+    '填入 Quote API 後，每個 Asia/Singapore 整點自動拉取目錄 Server、比對友商中間價，並將異常推送到 Lark。',
   paPull: '拉取数据',
   paPulling: '拉取中…',
   paPullProgress: '拉取中 {done}/{total} · {server}',
@@ -2055,6 +2061,9 @@ const zhHans: Dict = {
   paIngestHint:
     '内网地址（如 192.168.x）无法从 Vercel HTTPS 代理 — 请粘贴 JSON、使用样例，或在同网段用 HTTP 打开桌面。',
   paApiUrl: 'Quote API URL',
+  paHourlyAuto: '新加坡整点自动拉取',
+  paHourlyAutoHint:
+    '填入 Quote API 后，每个 Asia/Singapore 整点自动拉取目录 Server、比对友商中间价，并将异常推送到 Lark。',
   paPull: '拉取数据',
   paPulling: '拉取中…',
   paPullProgress: '拉取中 {done}/{total} · {server}',

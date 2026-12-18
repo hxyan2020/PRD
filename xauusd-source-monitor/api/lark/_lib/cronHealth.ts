@@ -323,7 +323,7 @@ export async function buildCronHealthReport(args?: {
     jobs.push({
       id: 'price-alarm-alert',
       label: '价差告警',
-      schedule: '每小时 :05 UTC → Yan 私聊 only',
+      schedule: '每小时整点 (0 * * * * UTC = SGT 整点) → Yan 私聊 only',
       expected: true,
       ok: heartOk,
       detail: heartOk

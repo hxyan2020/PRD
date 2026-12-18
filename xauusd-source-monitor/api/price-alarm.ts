@@ -33,10 +33,23 @@ function authorizeDesk(req: VercelRequest): boolean {
   return safeEqual(expected, provided)
 }
 
+function allowPrivateQuoteUrl(): boolean {
+  const v = (
+    process.env.PRICE_ALARM_ALLOW_PRIVATE_URL ||
+    process.env.PRICE_ALARM_ALLOW_PRIVATE ||
+    ''
+  )
+    .trim()
+    .toLowerCase()
+  return v === '1' || v === 'true' || v === 'yes'
+}
+
 function isSafePublicUrl(raw: string): boolean {
   try {
     const u = new URL(raw)
     if (u.protocol !== 'https:' && u.protocol !== 'http:') return false
+    // EKS / same-LAN Node desk may proxy Quote API when explicitly opted in.
+    if (allowPrivateQuoteUrl()) return true
     const host = u.hostname.toLowerCase()
     if (
       host === 'localhost' ||

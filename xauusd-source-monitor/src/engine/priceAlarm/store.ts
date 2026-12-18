@@ -56,6 +56,7 @@ export function defaultState(): PriceAlarmState {
     apiUrl: DEFAULT_QUOTE_BASE,
     crawlAllServers: true,
     crawlServerNames: [],
+    hourlyAutoPull: true,
     globalThresholdPct: DEFAULT_THRESHOLD_PCT,
     ourStaleLagMinutes: DEFAULT_STALE_LAG_MINUTES,
     marketStaleLagMinutes: DEFAULT_STALE_LAG_MINUTES,
@@ -115,6 +116,7 @@ export function loadState(): PriceAlarmState {
         Array.isArray(parsed.crawlServerNames) &&
         parsed.crawlServerNames.map(String).filter(Boolean).length > 0
       ),
+      hourlyAutoPull: parsed.hourlyAutoPull !== false,
       ourStaleLagMinutes: clampStaleMinutes(parsed.ourStaleLagMinutes),
       marketStaleLagMinutes: clampStaleMinutes(parsed.marketStaleLagMinutes),
       archive,
