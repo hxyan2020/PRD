@@ -13,6 +13,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { extname, join, normalize, resolve } from 'node:path'
 import { pathToFileURL, fileURLToPath } from 'node:url'
 import { drainBackground } from '../api/lark/_lib/background.js'
+import { warnMissingLarkChatEnv } from '../api/lark/_lib/chatTargets.js'
 import { assertDurableStoreConfig } from '../api/lark/_lib/durableJson.js'
 
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)))
@@ -219,6 +220,10 @@ function checkProductionEnv() {
   if (!(process.env.LARK_VERIFICATION_TOKEN || '').trim()) {
     throw new Error('LARK_VERIFICATION_TOKEN is required when NODE_ENV=production')
   }
+  if (!(process.env.LARK_APP_ID || '').trim() || !(process.env.LARK_APP_SECRET || '').trim()) {
+    throw new Error('LARK_APP_ID and LARK_APP_SECRET are required when NODE_ENV=production')
+  }
+  warnMissingLarkChatEnv((msg) => log('warn', msg))
 }
 
 async function main() {

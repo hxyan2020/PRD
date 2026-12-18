@@ -2488,14 +2488,14 @@ async function main() {
   record('cron.admin_name_yan', looksLikeAdminName('Yan Haixiang'), '')
   record('cron.admin_name_reject', !looksLikeAdminName('Someone Else'), '')
   record(
-    'cron.market_chat_id_default',
-    DEFAULT_MARKET_CHAT_ID === 'oc_430fae67dd06b70f65b726b1673ef40e',
-    DEFAULT_MARKET_CHAT_ID,
+    'cron.market_no_hardcoded_chat',
+    DEFAULT_MARKET_CHAT_ID === '',
+    `empty=${DEFAULT_MARKET_CHAT_ID === ''}`,
   )
   record(
-    'cron.daily_market_chat_id',
-    DEFAULT_DAILY_MARKET_CHAT_ID === 'oc_eb8eba24ff99a2c3ea3c9439750d65cd',
-    DEFAULT_DAILY_MARKET_CHAT_ID,
+    'cron.daily_no_hardcoded_chat',
+    DEFAULT_DAILY_MARKET_CHAT_ID === '',
+    `empty=${DEFAULT_DAILY_MARKET_CHAT_ID === ''}`,
   )
   record(
     'cron.shanghai_day_key',

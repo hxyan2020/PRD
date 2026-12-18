@@ -33,7 +33,7 @@
     },
     {
       "path": "/api/lark/price-alarm-alert",
-      "schedule": "5 * * * *"
+      "schedule": "0 * * * *"
     },
     {
       "path": "/api/lark/market-report",

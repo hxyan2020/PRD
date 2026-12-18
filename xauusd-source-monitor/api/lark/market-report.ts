@@ -23,19 +23,13 @@ import {
   shanghaiHalfHourKey,
 } from './_lib/market.js'
 
-/** Yan Haixiang Feishu chat (DM) — override with LARK_MARKET_CHAT_ID / LARK_ADMIN_CHAT_ID. */
-export const DEFAULT_MARKET_CHAT_ID = 'oc_430fae67dd06b70f65b726b1673ef40e'
+import { marketChatEnvNames, resolveEnvChatId } from './_lib/chatTargets.js'
+
+/** @deprecated Hardcoded oc_* removed (Hytech). Empty — set LARK_MARKET_CHAT_ID. */
+export const DEFAULT_MARKET_CHAT_ID = ''
 
 function resolveMarketChatId(reqChatId?: string): { chatId: string; source: string } {
-  const fromReq = (reqChatId || '').trim()
-  if (fromReq) return { chatId: fromReq, source: 'request' }
-  const fromEnv = (
-    process.env.LARK_MARKET_CHAT_ID ||
-    process.env.LARK_ADMIN_CHAT_ID ||
-    ''
-  ).trim()
-  if (fromEnv) return { chatId: fromEnv, source: 'env' }
-  return { chatId: DEFAULT_MARKET_CHAT_ID, source: 'default' }
+  return resolveEnvChatId(reqChatId, marketChatEnvNames())
 }
 
 export const config = {

@@ -384,10 +384,22 @@ export function evaluateRows(
   }
 }
 
+function allowPrivateQuoteUrl(): boolean {
+  const v = (
+    process.env.PRICE_ALARM_ALLOW_PRIVATE_URL ||
+    process.env.PRICE_ALARM_ALLOW_PRIVATE ||
+    ''
+  )
+    .trim()
+    .toLowerCase()
+  return v === '1' || v === 'true' || v === 'yes'
+}
+
 function isSafePublicUrl(raw: string): boolean {
   try {
     const u = new URL(raw)
     if (u.protocol !== 'https:' && u.protocol !== 'http:') return false
+    if (allowPrivateQuoteUrl()) return true
     const host = u.hostname.toLowerCase()
     if (
       host === 'localhost' ||
@@ -424,7 +436,7 @@ export async function fetchQuotePayload(url: string): Promise<unknown> {
   if (!url) throw new Error('PRICE_ALARM_QUOTE_URL empty')
   if (!isSafePublicUrl(url)) {
     throw new Error(
-      'Quote URL blocked (private/LAN). Set a public HTTPS mirror as PRICE_ALARM_QUOTE_URL, or POST rows from the desk.',
+      'Quote URL blocked (private/LAN). Set PRICE_ALARM_ALLOW_PRIVATE_URL=1 on EKS/LAN, use a public HTTPS mirror, or POST rows from the desk.',
     )
   }
   const r = await fetch(url, {

@@ -20,6 +20,7 @@ import {
 import { allowCronOrDesk, isCronBearer, setCronRouteHeaders } from './_lib/cronAuth.js'
 import { touchCronHeartbeat } from './_lib/cronHeartbeat.js'
 import { buildCronHealthReport } from './_lib/cronHealth.js'
+import { cronHealthChatEnvNames, resolveEnvChatId } from './_lib/chatTargets.js'
 import { readDurableJson, writeDurableJson } from './_lib/durableJson.js'
 import { shanghaiHalfHourKey } from './_lib/market.js'
 
@@ -32,20 +33,9 @@ const SENT_NAME = 'cron-health-sent.json'
 const DELIVERY_KEY = '__last_delivery__'
 /** If no health DM for this long, push again even if slot/miss dedupe would skip. */
 const STALE_CATCHUP_MS = 35 * 60_000
-/** Same DM chat as half-hour market when set. */
-const DEFAULT_HEALTH_CHAT_ID = 'oc_430fae67dd06b70f65b726b1673ef40e'
 
 function resolveChatId(req?: string): { chatId: string; source: string } {
-  const fromReq = (req || '').trim()
-  if (fromReq) return { chatId: fromReq, source: 'request' }
-  const fromEnv = (
-    process.env.LARK_CRON_HEALTH_CHAT_ID ||
-    process.env.LARK_MARKET_CHAT_ID ||
-    process.env.LARK_ADMIN_CHAT_ID ||
-    ''
-  ).trim()
-  if (fromEnv) return { chatId: fromEnv, source: 'env' }
-  return { chatId: DEFAULT_HEALTH_CHAT_ID, source: 'default' }
+  return resolveEnvChatId(req, cronHealthChatEnvNames())
 }
 
 async function readSent(): Promise<Record<string, number>> {

@@ -1,8 +1,9 @@
 /**
  * GET/POST /api/lark/price-alarm-alert
- * - Hourly (and cron-tick) price-spread alarm → **Yan Haixiang private DM only** (no group).
- * - Quote source: PRICE_ALARM_QUOTE_URL (public HTTPS), or POST body `{ rows|payload }`.
+ * - Hourly on the hour (and cron-tick) price-spread alarm → **Yan Haixiang private DM only** (no group).
+ * - Quote source: PRICE_ALARM_QUOTE_URL (HTTPS; LAN OK when PRICE_ALARM_ALLOW_PRIVATE_URL=1), or POST `{ rows|payload }`.
  * - dry=1 preview; force=1 re-send; sample=1 uses embedded fixture.
+ * - Desk also auto-pulls + peer-compares at each SGT hour after Quote API is set (友商 mid → Lark).
  *
  * Delivery (same as token-usage): admin chat_id → admin open_id. Never group chats.
  */

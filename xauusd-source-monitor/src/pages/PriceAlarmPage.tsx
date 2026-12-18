@@ -141,6 +141,11 @@ import {
   serverResultsFromRows,
 } from '../engine/priceAlarm/scanSummary'
 import {
+  formatSgtHourLabel,
+  hourKeySgt,
+  msUntilNextHourSgt,
+} from '../engine/priceAlarm/hourlyAuto'
+import {
   DEFAULT_STALE_LAG_MINUTES,
   DEFAULT_THRESHOLD_PCT,
   ensureConfigs,
@@ -657,6 +662,12 @@ export function PriceAlarmPage() {
   const [hideClosed, setHideClosed] = useState(true)
   /** Invalidate in-flight compare workers when a newer cycle starts. */
   const liveCycleRef = useRef(0)
+  const runCrawlRef = useRef<(forceAccept: boolean) => Promise<void>>(async () => {})
+  const busyRef = useRef(false)
+  const liveBusyRef = useRef(false)
+  const lastHourlyKeyRef = useRef('')
+  busyRef.current = busy
+  liveBusyRef.current = liveBusy
   const [larkBusy, setLarkBusy] = useState(false)
   const [larkOut, setLarkOut] = useState<string | null>(null)
   const [crawlProgress, setCrawlProgress] = useState<{
@@ -1246,6 +1257,64 @@ export function PriceAlarmPage() {
       setBusy(false)
     }
   }
+
+  runCrawlRef.current = runCrawl
+
+  // After Quote API is set: at each Asia/Singapore hour, pull → peer compare → Lark.
+  useEffect(() => {
+    if (state.hourlyAutoPull === false) return
+    const api = (state.apiUrl || '').trim()
+    if (!api) return
+
+    let cancelled = false
+    let timer = 0
+
+    const fire = async () => {
+      if (cancelled) return
+      const key = hourKeySgt()
+      if (lastHourlyKeyRef.current === key) {
+        // Already ran this SGT hour (effect re-arm / remount).
+      } else if (busyRef.current || liveBusyRef.current) {
+        timer = window.setTimeout(() => {
+          void fire()
+        }, 20_000)
+        return
+      } else {
+        lastHourlyKeyRef.current = key
+        const at = Date.now()
+        setState((prev) => ({
+          ...prev,
+          opLogs: prependOpLogs(prev.opLogs, [
+            makeOpLog({
+              at,
+              stream: 'pull',
+              action: 'hourly_auto',
+              detail: `整点自动拉取 · ${formatSgtHourLabel(at)} · 友商比对后推 Lark`,
+              meta: { hourKey: key },
+            }),
+          ]),
+        }))
+        try {
+          await runCrawlRef.current(false)
+        } catch {
+          /* runCrawl surfaces errors via setErr */
+        }
+      }
+      if (cancelled) return
+      timer = window.setTimeout(() => {
+        void fire()
+      }, msUntilNextHourSgt())
+    }
+
+    timer = window.setTimeout(() => {
+      void fire()
+    }, msUntilNextHourSgt())
+
+    return () => {
+      cancelled = true
+      window.clearTimeout(timer)
+    }
+  }, [state.apiUrl, state.hourlyAutoPull])
 
   const onPull = () => void runCrawl(false)
   const onForcePullRetry = () => void runCrawl(true)
@@ -3486,6 +3555,20 @@ export function PriceAlarmPage() {
             autoCapitalize="off"
             autoCorrect="off"
           />
+        </label>
+        <label className="pa-check pa-hourly-auto">
+          <input
+            type="checkbox"
+            checked={state.hourlyAutoPull !== false}
+            onChange={(e) => {
+              const on = e.target.checked
+              setState((s) => ({ ...s, hourlyAutoPull: on }))
+            }}
+          />
+          <span>
+            {t('paHourlyAuto')}
+            <em className="pa-kind"> · {t('paHourlyAutoHint')}</em>
+          </span>
         </label>
         <label className="pa-check pa-crawl-all">
           <input

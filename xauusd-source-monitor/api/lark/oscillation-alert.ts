@@ -16,8 +16,6 @@ import { allowCronOrDesk, isCronBearer, setCronRouteHeaders } from './_lib/cronA
 import { touchCronHeartbeat } from './_lib/cronHeartbeat.js'
 import { readDurableJson, writeDurableJson } from './_lib/durableJson.js'
 import {
-  DEFAULT_OSC_DM_CHAT_ID,
-  DEFAULT_OSC_GROUP_CHAT_ID,
   OSC_DEMO_DAY,
   OSC_DEMO_START_HM,
   buildOscillationAlertCard,
@@ -27,6 +25,11 @@ import {
   shouldFireAlert,
   type OscillationSnapshot,
 } from './_lib/oscillationAlert.js'
+import {
+  oscDmChatEnvNames,
+  oscGroupChatEnvNames,
+  resolveEnvChatId,
+} from './_lib/chatTargets.js'
 import { shanghaiDayKey } from './_lib/market.js'
 
 export const config = {
@@ -50,21 +53,11 @@ async function writeState(s: OscState): Promise<void> {
 }
 
 function resolveGroupChatId(req?: string): string {
-  return (
-    (req || '').trim() ||
-    (process.env.LARK_OSC_GROUP_CHAT_ID || '').trim() ||
-    (process.env.LARK_DAILY_MARKET_CHAT_ID || '').trim() ||
-    DEFAULT_OSC_GROUP_CHAT_ID
-  )
+  return resolveEnvChatId(req, oscGroupChatEnvNames()).chatId
 }
 
 function resolveDmChatId(req?: string): string {
-  return (
-    (req || '').trim() ||
-    (process.env.LARK_OSC_DM_CHAT_ID || '').trim() ||
-    (process.env.LARK_MARKET_CHAT_ID || '').trim() ||
-    DEFAULT_OSC_DM_CHAT_ID
-  )
+  return resolveEnvChatId(req, oscDmChatEnvNames()).chatId
 }
 
 function alertDedupeKey(snap: OscillationSnapshot): string {

@@ -13,8 +13,10 @@ import { buildWeeklyDemoReport, weeklyDemoCard } from './_lib/weeklyReport.js'
 import { shanghaiDayKey } from './_lib/market.js'
 import { shanghaiHm } from './_lib/oscillationAlert.js'
 
-/** Same group as daily market / oscillation alerts */
-export const DEFAULT_WEEKLY_DEMO_CHAT_ID = 'oc_eb8eba24ff99a2c3ea3c9439750d65cd'
+import { resolveEnvChatId, weeklyDemoChatEnvNames } from './_lib/chatTargets.js'
+
+/** @deprecated Hardcoded oc_* removed (Hytech). Empty — set LARK_WEEKLY_DEMO_CHAT_ID. */
+export const DEFAULT_WEEKLY_DEMO_CHAT_ID = ''
 
 export const WEEKLY_DEMO_DAY =
   (process.env.LARK_WEEKLY_DEMO_DAY || '').trim() || '2026-11-25'
@@ -44,12 +46,7 @@ async function markSent(day: string): Promise<boolean> {
 }
 
 function resolveChatId(req?: string): string {
-  return (
-    (req || '').trim() ||
-    (process.env.LARK_WEEKLY_DEMO_CHAT_ID || '').trim() ||
-    (process.env.LARK_DAILY_MARKET_CHAT_ID || '').trim() ||
-    DEFAULT_WEEKLY_DEMO_CHAT_ID
-  )
+  return resolveEnvChatId(req, weeklyDemoChatEnvNames()).chatId
 }
 
 function buildDemoCard(adminOpenId?: string): {

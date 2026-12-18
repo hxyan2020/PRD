@@ -239,6 +239,11 @@ export interface PriceAlarmState {
    * Empty → pull all catalog servers (整点/默认全量).
    */
   crawlServerNames: string[]
+  /**
+   * When true and apiUrl is set, desk auto-pulls all mapped servers at each
+   * Asia/Singapore hour, runs peer compare, and pushes anomalies to Lark.
+   */
+  hourlyAutoPull: boolean
   globalThresholdPct: number
   /**
    * Our Quote API priceTime lag vs scan (minutes) → 我方价格未更新.
