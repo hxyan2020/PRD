@@ -8,6 +8,7 @@ This zip is the **Hytech EKS-ready** tip (not the older Vercel-only zip):
 - Quote API poll-all servers
 - SGT hour-on-the-hour peer mid compare + Lark
 - Lark chat IDs from env only (no hardcoded `oc_*`)
+- `docs/eks-migration-dev-response.md` — Changed / Not changed reply for Ming Loon (next to `eks-migration-dev-changes.md`)
 
 See `BUILT_AT.txt` inside the zip for commit SHA.
 
