@@ -1,6 +1,9 @@
 import { useEffect, useRef } from 'react'
 import type { FlashcardFieldId } from '../data/flashcards'
-import { addFlashcardStudyMs } from '../lib/flashcardStudyTime'
+import {
+  addFlashcardStudyMs,
+  touchFlashcardLastReviewed,
+} from '../lib/flashcardStudyTime'
 
 /**
  * Accumulate study time for a flashcard field while this hook is mounted
@@ -12,6 +15,7 @@ export function useFlashcardStudyTimer(fieldId: FlashcardFieldId | null | undefi
 
   useEffect(() => {
     if (!fieldId) return
+    touchFlashcardLastReviewed(fieldId)
 
     function flush() {
       if (sessionStartRef.current == null || !fieldId) return

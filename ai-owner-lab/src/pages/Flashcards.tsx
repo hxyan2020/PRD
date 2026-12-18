@@ -1,25 +1,99 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
-import { getFlashcardFields } from '../data/flashcards'
+import { getFlashcardFields, type FlashcardField } from '../data/flashcards'
 import { useLanguage } from '../i18n/LanguageContext'
-import { countFieldProgress } from '../lib/flashcardProgress'
+import {
+  countActiveCardsLeft,
+  countFieldProgress,
+} from '../lib/flashcardProgress'
 import {
   formatStudyDuration,
+  getAllFlashcardLastReviewedAt,
   getAllFlashcardStudyMs,
 } from '../lib/flashcardStudyTime'
+
+type DeckSort = 'recent' | 'alpha' | 'remaining'
+
+const SORT_STORAGE_KEY = 'ownlab-flashcards-deck-sort'
+
+function readSort(): DeckSort {
+  try {
+    const raw = localStorage.getItem(SORT_STORAGE_KEY)
+    if (raw === 'alpha' || raw === 'remaining' || raw === 'recent') return raw
+  } catch {
+    /* ignore */
+  }
+  return 'recent'
+}
+
+function titleOf(field: FlashcardField, lang: 'en' | 'zh') {
+  return lang === 'zh' ? field.titleZh : field.titleEn
+}
 
 export function Flashcards() {
   const { lang, t } = useLanguage()
   const location = useLocation()
   const fields = getFlashcardFields()
   const [studyMs, setStudyMs] = useState(() => getAllFlashcardStudyMs())
+  const [lastAt, setLastAt] = useState(() => getAllFlashcardLastReviewedAt())
+  const [sort, setSort] = useState<DeckSort>(() => readSort())
   const [tick, setTick] = useState(0)
 
   // Refresh totals whenever we land back on this page (after leaving a deck).
   useEffect(() => {
     setStudyMs(getAllFlashcardStudyMs())
+    setLastAt(getAllFlashcardLastReviewedAt())
     setTick((n) => n + 1)
   }, [location.key])
+
+  function onSortChange(next: DeckSort) {
+    setSort(next)
+    try {
+      localStorage.setItem(SORT_STORAGE_KEY, next)
+    } catch {
+      /* ignore */
+    }
+  }
+
+  const ordered = useMemo(() => {
+    void tick
+    const rows = fields.map((field) => {
+      const cardIds = field.cards.map((c) => c.id)
+      const progress = countFieldProgress(field.id, cardIds)
+      const remaining = countActiveCardsLeft(field.id, cardIds)
+      return {
+        field,
+        progress,
+        remaining,
+        lastAt: lastAt[field.id] ?? 0,
+        title: titleOf(field, lang),
+      }
+    })
+
+    rows.sort((a, b) => {
+      // Available decks first, locked last — within each group apply sort.
+      if (a.field.available !== b.field.available) {
+        return a.field.available ? -1 : 1
+      }
+      if (sort === 'alpha') {
+        return a.title.localeCompare(b.title, lang === 'zh' ? 'zh' : 'en', {
+          sensitivity: 'base',
+        })
+      }
+      if (sort === 'remaining') {
+        if (a.remaining !== b.remaining) return a.remaining - b.remaining
+        return a.title.localeCompare(b.title, lang === 'zh' ? 'zh' : 'en', {
+          sensitivity: 'base',
+        })
+      }
+      // recent
+      if (a.lastAt !== b.lastAt) return b.lastAt - a.lastAt
+      return a.title.localeCompare(b.title, lang === 'zh' ? 'zh' : 'en', {
+        sensitivity: 'base',
+      })
+    })
+    return rows
+  }, [fields, lang, lastAt, sort, tick])
 
   return (
     <div className="page flashcards-page">
@@ -29,9 +103,21 @@ export function Flashcards() {
         <p className="section-lede">{t('flashcardsLede')}</p>
       </header>
 
+      <div className="flashcards-sort notebook-sort">
+        <label htmlFor="flashcards-sort">{t('flashcardsSortLabel')}</label>
+        <select
+          id="flashcards-sort"
+          value={sort}
+          onChange={(e) => onSortChange(e.target.value as DeckSort)}
+        >
+          <option value="recent">{t('flashcardsSortRecent')}</option>
+          <option value="alpha">{t('flashcardsSortAlpha')}</option>
+          <option value="remaining">{t('flashcardsSortRemaining')}</option>
+        </select>
+      </div>
+
       <section className="flashcard-field-grid" aria-label={t('flashcardsTitle')}>
-        {fields.map((field) => {
-          const title = lang === 'zh' ? field.titleZh : field.titleEn
+        {ordered.map(({ field, progress, remaining, title }) => {
           const blurb = lang === 'zh' ? field.blurbZh : field.blurbEn
           const ready = field.cards.length
           const countLabel = t('flashcardsCount', {
@@ -46,19 +132,20 @@ export function Flashcards() {
                   time: formatStudyDuration(spentMs, lang),
                 })
               : t('flashcardsStudyTimeNone')
-          const progress = countFieldProgress(
-            field.id,
-            field.cards.map((c) => c.id),
-          )
-          // tick forces re-read after navigation
-          void tick
 
           const stats = (
             <div className="flashcard-field-stats">
               <span>{t('flashcardsStatPassed', { n: progress.passed })}</span>
               <span>{t('flashcardsStatRepeat', { n: progress.repeat })}</span>
-              <span>{t('flashcardsStatUnreviewed', { n: progress.unreviewed })}</span>
+              <span>
+                {t('flashcardsStatUnreviewed', { n: progress.unreviewed })}
+              </span>
               <span>{t('flashcardsStatNoted', { n: progress.noted })}</span>
+              {field.available ? (
+                <span className="flashcard-field-left">
+                  {t('flashcardsCardsLeft', { n: remaining })}
+                </span>
+              ) : null}
             </div>
           )
 

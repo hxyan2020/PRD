@@ -143,15 +143,4 @@ export const flashcardFields: FlashcardField[] = [
     blurbZh: '量化交易、因子研究、回测、组合构建、实盘执行与买方风控 —— 100 问。',
     cards: quantTradingCards,
   },
-  {
-    id: 'rag-agents',
-    theme: 'rose',
-    available: false,
-    targetCount: 100,
-    titleEn: 'RAG & agents',
-    titleZh: 'RAG 与智能体',
-    blurbEn: 'Retrieval, tools, memory, and agent failure modes — coming next.',
-    blurbZh: '检索、工具、记忆与智能体故障模式——下一组题库。',
-    cards: [],
-  },
 ]

@@ -1,3 +1,4 @@
+import { htmlToMarkdown } from './htmlToMarkdown'
 import { htmlToPlainText, renderNoteHtml } from './sanitizeHtml'
 import type { NotebookEntry } from '../hooks/useNotebook'
 
@@ -27,7 +28,14 @@ function explanationAsHtml(raw: string): string {
     .join('')
 }
 
-/** Build title + body (+ explanation) for clipboard — HTML keeps formatting in Docs. */
+function bodyAsMarkdown(raw: string): string {
+  const text = String(raw || '').trim()
+  if (!text) return ''
+  if (/<\/?[a-z][\s\S]*>/i.test(text)) return htmlToMarkdown(text)
+  return text
+}
+
+/** Build title + body (+ explanation) for clipboard — plain text is Markdown (tables included). */
 export function noteContentForClipboard(entry: NotebookEntry): { html: string; text: string } {
   const title =
     entry.title?.trim() ||
@@ -43,11 +51,8 @@ export function noteContentForClipboard(entry: NotebookEntry): { html: string; t
     .filter(Boolean)
     .join('\n')
 
-  const text = [
-    title,
-    htmlToPlainText(entry.selectedText).trim() || entry.selectedText.trim(),
-    (entry.explanation || '').replace(/\*\*/g, '').trim(),
-  ]
+  const explMd = (entry.explanation || '').trim()
+  const text = [`# ${title}`, bodyAsMarkdown(entry.selectedText), explMd ? `## Explanation\n\n${explMd}` : '']
     .filter(Boolean)
     .join('\n\n')
 
@@ -73,4 +78,32 @@ export async function copyNoteContent(entry: NotebookEntry): Promise<void> {
     /* fall through to plain text */
   }
   await navigator.clipboard.writeText(text)
+}
+
+/**
+ * Intercept browser copy inside a note body so selected tables become Markdown
+ * in text/plain (what chat / agents receive on paste).
+ */
+export function copySelectionAsMarkdown(event: ClipboardEvent, root: HTMLElement): boolean {
+  const sel = window.getSelection()
+  if (!sel || sel.isCollapsed || sel.rangeCount === 0) return false
+  if (!root.contains(sel.anchorNode) && !root.contains(sel.focusNode)) return false
+
+  const holder = document.createElement('div')
+  for (let i = 0; i < sel.rangeCount; i++) {
+    holder.appendChild(sel.getRangeAt(i)!.cloneContents())
+  }
+  const fragmentHtml = holder.innerHTML
+  if (!fragmentHtml.trim()) return false
+
+  const md = htmlToMarkdown(fragmentHtml)
+  if (!md.trim()) return false
+
+  event.clipboardData?.setData('text/plain', md)
+  // Keep HTML for rich paste destinations when available.
+  if (fragmentHtml) {
+    event.clipboardData?.setData('text/html', fragmentHtml)
+  }
+  event.preventDefault()
+  return true
 }

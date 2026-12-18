@@ -19,6 +19,7 @@ import {
   fileToNoteImageDataUrl,
   isAllowedImageMime,
 } from '../lib/noteImage'
+import { copySelectionAsMarkdown } from '../lib/copyNoteContent'
 import {
   plainTextListsToHtml,
   structuredClipboardHtml,
@@ -874,6 +875,11 @@ export const RichTextEditor = forwardRef<RichTextEditorHandle, Props>(function R
           }}
           onMouseUp={captureSelection}
           onSelect={captureSelection}
+          onCopy={(e) => {
+            const root = editorRef.current
+            if (!root) return
+            copySelectionAsMarkdown(e.nativeEvent, root)
+          }}
           onClick={(e) => {
             const img = (e.target as HTMLElement | null)?.closest?.('img')
             if (!img || !editorRef.current?.contains(img)) return

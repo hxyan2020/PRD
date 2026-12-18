@@ -1,4 +1,11 @@
 import { isCategoryColorId, nextCategoryColor } from '../lib/categoryColors'
+import {
+  extractQuestionFromFlashcardNoteHtml,
+  flashcardNoteMigrateStorageKey,
+  flashcardNoteTitle,
+  looksLikeFlashcardNote,
+  matchFlashcardDeckPrefix,
+} from '../lib/flashcardNoteFormat'
 import { readFolderBackup, requestPersistentStorage, writeFolderBackup } from '../lib/notebookFolderBackup'
 import {
   getCloudSyncStatus,
@@ -492,6 +499,9 @@ async function hydrate(): Promise<void> {
   cache.trash = trash
   cache.categories = categories
   ready = true
+
+  await migrateFlashcardNotesIntoCategories()
+
   entryListeners.forEach((listener) => listener(cache.entries))
   trashListeners.forEach((listener) => listener(cache.trash))
   categoryListeners.forEach((listener) => listener(cache.categories))
@@ -524,6 +534,86 @@ async function hydrate(): Promise<void> {
     }
     await scheduleDurableSync()
   })()
+}
+
+/**
+ * Flashcard "Add to notes" used to prefix the deck into the title.
+ * Move that deck name into a notebook category and keep the question as title.
+ * Idempotent — also re-runs after cloud/folder import so synced legacy notes get fixed.
+ */
+async function migrateFlashcardNotesIntoCategories(): Promise<void> {
+  let categories = [...cache.categories]
+  const ensureCategoryId = (name: string): string => {
+    const match = categories.find((c) => c.name.toLowerCase() === name.toLowerCase())
+    if (match) return match.id
+    const next: NotebookCategory = {
+      id: uid('cat'),
+      name,
+      createdAt: new Date().toISOString(),
+      color: nextCategoryColor(categories.map((c) => c.color)),
+    }
+    categories = sortCategories([...categories, next])
+    return next.id
+  }
+
+  let changed = false
+  const nextEntries = cache.entries.map((entry) => {
+    if (entry.type !== 'note' || !looksLikeFlashcardNote(entry)) return entry
+    const prefix = matchFlashcardDeckPrefix(entry.title)
+    const questionPlain =
+      extractQuestionFromFlashcardNoteHtml(entry.selectedText || '') ||
+      prefix?.questionHint ||
+      ''
+    if (!prefix?.deckName && !questionPlain) return entry
+
+    const nextTitle = prefix
+      ? flashcardNoteTitle(questionPlain || prefix.questionHint || entry.title || 'Flashcard')
+      : entry.title
+    let categoryIds = [...(normalizeCategoryIds(entry.categoryIds) ?? [])]
+    if (prefix?.deckName) {
+      const catId = ensureCategoryId(prefix.deckName)
+      if (!categoryIds.includes(catId)) categoryIds = [...categoryIds, catId]
+    } else if (!categoryIds.length && questionPlain) {
+      return entry
+    }
+    const normalizedIds = normalizeCategoryIds(categoryIds)
+
+    if (
+      entry.title === nextTitle &&
+      categoryIdsJoin(entry.categoryIds) === categoryIdsJoin(normalizedIds)
+    ) {
+      return entry
+    }
+    changed = true
+    return {
+      ...entry,
+      title: nextTitle,
+      categoryIds: normalizedIds,
+      updatedAt: new Date().toISOString(),
+    }
+  })
+
+  if (changed || categories.length !== cache.categories.length) {
+    const sortedEntries = sortEntries(nextEntries)
+    const sortedCategories = sortCategories(categories)
+    await saveSnapshot(sortedEntries, cache.trash, sortedCategories)
+    await persistKey(IDB_KEYS.entries, sortedEntries)
+    await persistKey(IDB_KEYS.categories, sortedCategories)
+    cache.entries = sortedEntries
+    cache.categories = sortedCategories
+    entryListeners.forEach((listener) => listener(cache.entries))
+    categoryListeners.forEach((listener) => listener(cache.categories))
+  }
+
+  try {
+    localStorage.setItem(flashcardNoteMigrateStorageKey(), '1')
+  } catch {
+    /* ignore */
+  }
+}
+
+function categoryIdsJoin(ids: string[] | undefined): string {
+  return [...(normalizeCategoryIds(ids) ?? [])].sort().join(',')
 }
 
 function ensureReady(): Promise<void> {
@@ -1391,6 +1481,7 @@ export const notebookStore = {
       await saveSnapshot(cache.entries, cache.trash, cache.categories)
       return entries.length
     })
+    await migrateFlashcardNotesIntoCategories()
     if (options?.syncCloud !== false) {
       await scheduleDurableSync()
     }
@@ -2164,7 +2255,6 @@ export const notebookStore = {
       const nextAttachments =
         patch.attachments !== undefined ? parseAttachments(patch.attachments) : current.attachments
       const hasFiles = (nextAttachments?.length ?? 0) > 0
-      if (!selectedText && !hasFiles) return entries
 
       let explanation = current.explanation
       if (patch.explanation !== undefined) {
@@ -2177,6 +2267,9 @@ export const notebookStore = {
         const next = patch.title.trim()
         title = next || undefined
       }
+
+      // Allow title/category-only notes (e.g. Capture an idea) with an empty body.
+      if (!selectedText && !hasFiles && !title) return entries
 
       const categoryIds =
         patch.categoryIds !== undefined
