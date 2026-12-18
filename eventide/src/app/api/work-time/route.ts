@@ -11,6 +11,7 @@ import {
   pushWorkTimer,
   startOrResumeWorkTimer,
   stopWorkTimer,
+  subtractTimeWorkTimer,
   syncWorkTimer,
 } from "@/lib/work-time-store";
 
@@ -35,12 +36,15 @@ export async function POST(request: Request) {
   if (!auth.ok) return auth.response;
 
   let body: {
-    action?: "start" | "resume" | "pause" | "stop" | "sync" | "seed" | "push" | "add";
+    action?: "start" | "resume" | "pause" | "stop" | "sync" | "seed" | "push" | "add" | "subtract";
     seedTotalMs?: number;
     seedDate?: string;
     addMs?: number;
     addHours?: number;
     addMinutes?: number;
+    subtractMs?: number;
+    subtractHours?: number;
+    subtractMinutes?: number;
     timer?: {
       workDate?: string;
       status?: string;
@@ -158,6 +162,26 @@ export async function POST(request: Request) {
       totalMs: result.timer.totalMs,
       band: result.timer.band,
     });
+  } else if (action === "subtract") {
+    const fromParts =
+      Math.max(0, Math.floor(Number(body.subtractHours) || 0)) * 60 * 60 * 1000 +
+      Math.max(0, Math.floor(Number(body.subtractMinutes) || 0)) * 60 * 1000;
+    const subtractMs = Math.max(
+      0,
+      Math.min(
+        WORK_ADD_MAX_MS,
+        Math.floor(Number(body.subtractMs) || 0) || fromParts,
+      ),
+    );
+    if (subtractMs < 60_000) {
+      return privateJson({ error: "Subtract at least 1 minute." }, 400);
+    }
+    result = await subtractTimeWorkTimer(auth.owner, subtractMs);
+    await logActivity(auth.owner, "work_timer.subtract", "Subtracted time from work timer.", {
+      subtractMs,
+      totalMs: result.timer.totalMs,
+      band: result.timer.band,
+    });
   } else if (action === "sync") {
     result = await syncWorkTimer(auth.owner);
   } else if (action === "push") {
@@ -194,8 +218,10 @@ export async function POST(request: Request) {
             ? "Timer running."
             : action === "add"
               ? "Time added — timer running."
-              : action === "push"
-                ? "Synced offline time."
-                : "Synced.",
+              : action === "subtract"
+                ? "Time subtracted — timer running."
+                : action === "push"
+                  ? "Synced offline time."
+                  : "Synced.",
   });
 }

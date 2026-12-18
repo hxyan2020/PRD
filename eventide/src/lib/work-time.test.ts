@@ -6,6 +6,7 @@ import {
   liveTotalMs,
   parseAddDurationMs,
   rollTimerToDate,
+  subtractTimeFromTimer,
   workTimeBand,
   WORK_ADD_MAX_MS,
   WORK_GREEN_MS,
@@ -158,5 +159,25 @@ describe("addTimeToTimer", () => {
     );
     expect(added.accruedMs).toBe(WORK_ADD_MAX_MS);
     expect(added.status).toBe("running");
+  });
+
+  it("subtracts time and floors at zero while keeping the timer running", () => {
+    const now = new Date("2026-11-30T02:00:00.000Z");
+    const base = {
+      workDate: "2026-11-30",
+      status: "paused" as const,
+      accruedMs: 90 * 60 * 1000,
+      segmentStartedAt: null,
+      totalMs: 90 * 60 * 1000,
+      band: "green" as const,
+    };
+    const cut = subtractTimeFromTimer(base, 30 * 60 * 1000, "2026-11-30", now);
+    expect(cut.status).toBe("running");
+    expect(cut.accruedMs).toBe(60 * 60 * 1000);
+    expect(cut.segmentStartedAt).toBe(now.toISOString());
+
+    const floored = subtractTimeFromTimer(base, 3 * 60 * 60 * 1000, "2026-11-30", now);
+    expect(floored.accruedMs).toBe(0);
+    expect(floored.status).toBe("running");
   });
 });

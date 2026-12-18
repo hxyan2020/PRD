@@ -4,6 +4,7 @@ import {
   applyTimerAction,
   emptyWorkTimer,
   rollTimerToDate,
+  subtractTimeFromTimer,
   withLiveTotals,
   type WorkTimeJournalEntry,
   type WorkTimerAction,
@@ -125,6 +126,14 @@ export function applyLocalAddTime(
   now = new Date(),
 ): WorkTimerSnapshot {
   return addTimeToTimer(timer, addMs, sgtDateString(now), now);
+}
+
+export function applyLocalSubtractTime(
+  timer: WorkTimerSnapshot,
+  subtractMs: number,
+  now = new Date(),
+): WorkTimerSnapshot {
+  return subtractTimeFromTimer(timer, subtractMs, sgtDateString(now), now);
 }
 
 export function isBrowserOffline() {

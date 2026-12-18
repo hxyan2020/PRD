@@ -165,6 +165,33 @@ export function addTimeToTimer(
   );
 }
 
+/**
+ * Subtract wall-clock time from today’s total (floor at 0), then keep the
+ * timer running so it continues to count from the new total.
+ */
+export function subtractTimeFromTimer(
+  timer: WorkTimerSnapshot,
+  subtractMs: number,
+  today: string,
+  now = new Date(),
+): WorkTimerSnapshot {
+  const delta = Math.max(0, Math.min(WORK_ADD_MAX_MS, Math.floor(Number(subtractMs) || 0)));
+  const { timer: rolled } = rollTimerToDate(timer, today, now);
+  const live = withLiveTotals(rolled, now);
+  const accruedMs = Math.max(0, live.totalMs - delta);
+  return withLiveTotals(
+    {
+      workDate: today,
+      status: "running",
+      accruedMs,
+      segmentStartedAt: now.toISOString(),
+      totalMs: accruedMs,
+      band: workTimeBand(accruedMs),
+    },
+    now,
+  );
+}
+
 export function parseAddDurationMs(hours: number, minutes: number): number {
   const h = Math.max(0, Math.floor(Number(hours) || 0));
   const m = Math.max(0, Math.floor(Number(minutes) || 0));

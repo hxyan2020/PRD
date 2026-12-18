@@ -5,6 +5,7 @@ import { formatSgtTimestamp } from "@/lib/format";
 import { sgtDateString } from "@/lib/time";
 import {
   applyLocalAddTime,
+  applyLocalSubtractTime,
   applyLocalTimerAction,
   clearWorkTimerPendingFlag,
   hydrateWorkTimerCache,
@@ -46,6 +47,12 @@ const ADD_PRESETS = [
   { label: "+15m", hours: 0, minutes: 15 },
   { label: "+30m", hours: 0, minutes: 30 },
   { label: "+1h", hours: 1, minutes: 0 },
+] as const;
+
+const SUBTRACT_PRESETS = [
+  { label: "−15m", hours: 0, minutes: 15 },
+  { label: "−30m", hours: 0, minutes: 30 },
+  { label: "−1h", hours: 1, minutes: 0 },
 ] as const;
 
 export function WorkTimer({ busy, onBusy, onError, onToast }: Props) {
@@ -252,20 +259,27 @@ export function WorkTimer({ busy, onBusy, onError, onToast }: Props) {
     }
   }
 
-  async function addTime(hours: number, minutes: number) {
-    const addMs = parseAddDurationMs(hours, minutes);
-    if (addMs < 60_000) {
-      onError("Add at least 1 minute.");
+  async function adjustTime(hours: number, minutes: number, direction: "add" | "subtract") {
+    const deltaMs = parseAddDurationMs(hours, minutes);
+    if (deltaMs < 60_000) {
+      onError(direction === "add" ? "Add at least 1 minute." : "Subtract at least 1 minute.");
       return;
     }
     onBusy(true);
     onError(null);
-    const localNext = applyLocalAddTime(baseTimer(), addMs);
+    const localNext =
+      direction === "add"
+        ? applyLocalAddTime(baseTimer(), deltaMs)
+        : applyLocalSubtractTime(baseTimer(), deltaMs);
     applyPayload({ timer: localNext, history }, { pendingSync: true });
 
     if (isBrowserOffline()) {
       setOffline(true);
-      onToast("Added offline — timer keeps counting on this device.");
+      onToast(
+        direction === "add"
+          ? "Added offline — timer keeps counting on this device."
+          : "Subtracted offline — timer keeps counting on this device.",
+      );
       onBusy(false);
       return;
     }
@@ -274,26 +288,47 @@ export function WorkTimer({ busy, onBusy, onError, onToast }: Props) {
       const res = await fetch("/api/work-time", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          action: "add",
-          addHours: Math.max(0, Math.floor(hours) || 0),
-          addMinutes: Math.max(0, Math.floor(minutes) || 0),
-          addMs,
-        }),
+        body: JSON.stringify(
+          direction === "add"
+            ? {
+                action: "add",
+                addHours: Math.max(0, Math.floor(hours) || 0),
+                addMinutes: Math.max(0, Math.floor(minutes) || 0),
+                addMs: deltaMs,
+              }
+            : {
+                action: "subtract",
+                subtractHours: Math.max(0, Math.floor(hours) || 0),
+                subtractMinutes: Math.max(0, Math.floor(minutes) || 0),
+                subtractMs: deltaMs,
+              },
+        ),
       });
       const json = await res.json();
       if (!res.ok) {
         setPendingSync(true);
-        onError(json.error || "Could not add time — kept local total.");
+        onError(
+          json.error ||
+            (direction === "add"
+              ? "Could not add time — kept local total."
+              : "Could not subtract time — kept local total."),
+        );
         return;
       }
       applyPayload(json, { pendingSync: false });
-      onToast(json.message || "Time added — timer running.");
+      onToast(
+        json.message ||
+          (direction === "add" ? "Time added — timer running." : "Time subtracted — timer running."),
+      );
       setOffline(false);
     } catch {
       setOffline(true);
       setPendingSync(true);
-      onToast("Added on this device — will sync when online.");
+      onToast(
+        direction === "add"
+          ? "Added on this device — will sync when online."
+          : "Subtracted on this device — will sync when online.",
+      );
     } finally {
       onBusy(false);
     }
@@ -368,11 +403,13 @@ export function WorkTimer({ busy, onBusy, onError, onToast }: Props) {
           className="work-timer-add"
           onSubmit={(e) => {
             e.preventDefault();
-            void addTime(Number(addHours), Number(addMinutes));
+            void adjustTime(Number(addHours), Number(addMinutes), "add");
           }}
         >
-          <p className="work-timer-add-label">Add time</p>
-          <p className="work-timer-add-hint">Adds to today’s total, then keeps counting.</p>
+          <p className="work-timer-add-label">Adjust time</p>
+          <p className="work-timer-add-hint">
+            Add or subtract from today’s total, then keep counting.
+          </p>
           <div className="work-timer-add-row">
             <label className="work-timer-add-field">
               <span>Hours</span>
@@ -400,11 +437,21 @@ export function WorkTimer({ busy, onBusy, onError, onToast }: Props) {
                 onChange={(e) => setAddMinutes(e.target.value)}
               />
             </label>
-            <button type="submit" className="btn-secondary" disabled={busy}>
-              Add
-            </button>
+            <div className="work-timer-add-actions">
+              <button type="submit" className="btn-secondary" disabled={busy}>
+                Add
+              </button>
+              <button
+                type="button"
+                className="btn-ghost"
+                disabled={busy}
+                onClick={() => void adjustTime(Number(addHours), Number(addMinutes), "subtract")}
+              >
+                Minus
+              </button>
+            </div>
           </div>
-          <div className="work-timer-add-presets" role="group" aria-label="Quick add">
+          <div className="work-timer-add-presets" role="group" aria-label="Quick adjust">
             {ADD_PRESETS.map((preset) => (
               <button
                 key={preset.label}
@@ -414,7 +461,22 @@ export function WorkTimer({ busy, onBusy, onError, onToast }: Props) {
                 onClick={() => {
                   setAddHours(String(preset.hours));
                   setAddMinutes(String(preset.minutes));
-                  void addTime(preset.hours, preset.minutes);
+                  void adjustTime(preset.hours, preset.minutes, "add");
+                }}
+              >
+                {preset.label}
+              </button>
+            ))}
+            {SUBTRACT_PRESETS.map((preset) => (
+              <button
+                key={preset.label}
+                type="button"
+                className="btn-ghost"
+                disabled={busy}
+                onClick={() => {
+                  setAddHours(String(preset.hours));
+                  setAddMinutes(String(preset.minutes));
+                  void adjustTime(preset.hours, preset.minutes, "subtract");
                 }}
               >
                 {preset.label}

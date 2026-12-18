@@ -4,6 +4,7 @@ import { sgtDateString } from "./time";
 import {
   addTimeToTimer,
   liveTotalMs,
+  subtractTimeFromTimer,
   WORK_ADD_MAX_MS,
   workTimeBand,
   type WorkTimeBand,
@@ -241,6 +242,34 @@ export async function addTimeWorkTimer(
   const next = addTimeToTimer(
     current,
     Math.max(0, Math.min(WORK_ADD_MAX_MS, Math.floor(Number(addMs) || 0))),
+    today,
+    now,
+  );
+  await writeState(owner, {
+    workDate: today,
+    status: "running",
+    segmentStartedAt: next.segmentStartedAt,
+    accruedMs: next.accruedMs,
+  });
+  return syncWorkTimer(owner, now);
+}
+
+/** Fold live time, subtract a manual duration (floor at 0), and leave running. */
+export async function subtractTimeWorkTimer(
+  owner: string,
+  subtractMs: number,
+): Promise<{
+  timer: WorkTimerSnapshot;
+  history: WorkTimeJournalEntry[];
+}> {
+  const now = new Date();
+  await syncWorkTimer(owner, now);
+  const today = sgtDateString(now);
+  const row = await readState(owner);
+  const current = snapshotFromState(row, today, now);
+  const next = subtractTimeFromTimer(
+    current,
+    Math.max(0, Math.min(WORK_ADD_MAX_MS, Math.floor(Number(subtractMs) || 0))),
     today,
     now,
   );

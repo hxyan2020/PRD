@@ -330,6 +330,19 @@ a {
   font-size: 1rem;
 }
 
+.work-timer-add-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  align-items: stretch;
+}
+
+.work-timer-add-actions .btn-secondary,
+.work-timer-add-actions .btn-ghost {
+  min-height: 2.5rem;
+  min-width: 4.75rem;
+}
+
 .work-timer-add-presets {
   display: flex;
   flex-wrap: wrap;
@@ -4401,8 +4414,13 @@ a.home-gratitude-link .notes-box .gratitude-list time {
     align-items: stretch;
   }
 
-  .work-timer-add-row > .btn-secondary {
+  .work-timer-add-actions {
     flex: 1 1 100%;
+  }
+
+  .work-timer-add-actions .btn-secondary,
+  .work-timer-add-actions .btn-ghost {
+    flex: 1 1 0;
     min-height: 2.75rem;
   }
 
