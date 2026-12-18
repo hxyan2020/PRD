@@ -1,4 +1,5 @@
 import { classifyAsset, equityPeerSymbol, normalizeSymbol } from './assetClass'
+import { lookupSymbolAssetType } from './symbolAssetTypes'
 import { deskProxyJson } from './deskProxy'
 import { isPeerMarketClosed, peerMarketClosedStatus } from './marketHours'
 import { vsSourceSpreadPct } from './parseQuoteApi'
@@ -51,6 +52,7 @@ const INDEX_YAHOO: Record<string, string> = {
   US500: '^GSPC',
   SPX500: '^GSPC',
   SPX: '^GSPC',
+  SP500: '^GSPC',
   US100: '^NDX',
   NAS100: '^NDX',
   NDX: '^NDX',
@@ -59,10 +61,12 @@ const INDEX_YAHOO: Record<string, string> = {
   DJ30: '^DJI',
   UK100: '^FTSE',
   FTSE: '^FTSE',
+  FTSE100: '^FTSE',
   GER40: '^GDAXI',
   GER30: '^GDAXI',
   DE40: '^GDAXI',
   DAX: '^GDAXI',
+  DAX40: '^GDAXI',
   FRA40: '^FCHI',
   CAC40: '^FCHI',
   EU50: '^STOXX50E',
@@ -70,12 +74,20 @@ const INDEX_YAHOO: Record<string, string> = {
   JP225: '^N225',
   NI225: '^N225',
   NK225: '^N225',
+  NIKKEI225: '^N225',
+  JPN225: '^N225',
   HK50: '^HSI',
   HSI: '^HSI',
+  HSIHS: '^HSI',
   AU200: '^AXJO',
   AUS200: '^AXJO',
   VIX: '^VIX',
   CHINA50: 'XIN9.FGI',
+  IND50: '^NSEI',
+  IN50: '^NSEI',
+  USFNGS: '^NYFANG',
+  SWS20S: '^SSMI',
+  QSEUSD: '^QSI',
 }
 
 /** Exact CFD/broker symbols → Yahoo futures (USD). Do NOT prefix-match XAUEUR→GC=F. */
@@ -99,6 +111,22 @@ const COMMODITY_YAHOO: Record<string, string> = {
   NG: 'NG=F',
   COPPER: 'HG=F',
   HG: 'HG=F',
+  COCOA: 'CC=F',
+  COCOAC: 'CC=F',
+  COFFEE: 'KC=F',
+  COFFEEC: 'KC=F',
+  COTTON: 'CT=F',
+  COTTONC: 'CT=F',
+  ROBUSTA: 'RM=F',
+  SUGAR: 'SB=F',
+  CORN: 'ZC=F',
+  WHEAT: 'ZW=F',
+  SOY: 'ZS=F',
+  SOYBEAN: 'ZS=F',
+  UKOUSD: 'BZ=F',
+  UKO: 'BZ=F',
+  NZCUSD: 'ZC=F',
+  UKCGBP: 'CC=F',
 }
 
 /** Bullion metal → USD futures ticker on Yahoo. */
@@ -175,34 +203,108 @@ const CRYPTO_VENUE_BASE: Record<string, string> = {
   MIOTA: 'IOTA',
 }
 
+/**
+ * Fiat quote legs that rarely exist as spot pairs on Binance/OKX.
+ * Fetch BASE-USDT then convert via USD-per-quote FX.
+ */
+const CRYPTO_FX_QUOTES = new Set([
+  'JPY',
+  'EUR',
+  'GBP',
+  'AED',
+  'THB',
+  'TWD',
+  'CNH',
+  'CNY',
+  'IDR',
+  'INR',
+  'CLP',
+  'COP',
+  'AUD',
+  'CAD',
+  'CHF',
+  'HKD',
+  'SGD',
+  'NZD',
+  'KRW',
+  'BRL',
+  'MXN',
+  'TRY',
+  'ZAR',
+  'SEK',
+  'NOK',
+  'DKK',
+])
+
 /** Split broker crypto symbol into venue base + quote (USD→USDT for spot). */
 export function cryptoVenueLegs(
   symbol: string,
 ): { base: string; quote: string; bookQuote: string } | null {
   const raw = normalizeSymbol(symbol)
-  for (const q of ['USDT', 'USDC', 'BUSD', 'BTC', 'ETH', 'EUR', 'JPY', 'GBP', 'USD']) {
+  // Longer quotes first so USDT wins over USD, etc.
+  const quotes = [
+    'USDT',
+    'USDC',
+    'BUSD',
+    'BTC',
+    'ETH',
+    'JPY',
+    'EUR',
+    'GBP',
+    'AED',
+    'THB',
+    'TWD',
+    'CNH',
+    'CNY',
+    'IDR',
+    'INR',
+    'CLP',
+    'COP',
+    'AUD',
+    'CAD',
+    'CHF',
+    'HKD',
+    'SGD',
+    'NZD',
+    'KRW',
+    'BRL',
+    'MXN',
+    'TRY',
+    'ZAR',
+    'SEK',
+    'NOK',
+    'DKK',
+    'USD',
+  ]
+  for (const q of quotes) {
     if (!raw.endsWith(q) || raw.length <= q.length) continue
     let left = raw.slice(0, raw.length - q.length)
     left = CRYPTO_VENUE_BASE[left] || left
     if (!left) continue
+    // Skip synthetic crypto×index / crypto×metal (BTCDOW, BTCXAU, ETHGLD, …)
+    if (/^(XAU|GLD|DOW|NAS)$/.test(q)) return null
     const quote = q === 'USD' ? 'USDT' : q
     return { base: left, quote, bookQuote: q }
   }
   return null
 }
 
+function cryptoUsesUsdtFx(bookQuote: string): boolean {
+  return CRYPTO_FX_QUOTES.has(bookQuote)
+}
+
 export function cryptoBinanceSymbol(symbol: string): string | null {
   const legs = cryptoVenueLegs(symbol)
   if (!legs) return null
-  // Spot bookTicker has no JPY pairs for most alts — use USDT mid + FX instead.
-  if (legs.bookQuote === 'JPY') return `${legs.base}USDT`
+  // Spot bookTicker lacks most fiat pairs — use USDT mid + FX instead.
+  if (cryptoUsesUsdtFx(legs.bookQuote)) return `${legs.base}USDT`
   return `${legs.base}${legs.quote}`
 }
 
 export function cryptoOkxInstId(symbol: string): string | null {
   const legs = cryptoVenueLegs(symbol)
   if (!legs) return null
-  if (legs.bookQuote === 'JPY') return `${legs.base}-USDT`
+  if (cryptoUsesUsdtFx(legs.bookQuote)) return `${legs.base}-USDT`
   return `${legs.base}-${legs.quote}`
 }
 
@@ -537,29 +639,28 @@ export function resolveSourceApiForSymbol(
  * Crypto quoted in JPY (ADAJPY): venues rarely list *-JPY spot.
  * Take USDT mid and multiply by USDJPY (USDT≈USD for this desk).
  */
-async function applyCryptoJpyFx(
+/** Convert a USDT spot mid into the book’s fiat quote (JPY, AED, THB, …). */
+async function applyCryptoFiatFx(
   usdtMid: LiveQuoteResult,
   symbol: string,
 ): Promise<LiveQuoteResult> {
   const legs = cryptoVenueLegs(symbol)
-  if (!legs || legs.bookQuote !== 'JPY') return usdtMid
+  if (!legs || !cryptoUsesUsdtFx(legs.bookQuote)) return usdtMid
   if (usdtMid.mid == null || !(usdtMid.mid > 0)) return usdtMid
 
-  const fx = await fetchUsdPerQuote('JPY')
-  // usdPerQuote = JPY per 1 USD when using USDJPY=X inverted path, or JPYUSD rate.
-  // fetchUsdPerQuote returns how many USD one unit of quote is worth.
-  // For JPY: JPYUSD=X ≈ 0.0067 USD per JPY → usdPerQuote small.
-  // We need crypto mid in JPY = USDT mid * (JPY per USD) = USDT mid / usdPerQuote.
+  const fxQuote = legs.bookQuote === 'CNH' ? 'CNY' : legs.bookQuote
+  const fx = await fetchUsdPerQuote(fxQuote)
+  // fetchUsdPerQuote → USD per 1 unit of quote. Fiat mid = USDT mid / usdPerQuote.
   if (fx.usdPerQuote == null || !(fx.usdPerQuote > 0)) {
     return {
       mid: null,
-      error: fx.error || 'Cannot FX-convert crypto USDT → JPY',
+      error: fx.error || `Cannot FX-convert crypto USDT → ${legs.bookQuote}`,
       via: usdtMid.via,
     }
   }
   const mid = usdtMid.mid / fx.usdPerQuote
   if (!Number.isFinite(mid) || !(mid > 0)) {
-    return { mid: null, error: `Bad ${legs.base}JPY conversion` }
+    return { mid: null, error: `Bad ${legs.base}${legs.bookQuote} conversion` }
   }
   const priceTimeMs =
     usdtMid.priceTimeMs != null && fx.priceTimeMs != null
@@ -567,7 +668,7 @@ async function applyCryptoJpyFx(
       : usdtMid.priceTimeMs ?? fx.priceTimeMs ?? Date.now()
   return {
     mid,
-    via: `${usdtMid.via} / ${fx.via} → ${legs.base}JPY`,
+    via: `${usdtMid.via} / ${fx.via} → ${legs.base}${legs.bookQuote}`,
     priceTimeMs,
   }
 }
@@ -596,7 +697,7 @@ async function fetchBinanceMid(symbol: string): Promise<LiveQuoteResult> {
     via: `Binance ${pair}`,
     priceTimeMs: Date.now(),
   }
-  return applyCryptoJpyFx(usdt, symbol)
+  return applyCryptoFiatFx(usdt, symbol)
 }
 
 async function fetchOkxMid(symbol: string): Promise<LiveQuoteResult> {
@@ -631,7 +732,7 @@ async function fetchOkxMid(symbol: string): Promise<LiveQuoteResult> {
     via: `OKX ${inst}`,
     priceTimeMs: Number.isFinite(ts) && ts > 0 ? ts : Date.now(),
   }
-  return applyCryptoJpyFx(usdt, symbol)
+  return applyCryptoFiatFx(usdt, symbol)
 }
 
 function fxPair(symbol: string): { base: string; quote: string } | null {
@@ -667,8 +768,36 @@ async function fetchFrankfurterMid(symbol: string): Promise<LiveQuoteResult> {
 export function yahooSymbolHint(symbol: string, meta?: QuoteSourceMeta | null): string {
   if (meta?.symbolHint) return meta.symbolHint
   const base = normalizeSymbol(symbol)
+  const ac = classifyAsset(symbol)
 
   if (INDEX_YAHOO[base]) return INDEX_YAHOO[base]
+
+  // Catalog equities that collide with commodity codes (CL Colgate vs CL=F crude)
+  if (ac === 'equity') {
+    const equity = equityPeerSymbol(symbol)
+    if (equity) {
+      const typeName = (lookupSymbolAssetType(symbol)?.typeName || '').toLowerCase()
+      // Broker region tags → Yahoo exchange suffix
+      if (/\.JP$/i.test(equity)) return `${equity.slice(0, -3)}.T`
+      if (/\.UK$/i.test(equity)) return `${equity.slice(0, -3)}.L`
+      if (/\.US$/i.test(equity)) return equity.slice(0, -3)
+      if (equity.includes('.')) return equity
+      // Bare 4-digit: HK vs JP from catalog type
+      if (/^\d{4}$/.test(equity)) {
+        if (typeName.includes('jp')) return `${equity}.T`
+        return `${equity}.HK`
+      }
+      if (!/[.]/.test(equity)) {
+        if (typeName.includes('au stock')) return `${equity}.AX`
+        if (typeName.includes('uk stock')) return `${equity}.L`
+        if (typeName.includes('de stock')) return `${equity}.DE`
+        // EU: numeric tickers are usually Xetra (1COV.DE); letter tickers often dual-list US/global.
+        if (typeName.includes('eu stock') && /\d/.test(equity)) return `${equity}.DE`
+        if (typeName.includes('jp stock')) return `${equity}.T`
+      }
+      return equity
+    }
+  }
 
   // Metal+fiat: always the USD futures root (FX conversion happens in fetch).
   const metal = parseMetalFiat(base)
@@ -688,7 +817,7 @@ export function yahooSymbolHint(symbol: string, meta?: QuoteSourceMeta | null): 
   if (/^\d{4}$/.test(base)) return `${base}.HK`
 
   // Equity CFDs: AAPLUSD / TSLAEUR → listing ticker for Yahoo / venue APIs
-  const equity = equityPeerSymbol(base)
+  const equity = equityPeerSymbol(symbol)
   if (equity) return equity
 
   return base

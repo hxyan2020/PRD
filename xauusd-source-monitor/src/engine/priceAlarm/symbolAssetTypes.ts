@@ -5,7 +5,21 @@
 import type { AssetClass } from './types'
 import rawMap from './data/symbolAssetTypeMap.json'
 
-const TYPE_BY_SYMBOL: Record<string, string> = rawMap as Record<string, string>
+/**
+ * Catalog keys are uppercased so lookups stay case-insensitive.
+ * Broker books mix `CHINA50ft` / `Nikkei225` / `ADSGn` — without this, those
+ * rows stay unmatched and show 市场无报价 even though the type is known.
+ */
+const TYPE_BY_SYMBOL: Record<string, string> = (() => {
+  const out: Record<string, string> = {}
+  for (const [k, v] of Object.entries(rawMap as Record<string, string>)) {
+    const key = k.trim().toUpperCase().replace(/\.+$/g, '')
+    if (!key) continue
+    // Prefer the first write; uppercase collisions keep the earlier book row.
+    if (out[key] == null) out[key] = v
+  }
+  return out
+})()
 
 export type SymbolAssetTypeHit = {
   /** Catalog key that matched */
@@ -27,6 +41,7 @@ export function assetTypeToClass(typeName: string): AssetClass {
   if (!t) return 'unmatched'
   if (t.includes('crypto')) return 'crypto'
   if (t === 'forex') return 'forex'
+  // Exact Index, plus names like "Synthetic Indices" stay unmatched (no peer).
   if (t === 'index') return 'index'
   if (
     t.includes('stock') ||

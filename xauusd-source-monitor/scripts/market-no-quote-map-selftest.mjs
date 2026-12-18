@@ -51,6 +51,38 @@ assert.equal(cryptoOkxInstId('ADAJPY'), 'ADA-USDT')
 assert.equal(cryptoBinanceSymbol('BTCJPY'), 'BTCUSDT')
 assert.equal(cryptoOkxInstId('BTCJPY'), 'BTC-USDT')
 
+// —— Catalog case + futures suffix (CHINA50ft / Nikkei225) ——
+assert.equal(classifyAsset('CHINA50ft'), 'index')
+assert.equal(normalizeSymbol('CHINA50ft'), 'CHINA50')
+assert.equal(yahooSymbolHint('CHINA50ft'), 'XIN9.FGI')
+assert.equal(classifyAsset('Nikkei225'), 'index')
+assert.equal(yahooSymbolHint('Nikkei225'), '^N225')
+assert.equal(normalizeSymbol('EURUSDft'), 'EURUSD')
+assert.equal(classifyAsset('EURUSDft'), 'forex')
+
+// —— Crypto fiat FX path (USDT + convert) ——
+assert.equal(cryptoOkxInstId('BTCAED'), 'BTC-USDT')
+assert.equal(cryptoBinanceSymbol('BTCTHB'), 'BTCUSDT')
+assert.deepEqual(cryptoVenueLegs('BTCAED'), {
+  base: 'BTC',
+  quote: 'AED',
+  bookQuote: 'AED',
+})
+// Synthetics stay unmapped on venues
+assert.equal(cryptoOkxInstId('BTCXAU'), null)
+assert.equal(cryptoOkxInstId('BTCDOW'), null)
+
+// —— Mislabelled book rows remapped ——
+assert.equal(classifyAsset('DKKNOK'), 'forex')
+assert.equal(classifyAsset('HSIHS'), 'index')
+assert.equal(classifyAsset('FORUSD'), 'equity')
+assert.equal(equityPeerSymbol('FORUSD'), 'FORD')
+assert.equal(yahooSymbolHint('ALIBABA'), 'BABA')
+assert.equal(yahooSymbolHint('7203.JP'), '7203.T')
+assert.equal(yahooSymbolHint('1COV'), '1COV.DE')
+assert.equal(yahooSymbolHint('A2M'), 'A2M.AX')
+assert.equal(yahooSymbolHint('ADSGn'), 'ADS.DE')
+
 // Sanity: USDT mid / (USD per JPY) ≈ JPY mid (same helper as metal FX).
 const adaUsdt = 0.13
 const usdPerJpy = 1 / 150
@@ -75,6 +107,11 @@ console.log(
         okx: cryptoOkxInstId('ADAJPY'),
         approxJpy: adaJpy,
       },
+      china50ft: {
+        ac: classifyAsset('CHINA50ft'),
+        yahoo: yahooSymbolHint('CHINA50ft'),
+      },
+      btcaed: { okx: cryptoOkxInstId('BTCAED') },
     },
     null,
     2,

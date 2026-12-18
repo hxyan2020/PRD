@@ -29,7 +29,9 @@ check('ADBEUSD', { ac: 'equity', peer: 'ADBE', sid: 'eq-nasdaq', yahoo: 'ADBE' }
 check('ALABUSD', { ac: 'equity', peer: 'ALAB', sid: 'eq-nasdaq', yahoo: 'ALAB' })
 check('TSLAUSD', { ac: 'equity', peer: 'TSLA', sid: 'eq-nasdaq', yahoo: 'TSLA' })
 check('AAPL', { ac: 'equity', peer: 'AAPL', sid: 'eq-nasdaq', yahoo: 'AAPL' })
-check('A2M', { ac: 'equity', peer: 'A2M', sid: 'eq-nasdaq', yahoo: 'A2M' })
+check('A2M', { ac: 'equity', peer: 'A2M', sid: 'eq-nasdaq', yahoo: 'A2M.AX' })
+check('AMDUSD', { ac: 'equity', peer: 'AMD', sid: 'eq-nasdaq', yahoo: 'AMD' })
+check('7203.JP', { ac: 'equity', peer: '7203.JP', yahoo: '7203.T' })
 check('ABBVIE', { ac: 'equity', peer: 'ABBV', sid: 'eq-nasdaq', yahoo: 'ABBV' })
 
 // Truncated equity CFD roots (book typos) → real listing ticker

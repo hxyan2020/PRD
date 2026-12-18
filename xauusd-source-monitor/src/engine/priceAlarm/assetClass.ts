@@ -24,6 +24,11 @@ const ALIASES: Record<string, string> = {
   DJ30: 'US30',
   NK225: 'JP225',
   NI225: 'JP225',
+  NIKKEI225: 'JP225',
+  JPN225: 'JP225',
+  FTSE100: 'UK100',
+  IND50: 'IN50',
+  HSIHS: 'HK50',
   HSI: 'HK50',
   GOLD: 'XAUUSD',
   SILVER: 'XAGUSD',
@@ -32,6 +37,17 @@ const ALIASES: Record<string, string> = {
   GOOGLE: 'GOOGL',
   ALPHABET: 'GOOGL',
   FACEBOOK: 'META',
+  ALIBABA: 'BABA',
+  AMAZON: 'AMZN',
+  BAIDU: 'BIDU',
+  BOEING: 'BA',
+  ATT: 'T',
+  BRKB: 'BRK-B',
+  BANKCOMM: '3328',
+  /** German Share CFD roots (…Gn) → Yahoo .DE listing */
+  ADSGN: 'ADS.DE',
+  DAIGN: 'DAI.DE',
+  DBKGN: 'DBK.DE',
   /**
    * Truncated equity CFD roots used on some Quote books (AMZUSD, NVDUSD, …).
    * Applied after bare normalize so catalog / peer Yahoo tickers resolve.
@@ -47,6 +63,39 @@ const ALIASES: Record<string, string> = {
   HODUSD: 'HOODUSD',
   INTUSD: 'INTCUSD',
   MICUSD: 'MSFTUSD',
+  FORUSD: 'FORD',
+  GRAUSD: 'GRAB',
+  SHOUSD: 'SHOP',
+  /** Long-name / regional CFD → listing ticker */
+  TENCENT: '0700',
+  TENCENTUSD: '0700',
+  MEITUAN: '3690',
+  MEITUANUSD: '3690',
+  KUAISHOU: '1024',
+  KUAISHOUUSD: '1024',
+  PETROCHINA: '0857',
+  SINOPEC: '0386',
+  CHINALIFE: '2628',
+  CHINAGAS: '0384',
+  LONGFOR: '0960',
+  SUNNYOPTIC: '2382',
+  TECHTRONIC: '0669',
+  GALAXYENT: '0027',
+  MENGNIU: '2319',
+  SHENZHOU: '2313',
+  CKASSET: '1113',
+  HENDERSON: '0012',
+  POWERASSET: '0006',
+  WHGROUP: '0288',
+  SNOWFLAKE: 'SNOW',
+  SANTANDER: 'SAN',
+  RIOTINTO: 'RIO',
+  SAMSUNGUSD: '005930.KS',
+  SAMSUNGEMUSD: '005930.KS',
+  HYUNDAIUSD: '005380.KS',
+  LGELECTRONICSUSD: '066570.KS',
+  HANGSENG: 'HK50',
+  XAUUSD247: 'XAUUSD',
 }
 
 const FIAT = new Set([
@@ -54,6 +103,7 @@ const FIAT = new Set([
   'HKD', 'SGD', 'SEK', 'NOK', 'DKK', 'ZAR', 'MXN', 'TRY', 'PLN', 'HUF',
   'CZK', 'THB', 'INR', 'KRW', 'TWD', 'AED', 'SAR', 'ILS', 'RUB', 'BRL',
   'CLP', 'COP', 'PHP', 'IDR', 'MYR', 'RON', 'BGN', 'HRK', 'ISK',
+  'GBX', // British penny sterling (equity/FX books)
 ])
 
 const CRYPTO_BASE = new Set([
@@ -82,9 +132,10 @@ const COMMODITY = new Set([
 const INDEX = new Set([
   'US30', 'US100', 'US500', 'NAS100', 'SPX500', 'SPX', 'NDX', 'DJI', 'DJ30',
   'UK100', 'GER40', 'GER30', 'DE40', 'DE30', 'FRA40', 'CAC40', 'EU50', 'STOXX50',
-  'JP225', 'NI225', 'NK225', 'HK50', 'HSI', 'AUS200', 'AU200',
-  'CHINA50', 'VIX', 'DAX', 'FTSE', 'IBEX35', 'IT40', 'NL25', 'CH20',
-  'SG20', 'TWIT', 'KOSPI', 'RUS2000', 'US2000',
+  'JP225', 'NI225', 'NK225', 'NIKKEI225', 'JPN225', 'HK50', 'HSI', 'HSIHS',
+  'AUS200', 'AU200', 'CHINA50', 'VIX', 'DAX', 'DAX40', 'FTSE', 'FTSE100',
+  'IBEX35', 'IT40', 'NL25', 'CH20', 'SG20', 'TWIT', 'KOSPI', 'RUS2000', 'US2000',
+  'IND50', 'IN50', 'SP500', 'USFNGS',
 ])
 
 /** Widely traded cash equities / ADRs seen on CFD books */
@@ -112,9 +163,22 @@ const EQUITY_KNOWN = new Set([
  * 无后缀商品: drop `.suffix` then strip every non letter/digit.
  * Examples: AUDCAD.c → AUDCAD, ADA-USDT → ADAUSDT, XAU_USD → XAUUSD, #AAPL → AAPL
  */
+/** Yahoo / listing exchange suffixes we keep through normalize (not broker noise .crp/.c). */
+const LISTING_SUFFIX = new Set([
+  'DE', 'KS', 'HK', 'L', 'TO', 'AX', 'PA', 'AS', 'MI', 'MC', 'SW', 'T', 'F',
+  'SS', 'SZ', 'TWO', 'JO', 'OL', 'ST', 'HE', 'CO', 'IC', 'IR', 'BR', 'SA',
+  'MX', 'BA', 'SN', 'LS', 'VI', 'AT', 'NS', 'BO', 'B', // BRK.B share class
+  'JP', 'US', 'UK', 'CN', // broker region tags → remapped in yahooSymbolHint
+])
+
 export function bareSymbol(symbol: string): string {
   const s = symbol.trim()
   if (!s) return ''
+  // Keep Yahoo-style exchange / share-class suffixes: ADS.DE, 005930.KS, BRK.B
+  const m = /^([A-Za-z0-9]+)\.([A-Za-z]{1,3})$/.exec(s)
+  if (m && LISTING_SUFFIX.has(m[2].toUpperCase())) {
+    return `${m[1]}.${m[2]}`.replace(/[^A-Za-z0-9.]/g, '')
+  }
   const i = s.indexOf('.')
   const head = (i >= 0 ? s.slice(0, i) : s).trim()
   return head.replace(/[^A-Za-z0-9]/g, '')
@@ -129,6 +193,10 @@ export function normalizeSymbol(symbol: string): string {
   s = s.replace(/^#/, '')
   s = s.replace(/[_/\s\-]+/g, '')
   s = s.replace(/\+$/g, '')
+  // Broker futures / mini suffixes: EURUSDft → EURUSD, CHINA50ft → CHINA50
+  if (s.endsWith('FT') && s.length > 4) s = s.slice(0, -2)
+  // Exotic book tags: USDCHF-EXC → USDCHF
+  if (s.endsWith('EXC') && s.length > 6) s = s.slice(0, -3)
   if (ALIASES[s]) s = ALIASES[s]
   return s
 }
@@ -248,11 +316,33 @@ const EQUITY_CFD_QUOTES = [
 export function equityPeerSymbol(symbol: string): string | null {
   const base = normalizeSymbol(symbol)
   if (!base) return null
-  if (isLikelyEquity(base)) return base
+  // Yahoo exchange suffix kept by alias maps (ADS.DE, 005930.KS)
+  const dot = base.indexOf('.')
+  if (dot > 0) {
+    const root = base.slice(0, dot)
+    const suf = base.slice(dot + 1)
+    if (/^[A-Z]{1,3}$/.test(suf) && (isLikelyEquity(root) || /^\d+$/.test(root))) return base
+  }
+  // Strip fiat CFD quotes BEFORE treating the whole string as a ticker
+  // (AMDUSD is 6 letters and would otherwise look like a bare equity).
   for (const q of EQUITY_CFD_QUOTES) {
     if (!base.endsWith(q) || base.length <= q.length) continue
     const left = base.slice(0, base.length - q.length)
     if (isLikelyEquity(left)) return left
+  }
+  if (isLikelyEquity(base)) return base
+  /**
+   * Catalog equities whose ticker collides with fiat/commodity/crypto codes
+   * (CL Colgate, COP Conoco, NOK Nokia, DASH DoorDash, W Wayfair, …).
+   */
+  const catalog = lookupSymbolAssetType(symbol)
+  if (catalog?.assetClass === 'equity') {
+    for (const q of EQUITY_CFD_QUOTES) {
+      if (!base.endsWith(q) || base.length <= q.length) continue
+      const left = base.slice(0, base.length - q.length)
+      if (left.length >= 1 && left.length <= 24) return left
+    }
+    if (/^[A-Z0-9.-]{1,32}$/.test(base)) return base
   }
   return null
 }
