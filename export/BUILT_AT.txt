@@ -1,0 +1,4 @@
+built_at_utc=2026-12-18T01:30:29Z
+branch=cursor/hourly-peer-lark-3287
+commit=228a397ad263185ce854986878067965b1e724cb
+includes=EKS Node server + Dockerfile + Quote API poll-all + SGT hourly peer Lark + env-only Lark chat IDs
