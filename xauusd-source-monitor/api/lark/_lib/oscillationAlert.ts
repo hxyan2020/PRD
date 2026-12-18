@@ -4,8 +4,10 @@
  */
 import { shanghaiDayKey } from './market.js'
 
-export const DEFAULT_OSC_GROUP_CHAT_ID = 'oc_eb8eba24ff99a2c3ea3c9439750d65cd'
-export const DEFAULT_OSC_DM_CHAT_ID = 'oc_430fae67dd06b70f65b726b1673ef40e'
+/** @deprecated Hardcoded oc_* removed (Hytech). Set LARK_OSC_* / LARK_DAILY_MARKET_CHAT_ID. */
+export const DEFAULT_OSC_GROUP_CHAT_ID = ''
+/** @deprecated Hardcoded oc_* removed (Hytech). Set LARK_OSC_DM_CHAT_ID / LARK_MARKET_CHAT_ID. */
+export const DEFAULT_OSC_DM_CHAT_ID = ''
 
 /** Demo fire: 2026-11-25 10:00 Asia/Shanghai */
 export const OSC_DEMO_DAY =

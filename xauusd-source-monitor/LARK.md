@@ -156,13 +156,13 @@ never-sent).
 - **Content:** past-24h Binance XAUUSDT 1H range (OKX backup) + TL;DR / Opportunity / Risk; language follows chat (简体 ≠ 繁體 ≠ en)
 - **Sources:** favicon **logo buttons** (`multi_url`) after TL;DR / Opp / Risk points — open exchange K-line / news / social UIs (Binance/OKX/Bitget, Kitco, Yahoo, Fed, X). JSON APIs are probe-only and never shown as report links.
 - **Catch-up:** cron-tick after 09:00 CST if the :00 UTC fire was missed (idempotent dayKey)
-- **Delivery:** Feishu group `LARK_DAILY_MARKET_CHAT_ID` (default `oc_eb8eba24ff99a2c3ea3c9439750d65cd`)
+- **Delivery:** Feishu group `LARK_DAILY_MARKET_CHAT_ID` (**required** — no hardcoded `oc_*` fallback)
 - **Preview:** `curl -sS 'https://quote-ai-troubleshooting-bot.vercel.app/api/lark/daily-market-report?dry=1' -H "X-Desk-Token: $DESK_GATEWAY_TOKEN"`
 - **Force send:** `POST /api/lark/daily-market-report` with `{ "force": true }` + desk token / cron header
 
 ## Weekly review DEMO (group)
 
-- **Once:** **2026-11-25 16:00** Asia/Shanghai → group `oc_eb8eba24…`（【DEMO】每周复盘）
+- **Once:** **2026-11-25 16:00** Asia/Shanghai → group from `LARK_WEEKLY_DEMO_CHAT_ID` / `LARK_DAILY_MARKET_CHAT_ID`（【DEMO】每周复盘）
 - **Cron:** `*/15 * * * *` → `/api/lark/weekly-demo`（demo 日 16:00 起至 18:00 补发，已发送则跳过）
 - **Preview / force:** `GET ?dry=1` · `POST { "force": true }`
 - Regular Friday 16:00 weekly still goes to Yan via `/api/lark/weekly-report`
@@ -181,7 +181,7 @@ never-sent).
 - **Start:** **08:30** CST; every ~1 min until **知道了** (or 18:00 safety stop)
 - **Cron:** `* * * * *` → `/api/lark/alert-nudge` (no-op on other days)
 - **Message:** @Haixiang +「新告警来啦 快来看看」
-- **Chat:** `LARK_ALERT_NUDGE_CHAT_ID` / `LARK_DAILY_MARKET_CHAT_ID` (default `oc_eb8eba24…`)
+- **Chat:** `LARK_ALERT_NUDGE_CHAT_ID` / `LARK_DAILY_MARKET_CHAT_ID` (env required; no hardcoded `oc_*`)
 - **Preview / force:** `GET ?dry=1` · `POST { "force": true }`
 - Set `LARK_ADMIN_OPEN_ID` for a real @mention; text「知道了」also stops the loop
 

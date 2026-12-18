@@ -21,8 +21,10 @@ import {
 } from './_lib/market.js'
 import { shanghaiHm } from './_lib/oscillationAlert.js'
 
-/** Target Feishu group for morning 24h digest — override with LARK_DAILY_MARKET_CHAT_ID. */
-export const DEFAULT_DAILY_MARKET_CHAT_ID = 'oc_eb8eba24ff99a2c3ea3c9439750d65cd'
+import { dailyMarketChatEnvNames, resolveEnvChatId } from './_lib/chatTargets.js'
+
+/** @deprecated Hardcoded oc_* removed (Hytech). Empty — set LARK_DAILY_MARKET_CHAT_ID. */
+export const DEFAULT_DAILY_MARKET_CHAT_ID = ''
 
 /** Morning push window (Asia/Shanghai): from 09:00, catch-up until end of day. */
 export const DAILY_MARKET_START_HM =
@@ -34,11 +36,7 @@ export function isDailyMarketSlot(ts: number = Date.now()): boolean {
 }
 
 function resolveDailyChatId(reqChatId?: string): { chatId: string; source: string } {
-  const fromReq = (reqChatId || '').trim()
-  if (fromReq) return { chatId: fromReq, source: 'request' }
-  const fromEnv = (process.env.LARK_DAILY_MARKET_CHAT_ID || '').trim()
-  if (fromEnv) return { chatId: fromEnv, source: 'env' }
-  return { chatId: DEFAULT_DAILY_MARKET_CHAT_ID, source: 'default' }
+  return resolveEnvChatId(reqChatId, dailyMarketChatEnvNames())
 }
 
 export const config = {

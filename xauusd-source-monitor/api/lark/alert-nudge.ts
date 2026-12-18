@@ -14,7 +14,6 @@ import {
   ALERT_NUDGE_DAY,
   ALERT_NUDGE_MESSAGE,
   ALERT_NUDGE_START_HM,
-  DEFAULT_ALERT_NUDGE_CHAT_ID,
   ackAlertNudgeDurable,
   buildAlertNudgeCard,
   isCampaignDay,
@@ -25,6 +24,7 @@ import {
   shanghaiHm,
   type AlertNudgeState,
 } from './_lib/alertNudge.js'
+import { alertNudgeChatEnvNames, resolveEnvChatId } from './_lib/chatTargets.js'
 import { allowCronOrDesk, isCronBearer, setCronRouteHeaders } from './_lib/cronAuth.js'
 import { readCronHeartbeat, touchCronHeartbeat } from './_lib/cronHeartbeat.js'
 import { shanghaiDayKey } from './_lib/market.js'
@@ -34,15 +34,7 @@ export const config = {
 }
 
 function resolveChatId(reqChatId?: string): { chatId: string; source: string } {
-  const fromReq = (reqChatId || '').trim()
-  if (fromReq) return { chatId: fromReq, source: 'request' }
-  const fromEnv = (
-    process.env.LARK_ALERT_NUDGE_CHAT_ID ||
-    process.env.LARK_DAILY_MARKET_CHAT_ID ||
-    ''
-  ).trim()
-  if (fromEnv) return { chatId: fromEnv, source: 'env' }
-  return { chatId: DEFAULT_ALERT_NUDGE_CHAT_ID, source: 'default' }
+  return resolveEnvChatId(reqChatId, alertNudgeChatEnvNames())
 }
 
 async function ensureActiveState(args: {

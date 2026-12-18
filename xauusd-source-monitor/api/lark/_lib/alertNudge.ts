@@ -7,7 +7,8 @@
 import { shanghaiDayKey } from './market.js'
 import { readDurableJson, readTmpJson, writeDurableJson, writeTmpJson } from './durableJson.js'
 
-export const DEFAULT_ALERT_NUDGE_CHAT_ID = 'oc_eb8eba24ff99a2c3ea3c9439750d65cd'
+/** @deprecated Hardcoded oc_* removed (Hytech). Set LARK_ALERT_NUDGE_CHAT_ID. */
+export const DEFAULT_ALERT_NUDGE_CHAT_ID = ''
 
 export const ALERT_NUDGE_DAY =
   (process.env.LARK_ALERT_NUDGE_DAY || '').trim() || '2026-11-25'
