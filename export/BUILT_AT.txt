@@ -1,5 +1,5 @@
-built_at_utc=2026-12-18T02:43:01Z
+built_at_utc=2026-12-18T02:46:31Z
 branch=cursor/eks-deploy-zip-3287
-commit=cd22cf2a5281821f2b9fae1399e637e45a48cf96
-includes=EKS tip + docs/eks-migration-dev-response.md
-stamp=20261218T024301Z
+commit=d90951968904d9bcc52d4c169f05863cc7a23d17
+final_artifact=eks-deploy.zip
+stamp=20261218T024630Z
