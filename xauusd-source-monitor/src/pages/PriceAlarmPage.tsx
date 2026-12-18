@@ -64,6 +64,7 @@ import {
   availableSourcesOrdered,
   catalogSourcesOrdered,
   findSource,
+  isQuoteHubSource,
   kindLabel,
   moveSourceIdInOrder,
   sourceApiStatus,
@@ -3175,12 +3176,22 @@ export function PriceAlarmPage() {
                     const showName = zh ? showHead.nameZh : showHead.name
                     const showKind = kindLabel(showHead.kind, zh)
                     const closedTipText = closedTip || t('paSourceClosedHint')
+                    const headIsQh = isQuoteHubSource(showHead)
                     return (
                       <div
                         className={`pa-src-cell${open ? ' is-open' : ''}${
                           v.marketClosed ? ' has-closed' : ''
-                        }`}
+                        }${headIsQh ? ' has-qh' : ''}`}
                       >
+                        {headIsQh && (
+                          <span
+                            className="pa-src-qh-badge"
+                            title={t('paQuoteHubBadgeTip')}
+                            aria-label={t('paQuoteHubBadge')}
+                          >
+                            {t('paQuoteHubBadge')}
+                          </span>
+                        )}
                         {v.marketClosed && (
                           <button
                             type="button"
@@ -3239,6 +3250,7 @@ export function PriceAlarmPage() {
                               const name = zh ? s.nameZh : s.name
                               const kind = kindLabel(s.kind, zh)
                               const isActive = s.id === activeId
+                              const qh = isQuoteHubSource(s)
                               return (
                                 <li
                                   key={s.id}
@@ -3248,6 +3260,14 @@ export function PriceAlarmPage() {
                                   <SourceLogo sourceId={s.id} name={name} size={14} />
                                   <span className="pa-src-order-name">
                                     {name}
+                                    {qh && (
+                                      <span
+                                        className="pa-src-qh-inline"
+                                        title={t('paQuoteHubBadgeTip')}
+                                      >
+                                        {t('paQuoteHubBadge')}
+                                      </span>
+                                    )}
                                     <span className="pa-kind"> · {kind}</span>
                                   </span>
                                   {isActive && (
@@ -4305,6 +4325,14 @@ export function PriceAlarmPage() {
                                   <SourceLogo sourceId={s.id} name={label} size={16} />
                                   <span>
                                     {label}{' '}
+                                    {isQuoteHubSource(s) ? (
+                                      <span
+                                        className="pa-src-qh-inline"
+                                        title={t('paQuoteHubBadgeTip')}
+                                      >
+                                        {t('paQuoteHubBadge')}
+                                      </span>
+                                    ) : null}{' '}
                                     <em className="muted">({kindLabel(s.kind, zh)})</em>
                                   </span>
                                 </span>
@@ -5289,6 +5317,18 @@ export function PriceAlarmPage() {
                               size={18}
                             />{' '}
                             {zh ? s.nameZh : s.name}
+                            {isQuoteHubSource(s) ? (
+                              <span
+                                className="pa-src-qh-inline"
+                                title={
+                                  s.quoteHub
+                                    ? `${t('paQuoteHubBadgeTip')} · ${s.quoteHub.region}`
+                                    : t('paQuoteHubBadgeTip')
+                                }
+                              >
+                                {t('paQuoteHubBadge')}
+                              </span>
+                            ) : null}
                             {isPrimary ? (
                               <span className="pa-src-inuse"> {t('paSourceInUse')}</span>
                             ) : null}

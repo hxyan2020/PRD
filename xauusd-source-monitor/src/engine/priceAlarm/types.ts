@@ -8,6 +8,17 @@ export type AssetClass =
 
 export type SourceKind = 'exchange' | 'broker' | 'lp' | 'data_vendor' | 'aggregator'
 
+/** Hytech Quote Hub distributor region (must match Hub console). */
+export type QuoteHubRegion = 'London' | 'Hong Kong' | 'tokyo' | 'New York'
+
+export interface QuoteHubRef {
+  region: QuoteHubRegion
+  /** Exact LP / source name in Quote Hub catalog */
+  source: string
+  /** Corner badge label — always "Quote Hub" */
+  badge: 'Quote Hub'
+}
+
 export interface QuoteRow {
   symbol: string
   /**
@@ -46,6 +57,11 @@ export interface QuoteSourceMeta {
   /** How we live-fetch mid when possible */
   liveFetch?: 'binance' | 'okx' | 'yahoo' | 'frankfurter' | 'none'
   symbolHint?: string
+  /**
+   * When set, this peer is a Hytech Quote Hub feed and must stay region-bound.
+   * Non–Quote-Hub sources (Yahoo / Binance / …) leave this undefined.
+   */
+  quoteHub?: QuoteHubRef
 }
 
 /** Human-in-the-loop label for an active alarm (latest wins). */
