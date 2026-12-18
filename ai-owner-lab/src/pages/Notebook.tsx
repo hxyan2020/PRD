@@ -1,4 +1,12 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ClipboardEvent as ReactClipboardEvent,
+  type CSSProperties,
+  type RefObject,
+} from 'react'
 import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
@@ -23,7 +31,7 @@ import {
 import { useLanguage } from '../i18n/LanguageContext'
 import type { UiKey } from '../i18n/ui'
 import { categoryColorStyle } from '../lib/categoryColors'
-import { copyNoteContent } from '../lib/copyNoteContent'
+import { copyNoteContent, copySelectionAsMarkdown } from '../lib/copyNoteContent'
 import { htmlToPlainText, isBlankHtml, renderNoteHtml, sanitizeHtml } from '../lib/sanitizeHtml'
 
 type NotebookSort = 'created' | 'edited' | 'alpha'
@@ -44,15 +52,27 @@ function typeLabel(
 
 function NoteBody({ html, className }: { html: string; className?: string }) {
   const [lightbox, setLightbox] = useState<{ src: string; alt: string } | null>(null)
+  const bodyRef = useRef<HTMLElement | null>(null)
   const looksLikeHtml = /<\/?[a-z][\s\S]*>/i.test(html)
+  const onCopy = (e: ReactClipboardEvent<HTMLElement>) => {
+    const root = bodyRef.current
+    if (!root) return
+    copySelectionAsMarkdown(e.nativeEvent, root)
+  }
   if (!looksLikeHtml) {
-    return <blockquote className={className}>{html}</blockquote>
+    return (
+      <blockquote ref={bodyRef as RefObject<HTMLQuoteElement>} className={className} onCopy={onCopy}>
+        {html}
+      </blockquote>
+    )
   }
   return (
     <>
       <blockquote
+        ref={bodyRef as RefObject<HTMLQuoteElement>}
         className={`${className ?? ''} notebook-rich`.trim()}
         dangerouslySetInnerHTML={{ __html: renderNoteHtml(html) }}
+        onCopy={onCopy}
         onClick={(e) => {
           const img = (e.target as HTMLElement | null)?.closest?.('img')
           if (!img) return
