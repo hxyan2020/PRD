@@ -1,103 +1,103 @@
 {
-  "day": "2026-12-17",
-  "scannedAt": "2026-12-17T02:55:50.571Z",
+  "day": "2026-12-18",
+  "scannedAt": "2026-12-18T01:51:45.940Z",
   "timezone": "Asia/Shanghai",
   "todaySlugs": [
-    "cognition-devin",
-    "ramp-spend",
-    "atelier-carbon-ledger",
-    "sylvera-carbon",
-    "attio-crm",
-    "dub-link-os",
-    "resend-email-api",
-    "mercado-voice-pos",
-    "chipper-cash",
-    "piggyvest-savings",
-    "cuecraft-ads",
-    "clerk-auth",
-    "perplexity-answer",
-    "cursor-coding",
-    "ledgerlane-freight",
-    "fjord-battery-secondlife",
-    "playpane-classroom",
-    "iron-dome-devsecops",
     "incident-ops",
-    "nightshift-nursing-ai",
-    "mercury-banking",
-    "reef-credit-exchange",
-    "heaptrace-observability"
+    "antora-heat-battery",
+    "carbonfact-fashion",
+    "brex-finance",
+    "piggyvest-savings",
+    "farmstack-coldchain",
+    "sideshift-care",
+    "heaptrace-observability",
+    "ramp-spend",
+    "qonto-sme-bank",
+    "spore-kitchen",
+    "mono-africa-open-banking",
+    "neon-serverless-postgres",
+    "saigon-microgrid-coops",
+    "attio-crm",
+    "cape-clinic-triage",
+    "voltpath-depot",
+    "clerk-auth",
+    "runway-ml",
+    "synthesis-school",
+    "mercado-voice-pos",
+    "abridge-clinical",
+    "kiln-microfactory",
+    "cuecraft-ads",
+    "elderloop-companion"
   ],
   "headlineCount": 40,
-  "feedsOk": 4,
+  "feedsOk": 5,
   "feedsTotal": 8,
-  "matchedIdeaCount": 2,
+  "matchedIdeaCount": 1,
   "headlines": [
     {
       "id": "techcrunch-0",
       "sourceId": "techcrunch",
-      "title": "Former AI researchers allege OpenAI and Anthropic bent safety standards to stay competitive",
-      "url": "https://techcrunch.com/2026/12/16/former-ai-researchers-allege-openai-and-anthropic-bent-safety-standards-to-stay-competitive/",
-      "excerpt": "Sworn statements from former OpenAI and Anthropic researchers raise questions about whether commercial pressures, employee financial incentives, and fierce competition undermine the companies’ ability to police their own AI safety practices.",
-      "publishedAt": "Thu, 17 Dec 2026 00:21:58 +0000",
+      "title": "India’s deep tech ambitions collide with its VCs’ risk appetite",
+      "url": "https://techcrunch.com/2026/12/17/indias-deep-tech-ambitions-collide-with-its-vcs-risk-appetite/",
+      "excerpt": "Copperhead's fundraising struggles come as the number of Indian deep tech startups securing their first investment fell 53% in 2026.",
+      "publishedAt": "Fri, 18 Dec 2026 01:02:00 +0000",
       "matchedSlugs": []
     },
     {
       "id": "techcrunch-1",
       "sourceId": "techcrunch",
-      "title": "Fintech VC Ribbit Capital eyes $1.5B across 3 new funds",
-      "url": "https://techcrunch.com/2026/12/16/fintech-vc-ribbit-capital-eyes-1-5b-across-three-new-funds/",
-      "excerpt": "Ribbit Capital has three new investment vehicles, each with a $500 million fundraising target.",
-      "publishedAt": "Wed, 16 Dec 2026 22:40:04 +0000",
-      "matchedSlugs": []
+      "title": "Mercor acknowledges customers paused projects after security incident",
+      "url": "https://techcrunch.com/2026/12/17/mercor-acknowledges-customers-paused-projects-after-security-incident/",
+      "excerpt": "The Mercor CEO addressed allegations over the startup's China business after an anonymous account claiming to work for a competitor retracted its claims.",
+      "publishedAt": "Thu, 17 Dec 2026 20:58:38 +0000",
+      "matchedSlugs": [
+        "incident-ops"
+      ]
     },
     {
       "id": "techcrunch-2",
       "sourceId": "techcrunch",
-      "title": "Cyera, a cybersecurity startup focused on agent safety, raises $1B",
-      "url": "https://techcrunch.com/2026/12/16/cyera-a-cybersecurity-startup-focused-on-agent-safety-raises-1b/",
-      "excerpt": "Cyera, which sells a software platform designed to help companies monitor and approve agent behavior, is now valued at $20 billion.",
-      "publishedAt": "Wed, 16 Dec 2026 19:13:34 +0000",
+      "title": "Small pipes could be a big business—if Autofac can automate it",
+      "url": "https://techcrunch.com/2026/12/17/small-pipes-could-be-a-big-business-if-autofac-can-automate-it/",
+      "excerpt": "Venture capital&#8217;s push into industrial hardware tends to take a top-down approach: High-visbility products like rocket ships and nuclear reactors capture the imagination, then as entrepreneurs dig into the nitty gritty of what it takes to make those a reality, new opportuni",
+      "publishedAt": "Thu, 17 Dec 2026 19:30:32 +0000",
       "matchedSlugs": []
     },
     {
       "id": "techcrunch-3",
       "sourceId": "techcrunch",
-      "title": "Cognition acquires Zellic, its second cyber acquisition in as many months",
-      "url": "https://techcrunch.com/2026/12/16/cognition-acquires-zellic-its-second-cyber-acquisition-in-as-many-months/",
-      "excerpt": "The maker of the AI coding agent Devin has acquired another startup as it builds out its cybersecurity offerings.",
-      "publishedAt": "Wed, 16 Dec 2026 18:00:00 +0000",
-      "matchedSlugs": [
-        "cognition-devin"
-      ]
+      "title": "Mistral takes aim at China’s open AI dominance with two new models",
+      "url": "https://techcrunch.com/2026/12/17/mistral-takes-aim-at-chinas-open-ai-dominance-with-two-new-models/",
+      "excerpt": "French AI startup Mistral has released two smaller, highly capable open-weight models that rival Chinese competitors on performance and efficiency, as it sets its sights on leading the AI frontier.",
+      "publishedAt": "Thu, 17 Dec 2026 18:29:37 +0000",
+      "matchedSlugs": []
     },
     {
       "id": "techcrunch-4",
       "sourceId": "techcrunch",
-      "title": "Fervo Energy gets $4.8B DOE loan to expand its geothermal power plant for Google",
-      "url": "https://techcrunch.com/2026/12/16/fervo-energy-gets-4-8b-doe-loan-to-expand-its-geothermal-power-plant-for-google/",
-      "excerpt": "Geothermal startup Fervo Energy will get a $4.3 billion loan to complete a massive power plant it's building for Google. It could eventually grow to 1 GW of capacity.",
-      "publishedAt": "Wed, 16 Dec 2026 17:17:57 +0000",
+      "title": "Pool introduces ‘Sign in with Photos’ to give apps smarter access to your camera roll",
+      "url": "https://techcrunch.com/2026/12/17/pool-introduces-sign-in-with-photos-to-give-apps-smarter-access-to-your-camera-roll/",
+      "excerpt": "The startup’s new developer tools let users share relevant photos and screenshots with apps without exposing their entire photo library.",
+      "publishedAt": "Thu, 17 Dec 2026 17:00:00 +0000",
       "matchedSlugs": []
     },
     {
       "id": "techcrunch-5",
       "sourceId": "techcrunch",
-      "title": "North Korean hackers stole a record $7.4B in cryptocurrency in 2026",
-      "url": "https://techcrunch.com/2026/12/16/north-korean-hackers-stole-a-record-7-4-billion-in-cryptocurrency-in-2026/",
-      "excerpt": "That can fund a lot of nuclear weapons.",
-      "publishedAt": "Wed, 16 Dec 2026 16:03:47 +0000",
+      "title": "Marathon Fusion wants to build a gold-spewing power plant, but first it plans to treat cancer",
+      "url": "https://techcrunch.com/2026/12/17/marathon-fusion-wants-to-build-a-gold-spewing-power-plant-but-first-it-plans-to-treat-cancer/",
+      "excerpt": "Marathon Fusion is pivoting to become a \"full-stack\" fusion startup. But to get there, it'll need a profitable market for its devices.",
+      "publishedAt": "Thu, 17 Dec 2026 16:00:00 +0000",
       "matchedSlugs": []
     },
     {
-      "id": "techcrunch-6",
-      "sourceId": "techcrunch",
-      "title": "Ramp’s valuation nearly doubles in 6 months with $3B raise",
-      "url": "https://techcrunch.com/2026/12/16/ramps-valuation-nearly-doubles-in-six-months-with-3b-raise/",
-      "excerpt": "Ramp is raising $3 billion at a $78 billion valuation, its third fundraise this year, to expand its financial operations platform and growing suite of AI tools.",
-      "publishedAt": "Wed, 16 Dec 2026 15:54:58 +0000",
-      "matchedSlugs": [
-        "ramp-spend"
-      ]
+      "id": "crunchbase-news-6",
+      "sourceId": "crunchbase-news",
+      "title": "Why This VC Plans His Exit Before He Even Invests",
+      "url": "https://news.crunchbase.com/venture/navigate-ventures-ivan-nikkhoo-strategy-growth-rounds-interview/",
+      "excerpt": "Here's why Navigate Ventures typically invests $1 million to $2 million in enterprise software startups, then helps those companies find a growth investor willing to buy Navigate’s shares alongside a fresh investment in the company.",
+      "publishedAt": "Thu, 17 Dec 2026 12:00:51 +0000",
+      "matchedSlugs": []
     },
     {
       "id": "crunchbase-news-7",
@@ -181,12 +181,12 @@
       "matchedSlugs": []
     },
     {
-      "id": "crunchbase-news-16",
-      "sourceId": "crunchbase-news",
-      "title": "The Single Point Of Failure: 3 Venture Predictions For 2027",
-      "url": "https://news.crunchbase.com/venture/funding-concentration-liquidity-bigger-deals-bets-2027-forecast/",
-      "excerpt": "Venture spent 2026 betting that bigger is safer. In 2027, it finds out what happens when everything rides on one outcome, writes SC Moatti of Mighty Capital.",
-      "publishedAt": "Thu, 10 Dec 2026 12:00:04 +0000",
+      "id": "sifted-16",
+      "sourceId": "sifted",
+      "title": "‘You couldn’t build this in San Francisco’: How AI agent startup Viktor went from near-collapse to $2bn unicorn",
+      "url": "https://sifted.eu/articles/ai-agent-viktor-startup-saas-funding-round-interview/",
+      "excerpt": "",
+      "publishedAt": "Thu, 17 Dec 2026 05:00:05 GMT",
       "matchedSlugs": []
     },
     {
@@ -253,25 +253,106 @@
       "matchedSlugs": []
     },
     {
-      "id": "sifted-24",
-      "sourceId": "sifted",
-      "title": "How venture debt is supporting the next generation of healthcare and life sciences success stories",
-      "url": "https://sifted.eu/articles/venture-debt-healthcare-life-sciences-brnd/",
-      "excerpt": "",
-      "publishedAt": "Fri, 11 Dec 2026 12:04:00 GMT",
+      "id": "techinasia-24",
+      "sourceId": "techinasia",
+      "title": "Chinese robot maker Lumos Robotics eyes 2028 IPO",
+      "url": "https://www.techinasia.com/chinese-robot-maker-lumos-robotics-eyes-2028-ipo",
+      "excerpt": "The Shenzhen-based startup has raised over 1 billion yuan so far, with Mitsubishi Electric as one of its strategic backers.",
+      "publishedAt": "Fri, 18 Dec 2026 01:00:49 +0000",
       "matchedSlugs": []
     },
     {
-      "id": "sifted-25",
-      "sourceId": "sifted",
-      "title": "Nik Storonsky’s QuantumLight targets $1bn for new growth fund, reports say",
-      "url": "https://sifted.eu/articles/quantumlight-targets-1bn/",
-      "excerpt": "",
-      "publishedAt": "Thu, 10 Dec 2026 16:15:17 GMT",
+      "id": "techinasia-25",
+      "sourceId": "techinasia",
+      "title": "OpenAI seeks retail investor relations hire ahead of IPO",
+      "url": "https://www.techinasia.com/news/openai-seeks-retail-investor-relations-hire-ipo",
+      "excerpt": "The role would report to OpenAI’s head of investor relations and build a program to help individual investors understand the company.",
+      "publishedAt": "Fri, 18 Dec 2026 00:34:33 +0000",
       "matchedSlugs": []
     },
     {
       "id": "techinasia-26",
+      "sourceId": "techinasia",
+      "title": "Indian VC firm Artha closes $67.2m fund for deeptech, AI",
+      "url": "https://www.techinasia.com/news/indian-vc-firm-artha-closes-672m-fund-deeptech-ai",
+      "excerpt": "Artha said 60% of Fund II will go to deeptech, spacetech, and applied AI.",
+      "publishedAt": "Fri, 18 Dec 2026 00:13:32 +0000",
+      "matchedSlugs": []
+    },
+    {
+      "id": "techinasia-27",
+      "sourceId": "techinasia",
+      "title": "Mapping India’s cleantech key players",
+      "url": "https://www.techinasia.com/visual-story/india-clean-tech-landscape-map",
+      "excerpt": "Mapping India’s cleantech sector: Key players, top investors, and funding insights in one report.",
+      "publishedAt": "Fri, 18 Dec 2026 00:00:00 +0000",
+      "matchedSlugs": []
+    },
+    {
+      "id": "techinasia-28",
+      "sourceId": "techinasia",
+      "title": "Mapping the firms leaving a mark in China&#8217;s fintech race",
+      "url": "https://www.techinasia.com/visual-story/mapping-chinas-notable-fintech-players",
+      "excerpt": "Mapping China’s fintech sector: Key players, top investors, and funding insights in one report.",
+      "publishedAt": "Thu, 17 Dec 2026 11:00:00 +0000",
+      "matchedSlugs": []
+    },
+    {
+      "id": "techinasia-29",
+      "sourceId": "techinasia",
+      "title": "Indian digital lender FincFriends raises $42.7m in debt",
+      "url": "https://www.techinasia.com/news/indian-digital-lender-fincfriends-raises-427m-debt",
+      "excerpt": "It also secured 1.8 billion rupees (US$19.9 million) in committed credit facilities it has not yet drawn.",
+      "publishedAt": "Thu, 17 Dec 2026 09:10:55 +0000",
+      "matchedSlugs": []
+    },
+    {
+      "id": "techinasia-30",
+      "sourceId": "techinasia",
+      "title": "20 top angel investment networks in Asia",
+      "url": "https://www.techinasia.com/20-top-angel-investment-network",
+      "excerpt": "Here's our regularly updated list of Asia's top angel investment networks.",
+      "publishedAt": "Thu, 17 Dec 2026 09:00:00 +0000",
+      "matchedSlugs": []
+    },
+    {
+      "id": "techinasia-31",
+      "sourceId": "techinasia",
+      "title": "Singapore startup Estha adds local AI tools for Macs",
+      "url": "https://www.techinasia.com/news/singapore-startup-estha-adds-local-ai-tools-for-macs",
+      "excerpt": "The update targets teams handling confidential documents, contracts, and internal data that they may prefer to keep off external AI services.",
+      "publishedAt": "Thu, 17 Dec 2026 07:26:29 +0000",
+      "matchedSlugs": []
+    },
+    {
+      "id": "techinasia-32",
+      "sourceId": "techinasia",
+      "title": "Indian spacetech startup VyomIC raises $11.5m for GPS alternative",
+      "url": "https://www.techinasia.com/news/indian-spacetech-startup-vyomic-raises-11-5m-for-gps-alternative",
+      "excerpt": "The company plans to launch its first satellite in 2027 for in-orbit demonstration and validation.",
+      "publishedAt": "Thu, 17 Dec 2026 07:08:47 +0000",
+      "matchedSlugs": []
+    },
+    {
+      "id": "techinasia-33",
+      "sourceId": "techinasia",
+      "title": "The Philippines’ top tech firms by funding in the last decade",
+      "url": "https://www.techinasia.com/visual-story/philippines-top-tech-firms-funding-decade",
+      "excerpt": "Meet the local players getting the most funding - potentially shaping the future of the country’s tech landscape.",
+      "publishedAt": "Thu, 17 Dec 2026 07:00:00 +0000",
+      "matchedSlugs": []
+    },
+    {
+      "id": "techinasia-34",
+      "sourceId": "techinasia",
+      "title": "NUS to open first China startup outpost in Shenzhen",
+      "url": "https://www.techinasia.com/news/nus-to-open-first-china-startup-outpost-in-shenzhen",
+      "excerpt": "NUS students can join a dedicated InnoX bootcamp track, while NUS Overseas Colleges students can take internships with selected startups in InnoX’s portfolio.",
+      "publishedAt": "Thu, 17 Dec 2026 06:50:09 +0000",
+      "matchedSlugs": []
+    },
+    {
+      "id": "techinasia-35",
       "sourceId": "techinasia",
       "title": "Chinese tech firm H3C steps up investment in Singapore",
       "url": "https://www.techinasia.com/news/chinese-tech-firm-h3c-steps-investment-singapore",
@@ -280,7 +361,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "techinasia-27",
+      "id": "techinasia-36",
       "sourceId": "techinasia",
       "title": "Anthropic in early talks to raise $17b for Nvidia chips",
       "url": "https://www.techinasia.com/news/anthropic-early-talks-raise-17b-nvidia-chips",
@@ -289,7 +370,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "techinasia-28",
+      "id": "techinasia-37",
       "sourceId": "techinasia",
       "title": "OpenAI faces bank pushback on bigger credit line before IPO",
       "url": "https://www.techinasia.com/news/openai-faces-bank-pushback-bigger-credit-line-ipo",
@@ -298,102 +379,21 @@
       "matchedSlugs": []
     },
     {
-      "id": "techinasia-29",
-      "sourceId": "techinasia",
-      "title": "Databricks raises $4b at $236b valuation in TPG-led round",
-      "url": "https://www.techinasia.com/news/databricks-raises-4b-236b-valuation-tpgled",
-      "excerpt": "Databricks said the funding would support Genie.",
-      "publishedAt": "Thu, 17 Dec 2026 00:37:23 +0000",
+      "id": "yourstory-38",
+      "sourceId": "yourstory",
+      "title": "Startup news and updates: daily roundup (December 17, 2026)",
+      "url": "https://yourstory.com/2026/12/startup-news-and-updates-daily-roundup-december-17-2026",
+      "excerpt": "YourStory presents the daily news roundup from the Indian startup ecosystem and beyond. Here's the roundup for Thursday, December 17, 2026",
+      "publishedAt": "Thu, 17 Dec 2026 07:32:31 GMT",
       "matchedSlugs": []
     },
     {
-      "id": "techinasia-30",
-      "sourceId": "techinasia",
-      "title": "China draws $34.6b in AI, software investment in 2026",
-      "url": "https://www.techinasia.com/news/china-draws-346b-ai-software-investment-2026",
-      "excerpt": "China’s total, which included domestic transactions, was up 333% from US$8 billion a year earlier.",
-      "publishedAt": "Thu, 17 Dec 2026 00:31:08 +0000",
-      "matchedSlugs": []
-    },
-    {
-      "id": "techinasia-31",
-      "sourceId": "techinasia",
-      "title": "A contract error that stalled a startup",
-      "url": "https://www.techinasia.com/a-contract-error-that-stalled-a-startup",
-      "excerpt": "A founder’s costly vendor lesson, WhatsApp’s AI agent purge, and Jensen Huang’s latest admission as Nvidia's market value sinks.",
-      "publishedAt": "Thu, 17 Dec 2026 00:30:30 +0000",
-      "matchedSlugs": []
-    },
-    {
-      "id": "techinasia-32",
-      "sourceId": "techinasia",
-      "title": "Tracking startup closures across Southeast Asia",
-      "url": "https://www.techinasia.com/visual-story/startup-failures-closures-southeast-asia",
-      "excerpt": "There are several reasons why startups in Southeast Asia go bust, but we lack data about it. This piece helps you track the region's macro-level trends.",
-      "publishedAt": "Thu, 17 Dec 2026 00:00:00 +0000",
-      "matchedSlugs": []
-    },
-    {
-      "id": "techinasia-33",
-      "sourceId": "techinasia",
-      "title": "STMicroelectronics inks multibillion AWS laser chip deal",
-      "url": "https://www.techinasia.com/news/stmicroelectronics-inks-multibillion-aws-laser-chip-deal",
-      "excerpt": "It also granted Amazon warrants to acquire a further 1.5% stake for about US$555 million.",
-      "publishedAt": "Wed, 16 Dec 2026 09:52:48 +0000",
-      "matchedSlugs": []
-    },
-    {
-      "id": "techinasia-34",
-      "sourceId": "techinasia",
-      "title": "Vietnamese telehealth startup TrueDoc raises $3.6m series A",
-      "url": "https://www.techinasia.com/news/vietnamese-telehealth-startup-truedoc-raises-36m-series",
-      "excerpt": "TrueDoc previously reported a network of about 1,000 doctors and 300-plus hospitals and clinics.",
-      "publishedAt": "Wed, 16 Dec 2026 08:48:50 +0000",
-      "matchedSlugs": []
-    },
-    {
-      "id": "techinasia-35",
-      "sourceId": "techinasia",
-      "title": "Indian VC firm GrowthCap launches fund for deeptech, AI startups",
-      "url": "https://www.techinasia.com/news/indian-vc-firm-growthcap-launches-fund-deeptech-ai-startups",
-      "excerpt": "The fund, which includes a 2 billion rupees (US$21.7 million) green-shoe option, will invest in Indian deeptech, AI, and fintech startups.",
-      "publishedAt": "Wed, 16 Dec 2026 07:44:22 +0000",
-      "matchedSlugs": []
-    },
-    {
-      "id": "techinasia-36",
-      "sourceId": "techinasia",
-      "title": "Indonesian cloud firm Biznet Gio restores services after attack",
-      "url": "https://www.techinasia.com/news/indonesian-cloud-firm-biznet-gio-restores-services-attack",
-      "excerpt": "Biznet Gio is a joint venture between Biznet Networks and Internet Initiative Japan Inc.",
-      "publishedAt": "Wed, 16 Dec 2026 07:22:08 +0000",
-      "matchedSlugs": []
-    },
-    {
-      "id": "techinasia-37",
-      "sourceId": "techinasia",
-      "title": "Oyo parent Prism&#8217;s $360m IPO fully subscribes on final day",
-      "url": "https://www.techinasia.com/news/oyo-parent-prisms-360m-ipo-fully-subscribes-final-day",
-      "excerpt": "Overseas markets made up about 84% of PRISM's fiscal 2026 operating revenue.",
-      "publishedAt": "Wed, 16 Dec 2026 07:17:37 +0000",
-      "matchedSlugs": []
-    },
-    {
-      "id": "techinasia-38",
-      "sourceId": "techinasia",
-      "title": "Indian healthtech firm GenWorks raises $7m in equity round",
-      "url": "https://www.techinasia.com/news/indian-healthtech-firm-genworks-raises-7m-equity",
-      "excerpt": "GenWorks said it will use the funding for working capital, to improve product availability and customer experience.",
-      "publishedAt": "Wed, 16 Dec 2026 07:07:14 +0000",
-      "matchedSlugs": []
-    },
-    {
-      "id": "techinasia-39",
-      "sourceId": "techinasia",
-      "title": "Thailand’s top-funded tech players in the last decade",
-      "url": "https://www.techinasia.com/visual-story/thailands-topfunded-tech-firms-10-years",
-      "excerpt": "Get to know the local players securing the most funding - the ones that might define the future of tech in the country.",
-      "publishedAt": "Wed, 16 Dec 2026 07:00:00 +0000",
+      "id": "yourstory-39",
+      "sourceId": "yourstory",
+      "title": "Cityflo had a ‘Closing plan’ in 2016. Here's how it survived",
+      "url": "https://yourstory.com/2026/12/cityflo-closing-plan-in-2016-it-now-eyes-rs-320-cr-revenue",
+      "excerpt": "With just Rs 40–50 lakh left in the bank, the Mumbai-based commuter bus startup cut operations to two buses and ditched its discount-led growth strategy.",
+      "publishedAt": "Thu, 17 Dec 2026 14:13:38 GMT",
       "matchedSlugs": []
     }
   ]
