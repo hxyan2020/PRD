@@ -3306,6 +3306,13 @@ export function PriceAlarmPage() {
                               const name = zh ? s.nameZh : s.name
                               const kind = kindLabel(s.kind, zh)
                               const isActive = s.id === activeId
+                              // 「使用中」only when this peer actually delivered a mid.
+                              // Selected-but-failed peers used to look priced while mid said 市场无报价.
+                              const inUse =
+                                isActive &&
+                                v.L?.mid != null &&
+                                Number.isFinite(v.L.mid) &&
+                                v.L.mid > 0
                               return (
                                 <li
                                   key={s.id}
@@ -3317,7 +3324,7 @@ export function PriceAlarmPage() {
                                     {name}
                                     <span className="pa-kind"> · {kind}</span>
                                   </span>
-                                  {isActive && (
+                                  {inUse && (
                                     <span className="pa-src-inuse">{t('paSourceInUse')}</span>
                                   )}
                                 </li>
@@ -3361,7 +3368,12 @@ export function PriceAlarmPage() {
                       })()}
                     </>
                   ) : v.peerMidMissing ? (
-                    <span className="pa-live-err">{t('paScanMarketNoQuote')}</span>
+                    <span className="pa-live-err">
+                      {t('paScanMarketNoQuote')}
+                      {v.L?.error && v.L.error !== 'market_closed' ? (
+                        <div className="pa-kind">{v.L.error}</div>
+                      ) : null}
+                    </span>
                   ) : v.L?.error ? (
                     <span className="pa-live-err">
                       {v.L.error === 'market_closed' ? t('paSourceClosed') : v.L.error}
