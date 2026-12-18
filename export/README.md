@@ -1,6 +1,9 @@
 # EKS deploy export for company GitLab
 
-Download: **[price-alarm-monitoring-eks.zip](./price-alarm-monitoring-eks.zip)**
+Download (pick one):
+
+- **[price-alarm-monitoring-eks.zip](./price-alarm-monitoring-eks.zip)**
+- **[price-alarm-monitoring-eks.tar.gz](./price-alarm-monitoring-eks.tar.gz)** (if zip download fails)
 
 This zip is the **Hytech EKS-ready** tip (not the older Vercel-only zip):
 

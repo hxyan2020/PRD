@@ -1,4 +1,5 @@
-built_at_utc=2026-12-18T02:04:09Z
+built_at_utc=2026-12-18T02:43:01Z
 branch=cursor/eks-deploy-zip-3287
-commit=4156cf2c43ae192a05695360e1e99bca9a99b2d6
+commit=cd22cf2a5281821f2b9fae1399e637e45a48cf96
 includes=EKS tip + docs/eks-migration-dev-response.md
+stamp=20261218T024301Z
