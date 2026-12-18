@@ -2,10 +2,11 @@ import { bareSymbol } from './assetClass'
 import { deskProxyJson } from './deskProxy'
 import { maxPriceTimeKey, parseQuoteApiPayload } from './parseQuoteApi'
 import {
-  QUOTE_SERVERS,
   buildServerUrl,
+  normalizeQuoteApiUrl,
   rowKey,
   serverNameOf,
+  serversForQuotePull,
   type QuoteServer,
 } from './quoteServers'
 import type { QuoteRow, ServerCrawlResult } from './types'
@@ -93,10 +94,10 @@ function tagRows(rows: QuoteRow[], serverUno: number, serverName: string): Quote
 }
 
 /**
- * Crawl one or all servers.
+ * Crawl one or all servers (ServerUno ascending).
  * - Explicit `servers` list wins (on-demand candidate pull).
- * - Else crawlAll=true → full catalog.
- * - Else single ServerUno from the URL.
+ * - Else crawlAll=true → full quoteServers.json catalog (uno↔name map).
+ * - Else single ServerUno from the URL (legacy one-shot).
  * Concurrency capped to avoid melting the LAN quote host.
  */
 export async function crawlQuoteServers(opts: {
@@ -107,11 +108,12 @@ export async function crawlQuoteServers(opts: {
   concurrency?: number
   onProgress?: (p: CrawlProgress) => void
 }): Promise<{ rows: QuoteRow[]; results: ServerCrawlResult[]; maxPriceTime: string }> {
-  const list =
+  const baseUrl = normalizeQuoteApiUrl(opts.baseUrl)
+  const list = (
     opts.servers && opts.servers.length > 0
       ? opts.servers
       : opts.crawlAll
-        ? QUOTE_SERVERS
+        ? serversForQuotePull([])
         : (() => {
             const m = opts.baseUrl.match(/[?&]ServerUno=(\d+)/i)
             if (!m) {
@@ -122,6 +124,7 @@ export async function crawlQuoteServers(opts: {
             const uno = Number(m[1])
             return [{ serverUno: uno, serverName: serverNameOf(uno) }]
           })()
+  ).slice().sort((a, b) => a.serverUno - b.serverUno)
 
   const concurrency = Math.max(1, Math.min(opts.concurrency ?? 4, 8))
   const results: ServerCrawlResult[] = []
@@ -134,7 +137,7 @@ export async function crawlQuoteServers(opts: {
       const s = queue.shift()
       if (!s) break
       opts.onProgress?.({ done, total: list.length, current: s })
-      const url = buildServerUrl(opts.baseUrl, s.serverUno)
+      const url = buildServerUrl(baseUrl, s.serverUno)
       const pulledAt = Date.now()
       try {
         const raw = await fetchOne(url)

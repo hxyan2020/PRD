@@ -209,16 +209,40 @@ export function catalogServerNames(): string[] {
   )
 }
 
-/** Build getSummary URL for one ServerUno. Accepts template or concrete URL with ServerUno=. */
-export function buildServerUrl(baseOrTemplate: string, serverUno: number): string {
+/**
+ * Normalize a pasted Quote API URL into a multi-server template.
+ * Concrete `ServerUno=137` becomes `ServerUno={serverUno}` so Pull can cycle the
+ * full catalog map instead of sticking on one desk.
+ */
+export function normalizeQuoteApiUrl(baseOrTemplate: string): string {
   const raw = (baseOrTemplate || DEFAULT_QUOTE_BASE).trim()
-  if (!raw) return DEFAULT_QUOTE_BASE.replace('{serverUno}', String(serverUno))
-  if (raw.includes('{serverUno}')) return raw.replaceAll('{serverUno}', String(serverUno))
+  if (!raw) return DEFAULT_QUOTE_BASE
+  if (raw.includes('{serverUno}')) return raw
   if (/([?&])ServerUno=\d+/i.test(raw)) {
-    return raw.replace(/([?&])ServerUno=\d+/i, `$1ServerUno=${serverUno}`)
+    return raw.replace(/([?&])ServerUno=\d+/i, '$1ServerUno={serverUno}')
+  }
+  if (/([?&])ServerUno=/i.test(raw)) {
+    return raw.replace(/([?&])ServerUno=[^&#]*/i, '$1ServerUno={serverUno}')
   }
   const join = raw.includes('?') ? '&' : '?'
-  return `${raw}${join}ServerUno=${serverUno}`
+  return `${raw}${join}ServerUno={serverUno}`
+}
+
+/** Build getSummary URL for one ServerUno. Accepts template or concrete URL with ServerUno=. */
+export function buildServerUrl(baseOrTemplate: string, serverUno: number): string {
+  const raw = normalizeQuoteApiUrl(baseOrTemplate || DEFAULT_QUOTE_BASE)
+  return raw.replaceAll('{serverUno}', String(serverUno))
+}
+
+/**
+ * Resolve which catalog servers a Pull should hit.
+ * - Non-empty candidates → those servers only (on-demand subset).
+ * - Else → every ServerUno in quoteServers.json, ascending by uno.
+ */
+export function serversForQuotePull(candidateNames?: string[] | null): QuoteServer[] {
+  const names = (candidateNames || []).map((s) => s.trim()).filter(Boolean)
+  if (names.length > 0) return resolveServersByCandidates(names)
+  return QUOTE_SERVERS
 }
 
 /** Config / row identity across servers (same symbol can exist on many servers). */

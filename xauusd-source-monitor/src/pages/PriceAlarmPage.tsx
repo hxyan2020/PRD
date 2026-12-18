@@ -52,12 +52,14 @@ import {
   catalogServerNames,
   catalogServerRegions,
   formatServerLabel,
+  normalizeQuoteApiUrl,
   parseRowKey,
   parseServerUnoFromUrl,
   resolveServersByCandidates,
   serverBrandOf,
   serverNameOf,
   serverRegionOf,
+  serversForQuotePull,
   withServerUnoInUrl,
 } from '../engine/priceAlarm/quoteServers'
 import {
@@ -1131,10 +1133,18 @@ export function PriceAlarmPage() {
     setErr(null)
     setCrawlProgress({ phase: 'pulling', done: 0, total: 0, label: '…' })
     try {
-      const base = state.apiUrl.trim() || DEFAULT_QUOTE_BASE
-      const selected = resolveServersByCandidates(state.crawlServerNames || [])
-      // Empty candidates → full catalog; filled → on-demand selected only.
-      // crawlAll must stay true so crawlQuoteServers honors the servers override.
+      // Concrete ServerUno=N → {serverUno} so every catalog desk is substituted in turn.
+      const base = normalizeQuoteApiUrl(state.apiUrl.trim() || DEFAULT_QUOTE_BASE)
+      const candidates = (state.crawlServerNames || []).map((s) => s.trim()).filter(Boolean)
+      // Empty candidates (or crawl-all on) → full uno↔name catalog, ascending ServerUno.
+      const pullAll = state.crawlAllServers !== false && candidates.length === 0
+      const selected = pullAll ? serversForQuotePull([]) : serversForQuotePull(candidates)
+      if (!selected.length) {
+        throw new Error(t('paCrawlCandidatesUnknown').replace('{q}', candidates.join(', ') || '—'))
+      }
+      if (base !== state.apiUrl) {
+        setState((s) => ({ ...s, apiUrl: base, crawlAllServers: pullAll || s.crawlAllServers }))
+      }
       const crawlUi = createThrottledProgress({
         intervalMs: 120,
         onTick: ({ done, total, label }) => {
@@ -1150,7 +1160,7 @@ export function PriceAlarmPage() {
       const crawled = await crawlQuoteServers({
         baseUrl: base,
         crawlAll: true,
-        servers: selected.length ? selected : undefined,
+        servers: selected,
         concurrency: 4,
         onProgress: (p) => {
           const label = p.current
@@ -1252,7 +1262,13 @@ export function PriceAlarmPage() {
     }))
     const pulledAt = Date.now()
     const sampleUrl = buildServerUrl(SAMPLE_API_URL, sampleUno)
-    setState((s) => ({ ...s, apiUrl: sampleUrl, crawlAllServers: false }))
+    // Sample is a single-desk fixture — do not leave crawlAll stuck off for real API pulls.
+    setState((s) => ({
+      ...s,
+      apiUrl: sampleUrl,
+      crawlAllServers: true,
+      crawlServerNames: [],
+    }))
     commitRows(
       tagged,
       sampleUrl,
@@ -3306,6 +3322,13 @@ export function PriceAlarmPage() {
                               const name = zh ? s.nameZh : s.name
                               const kind = kindLabel(s.kind, zh)
                               const isActive = s.id === activeId
+                              // 「使用中」only when this peer actually delivered a mid.
+                              // Selected-but-failed peers used to look priced while mid said 市场无报价.
+                              const inUse =
+                                isActive &&
+                                v.L?.mid != null &&
+                                Number.isFinite(v.L.mid) &&
+                                v.L.mid > 0
                               return (
                                 <li
                                   key={s.id}
@@ -3317,7 +3340,7 @@ export function PriceAlarmPage() {
                                     {name}
                                     <span className="pa-kind"> · {kind}</span>
                                   </span>
-                                  {isActive && (
+                                  {inUse && (
                                     <span className="pa-src-inuse">{t('paSourceInUse')}</span>
                                   )}
                                 </li>
@@ -3361,7 +3384,12 @@ export function PriceAlarmPage() {
                       })()}
                     </>
                   ) : v.peerMidMissing ? (
-                    <span className="pa-live-err">{t('paScanMarketNoQuote')}</span>
+                    <span className="pa-live-err">
+                      {t('paScanMarketNoQuote')}
+                      {v.L?.error && v.L.error !== 'market_closed' ? (
+                        <div className="pa-kind">{v.L.error}</div>
+                      ) : null}
+                    </span>
                   ) : v.L?.error ? (
                     <span className="pa-live-err">
                       {v.L.error === 'market_closed' ? t('paSourceClosed') : v.L.error}
@@ -3437,13 +3465,51 @@ export function PriceAlarmPage() {
           <span>{t('paApiUrl')}</span>
           <input
             value={state.apiUrl}
-            onChange={(e) => setState((s) => ({ ...s, apiUrl: e.target.value }))}
+            onChange={(e) =>
+              setState((s) => ({
+                ...s,
+                apiUrl: e.target.value,
+                // Editing the Quote API re-arms full-catalog crawl (unless candidates stay set).
+                crawlAllServers: (s.crawlServerNames || []).length === 0 ? true : s.crawlAllServers,
+              }))
+            }
+            onBlur={() =>
+              setState((s) => {
+                const next = normalizeQuoteApiUrl(s.apiUrl || DEFAULT_QUOTE_BASE)
+                if (next === s.apiUrl) return s
+                return { ...s, apiUrl: next }
+              })
+            }
             placeholder={DEFAULT_QUOTE_BASE}
             spellCheck={false}
             inputMode="url"
             autoCapitalize="off"
             autoCorrect="off"
           />
+        </label>
+        <label className="pa-check pa-crawl-all">
+          <input
+            type="checkbox"
+            checked={
+              state.crawlAllServers !== false && (state.crawlServerNames || []).length === 0
+            }
+            onChange={(e) => {
+              const on = e.target.checked
+              setState((s) => ({
+                ...s,
+                crawlAllServers: on,
+                crawlServerNames: on ? [] : s.crawlServerNames,
+                apiUrl: normalizeQuoteApiUrl(s.apiUrl || DEFAULT_QUOTE_BASE),
+              }))
+            }}
+          />
+          <span>
+            {t('paCrawlAll')}
+            <em className="pa-kind">
+              {' '}
+              · {tf('paCrawlAllCount', { n: String(QUOTE_SERVERS.length) })}
+            </em>
+          </span>
         </label>
         <div className="pa-crawl-candidates">
           <label className="ao-field">

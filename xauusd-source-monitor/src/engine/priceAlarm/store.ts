@@ -110,6 +110,11 @@ export function loadState(): PriceAlarmState {
       crawlServerNames: Array.isArray(parsed.crawlServerNames)
         ? parsed.crawlServerNames.map(String).filter(Boolean)
         : [],
+      // Empty candidates ⇒ always crawl the full ServerUno↔name catalog.
+      crawlAllServers: !(
+        Array.isArray(parsed.crawlServerNames) &&
+        parsed.crawlServerNames.map(String).filter(Boolean).length > 0
+      ),
       ourStaleLagMinutes: clampStaleMinutes(parsed.ourStaleLagMinutes),
       marketStaleLagMinutes: clampStaleMinutes(parsed.marketStaleLagMinutes),
       archive,
