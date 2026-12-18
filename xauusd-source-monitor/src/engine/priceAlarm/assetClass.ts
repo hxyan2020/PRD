@@ -32,6 +32,21 @@ const ALIASES: Record<string, string> = {
   GOOGLE: 'GOOGL',
   ALPHABET: 'GOOGL',
   FACEBOOK: 'META',
+  /**
+   * Truncated equity CFD roots used on some Quote books (AMZUSD, NVDUSD, …).
+   * Applied after bare normalize so catalog / peer Yahoo tickers resolve.
+   */
+  AMZUSD: 'AMZNUSD',
+  AAPUSD: 'AAPLUSD',
+  NVDUSD: 'NVDAUSD',
+  TSLUSD: 'TSLAUSD',
+  COIUSD: 'COINUSD',
+  MSTUSD: 'MSTRUSD',
+  SOFUSD: 'SOFIUSD',
+  XPEUSD: 'XPEVUSD',
+  HODUSD: 'HOODUSD',
+  INTUSD: 'INTCUSD',
+  MICUSD: 'MSFTUSD',
 }
 
 const FIAT = new Set([

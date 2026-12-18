@@ -32,6 +32,11 @@ check('AAPL', { ac: 'equity', peer: 'AAPL', sid: 'eq-nasdaq', yahoo: 'AAPL' })
 check('A2M', { ac: 'equity', peer: 'A2M', sid: 'eq-nasdaq', yahoo: 'A2M' })
 check('ABBVIE', { ac: 'equity', peer: 'ABBV', sid: 'eq-nasdaq', yahoo: 'ABBV' })
 
+// Truncated equity CFD roots (book typos) → real listing ticker
+check('AMZUSD', { ac: 'equity', peer: 'AMZN', sid: 'eq-nasdaq', yahoo: 'AMZN' })
+check('AMZUSD.crp', { ac: 'equity', peer: 'AMZN', sid: 'eq-nasdaq', yahoo: 'AMZN' })
+check('NVDUSD', { ac: 'equity', peer: 'NVDA', sid: 'eq-nasdaq', yahoo: 'NVDA' })
+
 // Still crypto / FX — must not become equity via USD strip
 check('ADAJPY', { ac: 'crypto', sid: 'cr-okx' })
 check('ALGUSD', { ac: 'crypto', sid: 'cr-binance' })

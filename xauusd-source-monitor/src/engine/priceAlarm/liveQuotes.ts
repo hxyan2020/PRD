@@ -165,29 +165,45 @@ export function convertUsdMidToQuote(usdMid: number, quote: string, usdPerQuote:
   return usdMid / usdPerQuote
 }
 
-export function cryptoBinanceSymbol(symbol: string): string | null {
-  const base = normalizeSymbol(symbol)
-  const mapQuote = (q: string) => (q === 'USD' ? 'USDT' : q)
-  for (const q of ['USDT', 'USDC', 'BTC', 'ETH', 'EUR', 'JPY', 'USD']) {
-    if (base.endsWith(q) && base.length > q.length) {
-      const left = base.slice(0, base.length - q.length)
-      if (q === 'JPY') return null
-      return `${left}${mapQuote(q)}`
-    }
+/**
+ * Broker crypto roots that venues list under a longer ticker.
+ * ALGUSD (book) → ALGO on Binance/OKX; leave ALGOUSD unchanged.
+ */
+const CRYPTO_VENUE_BASE: Record<string, string> = {
+  ALG: 'ALGO',
+  RNDR: 'RENDER',
+  MIOTA: 'IOTA',
+}
+
+/** Split broker crypto symbol into venue base + quote (USD→USDT for spot). */
+export function cryptoVenueLegs(
+  symbol: string,
+): { base: string; quote: string; bookQuote: string } | null {
+  const raw = normalizeSymbol(symbol)
+  for (const q of ['USDT', 'USDC', 'BUSD', 'BTC', 'ETH', 'EUR', 'JPY', 'GBP', 'USD']) {
+    if (!raw.endsWith(q) || raw.length <= q.length) continue
+    let left = raw.slice(0, raw.length - q.length)
+    left = CRYPTO_VENUE_BASE[left] || left
+    if (!left) continue
+    const quote = q === 'USD' ? 'USDT' : q
+    return { base: left, quote, bookQuote: q }
   }
   return null
 }
 
+export function cryptoBinanceSymbol(symbol: string): string | null {
+  const legs = cryptoVenueLegs(symbol)
+  if (!legs) return null
+  // Spot bookTicker has no JPY pairs for most alts — use USDT mid + FX instead.
+  if (legs.bookQuote === 'JPY') return `${legs.base}USDT`
+  return `${legs.base}${legs.quote}`
+}
+
 export function cryptoOkxInstId(symbol: string): string | null {
-  const base = normalizeSymbol(symbol)
-  for (const q of ['USDT', 'USD', 'BTC', 'ETH', 'EUR', 'JPY']) {
-    if (base.endsWith(q) && base.length > q.length) {
-      const left = base.slice(0, base.length - q.length)
-      const quote = q === 'USD' ? 'USDT' : q
-      return `${left}-${quote}`
-    }
-  }
-  return null
+  const legs = cryptoVenueLegs(symbol)
+  if (!legs) return null
+  if (legs.bookQuote === 'JPY') return `${legs.base}-USDT`
+  return `${legs.base}-${legs.quote}`
 }
 
 function yahooChartUrl(hint: string): string {
@@ -517,6 +533,45 @@ export function resolveSourceApiForSymbol(
   return { url: yahooChartUrl(hint), note: 'yahoo-fallback' }
 }
 
+/**
+ * Crypto quoted in JPY (ADAJPY): venues rarely list *-JPY spot.
+ * Take USDT mid and multiply by USDJPY (USDT≈USD for this desk).
+ */
+async function applyCryptoJpyFx(
+  usdtMid: LiveQuoteResult,
+  symbol: string,
+): Promise<LiveQuoteResult> {
+  const legs = cryptoVenueLegs(symbol)
+  if (!legs || legs.bookQuote !== 'JPY') return usdtMid
+  if (usdtMid.mid == null || !(usdtMid.mid > 0)) return usdtMid
+
+  const fx = await fetchUsdPerQuote('JPY')
+  // usdPerQuote = JPY per 1 USD when using USDJPY=X inverted path, or JPYUSD rate.
+  // fetchUsdPerQuote returns how many USD one unit of quote is worth.
+  // For JPY: JPYUSD=X ≈ 0.0067 USD per JPY → usdPerQuote small.
+  // We need crypto mid in JPY = USDT mid * (JPY per USD) = USDT mid / usdPerQuote.
+  if (fx.usdPerQuote == null || !(fx.usdPerQuote > 0)) {
+    return {
+      mid: null,
+      error: fx.error || 'Cannot FX-convert crypto USDT → JPY',
+      via: usdtMid.via,
+    }
+  }
+  const mid = usdtMid.mid / fx.usdPerQuote
+  if (!Number.isFinite(mid) || !(mid > 0)) {
+    return { mid: null, error: `Bad ${legs.base}JPY conversion` }
+  }
+  const priceTimeMs =
+    usdtMid.priceTimeMs != null && fx.priceTimeMs != null
+      ? Math.min(usdtMid.priceTimeMs, fx.priceTimeMs)
+      : usdtMid.priceTimeMs ?? fx.priceTimeMs ?? Date.now()
+  return {
+    mid,
+    via: `${usdtMid.via} / ${fx.via} → ${legs.base}JPY`,
+    priceTimeMs,
+  }
+}
+
 async function fetchBinanceMid(symbol: string): Promise<LiveQuoteResult> {
   const pair = cryptoBinanceSymbol(symbol)
   if (!pair) {
@@ -534,7 +589,14 @@ async function fetchBinanceMid(symbol: string): Promise<LiveQuoteResult> {
     return { mid: null, error: 'Invalid Binance payload' }
   }
   // bookTicker has no trade time — stamp observation time
-  return { mid: (bid + ask) / 2, bid, ask, via: `Binance ${pair}`, priceTimeMs: Date.now() }
+  const usdt = {
+    mid: (bid + ask) / 2,
+    bid,
+    ask,
+    via: `Binance ${pair}`,
+    priceTimeMs: Date.now(),
+  }
+  return applyCryptoJpyFx(usdt, symbol)
 }
 
 async function fetchOkxMid(symbol: string): Promise<LiveQuoteResult> {
@@ -546,9 +608,15 @@ async function fetchOkxMid(symbol: string): Promise<LiveQuoteResult> {
   const j = json as {
     data?: Array<{ bidPx?: string; askPx?: string; ts?: string }>
     error?: string
+    msg?: string
+    code?: string
   }
   if (!ok) return { mid: null, error: j.error || `OKX HTTP ${status}` }
   if (j.error) return { mid: null, error: j.error }
+  // OKX returns HTTP 200 with code 51001 when the instrument is missing.
+  if (j.code && j.code !== '0') {
+    return { mid: null, error: j.msg || `OKX ${j.code}` }
+  }
   const row = j.data?.[0]
   const bid = Number(row?.bidPx)
   const ask = Number(row?.askPx)
@@ -556,13 +624,14 @@ async function fetchOkxMid(symbol: string): Promise<LiveQuoteResult> {
     return { mid: null, error: 'Invalid OKX payload' }
   }
   const ts = Number(row?.ts)
-  return {
+  const usdt = {
     mid: (bid + ask) / 2,
     bid,
     ask,
     via: `OKX ${inst}`,
     priceTimeMs: Number.isFinite(ts) && ts > 0 ? ts : Date.now(),
   }
+  return applyCryptoJpyFx(usdt, symbol)
 }
 
 function fxPair(symbol: string): { base: string; quote: string } | null {
