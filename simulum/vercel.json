@@ -1,0 +1,13 @@
+{
+  "crons": [
+    {
+      "path": "/api/cron/daily-scan",
+      "schedule": "0 23 * * *"
+    }
+  ],
+  "functions": {
+    "app/api/cron/daily-scan/route.ts": {
+      "maxDuration": 300
+    }
+  }
+}
