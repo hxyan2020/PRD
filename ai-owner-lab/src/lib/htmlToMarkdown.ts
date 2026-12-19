@@ -62,6 +62,13 @@ function inlineMarkdown(node: Node): string {
       const src = el.getAttribute('src') || ''
       return src ? `![${alt}](${src})` : ''
     }
+    case 'span': {
+      if (el.classList.contains('ownlab-formula')) {
+        const latex = el.getAttribute('data-latex') || ''
+        if (latex) return `$${latex}$`
+      }
+      return inner
+    }
     default:
       return inner
   }
@@ -157,8 +164,15 @@ export function htmlToMarkdown(html: string): string {
   // Already looks like markdown (e.g. explanation fields) — keep as-is if no tags.
   if (!/<\/?[a-z][\s\S]*>/i.test(raw)) return raw.replace(/\*\*/g, '**')
 
+  const prepared = document.createElement('div')
+  prepared.innerHTML = raw
+  for (const el of [...prepared.querySelectorAll('.ownlab-formula')]) {
+    const latex = el.getAttribute('data-latex') || ''
+    el.replaceWith(document.createTextNode(latex ? `$${latex}$` : el.textContent || ''))
+  }
+
   const root = document.createElement('div')
-  root.innerHTML = sanitizeHtml(raw)
+  root.innerHTML = sanitizeHtml(prepared.innerHTML)
   const md = [...root.childNodes]
     .map(blockMarkdown)
     .join('')
