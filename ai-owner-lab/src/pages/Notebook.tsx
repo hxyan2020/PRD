@@ -33,6 +33,7 @@ import type { UiKey } from '../i18n/ui'
 import { categoryColorStyle } from '../lib/categoryColors'
 import { copyNoteContent, copySelectionAsMarkdown } from '../lib/copyNoteContent'
 import { htmlToPlainText, isBlankHtml, renderNoteHtml, sanitizeHtml } from '../lib/sanitizeHtml'
+import { renderLatexInElement } from '../lib/renderLatex'
 
 type NotebookSort = 'created' | 'edited' | 'alpha'
 /** Empty = all notes. Includes `UNCATEGORIZED_FILTER` and/or category ids (OR match). */
@@ -54,6 +55,11 @@ function NoteBody({ html, className }: { html: string; className?: string }) {
   const [lightbox, setLightbox] = useState<{ src: string; alt: string } | null>(null)
   const bodyRef = useRef<HTMLElement | null>(null)
   const looksLikeHtml = /<\/?[a-z][\s\S]*>/i.test(html)
+  useEffect(() => {
+    const root = bodyRef.current
+    if (!root) return
+    renderLatexInElement(root)
+  }, [html, looksLikeHtml])
   const onCopy = (e: ReactClipboardEvent<HTMLElement>) => {
     const root = bodyRef.current
     if (!root) return

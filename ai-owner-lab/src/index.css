@@ -4112,6 +4112,25 @@ button.notebook-category-badge.on {
   margin: 0 0 0.45rem;
 }
 
+.ownlab-formula {
+  display: inline;
+}
+
+.ownlab-formula-display {
+  display: block;
+  margin: 0.35rem 0 0.55rem;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.ownlab-formula .katex {
+  font-size: 1.08em;
+}
+
+.ownlab-formula-display .katex-display {
+  margin: 0.2rem 0;
+}
+
 .rte-editor mark,
 .notebook-rich mark,
 .notebook-quote mark {

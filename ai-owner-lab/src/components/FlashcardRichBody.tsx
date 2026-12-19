@@ -1,5 +1,6 @@
 import { useEffect, useId, useMemo, useRef } from 'react'
 import { toFlashcardDisplayHtml } from '../lib/flashcardRichText'
+import { renderLatexInElement } from '../lib/renderLatex'
 import { splitFlashcardContent } from '../lib/flashcardDiagramMarkers'
 import { FlashcardDiagram } from './flashcardDiagrams/FlashcardDiagram'
 
@@ -178,6 +179,7 @@ function HtmlChunk({ html, runId }: { html: string; runId: string }) {
     const root = ref.current
     if (!root || !display) return
     wrapWideTables(root)
+    renderLatexInElement(root)
     let cancelled = false
     void (async () => {
       await renderMermaidBlocks(root, runId)
