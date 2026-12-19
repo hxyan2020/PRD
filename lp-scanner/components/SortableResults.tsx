@@ -1,16 +1,22 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { ColumnHelp } from "@/components/ColumnHelp";
 import { LpLogo } from "@/components/LpLogo";
 import { RegionFlags } from "@/components/RegionFlags";
 import { useI18n } from "@/lib/i18n/context";
+import type { MessageKey } from "@/lib/i18n/messages";
 import {
   formatLpCompactMeta,
   labelCategory,
   labelCost,
+  labelHoursWithClosed,
   labelLatency,
   localizedLpLists,
 } from "@/lib/i18n/lp-display";
+import { dateLocale, isZh, zhForLocale } from "@/lib/i18n/locale";
+import { buildLpTableExtras } from "@/lib/lp-table-extras";
+import { rankExplanations } from "@/lib/rank";
 import type { RankedLp } from "@/lib/types";
 
 type Col =
@@ -23,18 +29,39 @@ type Col =
   | "pricing"
   | "regions"
   | "latency"
+  | "apiConnect"
+  | "metrics"
   | "score";
+
+const COL_HELP: Record<Col, MessageKey> = {
+  rank: "col.help.rank",
+  name: "col.help.name",
+  vantage: "col.help.vantage",
+  category: "col.help.category",
+  hours: "col.help.hours",
+  cost: "col.help.cost",
+  pricing: "col.help.pricing",
+  regions: "col.help.optimalRegions",
+  latency: "col.help.latency",
+  apiConnect: "col.help.apiConnect",
+  metrics: "col.help.metrics",
+  score: "col.help.score",
+};
 
 export function SortableResults({
   rankings,
   researchedAt,
   product,
+  assetClass,
+  productQuoteFilterApplied,
   onRunProductQuality,
   onRunLpQuality,
 }: {
   rankings: RankedLp[];
   researchedAt: string;
   product?: string;
+  assetClass?: string;
+  productQuoteFilterApplied?: boolean;
   onRunProductQuality?: () => void;
   onRunLpQuality?: (lpId: string, name: string) => void;
 }) {
@@ -45,17 +72,31 @@ export function SortableResults({
   });
   const [openId, setOpenId] = useState<string | null>(rankings[0]?.lp.id ?? null);
 
+  const extrasById = useMemo(() => {
+    const map = new Map<string, ReturnType<typeof buildLpTableExtras>>();
+    for (const r of rankings) {
+      map.set(
+        r.lp.id,
+        buildLpTableExtras(r.lp, null, {
+          symbol: product,
+          assetClass,
+        }),
+      );
+    }
+    return map;
+  }, [rankings, product, assetClass]);
+
   const rows = useMemo(() => {
     const copy = [...rankings];
     copy.sort((a, b) => {
       const dir = sort.dir === "asc" ? 1 : -1;
-      const av = value(a, sort.col);
-      const bv = value(b, sort.col);
+      const av = value(a, sort.col, extrasById.get(a.lp.id));
+      const bv = value(b, sort.col, extrasById.get(b.lp.id));
       if (typeof av === "number" && typeof bv === "number") return (av - bv) * dir;
       return String(av).localeCompare(String(bv)) * dir;
     });
     return copy;
-  }, [rankings, sort]);
+  }, [rankings, sort, extrasById]);
 
   function toggle(col: Col) {
     setSort((s) =>
@@ -73,19 +114,34 @@ export function SortableResults({
     { col: "pricing", label: t("col.pricing") },
     { col: "regions", label: t("col.optimalRegions") },
     { col: "latency", label: t("col.latency") },
+    { col: "apiConnect", label: t("col.apiConnect") },
+    { col: "metrics", label: t("col.metrics") },
     { col: "score", label: t("col.score") },
   ];
 
-  const mobileSortCols: Col[] = ["score", "pricing", "cost", "hours", "name"];
+  const mobileSortCols: Col[] = ["score", "metrics", "apiConnect", "pricing", "cost", "name"];
 
   return (
     <section className="panel animate-rise overflow-hidden">
       <div className="flex flex-col gap-3 border-b border-line px-4 py-3 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between sm:px-5">
         <div className="min-w-0">
           <h2 className="font-display text-xl text-navy sm:text-2xl">{t("home.results")}</h2>
+          {(product || assetClass) && (
+            <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-navy-2">
+              {product && <span className="font-mono font-semibold text-navy">{product}</span>}
+              {assetClass && (
+                <span className="rounded-full border border-line bg-white px-2 py-0.5 text-xs text-teal">
+                  {t("home.assetType")}: {assetClass}
+                </span>
+              )}
+              {productQuoteFilterApplied && (
+                <span className="text-xs leading-snug text-mist">{t("home.productApiFilter")}</span>
+              )}
+            </p>
+          )}
           <p className="text-xs text-mist">
             {t("home.liveAt")}{" "}
-            {new Date(researchedAt).toLocaleString(locale === "zh-CN" ? "zh-CN" : "en-SG", {
+            {new Date(researchedAt).toLocaleString(dateLocale(locale), {
               timeZone: "Asia/Singapore",
             })}{" "}
             (SGT)
@@ -103,31 +159,40 @@ export function SortableResults({
         )}
       </div>
 
-      {/* Mobile sort chips */}
-      <div className="flex gap-2 overflow-x-auto border-b border-line px-4 py-2 md:hidden">
-        {mobileSortCols.map((col) => {
-          const label = headers.find((h) => h.col === col)?.label ?? col;
-          const active = sort.col === col;
-          return (
-            <button
-              key={col}
-              type="button"
-              onClick={() => toggle(col)}
-              className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-medium ${
-                active ? "bg-navy text-foam" : "bg-slate/50 text-navy-2"
-              }`}
-            >
-              {label}
-              {active ? (sort.dir === "asc" ? " ↑" : " ↓") : ""}
-            </button>
-          );
-        })}
+      {/* Mobile sort chips + column help (tap ?) */}
+      <div className="relative border-b border-line md:hidden">
+        <div className="flex gap-2 overflow-x-auto px-4 py-2 scroll-fade-x">
+          {mobileSortCols.map((col) => {
+            const label = headers.find((h) => h.col === col)?.label ?? col;
+            const active = sort.col === col;
+            return (
+              <div
+                key={col}
+                className={`shrink-0 rounded-full px-2 py-1 ${
+                  active ? "bg-navy text-foam" : "bg-slate/50 text-navy-2"
+                }`}
+              >
+                <ColumnHelp
+                  label={label}
+                  help={t(COL_HELP[col])}
+                  wide={col === "score"}
+                  sortMarker={active ? (sort.dir === "asc" ? " ↑" : " ↓") : ""}
+                  onSort={() => toggle(col)}
+                  className={active ? "[&_button]:border-foam/40 [&_button]:text-foam" : ""}
+                />
+              </div>
+            );
+          })}
+        </div>
       </div>
 
       {/* Mobile cards */}
       <div className="space-y-3 p-3 md:hidden">
         {rows.map((r) => {
           const open = openId === r.lp.id;
+          const explained = product
+            ? rankExplanations(r.lp, product, locale)
+            : { reasons: r.reasons, liveNotes: r.liveNotes };
           return (
             <article
               key={r.lp.id}
@@ -138,13 +203,13 @@ export function SortableResults({
                 className="flex w-full items-start justify-between gap-3 text-left"
                 onClick={() => setOpenId(open ? null : r.lp.id)}
               >
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-mono text-xs text-mist">#{r.rank}</span>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2">
+                    <span className="shrink-0 font-mono text-xs text-mist">#{r.rank}</span>
                     <LpLogo lp={r.lp} size="sm" />
-                    <span className="font-semibold text-navy">{r.lp.name}</span>
+                    <span className="min-w-0 truncate font-semibold text-navy">{r.lp.name}</span>
                     <span
-                      className={`chip ${r.lp.usedByVantage ? "bg-teal-soft text-teal" : "bg-amber-soft text-amber"}`}
+                      className={`chip shrink-0 ${r.lp.usedByVantage ? "bg-teal-soft text-teal" : "bg-amber-soft text-amber"}`}
                     >
                       {r.lp.usedByVantage ? t("yes") : t("no")}
                     </span>
@@ -158,18 +223,72 @@ export function SortableResults({
                   />
                 </div>
                 <div className="shrink-0 text-right">
-                  <p className="font-semibold text-teal">{r.score}</p>
+                  <p className="font-semibold text-teal" title={t("col.help.score")}>
+                    {r.score}
+                  </p>
                   <p className="text-xs text-mist">{r.lp.pricingQuality}/5</p>
+                  {(() => {
+                    const ex = extrasById.get(r.lp.id);
+                    if (!ex) return null;
+                    return (
+                      <p className="mt-1 text-[11px] text-mist">
+                        {ex.apiConnect === "yes"
+                          ? t("col.apiConnect.yes")
+                          : ex.apiConnect === "no"
+                            ? t("col.apiConnect.no")
+                            : t("col.apiConnect.unknown")}
+                        {ex.metricsScore != null ? ` · ${ex.metricsScore}` : ""}
+                      </p>
+                    );
+                  })()}
                 </div>
               </button>
               {open && (
                 <div className="mt-3 border-t border-line/70 pt-3">
+                  {(() => {
+                    const ex = extrasById.get(r.lp.id);
+                    if (!ex) return null;
+                    return (
+                      <div className="mb-3 grid gap-2 text-xs sm:grid-cols-2">
+                        <p>
+                          <span className="font-semibold text-navy">{t("col.apiConnect")}: </span>
+                          {ex.apiConnect === "yes"
+                            ? t("col.apiConnect.yes")
+                            : ex.apiConnect === "no"
+                              ? t("col.apiConnect.no")
+                              : t("col.apiConnect.unknown")}
+                          {ex.apiProtocols ? ` · ${ex.apiProtocols}` : ""}
+                        </p>
+                        {(ex.productQuoteUrl || r.productQuoteUrl) && (
+                          <p className="sm:col-span-2">
+                            <span className="font-semibold text-navy">{t("col.productQuoteApi")}: </span>
+                            <a
+                              href={ex.productQuoteUrl ?? r.productQuoteUrl}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="break-all font-mono text-[11px] text-teal underline-offset-2 hover:underline"
+                            >
+                              {ex.productQuoteUrl ?? r.productQuoteUrl}
+                            </a>
+                          </p>
+                        )}
+                        <p>
+                          <span className="font-semibold text-navy">{t("col.metrics")}: </span>
+                          {ex.metricsScore != null
+                            ? `${ex.metricsScore}/100 · ${ex.metricsDetail ?? ""}`
+                            : "—"}
+                        </p>
+                      </div>
+                    );
+                  })()}
                   <p className="text-sm text-mist">
-                    {locale === "zh-CN" ? r.lp.kbBodyZh.slice(0, 180) : r.lp.kbBodyEn.slice(0, 180)}…
+                    {isZh(locale)
+                      ? zhForLocale(locale, r.lp.kbBodyZh).slice(0, 180)
+                      : r.lp.kbBodyEn.slice(0, 180)}…
                   </p>
                   <div className="mt-3 grid gap-3">
-                    <Block title={t("detail.reasons")} items={r.reasons} />
-                    <Block title={t("detail.live")} items={r.liveNotes} />
+                    <Block title={t("detail.reasons")} items={explained.reasons} />
+                    <Block title={t("detail.live")} items={explained.liveNotes} />
                     <Block
                       title={t("detail.strengths")}
                       items={localizedLpLists(r.lp, locale).strengths}
@@ -201,11 +320,20 @@ export function SortableResults({
           <thead className="bg-slate/50 text-xs uppercase tracking-wide text-mist">
             <tr>
               {headers.map((h) => (
-                <th key={h.col} className="px-3 py-2 font-medium">
-                  <button type="button" className="hover:text-teal" onClick={() => toggle(h.col)}>
-                    {h.label}
-                    {sort.col === h.col ? (sort.dir === "asc" ? " ↑" : " ↓") : ""}
-                  </button>
+                <th
+                  key={h.col}
+                  className={`px-3 py-2 font-medium ${h.col === "score" ? "relative z-10" : ""}`}
+                >
+                  <ColumnHelp
+                    label={h.label}
+                    help={t(COL_HELP[h.col])}
+                    wide={h.col === "score"}
+                    align={h.col === "score" || h.col === "latency" ? "end" : "start"}
+                    sortMarker={
+                      sort.col === h.col ? (sort.dir === "asc" ? " ↑" : " ↓") : ""
+                    }
+                    onSort={() => toggle(h.col)}
+                  />
                 </th>
               ))}
             </tr>
@@ -232,7 +360,23 @@ export function SortableResults({
                   </span>
                 </td>
                 <td className="px-3 py-2">{labelCategory(locale, r.lp.category)}</td>
-                <td className="px-3 py-2">{r.lp.hours}</td>
+                <td className="px-3 py-2">
+                  {(() => {
+                    const h = labelHoursWithClosed(locale, r.lp);
+                    return (
+                      <div className="max-w-[11rem]" title={h.title}>
+                        <p className="text-navy">
+                          <span className="text-[10px] uppercase text-mist">{t("col.hours.open")}</span>{" "}
+                          {h.open}
+                        </p>
+                        <p className="mt-0.5 text-[11px] text-amber">
+                          <span className="text-[10px] uppercase text-mist">{t("col.hours.closed")}</span>{" "}
+                          {h.closed}
+                        </p>
+                      </div>
+                    );
+                  })()}
+                </td>
                 <td className="px-3 py-2">{labelCost(locale, r.lp.costTier)}</td>
                 <td className="px-3 py-2">{r.lp.pricingQuality}/5</td>
                 <td className="max-w-[220px] px-3 py-2">
@@ -243,7 +387,70 @@ export function SortableResults({
                   />
                 </td>
                 <td className="px-3 py-2">{labelLatency(locale, r.lp.latencyProfile)}</td>
-                <td className="px-3 py-2 font-semibold text-teal">{r.score}</td>
+                <td className="px-3 py-2">
+                  {(() => {
+                    const ex = extrasById.get(r.lp.id);
+                    if (!ex) return <span className="text-mist">—</span>;
+                    const label =
+                      ex.apiConnect === "yes"
+                        ? t("col.apiConnect.yes")
+                        : ex.apiConnect === "no"
+                          ? t("col.apiConnect.no")
+                          : t("col.apiConnect.unknown");
+                    const chip =
+                      ex.apiConnect === "yes"
+                        ? "bg-emerald-100 text-emerald-800 border-emerald-300"
+                        : ex.apiConnect === "no"
+                          ? "bg-rose-100 text-rose-800 border-rose-300"
+                          : "bg-amber-soft text-amber border-amber/40";
+                    const quoteUrl = ex.productQuoteUrl ?? r.productQuoteUrl ?? ex.apiDocsUrl;
+                    return (
+                      <div className="max-w-[14rem]">
+                        <span
+                          className={`inline-flex rounded-full border px-2 py-0.5 text-[11px] font-semibold ${chip}`}
+                        >
+                          {label}
+                        </span>
+                        {ex.apiProtocols && (
+                          <p className="mt-0.5 text-[11px] text-mist">{ex.apiProtocols}</p>
+                        )}
+                        {quoteUrl && (
+                          <a
+                            href={quoteUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="mt-0.5 block truncate font-mono text-[10px] text-teal underline-offset-2 hover:underline"
+                            onClick={(e) => e.stopPropagation()}
+                            title={quoteUrl}
+                          >
+                            {quoteUrl.replace(/^https?:\/\//, "")}
+                          </a>
+                        )}
+                      </div>
+                    );
+                  })()}
+                </td>
+                <td className="px-3 py-2">
+                  {(() => {
+                    const ex = extrasById.get(r.lp.id);
+                    if (ex?.metricsScore == null) return <span className="text-mist">—</span>;
+                    return (
+                      <div className="max-w-[12rem]" title={ex.metricsDetail}>
+                        <span className="font-mono font-semibold text-navy">{ex.metricsScore}</span>
+                        <span className="text-xs text-mist">/100</span>
+                        {ex.metricsDetail && (
+                          <p className="mt-0.5 text-[11px] leading-snug text-mist">{ex.metricsDetail}</p>
+                        )}
+                      </div>
+                    );
+                  })()}
+                </td>
+                <td
+                  className="px-3 py-2 font-semibold text-teal"
+                  title={t("col.help.score")}
+                >
+                  {r.score}
+                </td>
               </tr>
             ))}
           </tbody>
@@ -252,7 +459,11 @@ export function SortableResults({
       <div className="hidden md:block">
         {rows
           .filter((r) => r.lp.id === openId)
-          .map((r) => (
+          .map((r) => {
+            const explained = product
+              ? rankExplanations(r.lp, product, locale)
+              : { reasons: r.reasons, liveNotes: r.liveNotes };
+            return (
             <div key={r.lp.id} className="border-t border-line bg-foam/80 px-4 py-4 sm:px-5">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
@@ -265,7 +476,9 @@ export function SortableResults({
                     size="sm"
                   />
                   <p className="mt-1 text-sm text-mist">
-                    {locale === "zh-CN" ? r.lp.kbBodyZh.slice(0, 220) : r.lp.kbBodyEn.slice(0, 220)}…
+                    {isZh(locale)
+                      ? zhForLocale(locale, r.lp.kbBodyZh).slice(0, 220)
+                      : r.lp.kbBodyEn.slice(0, 220)}…
                   </p>
                 </div>
                 {onRunLpQuality && (
@@ -282,8 +495,8 @@ export function SortableResults({
                 )}
               </div>
               <div className="mt-4 grid gap-4 md:grid-cols-2">
-                <Block title={t("detail.reasons")} items={r.reasons} />
-                <Block title={t("detail.live")} items={r.liveNotes} />
+                <Block title={t("detail.reasons")} items={explained.reasons} />
+                <Block title={t("detail.live")} items={explained.liveNotes} />
                 <Block
                   title={t("detail.strengths")}
                   items={localizedLpLists(r.lp, locale).strengths}
@@ -294,7 +507,8 @@ export function SortableResults({
                 />
               </div>
             </div>
-          ))}
+            );
+          })}
       </div>
     </section>
   );
@@ -313,7 +527,11 @@ function Block({ title, items }: { title: string; items: string[] }) {
   );
 }
 
-function value(r: RankedLp, col: Col): string | number | boolean {
+function value(
+  r: RankedLp,
+  col: Col,
+  extras?: ReturnType<typeof buildLpTableExtras>,
+): string | number | boolean {
   switch (col) {
     case "rank":
       return r.rank;
@@ -333,6 +551,10 @@ function value(r: RankedLp, col: Col): string | number | boolean {
       return r.columns.regions;
     case "latency":
       return r.lp.latencyProfile;
+    case "apiConnect":
+      return extras?.apiConnect === "yes" ? 2 : extras?.apiConnect === "unknown" ? 1 : 0;
+    case "metrics":
+      return extras?.metricsScore ?? -1;
     case "score":
       return r.score;
   }

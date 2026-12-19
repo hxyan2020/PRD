@@ -1,4 +1,4 @@
-export type Locale = "en" | "zh-CN";
+export type Locale = "en" | "zh-CN" | "zh-TW";
 
 export type LpCategory = "traditional" | "crypto" | "hybrid" | "technology";
 
@@ -80,6 +80,9 @@ export type RankedLp = {
   offersProduct: boolean;
   reasons: string[];
   liveNotes: string[];
+  /** Product-specific public quote API for this scan symbol (never a bare homepage). */
+  productQuoteUrl?: string;
+  productQuoteLabel?: string;
   columns: {
     name: string;
     usedByVantage: boolean;
