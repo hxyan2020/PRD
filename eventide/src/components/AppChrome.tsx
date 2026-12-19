@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { NotificationScheduler } from "./NotificationScheduler";
+import { OfflineSupport } from "./OfflineSupport";
 import { useDuskline } from "./DusklineProvider";
 import { dateLabel, DayMarkBadge } from "./duskline-ui";
 import { NAV_ITEMS } from "./nav";
@@ -261,6 +262,7 @@ export function AppChrome({ children }: { children: ReactNode }) {
       </nav>
 
       {!signedOut && <NotificationScheduler />}
+      {!signedOut && <OfflineSupport />}
 
       {toast && <div className="toast" role="status">{toast}</div>}
       {error && (

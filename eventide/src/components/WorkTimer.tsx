@@ -100,6 +100,7 @@ export function WorkTimer({ busy, onBusy, onError, onToast }: Props) {
             status: snapshot.status,
             accruedMs: snapshot.accruedMs,
             segmentStartedAt: snapshot.segmentStartedAt,
+            force: true,
           },
         }),
       });

@@ -293,6 +293,7 @@ export async function pushWorkTimer(
     status: WorkTimerStatus;
     accruedMs: number;
     segmentStartedAt: string | null;
+    force?: boolean;
   },
   now = new Date(),
 ): Promise<{
@@ -322,7 +323,12 @@ export async function pushWorkTimer(
 
   const server = await syncWorkTimer(owner, now);
   // Prefer the larger live total so a stale tab cannot shrink time already earned.
-  if (clientLive + 1000 < server.timer.totalMs && server.timer.status === "running") {
+  // Offline edits (including minus) send force so the device snapshot wins.
+  if (
+    !client.force &&
+    clientLive + 1000 < server.timer.totalMs &&
+    server.timer.status === "running"
+  ) {
     return server;
   }
 

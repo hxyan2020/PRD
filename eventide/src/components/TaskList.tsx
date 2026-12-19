@@ -6,6 +6,7 @@ import { formatDueWhen, formatSgtTimestamp } from "@/lib/format";
 import { plainTextFromHtml } from "@/lib/rich-text";
 import { recurrenceLabel } from "@/lib/recurrence";
 import type { CategoryRow, Task } from "@/lib/types";
+import { offlineFetch } from "@/lib/offline-journal";
 import { CategoryIcon } from "./CategoryIcon";
 import { NoteActions } from "./NoteActions";
 import { RichText } from "./RichText";
@@ -57,7 +58,7 @@ export function TaskList({
     onBusy(true);
     onError(null);
     try {
-      const res = await fetch("/api/tasks", {
+      const res = await offlineFetch("/api/tasks", {
         method: "DELETE",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ id }),

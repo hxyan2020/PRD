@@ -50,6 +50,7 @@ export async function POST(request: Request) {
       status?: string;
       accruedMs?: number;
       segmentStartedAt?: string | null;
+      force?: boolean;
     };
   };
   try {
@@ -192,6 +193,7 @@ export async function POST(request: Request) {
       status: (t.status as "stopped" | "running" | "paused") ?? "stopped",
       accruedMs: Number(t.accruedMs) || 0,
       segmentStartedAt: t.segmentStartedAt ?? null,
+      force: Boolean(t.force),
     });
     await logActivity(auth.owner, "work_timer.push", "Work timer synced after offline.", {
       totalMs: result.timer.totalMs,

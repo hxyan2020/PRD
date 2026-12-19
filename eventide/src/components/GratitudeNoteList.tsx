@@ -6,6 +6,7 @@ import { formatSgtTimestamp } from "@/lib/format";
 import { GRATITUDE_SEVERITIES, type ActiveGratitude } from "@/lib/gratitude";
 import { isBlankHtml, sanitizeHtml } from "@/lib/rich-text";
 import type { GratitudeSeverity } from "@/lib/types";
+import { offlineFetch } from "@/lib/offline-journal";
 import { AttachmentThumbnails, dateLabel, severityClass, SeverityPicker } from "./duskline-ui";
 import { NoteActions } from "./NoteActions";
 import { RichText } from "./RichText";
@@ -64,7 +65,7 @@ export function GratitudeNoteList({
     onBusy(true);
     onError(null);
     try {
-      const res = await fetch("/api/gratitude", {
+      const res = await offlineFetch("/api/gratitude", {
         method: "PATCH",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
@@ -90,7 +91,7 @@ export function GratitudeNoteList({
     onBusy(true);
     onError(null);
     try {
-      const res = await fetch("/api/gratitude", {
+      const res = await offlineFetch("/api/gratitude", {
         method: "DELETE",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ id }),

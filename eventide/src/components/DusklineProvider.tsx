@@ -20,6 +20,14 @@ import { computeDailyScore, type DailyScore } from "@/lib/score";
 import { sortTasksByCreatedDesc } from "@/lib/home-tasks";
 import { DEFAULT_OWNER_SETTINGS, type OwnerSettings } from "@/lib/settings";
 import { isBlankHtml, sanitizeHtml } from "@/lib/rich-text";
+import {
+  flushMutationQueue,
+  hydrateOfflineDashboard,
+  isBrowserOffline,
+  offlineFetch,
+  pendingMutationCount,
+  writeJournalCache,
+} from "@/lib/offline-journal";
 import { addDays, msUntilNextSgtMidnight, sgtDateString } from "@/lib/time";
 import type {
   Category,
@@ -187,31 +195,58 @@ export function DusklineProvider({ children }: { children: ReactNode }) {
   const [gratitudePending, setGratitudePending] = useState<PendingFile[]>([]);
   const [savingKey, setSavingKey] = useState<string | null>(null);
 
-  const refresh = useCallback(async () => {
-    setError(null);
-    const [meRes, dashRes] = await Promise.all([
-      fetch("/api/me", { cache: "no-store" }),
-      fetch("/api/journal", { cache: "no-store" }),
-    ]);
-    if (meRes.status === 401 || dashRes.status === 401) {
-      setSignedOut(true);
-      setMe(null);
-      setData(null);
-      return;
-    }
-    if (!meRes.ok || !dashRes.ok) {
-      setError("Could not load your journal. Try again.");
-      return;
-    }
-    const meJson = (await meRes.json()) as Me;
-    const dashJson = (await dashRes.json()) as Dashboard;
+  const applyCachedJournal = useCallback(() => {
+    const cached = hydrateOfflineDashboard();
+    if (!cached) return false;
     startTransition(() => {
       setSignedOut(false);
-      setMe(meJson);
-      setData(dashJson);
-      // Gratitude compose stays empty — each save adds a new note; edits happen on cards.
+      setMe(cached.me as Me);
+      setData(cached.data as Dashboard);
     });
+    return true;
   }, []);
+
+  const refresh = useCallback(async () => {
+    setError(null);
+    try {
+      if (!isBrowserOffline() && pendingMutationCount() > 0) {
+        await flushMutationQueue();
+      }
+      const [meRes, dashRes] = await Promise.all([
+        offlineFetch("/api/me", { cache: "no-store" }),
+        offlineFetch("/api/journal", { cache: "no-store" }),
+      ]);
+      if (meRes.status === 401 || dashRes.status === 401) {
+        setSignedOut(true);
+        setMe(null);
+        setData(null);
+        return;
+      }
+      if (!meRes.ok || !dashRes.ok) {
+        if (applyCachedJournal()) {
+          setError(null);
+          return;
+        }
+        setError("Could not load your journal. Try again.");
+        return;
+      }
+      const meJson = (await meRes.json()) as Me;
+      const dashJson = (await dashRes.json()) as Dashboard;
+      writeJournalCache(meJson as unknown as Record<string, unknown>, dashJson);
+      const hydrated = hydrateOfflineDashboard();
+      startTransition(() => {
+        setSignedOut(false);
+        setMe(meJson);
+        setData((hydrated?.data as Dashboard) ?? dashJson);
+      });
+    } catch {
+      if (applyCachedJournal()) {
+        setError(null);
+        return;
+      }
+      setError("Could not load your journal. Try again.");
+    }
+  }, [applyCachedJournal]);
 
   useEffect(() => {
     void refresh();
@@ -338,7 +373,7 @@ export function DusklineProvider({ children }: { children: ReactNode }) {
     setError(null);
     try {
       const today = data?.today ?? me?.todaySgt ?? sgtDateString();
-      const res = await fetch("/api/tasks", {
+      const res = await offlineFetch("/api/tasks", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
@@ -390,7 +425,7 @@ export function DusklineProvider({ children }: { children: ReactNode }) {
     setBusy(true);
     setError(null);
     try {
-      const res = await fetch("/api/gratitude", {
+      const res = await offlineFetch("/api/gratitude", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
@@ -435,7 +470,7 @@ export function DusklineProvider({ children }: { children: ReactNode }) {
   ): Promise<boolean> {
     setBusy(true);
     try {
-      const res = await fetch("/api/tasks", {
+      const res = await offlineFetch("/api/tasks", {
         method: "PATCH",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ id, action }),

@@ -1947,9 +1947,20 @@ a.day-detail-card-link:active {
 .main,
 .notify-banner,
 .toast,
-.error-banner {
+.error-banner,
+.offline-banner {
   position: relative;
   z-index: 1;
+}
+
+.offline-banner {
+  margin: 0.35rem clamp(1.25rem, 4vw, 3.5rem) 0;
+  padding: 0.45rem 0.75rem;
+  border-radius: 12px;
+  background: color-mix(in srgb, #c9844a 16%, #fff);
+  color: #5a220e;
+  font-size: 0.82rem;
+  font-weight: 650;
 }
 
 .topbar {

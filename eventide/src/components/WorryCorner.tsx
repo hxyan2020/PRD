@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { formatSgtTimestamp } from "@/lib/format";
 import { isBlankHtml, sanitizeHtml } from "@/lib/rich-text";
 import type { Worry, WorryNote } from "@/lib/worries";
+import { offlineFetch, readSideListCache } from "@/lib/offline-journal";
 import { ComposeExpand } from "./ComposeExpand";
 import { NoteActions } from "./NoteActions";
 import { RichText } from "./RichText";
@@ -110,17 +111,22 @@ export function WorryCorner({ busy, onBusy, onError, onToast }: Props) {
   const [editFields, setEditFields] = useState<WorryFields>(emptyFields);
 
   const refresh = useCallback(async () => {
-    const res = await fetch("/api/worries", { cache: "no-store" });
+    const res = await offlineFetch("/api/worries", { cache: "no-store" });
     if (res.status === 401) {
       onError("Sign in through Cursor to use Worry corner.");
       return;
     }
     if (!res.ok) {
+      const cached = readSideListCache("/api/worries");
+      if (cached) {
+        setWorries((cached.worries as Worry[]) ?? []);
+        return;
+      }
       onError("Could not load Worry corner.");
       return;
     }
     const json = await res.json();
-    setWorries(json.worries ?? []);
+    setWorries(json.worries ?? ((readSideListCache("/api/worries")?.worries as Worry[]) ?? []));
   }, [onError]);
 
   useEffect(() => {
@@ -151,7 +157,7 @@ export function WorryCorner({ busy, onBusy, onError, onToast }: Props) {
     onBusy(true);
     onError(null);
     try {
-      const res = await fetch("/api/worries", {
+      const res = await offlineFetch("/api/worries", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
@@ -167,7 +173,9 @@ export function WorryCorner({ busy, onBusy, onError, onToast }: Props) {
         return false;
       }
       setCompose(emptyFields);
-      setWorries(json.worries ?? []);
+      setWorries(
+        json.worries ?? ((readSideListCache("/api/worries")?.worries as Worry[]) ?? []),
+      );
       onToast(json.message || "Saved.");
       return true;
     } finally {
@@ -183,7 +191,7 @@ export function WorryCorner({ busy, onBusy, onError, onToast }: Props) {
     onBusy(true);
     onError(null);
     try {
-      const res = await fetch("/api/worries", {
+      const res = await offlineFetch("/api/worries", {
         method: "PATCH",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
@@ -199,7 +207,9 @@ export function WorryCorner({ busy, onBusy, onError, onToast }: Props) {
         return;
       }
       cancelEdit();
-      setWorries(json.worries ?? []);
+      setWorries(
+        json.worries ?? ((readSideListCache("/api/worries")?.worries as Worry[]) ?? []),
+      );
       onToast(json.message || "Updated.");
     } finally {
       onBusy(false);
@@ -211,7 +221,7 @@ export function WorryCorner({ busy, onBusy, onError, onToast }: Props) {
     onBusy(true);
     onError(null);
     try {
-      const res = await fetch("/api/worries", {
+      const res = await offlineFetch("/api/worries", {
         method: "DELETE",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ id }),
@@ -222,7 +232,9 @@ export function WorryCorner({ busy, onBusy, onError, onToast }: Props) {
         return;
       }
       if (editingId === id) cancelEdit();
-      setWorries(json.worries ?? []);
+      setWorries(
+        json.worries ?? ((readSideListCache("/api/worries")?.worries as Worry[]) ?? []),
+      );
       onToast(json.message || "Removed.");
     } finally {
       onBusy(false);

@@ -6,6 +6,7 @@ import { CategoryPicker } from "./CategoryPicker";
 import { SeverityPicker, TemporalInput } from "./duskline-ui";
 import { RichTextEditor } from "./RichTextEditor";
 import { isBlankHtml, sanitizeHtml } from "@/lib/rich-text";
+import { offlineFetch } from "@/lib/offline-journal";
 import { type Recurrence } from "@/lib/recurrence";
 import type { AttachmentMeta } from "@/lib/attachments";
 import type { CategoryRow, Severity, Task } from "@/lib/types";
@@ -129,7 +130,7 @@ export function TaskComposer({
         repeatDate: draft.recurrence === "none" ? undefined : draft.repeatDate,
       };
 
-      const res = await fetch("/api/tasks", {
+      const res = await offlineFetch("/api/tasks", {
         method: editing ? "PATCH" : "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify(
