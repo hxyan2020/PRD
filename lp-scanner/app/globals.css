@@ -86,3 +86,11 @@ body {
   white-space: nowrap;
   border: 0;
 }
+
+body.lp-embed {
+  background: #eef3f8;
+}
+
+body.lp-embed main {
+  padding-bottom: 1rem;
+}
