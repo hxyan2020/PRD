@@ -7,6 +7,7 @@ import { GRATITUDE_SEVERITIES, type ActiveGratitude } from "@/lib/gratitude";
 import { isBlankHtml, sanitizeHtml } from "@/lib/rich-text";
 import type { GratitudeSeverity } from "@/lib/types";
 import { offlineFetch } from "@/lib/offline-journal";
+import { AttachmentsPanel, EMPTY_ATTACHMENTS } from "./AttachmentsPanel";
 import { AttachmentThumbnails, dateLabel, severityClass, SeverityPicker } from "./duskline-ui";
 import { NoteActions } from "./NoteActions";
 import { RichText } from "./RichText";
@@ -138,6 +139,18 @@ export function GratitudeNoteList({
                   options={GRATITUDE_SEVERITIES}
                   onChange={(s) => setEditSeverity(s as GratitudeSeverity)}
                   ariaLabel="Gratitude severity"
+                />
+                <AttachmentsPanel
+                  embedded
+                  compact
+                  journalEntryId={entry.id}
+                  attachments={attachmentsByJournalId?.[entry.id] ?? EMPTY_ATTACHMENTS}
+                  immediate
+                  busy={busy}
+                  onBusy={onBusy}
+                  onError={onError}
+                  onToast={onToast}
+                  onChanged={() => void onChanged()}
                 />
                 <div className="cta-row">
                   <button
