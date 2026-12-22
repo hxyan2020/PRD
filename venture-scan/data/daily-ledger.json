@@ -1,51 +1,57 @@
 {
-  "day": "2026-12-21",
-  "scannedAt": "2026-12-21T01:41:45.198Z",
+  "day": "2026-12-22",
+  "scannedAt": "2026-12-22T03:37:32.492Z",
   "timezone": "Asia/Shanghai",
   "todaySlugs": [
     "ramp-spend",
-    "cognition-devin",
-    "resend-email-api",
-    "linear-issue-ops",
-    "heaptrace-observability",
-    "bushfire-mesh-sensors",
-    "mercado-voice-pos",
-    "kiln-microfactory",
-    "atelier-carbon-ledger",
-    "posthog-product-os",
-    "alan-health",
+    "saigon-microgrid-coops",
     "harbor-legal-ops",
-    "attio-crm",
-    "motherduck-analytics",
-    "hanok-energy-retrofit",
-    "cashfree-merchant",
-    "spore-kitchen",
-    "mono-africa-open-banking",
-    "meshpay-remit",
-    "cuecraft-ads",
-    "playpane-classroom",
-    "farmstack-coldchain",
+    "voltpath-depot",
+    "dub-link-os",
+    "neon-serverless-postgres",
+    "magicschool-ai",
     "perplexity-answer",
-    "carbonfact-fashion",
-    "synthesis-school",
-    "clerk-auth"
+    "incident-ops",
+    "posthog-product-os",
+    "cape-clinic-triage",
+    "sideshift-care",
+    "batterysmart-swap",
+    "mercado-voice-pos",
+    "yassir-maghreb",
+    "linear-issue-ops",
+    "attio-crm",
+    "cashfree-merchant",
+    "ledgerlane-freight",
+    "brex-finance",
+    "cognition-devin",
+    "clerk-auth",
+    "motherduck-analytics"
   ],
   "headlineCount": 40,
-  "feedsOk": 5,
+  "feedsOk": 6,
   "feedsTotal": 8,
-  "matchedIdeaCount": 2,
+  "matchedIdeaCount": 1,
   "headlines": [
     {
       "id": "techcrunch-0",
       "sourceId": "techcrunch",
-      "title": "Sequoia’s returns hold up, most of its peers do not, UC’s portfolio indicates",
-      "url": "https://techcrunch.com/2026/12/18/sequoias-returns-hold-up-most-of-its-peers-do-not-ucs-portfolio-indicates/",
-      "excerpt": "In venture, one great fund rarely guarantees the next, and breaking up with a manager is a lot harder than it sounds.",
-      "publishedAt": "Fri, 18 Dec 2026 22:30:13 +0000",
+      "title": "Earendil releases Pi Roam, an open source agentic operating system",
+      "url": "https://techcrunch.com/2026/12/21/earendil-releases-pi-roam-an-open-source-agentic-operating-system/",
+      "excerpt": "Earendil, the makers of the coding harness Pi, has raised $25 million in seed funding and launched Pi Roam, an open source agentic operating system.",
+      "publishedAt": "Mon, 21 Dec 2026 17:00:00 +0000",
       "matchedSlugs": []
     },
     {
       "id": "crunchbase-news-1",
+      "sourceId": "crunchbase-news",
+      "title": "Crunchbase Data: Buyers Are Writing Much Bigger Checks For Startups, Especially In AI",
+      "url": "https://news.crunchbase.com/ma/ai-startup-acquisitions-size-deal-volume-data-2026/",
+      "excerpt": "Startup buyers seem to be increasingly willing to write big checks for sought-after companies.",
+      "publishedAt": "Mon, 21 Dec 2026 12:00:37 +0000",
+      "matchedSlugs": []
+    },
+    {
+      "id": "crunchbase-news-2",
       "sourceId": "crunchbase-news",
       "title": "The Week’s 10 Biggest Funding Rounds: Databricks, Ramp Lead A Robust Pre-Holiday Lineup",
       "url": "https://news.crunchbase.com/venture/biggest-funding-rounds-databricks-ramp-physical-intelligence/",
@@ -56,7 +62,7 @@
       ]
     },
     {
-      "id": "crunchbase-news-2",
+      "id": "crunchbase-news-3",
       "sourceId": "crunchbase-news",
       "title": "How Series A Investor Permanent Capital Ventures Tells Whether An AI Startup’s Revenue Will Stick",
       "url": "https://news.crunchbase.com/startups/permanent-capital-ventures-series-a-investing-strategy-jason-duboe-mike-gamson/",
@@ -65,7 +71,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "crunchbase-news-3",
+      "id": "crunchbase-news-4",
       "sourceId": "crunchbase-news",
       "title": "Why This VC Plans His Exit Before He Even Invests",
       "url": "https://news.crunchbase.com/venture/navigate-ventures-ivan-nikkhoo-strategy-growth-rounds-interview/",
@@ -74,7 +80,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "crunchbase-news-4",
+      "id": "crunchbase-news-5",
       "sourceId": "crunchbase-news",
       "title": "New Unicorns Hit A 2026 Low In November As Anthropic’s IPO Took Nearly $1T Off The Leaderboard",
       "url": "https://news.crunchbase.com/startups/new-unicorns-crunchbase-board-valuation-anthropic-ai-deeptech/",
@@ -83,7 +89,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "crunchbase-news-5",
+      "id": "crunchbase-news-6",
       "sourceId": "crunchbase-news",
       "title": "Halter Corrals $255M For AI-Powered Cattle Collars In Year’s Largest Agtech Deal",
       "url": "https://news.crunchbase.com/agtech-foodtech/largest-funding-deals-data-halter-smart-collar-cattle/",
@@ -92,7 +98,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "crunchbase-news-6",
+      "id": "crunchbase-news-7",
       "sourceId": "crunchbase-news",
       "title": "Where Are They Now? SpaceX And Anthropic Up As 2026 Winds Down, But Other IPO Newcomers Posted Mixed Results",
       "url": "https://news.crunchbase.com/public/ipo/top-2026-listings-spacex-anthropic-ant-spcx-nasdaq/",
@@ -101,7 +107,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "crunchbase-news-7",
+      "id": "crunchbase-news-8",
       "sourceId": "crunchbase-news",
       "title": "Crunchbase Predicts: Frontier Labs And The Race For More Efficient AI Will Draw VC Dollars In 2027",
       "url": "https://news.crunchbase.com/venture/vc-startup-funding-predictions-ai-2027/",
@@ -110,7 +116,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "crunchbase-news-8",
+      "id": "crunchbase-news-9",
       "sourceId": "crunchbase-news",
       "title": "The Week’s 10 Biggest Funding Rounds: AI, Space And Defense Tech Lead The Lineup",
       "url": "https://news.crunchbase.com/venture/biggest-funding-rounds-ai-space-defense-blue-origin-amca/",
@@ -119,7 +125,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "crunchbase-news-9",
+      "id": "crunchbase-news-10",
       "sourceId": "crunchbase-news",
       "title": "Crunchbase Predicts: After A Sharp Drop In Fintech Funding, Where Will Investors Place Their Bets In 2027?",
       "url": "https://news.crunchbase.com/fintech-ecommerce/fintech-startup-funding-ipo-acquisition-predictions-2027/",
@@ -128,16 +134,16 @@
       "matchedSlugs": []
     },
     {
-      "id": "crunchbase-news-10",
-      "sourceId": "crunchbase-news",
-      "title": "Defense Tech Startup Funding Triples In 2026, Surging Past Last Year’s Record Level",
-      "url": "https://news.crunchbase.com/defense-tech/startup-funding-triples-in-2026-anduril-auterion-covenant-a16z/",
-      "excerpt": "Funding to companies in Crunchbase’s military, national security and law enforcement categories hit a staggering $38.6 billion in 2026, more than triple the record set just a year earlier.",
-      "publishedAt": "Thu, 10 Dec 2026 18:24:17 +0000",
+      "id": "sifted-11",
+      "sourceId": "sifted",
+      "title": "These European scaleups haven’t raised since 2021-22. What are their 2027 plans?",
+      "url": "https://sifted.eu/articles/european-scaleups-havent-raised-since-2021-22-what-are-2027-plans/",
+      "excerpt": "",
+      "publishedAt": "Mon, 21 Dec 2026 05:00:38 GMT",
       "matchedSlugs": []
     },
     {
-      "id": "sifted-11",
+      "id": "sifted-12",
       "sourceId": "sifted",
       "title": "‘You couldn’t build this in San Francisco’: How AI agent startup Viktor went from near-collapse to $2bn unicorn",
       "url": "https://sifted.eu/articles/ai-agent-viktor-startup-saas-funding-round-interview/",
@@ -146,7 +152,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "sifted-12",
+      "id": "sifted-13",
       "sourceId": "sifted",
       "title": "SpaceX alum raises $10m pre-seed to launch low-cost missions to Mars",
       "url": "https://sifted.eu/articles/lore-space-spacex-alum-pre-seed-round/",
@@ -155,7 +161,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "sifted-13",
+      "id": "sifted-14",
       "sourceId": "sifted",
       "title": "Credit card fintech Yonder raises £38m in fresh funding round as it eyes international expansion",
       "url": "https://sifted.eu/articles/credit-card-fintech-yonder-raises-38m-in-fresh-funding-round-as-it-eyes-international-expansion/",
@@ -164,7 +170,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "sifted-14",
+      "id": "sifted-15",
       "sourceId": "sifted",
       "title": "Inside the British Business Bank’s £2.5bn-a-year investment push as it becomes UK tech’s top growth investor",
       "url": "https://sifted.eu/articles/british-business-bank-2026-investments/",
@@ -173,7 +179,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "sifted-15",
+      "id": "sifted-16",
       "sourceId": "sifted",
       "title": "What does the digital euro mean for fintech?",
       "url": "https://sifted.eu/articles/what-does-the-digital-euro-mean-for-fintech/",
@@ -182,25 +188,52 @@
       "matchedSlugs": []
     },
     {
-      "id": "sifted-16",
-      "sourceId": "sifted",
-      "title": "Exclusive: Ledger veterans raise $8m round for new cybersecurity startup",
-      "url": "https://sifted.eu/articles/exclusive-ledger-execs-raise-8m-round-for-cybersecurity-startup/",
-      "excerpt": "",
-      "publishedAt": "Mon, 14 Dec 2026 16:07:32 GMT",
-      "matchedSlugs": []
-    },
-    {
-      "id": "sifted-17",
-      "sourceId": "sifted",
-      "title": "Monzo raises $500m at $9.4bn valuation",
-      "url": "https://sifted.eu/articles/monzo-funding-round-500/",
-      "excerpt": "",
-      "publishedAt": "Mon, 14 Dec 2026 11:27:36 GMT",
+      "id": "eu-startups-17",
+      "sourceId": "eu-startups",
+      "title": "As European mobility VC funding hits a seven-year low, EIT Urban Mobility outlines €16 million funding opportunity",
+      "url": "https://www.eu-startups.com/2026/12/as-european-mobility-vc-funding-hits-a-seven-year-low-eit-urban-mobility-outlines-e16-million-funding-opportunity/",
+      "excerpt": "With European mobility startups experiencing a 27% year-on-year decline in VC investment, EIT Urban Mobility today announced that up to €16 million will be available over the next two years for early-stage mobility startups across the UK and Europe, with London-based Sustainable ",
+      "publishedAt": "Mon, 21 Dec 2026 15:27:35 +0000",
       "matchedSlugs": []
     },
     {
       "id": "eu-startups-18",
+      "sourceId": "eu-startups",
+      "title": "UK Gov taps DefenceTech startup Valarian to unlock secure military data-sharing with Ukraine",
+      "url": "https://www.eu-startups.com/2026/12/uk-gov-taps-defencetech-startup-valarian-to-unlock-secure-military-data-sharing-with-ukraine/",
+      "excerpt": "The British Ministry of Defence (MoD) has partnered with the DefenceTech startup Valarian in their first MoD contract to develop a new secure system for sharing military data recorded in Ukraine &#8211; helping produce AI with defence applications. Each country will retain contro",
+      "publishedAt": "Mon, 21 Dec 2026 11:42:02 +0000",
+      "matchedSlugs": []
+    },
+    {
+      "id": "eu-startups-19",
+      "sourceId": "eu-startups",
+      "title": "Dutch AI startup Desert Ant Labs raises €21 million to turn your cellphone into a data centre",
+      "url": "https://www.eu-startups.com/2026/12/dutch-ai-startup-desert-ant-labs-raises-e21-million-to-turn-your-cellphone-a-data-centre/",
+      "excerpt": "Desert Ant Labs, the Dutch AI lab building an intelligence layer for personal devices, has raised €21 million in Seed funding in order to fund new model research, support for more chips and a larger team. The investment was co-led by Plural and Relentless. Additional investors in",
+      "publishedAt": "Mon, 21 Dec 2026 10:27:15 +0000",
+      "matchedSlugs": []
+    },
+    {
+      "id": "eu-startups-20",
+      "sourceId": "eu-startups",
+      "title": "Sweden’s TekSiC raises €978.14k to build a European supply of semi-insulating SiC wafers",
+      "url": "https://www.eu-startups.com/2026/12/swedens-teksic-raises-e978-14k-to-build-a-european-supply-of-semi-insulating-sic-wafers/",
+      "excerpt": "TekSiC, a Linköping-based developer of silicon carbide (SiC) crystal growth systems and semi-insulating SiC wafers, has raised around €978.14k (SEK 11 million) in a follow-on investment. The round adds to a €1.42 million (SEK 16 million) first round led by Turbine Capital, bringi",
+      "publishedAt": "Mon, 21 Dec 2026 07:30:57 +0000",
+      "matchedSlugs": []
+    },
+    {
+      "id": "eu-startups-21",
+      "sourceId": "eu-startups",
+      "title": "Rotterdam-based legal AI startup Zeno acquired by Wolters Kluwer for up to €30 million",
+      "url": "https://www.eu-startups.com/2026/12/rotterdam-based-legal-ai-startup-zeno-acquired-by-wolters-kluwer-for-up-to-e30-million/",
+      "excerpt": "Zeno, a Rotterdam-based legal AI startup that builds research and reasoning technology for law firms, has been acquired by Wolters Kluwer Legal &#38; Regulatory in a deal worth up to €30 million. In a press statement, Wolters Kluwer said €20 million is an upfront payment, with th",
+      "publishedAt": "Mon, 21 Dec 2026 07:00:27 +0000",
+      "matchedSlugs": []
+    },
+    {
+      "id": "eu-startups-22",
       "sourceId": "eu-startups",
       "title": "Weekly funding round-up! All of the European startup funding rounds we tracked this week (Dec. 14 – Dec. 18)",
       "url": "https://www.eu-startups.com/2026/12/weekly-funding-round-up-all-of-the-european-startup-funding-rounds-we-tracked-this-week-dec-14-dec-18/",
@@ -209,7 +242,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "eu-startups-19",
+      "id": "eu-startups-23",
       "sourceId": "eu-startups",
       "title": "With over 1,000 corporate customers, simpleclub secures €10 million to accelerate US expansion",
       "url": "https://www.eu-startups.com/2026/12/with-over-1000-corporate-customers-simpleclub-secures-e10-million-to-accelerate-us-expansion/",
@@ -218,7 +251,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "eu-startups-20",
+      "id": "eu-startups-24",
       "sourceId": "eu-startups",
       "title": "Munich-based DefenceTech startup ATS to be acquired by Australia&#8217;s EOS in €50 million deal",
       "url": "https://www.eu-startups.com/2026/12/munich-based-defencetech-startup-ats-to-be-acquired-by-australias-eos-in-e50-million-deal/",
@@ -227,176 +260,138 @@
       "matchedSlugs": []
     },
     {
-      "id": "eu-startups-21",
-      "sourceId": "eu-startups",
-      "title": "Swedish marine technology company Candela secures €25 million to tackle urban congestion",
-      "url": "https://www.eu-startups.com/2026/12/swedish-marine-technology-company-candela-secures-e25-million-to-tackle-urban-congestion/",
-      "excerpt": "Swedish marine technology company Candela, founded in 2014, announced that it has raised €25 million in new funding to scale production of its P-12 electric hydrofoil vessel to meet what the company says is an increase in global demand. With this round, Candela welcomes two new i",
-      "publishedAt": "Fri, 18 Dec 2026 10:39:24 +0000",
-      "matchedSlugs": []
-    },
-    {
-      "id": "eu-startups-22",
-      "sourceId": "eu-startups",
-      "title": "Munich-based enmacc secures €75 million to accelerate the digitalisation of Europe&#8217;s energy trading markets",
-      "url": "https://www.eu-startups.com/2026/12/munich-based-enmacc-secures-e75-million-to-accelerate-the-digitalisation-of-europes-energy-trading-markets/",
-      "excerpt": "enmacc, a German digital marketplace for OTC trading of energy commodities, announced a €75 million Series C growth equity investment in order to expand across Europe, scale its multi-commodity offering, and continue the development of its new agentic trading capabilities. The in",
-      "publishedAt": "Fri, 18 Dec 2026 09:42:17 +0000",
-      "matchedSlugs": []
-    },
-    {
-      "id": "eu-startups-23",
-      "sourceId": "eu-startups",
-      "title": "Breaking Europe’s dependence on US cybertech: Sablefell secures €6.5 million for sovereign AI defences",
-      "url": "https://www.eu-startups.com/2026/12/breaking-europes-dependence-on-us-cyber-technology-sablefell-secures-e6-5-million-for-sovereign-ai-defences/",
-      "excerpt": "Sablefell, a British cybersecurity company developing AI defences for critical infrastructure operators, large enterprises and government bodies, has raised €6.5 million ($7 million) in pre-Seed funding to build a UK-developed defensive capability for organisations facing a faste",
-      "publishedAt": "Fri, 18 Dec 2026 09:16:13 +0000",
-      "matchedSlugs": []
-    },
-    {
-      "id": "eu-startups-24",
-      "sourceId": "eu-startups",
-      "title": "Irish investor Yield Lab Europe raises €50 million to back the next generation of AgriFoodTech startups",
-      "url": "https://www.eu-startups.com/2026/12/irish-investor-yield-lab-europe-raises-e50-million-to-back-the-next-generation-of-agrifoodtech-startups/",
-      "excerpt": "Ireland&#8217;s Yield Lab Europe today announced the €50 million first close of its Fund II in order to back European AgriFoodTech startups from Seed to Series A &#8211; targeting a final close of €100 million in 2027. The fund includes returning investors EIF and Enterprise Irel",
-      "publishedAt": "Thu, 17 Dec 2026 16:37:28 +0000",
-      "matchedSlugs": []
-    },
-    {
       "id": "techinasia-25",
       "sourceId": "techinasia",
-      "title": "Lenskart, Zoho, Oyo founders join India&#8217;s startup council",
-      "url": "https://www.techinasia.com/news/lenskart-zoho-oyo-founders-join-indias-startup-council",
-      "excerpt": "ISRO astronaut Shubhanshu Shukla is also among the nominees to the advisory council.",
-      "publishedAt": "Mon, 21 Dec 2026 01:00:13 +0000",
+      "title": "These funds have not invested in China in the past year",
+      "url": "https://www.techinasia.com/funds-invested-china-year",
+      "excerpt": "Pitching your startup to an investor? First, check if they’re still active in your market.",
+      "publishedAt": "Tue, 22 Dec 2026 02:00:00 +0000",
       "matchedSlugs": []
     },
     {
       "id": "techinasia-26",
       "sourceId": "techinasia",
-      "title": "SEA funding round sizes over the past 5 years",
-      "url": "https://www.techinasia.com/visual-story/sea-funding-sizes-5-years",
-      "excerpt": "For startups, understanding how much their peers are raising could be crucial when they're pitching investors.",
-      "publishedAt": "Mon, 21 Dec 2026 00:00:00 +0000",
+      "title": "Amazon partners with AI startup Instinct on Alexa shopping",
+      "url": "https://www.techinasia.com/news/amazon-partners-ai-startup-instinct-alexa-shopping",
+      "excerpt": "The deal gives Instinct a role in product discovery while Amazon keeps control of checkout.",
+      "publishedAt": "Tue, 22 Dec 2026 01:20:10 +0000",
       "matchedSlugs": []
     },
     {
       "id": "techinasia-27",
       "sourceId": "techinasia",
-      "title": "Mapping China&#8217;s biotech titans",
-      "url": "https://www.techinasia.com/visual-story/mapping-chinas-biotech-titans",
-      "excerpt": "Mapping China’s biotech sector: Key players, top investors, and funding insights in one report.",
-      "publishedAt": "Sun, 20 Dec 2026 11:00:00 +0000",
+      "title": "DeepSeek eyes paid chatbot access ahead of planned IPO",
+      "url": "https://www.techinasia.com/news/deepseek-eyes-paid-chatbot-access-planned-ipo",
+      "excerpt": "Shanghai's STAR Market has opened to more unprofitable tech firms after reforms.",
+      "publishedAt": "Tue, 22 Dec 2026 01:15:23 +0000",
       "matchedSlugs": []
     },
     {
       "id": "techinasia-28",
       "sourceId": "techinasia",
-      "title": "Malaysia’s highest-funded tech companies in the last decade",
-      "url": "https://www.techinasia.com/visual-story/malaysias-highestfunded-tech-companies-decade",
-      "excerpt": "Find out which local players are raking in funding and might define the country’s tech future.",
-      "publishedAt": "Sun, 20 Dec 2026 07:00:00 +0000",
+      "title": "Profit tracker: Fintech firms take the lead in making bank in SEA",
+      "url": "https://www.techinasia.com/visual-story/list-profitable-startups-tech-companies-sea",
+      "excerpt": "Startups are increasingly seeking profitability in a bid to stand out from the pack. Here’s a list of companies that are in the black.",
+      "publishedAt": "Tue, 22 Dec 2026 01:01:27 +0000",
       "matchedSlugs": []
     },
     {
       "id": "techinasia-29",
       "sourceId": "techinasia",
-      "title": "Japan&#8217;s startup funding, as explained in charts",
-      "url": "https://www.techinasia.com/visual-story/capital-japan-japans-funding-landscape",
-      "excerpt": "Knowing where the money flows matters. Take a look at the current fundraising landscape in Japan.",
-      "publishedAt": "Sun, 20 Dec 2026 04:00:00 +0000",
+      "title": "This robotmaker has IPO dreams",
+      "url": "https://www.techinasia.com/this-robotmaker-has-ipo-dreams",
+      "excerpt": "Shenzhen-based Lumos Robotics eyes a public listing with no hard commitment on a destination, and a look back at physical AI startups in SEA.",
+      "publishedAt": "Tue, 22 Dec 2026 00:30:26 +0000",
       "matchedSlugs": []
     },
     {
       "id": "techinasia-30",
       "sourceId": "techinasia",
-      "title": "These funds have not invested in Indonesia in the past year",
-      "url": "https://www.techinasia.com/funds-invested-indonesia-year",
-      "excerpt": "Pitching your startup to an investor? First, check if they’re still active in your market.",
-      "publishedAt": "Sun, 20 Dec 2026 02:00:00 +0000",
+      "title": "Mapping the dominant players in Israel&#8217;s AI field",
+      "url": "https://www.techinasia.com/visual-story/mapping-dominant-players-israels-ai-field",
+      "excerpt": "Mapping Israel's AI sector: Key players, top investors, and funding insights in one report.",
+      "publishedAt": "Mon, 21 Dec 2026 11:00:00 +0000",
       "matchedSlugs": []
     },
     {
       "id": "techinasia-31",
       "sourceId": "techinasia",
-      "title": "US AI startup Cognition plans sales expansion in Israel",
-      "url": "https://www.techinasia.com/news/ai-startup-cognition-plans-sales-expansion-israel",
-      "excerpt": "Cognition works with local partner Proceed Tech for licensing, integration, and support in Israel.",
-      "publishedAt": "Sun, 20 Dec 2026 01:30:13 +0000",
-      "matchedSlugs": [
-        "cognition-devin"
-      ]
+      "title": "India&#8217;s upGrad invests $4m in medical AI startup Lymph Labs",
+      "url": "https://www.techinasia.com/news/indias-upgrad-invests-4m-medical-ai-startup-lymph-labs",
+      "excerpt": "In pilots, Lymph Labs said it had about 3,700 registered doctors and 1,150 daily active users.",
+      "publishedAt": "Mon, 21 Dec 2026 08:33:00 +0000",
+      "matchedSlugs": []
     },
     {
       "id": "techinasia-32",
       "sourceId": "techinasia",
-      "title": "India&#8217;s funding round sizes over the past 5 years",
-      "url": "https://www.techinasia.com/visual-story/indias-funding-sizes-5-years",
-      "excerpt": "For startups, understanding how much their peers are raising could be crucial when they're pitching to investors.",
-      "publishedAt": "Sun, 20 Dec 2026 00:00:00 +0000",
+      "title": "Samsung, SK hynix plan 60% increase in chip spending",
+      "url": "https://www.techinasia.com/news/samsung-sk-hynix-plan-60-increase-chip-spending",
+      "excerpt": "Omdia raised its 2027 DRAM average selling price growth forecast from 31.5% to 40.9%.",
+      "publishedAt": "Mon, 21 Dec 2026 08:12:18 +0000",
       "matchedSlugs": []
     },
     {
       "id": "techinasia-33",
       "sourceId": "techinasia",
-      "title": "Mapping the key players in China&#8217;s ecommerce arena",
-      "url": "https://www.techinasia.com/visual-story/mapping-chinas-ecommerce-standouts",
-      "excerpt": "Mapping China’s ecommerce sector: Key players, top investors, and funding insights in one report.",
-      "publishedAt": "Sat, 19 Dec 2026 11:00:00 +0000",
+      "title": "Singapore names inspector to probe 4 firms in Megaspeed case",
+      "url": "https://www.techinasia.com/news/singapore-names-inspector-probe-4-firms-chip-case",
+      "excerpt": "The inspection also covers Monster Investment, Aurica, and Luxuriate Your Life.",
+      "publishedAt": "Mon, 21 Dec 2026 07:23:12 +0000",
       "matchedSlugs": []
     },
     {
       "id": "techinasia-34",
       "sourceId": "techinasia",
-      "title": "Kraken parent Payward to let firms sell share tokens without IPO",
-      "url": "https://www.techinasia.com/news/kraken-parent-firms-sell-share-tokens-ipo",
-      "excerpt": "Three unnamed issuers plan offerings in January 2027, together targeting over US$1 billion.",
-      "publishedAt": "Sat, 19 Dec 2026 04:35:23 +0000",
+      "title": "This startup makes booking clinics like reserving a hotel",
+      "url": "https://www.techinasia.com/startup-booking-clinics-reserving-hotel",
+      "excerpt": "Hati Health allows patients to compare prices and book medical services across 240 partner clinics to reduce out-of-pocket guesswork.",
+      "publishedAt": "Mon, 21 Dec 2026 07:00:42 +0000",
       "matchedSlugs": []
     },
     {
       "id": "techinasia-35",
       "sourceId": "techinasia",
-      "title": "Indian VC Blume Ventures closes 5th fund at $260m",
-      "url": "https://www.techinasia.com/news/indian-vc-blume-ventures-closes-260m-5th-fund",
-      "excerpt": "Fund V has been investing for nearly 18 months, backing startups such as Mave Health and Lucira.",
-      "publishedAt": "Sat, 19 Dec 2026 04:10:44 +0000",
+      "title": "Indian VC firm BlueGreen backs Battery Smart ahead of IPO",
+      "url": "https://www.techinasia.com/news/indian-vc-firm-bluegreen-backs-battery-smart-ipo",
+      "excerpt": "BlueGreen said partners Anup Jain and Rajeev Suri backed Battery Smart at the seed stage and invested again through the new fund.",
+      "publishedAt": "Mon, 21 Dec 2026 05:02:35 +0000",
       "matchedSlugs": []
     },
     {
       "id": "techinasia-36",
       "sourceId": "techinasia",
-      "title": "GM to buy Brazil factory, invest $247m in expansion",
-      "url": "https://www.techinasia.com/news/gm-buy-brazil-factory-invest-247m-expansion",
-      "excerpt": "The Horizonte factory once belonged to Ford, which ended production there in 2021.",
-      "publishedAt": "Sat, 19 Dec 2026 02:23:41 +0000",
-      "matchedSlugs": []
-    },
-    {
-      "id": "techinasia-37",
-      "sourceId": "techinasia",
-      "title": "These funds have not invested in Singapore in the past year",
-      "url": "https://www.techinasia.com/funds-invested-singapore-year",
+      "title": "These funds have not invested in India in the past year",
+      "url": "https://www.techinasia.com/funds-invested-india-year",
       "excerpt": "Pitching your startup to an investor? First, check if they’re still active in your market.",
-      "publishedAt": "Sat, 19 Dec 2026 02:00:00 +0000",
+      "publishedAt": "Mon, 21 Dec 2026 02:00:00 +0000",
       "matchedSlugs": []
     },
     {
-      "id": "techinasia-38",
-      "sourceId": "techinasia",
-      "title": "A moo-ving investment",
-      "url": "https://www.techinasia.com/a-moo-ving-investment",
-      "excerpt": "Halter, Irregular, OliX Pharmaceutical, and more raised funds this week.",
-      "publishedAt": "Sat, 19 Dec 2026 00:30:02 +0000",
+      "id": "yourstory-37",
+      "sourceId": "yourstory",
+      "title": "DPIIT updates loan guarantee scheme for startups, keeps Rs 20 crore cap",
+      "url": "https://yourstory.com/2026/12/dpiit-updates-loan-guarantee-scheme-for-startups-keeps-rs-20-crore-cap",
+      "excerpt": "DPIIT has revised its startup credit guarantee scheme, retaining coverage of up to Rs 20 crore per borrower to make debt funding more accessible.",
+      "publishedAt": "Sun, 20 Dec 2026 12:00:37 GMT",
       "matchedSlugs": []
     },
     {
-      "id": "techinasia-39",
-      "sourceId": "techinasia",
-      "title": "Mapping India&#8217;s leading health startups",
-      "url": "https://www.techinasia.com/visual-story/india-health-landscape-map",
-      "excerpt": "Mapping India’s health sector: Key players, top investors, and funding insights in one report.",
-      "publishedAt": "Sat, 19 Dec 2026 00:00:00 +0000",
+      "id": "yourstory-38",
+      "sourceId": "yourstory",
+      "title": "BharatPe gets RBI nod for online, offline payment aggregation",
+      "url": "https://yourstory.com/2026/12/bharatpe-gets-rbi-nod-for-online-offline-payment-aggregation",
+      "excerpt": "The approvals allow BharatPe to onboard new business partners, process transactions across payment methods, manage fund settlements and process reimbursements.",
+      "publishedAt": "Mon, 21 Dec 2026 12:17:44 GMT",
+      "matchedSlugs": []
+    },
+    {
+      "id": "yourstory-39",
+      "sourceId": "yourstory",
+      "title": "Startup news and updates: daily roundup (December 21, 2026)",
+      "url": "https://yourstory.com/2026/12/startup-news-and-updates-daily-roundup-december-21-2026",
+      "excerpt": "YourStory presents the daily news roundup from the Indian startup ecosystem and beyond. Here's the roundup for Monday, December 21, 2026.",
+      "publishedAt": "Mon, 21 Dec 2026 07:59:59 GMT",
       "matchedSlugs": []
     }
   ]
