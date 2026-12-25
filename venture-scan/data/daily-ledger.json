@@ -1,27 +1,28 @@
 {
-  "day": "2026-12-24",
-  "scannedAt": "2026-12-24T02:58:14.081Z",
+  "day": "2026-12-25",
+  "scannedAt": "2026-12-25T02:50:53.773Z",
   "timezone": "Asia/Shanghai",
   "todaySlugs": [
     "ramp-spend",
-    "batterysmart-swap",
-    "mercury-banking",
-    "alan-health",
-    "chipper-cash",
     "cashfree-merchant",
-    "carbonfact-fashion",
+    "heaptrace-observability",
     "sylvera-carbon",
+    "mercado-voice-pos",
     "cape-clinic-triage",
-    "magicschool-ai",
-    "runway-ml",
-    "ledgerlane-freight",
-    "cuecraft-ads",
-    "resend-email-api",
-    "bushfire-mesh-sensors",
-    "piggyvest-savings"
+    "attio-crm",
+    "batterysmart-swap",
+    "posthog-product-os",
+    "perplexity-answer",
+    "mono-africa-open-banking",
+    "alan-health",
+    "farmstack-coldchain",
+    "abridge-clinical",
+    "saigon-microgrid-coops",
+    "piggyvest-savings",
+    "playpane-classroom"
   ],
   "headlineCount": 40,
-  "feedsOk": 7,
+  "feedsOk": 6,
   "feedsTotal": 8,
   "matchedIdeaCount": 1,
   "headlines": [
@@ -237,6 +238,51 @@
     {
       "id": "techinasia-23",
       "sourceId": "techinasia",
+      "title": "Hot or not: What SEA investors are betting on and what they&#8217;re ignoring",
+      "url": "https://www.techinasia.com/visual-story/funding-overview",
+      "excerpt": "VC funding can be a leading indicator of where in the tech industry we’re going to see more spending and jobs.",
+      "publishedAt": "Fri, 25 Dec 2026 00:00:00 +0000",
+      "matchedSlugs": []
+    },
+    {
+      "id": "techinasia-24",
+      "sourceId": "techinasia",
+      "title": "Mapping the trailblazing startups in Australia’s AI sector",
+      "url": "https://www.techinasia.com/visual-story/mapping-trailblazing-startups-australias-ai-sector",
+      "excerpt": "Mapping Australia's AI sector: Key players, top investors, and funding insights in one report.",
+      "publishedAt": "Thu, 24 Dec 2026 11:00:00 +0000",
+      "matchedSlugs": []
+    },
+    {
+      "id": "techinasia-25",
+      "sourceId": "techinasia",
+      "title": "Indian quantum startup BQP joins Amaravati Valley",
+      "url": "https://www.techinasia.com/news/indian-quantum-startup-bqp-joins-amaravati-valley",
+      "excerpt": "The agreement covers a proposed research and development center in Amaravati Quantum Valley.",
+      "publishedAt": "Thu, 24 Dec 2026 10:13:54 +0000",
+      "matchedSlugs": []
+    },
+    {
+      "id": "techinasia-26",
+      "sourceId": "techinasia",
+      "title": "Thailand’s Finnomena raises $38.7m in IPO, shares fall 6%",
+      "url": "https://www.techinasia.com/news/thailands-finnomena-raises-38-7m-in-ipo-shares-fall-6",
+      "excerpt": "The stock traded about 6% below its 22 baht (US$0.65) offer price as of 10:37 a.m. on December 23.",
+      "publishedAt": "Thu, 24 Dec 2026 09:32:06 +0000",
+      "matchedSlugs": []
+    },
+    {
+      "id": "techinasia-27",
+      "sourceId": "techinasia",
+      "title": "Mirae Asset leads series A round for India’s Atomberg Innovation",
+      "url": "https://www.techinasia.com/news/mirae-asset-leads-series-a-round-for-indias-atomberg-innovation",
+      "excerpt": "In FY26, Atomberg Technologies posted revenue of 12.9 billion rupees (US$140 million) and a net loss of 1.5 billion rupees (US$16.1 million).",
+      "publishedAt": "Thu, 24 Dec 2026 06:05:06 +0000",
+      "matchedSlugs": []
+    },
+    {
+      "id": "techinasia-28",
+      "sourceId": "techinasia",
       "title": "SG hardware startup Nodal begins shipping 3D motion capture system",
       "url": "https://www.techinasia.com/news/sg-hardware-startup-nodal-begins-shipping-3d-motion-capture-system",
       "excerpt": "The systems are used across robotics, healthcare, sports, and research.",
@@ -244,7 +290,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "techinasia-24",
+      "id": "techinasia-29",
       "sourceId": "techinasia",
       "title": "Japanese deeptech firm Elephantech raises $68.6m in series F",
       "url": "https://www.techinasia.com/news/japanese-deeptech-firm-elephantech-raises-686m-series",
@@ -253,7 +299,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "techinasia-25",
+      "id": "techinasia-30",
       "sourceId": "techinasia",
       "title": "SK hynix commits $10b to externally managed AI, chip fund",
       "url": "https://www.techinasia.com/news/sk-hynix-commits-10b-externally-managed-ai-chip-fund",
@@ -262,7 +308,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "techinasia-26",
+      "id": "techinasia-31",
       "sourceId": "techinasia",
       "title": "Indian EV maker Bounce raises $27m led by Sofina",
       "url": "https://www.techinasia.com/news/indian-ev-maker-bounce-raises-27m-led-sofina",
@@ -271,7 +317,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "techinasia-27",
+      "id": "techinasia-32",
       "sourceId": "techinasia",
       "title": "Mapping the trailblazers in Korea&#8217;s health sector",
       "url": "https://www.techinasia.com/visual-story/mapping-trailblazers-koreas-health-sector",
@@ -280,7 +326,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "techinasia-28",
+      "id": "techinasia-33",
       "sourceId": "techinasia",
       "title": "Nvidia invested at least $70b in 2026, mainly in AI firms",
       "url": "https://www.techinasia.com/news/nvidia-invested-70b-2026-ai-firms",
@@ -289,102 +335,57 @@
       "matchedSlugs": []
     },
     {
-      "id": "techinasia-29",
-      "sourceId": "techinasia",
-      "title": "Capital SEA: Southeast Asia’s funding landscape",
-      "url": "https://www.techinasia.com/visual-story/capital-sea-southeast-asias-funding-landscape",
-      "excerpt": "Who are the new active investors on the block? Which funding rounds look like outliers? This visual story answers all this and more.",
-      "publishedAt": "Wed, 23 Dec 2026 04:00:00 +0000",
-      "matchedSlugs": []
-    },
-    {
-      "id": "techinasia-30",
-      "sourceId": "techinasia",
-      "title": "China VC funding jumps 124% as global deal volume falls: GlobalData",
-      "url": "https://www.techinasia.com/news/china-vc-funding-jumps-124-global-deal-volume-falls-globaldata",
-      "excerpt": "China accounted for 22% of global VC deals but only 10% of global funding value.",
-      "publishedAt": "Wed, 23 Dec 2026 03:20:29 +0000",
-      "matchedSlugs": []
-    },
-    {
-      "id": "techinasia-31",
-      "sourceId": "techinasia",
-      "title": "Anthropic stock drops 11% after joining Nasdaq-100",
-      "url": "https://www.techinasia.com/news/anthropic-stock-drops-11-joining-nasdaq100",
-      "excerpt": "The stock, trading under the ticker ANT, remains up 66% since its Nov. 18 IPO.",
-      "publishedAt": "Wed, 23 Dec 2026 01:10:12 +0000",
-      "matchedSlugs": []
-    },
-    {
-      "id": "yourstory-32",
-      "sourceId": "yourstory",
-      "title": "Evenflow Brands targets 125% growth, plans IPO by 2029",
-      "url": "https://yourstory.com/2026/12/evenflow-brands-targets-125-growth-plans-ipo-by-2029",
-      "excerpt": "Evenflow Brands is targeting 125% growth while staying cash-flow positive, expanding employee ownership and exploring acquisitions ahead of a potential 2029 IPO.",
-      "publishedAt": "Wed, 23 Dec 2026 14:13:27 GMT",
-      "matchedSlugs": []
-    },
-    {
-      "id": "yourstory-33",
-      "sourceId": "yourstory",
-      "title": "Acko files IPO draft papers; Why women must be active agents of development",
-      "url": "https://yourstory.com/2026/12/acko-files-ipo-draft-papers-women-must-be-active-agents-of-development",
-      "excerpt": "Acko Technology & Services, the parent company of digital insurer Acko, has filed its DRHP with SEBI for an IPO comprising a fresh issue of up to Rs 1,250 crore and an offer for sale OFS of up to 1.9 crore equity shares.",
-      "publishedAt": "Wed, 23 Dec 2026 02:00:00 GMT",
-      "matchedSlugs": []
-    },
-    {
       "id": "yourstory-34",
       "sourceId": "yourstory",
-      "title": "Gabit launches new health and fitness wearable, Gabit Band",
-      "url": "https://yourstory.com/2026/12/gabit-launches-new-health-and-fitness-wearable-gabit-band",
-      "excerpt": "AI-led healthtech startup Gabit's wearable tracks fitness, nutrition, sleep and stress, and integrates with its AI-powered health platform. It is available for pre-order at an introductory price of Rs 10,000.",
-      "publishedAt": "Wed, 23 Dec 2026 06:43:11 GMT",
+      "title": "India’s deep-tech push: RDI Fund backs 23 projects with Rs 1,214 crore",
+      "url": "https://yourstory.com/2026/12/rdi-fund-backs-23-projects-with-rs-1214-crore",
+      "excerpt": "India’s Rs 1 lakh crore RDI Fund commits Rs 1,214 crore to 23 deep-tech projects. Here’s how fresh funding could boost AI, robotics and indigenous technology.",
+      "publishedAt": "Thu, 24 Dec 2026 14:54:05 GMT",
       "matchedSlugs": []
     },
     {
       "id": "yourstory-35",
       "sourceId": "yourstory",
-      "title": "Startup news and updates: Daily roundup (December 23, 2026)",
-      "url": "https://yourstory.com/2026/12/startup-news-and-updates-daily-roundup-december-23-2026",
-      "excerpt": "YourStory presents the daily news roundup from the Indian startup ecosystem and beyond. Here’s the roundup for Wednesday, December 23, 2026.",
-      "publishedAt": "Wed, 23 Dec 2026 12:20:05 GMT",
+      "title": "Tamil Nadu backs 13 spacetech startups in first phase of fund",
+      "url": "https://yourstory.com/2026/12/tamil-nadu-backs-13-spacetech-startups-in-first-phase-of-fund",
+      "excerpt": "Tamil Nadu has sanctioned funding to 13 spacetech startups, backing indigenous technologies across launch systems, satellites, propulsion and geospatial intelligence.",
+      "publishedAt": "Thu, 24 Dec 2026 13:26:42 GMT",
       "matchedSlugs": []
     },
     {
       "id": "yourstory-36",
       "sourceId": "yourstory",
-      "title": "Ice cream brand Hocco raises Rs 460 Cr from Belgian investment firm Sofina",
-      "url": "https://yourstory.com/2026/12/ice-cream-brand-hocco-raises-rs-460-cr-belgian-investment-firm-sofina",
-      "excerpt": "Hocco will use the capital to expand its presence across the country and augment its manufacturing capacity, distribution, and cold chain infrastructure.",
-      "publishedAt": "Wed, 23 Dec 2026 00:30:00 GMT",
+      "title": "Startup news and updates: daily roundup (December 24, 2026)",
+      "url": "https://yourstory.com/2026/12/startup-news-and-updates-daily-roundup-december-24-2026",
+      "excerpt": "YourStory presents the daily news roundup from the Indian startup ecosystem and beyond. Here's the roundup for Thursday, December 24, 2026.",
+      "publishedAt": "Thu, 24 Dec 2026 08:12:55 GMT",
       "matchedSlugs": []
     },
     {
       "id": "yourstory-37",
       "sourceId": "yourstory",
-      "title": "India tech funding holds steady at $11.9B as deal activity contracts: Tracxn",
-      "url": "https://yourstory.com/2026/12/india-tech-funding-holds-steady-at-usd-119b-deal-activity-contracts",
-      "excerpt": "The average funding round size rose 62% to $7.3 million from $4.5 million. The ten largest transactions accounted for $3.4 billion, or about 29% of the total.",
-      "publishedAt": "Wed, 23 Dec 2026 10:42:52 GMT",
+      "title": "Atomberg Innovation raises Rs 81.99 Cr in Series A funding round",
+      "url": "https://yourstory.com/2026/12/atomberg-innovation-raises-rs-8199-cr-in-series-a-funding-round",
+      "excerpt": "The round was led by Mirae Asset Venture Investments (India) and Jungle Ventures, with participation from Aar EM Ventures and Inflexor Ventures.",
+      "publishedAt": "Thu, 24 Dec 2026 04:31:48 GMT",
       "matchedSlugs": []
     },
     {
-      "id": "inc42-38",
-      "sourceId": "inc42",
-      "title": "Steadview Capital Sells BlueStone Shares Via ₹139 Cr Block Deal",
-      "url": "https://inc42.com/buzz/steadview-capital-sells-bluestone-shares-via-%e2%82%b9139-cr-block-deal/",
-      "excerpt": "Early backer and hedge fund Steadview Capital today sold 18.9 Lakh shares of listed omnichannel jewellery brand BlueStone via an&#8230;",
-      "publishedAt": "Wed, 23 Dec 2026 17:00:15 +0000",
+      "id": "yourstory-38",
+      "sourceId": "yourstory",
+      "title": "Scripbox files confidential IPO papers with SEBI",
+      "url": "https://yourstory.com/2026/12/scripbox-files-confidential-ipo-papers-with-sebi",
+      "excerpt": "Scripbox has confidentially filed its draft IPO papers with SEBI, marking a step towards a potential stock market listing.",
+      "publishedAt": "Thu, 24 Dec 2026 14:07:16 GMT",
       "matchedSlugs": []
     },
     {
-      "id": "inc42-39",
-      "sourceId": "inc42",
-      "title": "Ride Hailing Startup Shoffr Halts Services Amid “Precarious Financial Condition”",
-      "url": "https://inc42.com/buzz/ride-hailing-startup-shoffr-halts-services-amid-precarious-financial-condition/",
-      "excerpt": "Electric cab startup Shoffr has halted its services in Bengaluru and Delhi NCR, as per reports and social media observations. &#8230;",
-      "publishedAt": "Wed, 23 Dec 2026 14:43:54 +0000",
+      "id": "yourstory-39",
+      "sourceId": "yourstory",
+      "title": "Credit score and phone could shape car insurance price at Acko",
+      "url": "https://yourstory.com/2026/12/your-credit-score-and-phone-could-shape-your-car-insurance-price-at-acko",
+      "excerpt": "Acko's draft IPO papers show that it prices motor insurance using not only vehicle details but also credit history, app usage, traffic fines and even how price-sensitive a customer is.",
+      "publishedAt": "Thu, 24 Dec 2026 13:19:31 GMT",
       "matchedSlugs": []
     }
   ]
