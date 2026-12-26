@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useI18n } from "@/lib/i18n/context";
 import type { ChatSection, ChatSource } from "@/lib/assistant";
+import { isZh } from "@/lib/i18n/locale";
 
 type Msg =
   | { role: "user"; text: string }
@@ -78,6 +79,21 @@ function AssistantBubble({
   );
 }
 
+function selectionText(): string {
+  return window.getSelection()?.toString().trim() ?? "";
+}
+
+function selectionAnchor(): { x: number; y: number } | null {
+  const sel = window.getSelection();
+  if (!sel || sel.rangeCount === 0 || sel.isCollapsed) return null;
+  const rect = sel.getRangeAt(0).getBoundingClientRect();
+  if (!rect.width && !rect.height) return null;
+  return {
+    x: Math.min(Math.max(8, rect.right + 8), window.innerWidth - 72),
+    y: Math.min(Math.max(72, rect.top - 8), window.innerHeight - 120),
+  };
+}
+
 export function AiHoverBot() {
   const { t, locale } = useI18n();
   const [open, setOpen] = useState(false);
@@ -87,25 +103,77 @@ export function AiHoverBot() {
   const [messages, setMessages] = useState<Msg[]>([]);
   const [fabPos, setFabPos] = useState<{ x: number; y: number } | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
+  const fabRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const openRef = useRef(open);
+  const clearTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  openRef.current = open;
 
   useEffect(() => {
-    function captureSelection() {
-      const text = window.getSelection()?.toString().trim() ?? "";
-      if (!text) return;
-      setSelection(text);
-      const sel = window.getSelection();
-      if (sel && sel.rangeCount > 0) {
-        const rect = sel.getRangeAt(0).getBoundingClientRect();
-        const x = Math.min(Math.max(8, rect.right + 8), window.innerWidth - 72);
-        const y = Math.min(Math.max(72, rect.top - 8), window.innerHeight - 120);
-        setFabPos({ x, y });
-      }
+    function clearFab() {
+      setSelection("");
+      setFabPos(null);
     }
-    document.addEventListener("mouseup", captureSelection);
-    document.addEventListener("touchend", captureSelection, { passive: true });
+
+    function showFabFromSelection() {
+      const text = selectionText();
+      if (!text) {
+        if (!openRef.current) clearFab();
+        return;
+      }
+      const pos = selectionAnchor();
+      if (!pos) {
+        if (!openRef.current) clearFab();
+        return;
+      }
+      setSelection(text);
+      setFabPos(pos);
+    }
+
+    function isInsideBot(target: EventTarget | null): boolean {
+      const node = target as Node | null;
+      if (!node) return false;
+      return Boolean(fabRef.current?.contains(node) || panelRef.current?.contains(node));
+    }
+
+    function onPointerUp(e: Event) {
+      if (clearTimer.current) clearTimeout(clearTimer.current);
+      // Wait a tick so the browser finishes updating the selection, and so a
+      // click on 问 AI is not wiped by the same mouseup that opened it.
+      clearTimer.current = setTimeout(() => {
+        if (isInsideBot(e.target)) return;
+        const text = selectionText();
+        if (!text) {
+          if (!openRef.current) clearFab();
+          return;
+        }
+        showFabFromSelection();
+      }, 10);
+    }
+
+    function onSelectionChange() {
+      if (clearTimer.current) clearTimeout(clearTimer.current);
+      clearTimer.current = setTimeout(() => {
+        const text = selectionText();
+        if (!text && !openRef.current) clearFab();
+      }, 80);
+    }
+
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape" && !openRef.current) clearFab();
+    }
+
+    document.addEventListener("mouseup", onPointerUp);
+    document.addEventListener("touchend", onPointerUp, { passive: true });
+    document.addEventListener("selectionchange", onSelectionChange);
+    document.addEventListener("keydown", onKeyDown);
     return () => {
-      document.removeEventListener("mouseup", captureSelection);
-      document.removeEventListener("touchend", captureSelection);
+      if (clearTimer.current) clearTimeout(clearTimer.current);
+      document.removeEventListener("mouseup", onPointerUp);
+      document.removeEventListener("touchend", onPointerUp);
+      document.removeEventListener("selectionchange", onSelectionChange);
+      document.removeEventListener("keydown", onKeyDown);
     };
   }, []);
 
@@ -150,7 +218,7 @@ export function AiHoverBot() {
         ...m,
         {
           role: "assistant",
-          text: locale === "zh-CN" ? "请求失败，请稍后重试。" : "Request failed, try again.",
+          text: isZh(locale) ? "请求失败，请稍后重试。" : "Request failed, try again.",
         },
       ]);
     } finally {
@@ -158,30 +226,52 @@ export function AiHoverBot() {
     }
   }
 
+  function openFromFab() {
+    setOpen(true);
+    setFabPos(null);
+  }
+
+  function closePanel() {
+    setOpen(false);
+    // Drop the floating chip once the panel closes if nothing is selected.
+    if (!selectionText()) {
+      setSelection("");
+      setFabPos(null);
+    }
+  }
+
   return (
     <>
-      {fabPos && !open && selection && (
+      {fabPos && !open && selection ? (
         <button
+          ref={fabRef}
           type="button"
-          className="fixed z-50 animate-float rounded-full bg-teal px-3 py-2 text-xs font-semibold text-white shadow-panel"
+          className="fixed z-50 animate-float rounded-md bg-teal px-3 py-2 text-xs font-semibold text-white shadow-panel"
           style={{ left: fabPos.x, top: fabPos.y }}
-          onClick={() => setOpen(true)}
+          onMouseDown={(e) => {
+            // Keep selection state while pressing the chip.
+            e.preventDefault();
+          }}
+          onClick={openFromFab}
         >
           {t("ai.open")}
         </button>
-      )}
+      ) : null}
 
       <button
         type="button"
         aria-label={t("ai.open")}
-        className="fixed bottom-[max(1.25rem,env(safe-area-inset-bottom))] right-4 z-50 flex h-14 w-14 items-center justify-center rounded-full bg-navy text-foam shadow-panel transition hover:bg-teal sm:bottom-5 sm:right-5"
+        className="fixed bottom-[max(1.25rem,env(safe-area-inset-bottom))] right-4 z-50 flex h-14 w-14 items-center justify-center rounded-md bg-navy text-foam shadow-panel transition hover:bg-teal sm:bottom-5 sm:right-5"
         onClick={() => setOpen((v) => !v)}
       >
         <span className="font-display text-xl">AI</span>
       </button>
 
-      {open && (
-        <div className="panel fixed inset-x-3 bottom-[max(5.5rem,calc(env(safe-area-inset-bottom)+4.5rem))] z-50 flex h-[min(72vh,560px)] w-auto flex-col overflow-hidden animate-rise sm:inset-x-auto sm:bottom-24 sm:right-5 sm:h-[min(70vh,520px)] sm:w-[min(92vw,420px)]">
+      {open ? (
+        <div
+          ref={panelRef}
+          className="panel fixed inset-x-3 bottom-[max(5.5rem,calc(env(safe-area-inset-bottom)+4.5rem))] z-50 flex h-[min(72vh,560px)] w-auto flex-col overflow-hidden animate-rise sm:inset-x-auto sm:bottom-24 sm:right-5 sm:h-[min(70vh,520px)] sm:w-[min(92vw,420px)]"
+        >
           <div className="flex items-start justify-between gap-2 border-b border-line bg-navy px-4 py-3 text-foam">
             <div className="min-w-0">
               <p className="font-display text-xl">{t("ai.title")}</p>
@@ -190,19 +280,19 @@ export function AiHoverBot() {
             <button
               type="button"
               className="touch-target shrink-0 rounded-lg px-2 text-sm text-slate hover:text-white"
-              onClick={() => setOpen(false)}
+              onClick={closePanel}
               aria-label={t("quality.close")}
             >
               ✕
             </button>
           </div>
-          {selection && (
+          {selection ? (
             <div className="border-b border-line bg-teal-soft/50 px-4 py-2 text-xs text-navy">
               <span className="font-semibold">{t("ai.selection")}: </span>
               {selection.slice(0, 160)}
               {selection.length > 160 ? "…" : ""}
             </div>
-          )}
+          ) : null}
           <div className="flex-1 space-y-3 overflow-y-auto overscroll-contain px-4 py-3 text-sm">
             {messages.length === 0 && <p className="text-mist">{t("ai.hint")}</p>}
             {messages.map((m, i) =>
@@ -219,7 +309,7 @@ export function AiHoverBot() {
             )}
             {busy && (
               <p className="text-xs text-mist">
-                {locale === "zh-CN" ? "正在理解问题…" : "Understanding your question…"}
+                {isZh(locale) ? "正在理解问题…" : "Understanding your question…"}
               </p>
             )}
             <div ref={endRef} />
@@ -247,7 +337,7 @@ export function AiHoverBot() {
             </button>
           </form>
         </div>
-      )}
+      ) : null}
     </>
   );
 }
