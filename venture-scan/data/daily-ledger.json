@@ -1,25 +1,35 @@
 {
-  "day": "2026-12-25",
-  "scannedAt": "2026-12-25T02:50:53.773Z",
+  "day": "2026-12-26",
+  "scannedAt": "2026-12-26T02:41:44.743Z",
   "timezone": "Asia/Shanghai",
   "todaySlugs": [
     "ramp-spend",
-    "cashfree-merchant",
-    "heaptrace-observability",
-    "sylvera-carbon",
-    "mercado-voice-pos",
-    "cape-clinic-triage",
-    "attio-crm",
-    "batterysmart-swap",
     "posthog-product-os",
     "perplexity-answer",
-    "mono-africa-open-banking",
-    "alan-health",
-    "farmstack-coldchain",
     "abridge-clinical",
-    "saigon-microgrid-coops",
+    "hanok-energy-retrofit",
+    "watershed-climate",
+    "meshpay-remit",
+    "cuecraft-ads",
+    "runway-ml",
+    "atelier-carbon-ledger",
+    "linear-issue-ops",
     "piggyvest-savings",
-    "playpane-classroom"
+    "harbor-legal-ops",
+    "attio-crm",
+    "clerk-auth",
+    "resend-email-api",
+    "sylvera-carbon",
+    "heaptrace-observability",
+    "synthesis-school",
+    "cursor-coding",
+    "carbonfact-fashion",
+    "elderloop-companion",
+    "nightshift-nursing-ai",
+    "neon-serverless-postgres",
+    "mercado-voice-pos",
+    "spore-kitchen",
+    "swan-baas"
   ],
   "headlineCount": 40,
   "feedsOk": 6,
@@ -238,6 +248,15 @@
     {
       "id": "techinasia-23",
       "sourceId": "techinasia",
+      "title": "EQT-backed AI firm Straive files $323m India IPO",
+      "url": "https://www.techinasia.com/news/eqtbacked-ai-firm-straive-files-323m-india-ipo",
+      "excerpt": "Straive helps clients in finance, manufacturing, and healthcare integrate AI into business workflows.",
+      "publishedAt": "Fri, 25 Dec 2026 23:53:39 +0000",
+      "matchedSlugs": []
+    },
+    {
+      "id": "techinasia-24",
+      "sourceId": "techinasia",
       "title": "Hot or not: What SEA investors are betting on and what they&#8217;re ignoring",
       "url": "https://www.techinasia.com/visual-story/funding-overview",
       "excerpt": "VC funding can be a leading indicator of where in the tech industry we’re going to see more spending and jobs.",
@@ -245,7 +264,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "techinasia-24",
+      "id": "techinasia-25",
       "sourceId": "techinasia",
       "title": "Mapping the trailblazing startups in Australia’s AI sector",
       "url": "https://www.techinasia.com/visual-story/mapping-trailblazing-startups-australias-ai-sector",
@@ -254,7 +273,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "techinasia-25",
+      "id": "techinasia-26",
       "sourceId": "techinasia",
       "title": "Indian quantum startup BQP joins Amaravati Valley",
       "url": "https://www.techinasia.com/news/indian-quantum-startup-bqp-joins-amaravati-valley",
@@ -263,7 +282,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "techinasia-26",
+      "id": "techinasia-27",
       "sourceId": "techinasia",
       "title": "Thailand’s Finnomena raises $38.7m in IPO, shares fall 6%",
       "url": "https://www.techinasia.com/news/thailands-finnomena-raises-38-7m-in-ipo-shares-fall-6",
@@ -272,7 +291,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "techinasia-27",
+      "id": "techinasia-28",
       "sourceId": "techinasia",
       "title": "Mirae Asset leads series A round for India’s Atomberg Innovation",
       "url": "https://www.techinasia.com/news/mirae-asset-leads-series-a-round-for-indias-atomberg-innovation",
@@ -281,7 +300,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "techinasia-28",
+      "id": "techinasia-29",
       "sourceId": "techinasia",
       "title": "SG hardware startup Nodal begins shipping 3D motion capture system",
       "url": "https://www.techinasia.com/news/sg-hardware-startup-nodal-begins-shipping-3d-motion-capture-system",
@@ -290,7 +309,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "techinasia-29",
+      "id": "techinasia-30",
       "sourceId": "techinasia",
       "title": "Japanese deeptech firm Elephantech raises $68.6m in series F",
       "url": "https://www.techinasia.com/news/japanese-deeptech-firm-elephantech-raises-686m-series",
@@ -299,7 +318,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "techinasia-30",
+      "id": "techinasia-31",
       "sourceId": "techinasia",
       "title": "SK hynix commits $10b to externally managed AI, chip fund",
       "url": "https://www.techinasia.com/news/sk-hynix-commits-10b-externally-managed-ai-chip-fund",
@@ -308,7 +327,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "techinasia-31",
+      "id": "techinasia-32",
       "sourceId": "techinasia",
       "title": "Indian EV maker Bounce raises $27m led by Sofina",
       "url": "https://www.techinasia.com/news/indian-ev-maker-bounce-raises-27m-led-sofina",
@@ -317,7 +336,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "techinasia-32",
+      "id": "techinasia-33",
       "sourceId": "techinasia",
       "title": "Mapping the trailblazers in Korea&#8217;s health sector",
       "url": "https://www.techinasia.com/visual-story/mapping-trailblazers-koreas-health-sector",
@@ -326,7 +345,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "techinasia-33",
+      "id": "techinasia-34",
       "sourceId": "techinasia",
       "title": "Nvidia invested at least $70b in 2026, mainly in AI firms",
       "url": "https://www.techinasia.com/news/nvidia-invested-70b-2026-ai-firms",
@@ -335,7 +354,25 @@
       "matchedSlugs": []
     },
     {
-      "id": "yourstory-34",
+      "id": "yourstory-35",
+      "sourceId": "yourstory",
+      "title": "India's retail sector eyes 10% growth in 2027 as smaller cities, AI and quick commerce drive expansion",
+      "url": "https://yourstory.com/2026/12/indias-retail-sector-eyes-10-pc-growth-in-2027-as-smaller-cities-ai-and-quick-commerce-drive-expansion",
+      "excerpt": "India's retail sector is expected to accelerate to around 10% growth in 2027, supported by rising demand from smaller cities, the expansion of digital and quick commerce channels, and increased investment in retail infrastructure.",
+      "publishedAt": "Fri, 25 Dec 2026 05:25:22 GMT",
+      "matchedSlugs": []
+    },
+    {
+      "id": "yourstory-36",
+      "sourceId": "yourstory",
+      "title": "PhonePe's financials: what the numbers show beyond UPI scale",
+      "url": "https://yourstory.com/2026/12/phonepe-first-profit-merchant-payments-lending",
+      "excerpt": "PhonePe posts its first net profit of Rs 201.2 crore in H1 FY27 as merchant payments and lending grow ahead of its planned IPO.",
+      "publishedAt": "Fri, 25 Dec 2026 07:50:39 GMT",
+      "matchedSlugs": []
+    },
+    {
+      "id": "yourstory-37",
       "sourceId": "yourstory",
       "title": "India’s deep-tech push: RDI Fund backs 23 projects with Rs 1,214 crore",
       "url": "https://yourstory.com/2026/12/rdi-fund-backs-23-projects-with-rs-1214-crore",
@@ -344,39 +381,12 @@
       "matchedSlugs": []
     },
     {
-      "id": "yourstory-35",
-      "sourceId": "yourstory",
-      "title": "Tamil Nadu backs 13 spacetech startups in first phase of fund",
-      "url": "https://yourstory.com/2026/12/tamil-nadu-backs-13-spacetech-startups-in-first-phase-of-fund",
-      "excerpt": "Tamil Nadu has sanctioned funding to 13 spacetech startups, backing indigenous technologies across launch systems, satellites, propulsion and geospatial intelligence.",
-      "publishedAt": "Thu, 24 Dec 2026 13:26:42 GMT",
-      "matchedSlugs": []
-    },
-    {
-      "id": "yourstory-36",
+      "id": "yourstory-38",
       "sourceId": "yourstory",
       "title": "Startup news and updates: daily roundup (December 24, 2026)",
       "url": "https://yourstory.com/2026/12/startup-news-and-updates-daily-roundup-december-24-2026",
       "excerpt": "YourStory presents the daily news roundup from the Indian startup ecosystem and beyond. Here's the roundup for Thursday, December 24, 2026.",
       "publishedAt": "Thu, 24 Dec 2026 08:12:55 GMT",
-      "matchedSlugs": []
-    },
-    {
-      "id": "yourstory-37",
-      "sourceId": "yourstory",
-      "title": "Atomberg Innovation raises Rs 81.99 Cr in Series A funding round",
-      "url": "https://yourstory.com/2026/12/atomberg-innovation-raises-rs-8199-cr-in-series-a-funding-round",
-      "excerpt": "The round was led by Mirae Asset Venture Investments (India) and Jungle Ventures, with participation from Aar EM Ventures and Inflexor Ventures.",
-      "publishedAt": "Thu, 24 Dec 2026 04:31:48 GMT",
-      "matchedSlugs": []
-    },
-    {
-      "id": "yourstory-38",
-      "sourceId": "yourstory",
-      "title": "Scripbox files confidential IPO papers with SEBI",
-      "url": "https://yourstory.com/2026/12/scripbox-files-confidential-ipo-papers-with-sebi",
-      "excerpt": "Scripbox has confidentially filed its draft IPO papers with SEBI, marking a step towards a potential stock market listing.",
-      "publishedAt": "Thu, 24 Dec 2026 14:07:16 GMT",
       "matchedSlugs": []
     },
     {
