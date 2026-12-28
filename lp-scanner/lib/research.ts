@@ -1,6 +1,12 @@
 import { SEED_LPS, slugifyName } from "@/lib/data/seed-lps";
-import { localizedLpLists } from "@/lib/i18n/lp-display";
+import {
+  labelCategory,
+  labelCost,
+  labelHours,
+  localizedLpLists,
+} from "@/lib/i18n/lp-display";
 import type { Locale, LpRecord, LpResearchResult } from "@/lib/types";
+import { isZh, localeList, localeText, traditionalizeDeep } from "@/lib/i18n/locale";
 
 function normalize(s: string): string {
   return s.toLowerCase().replace(/[^a-z0-9\u4e00-\u9fff]+/g, "");
@@ -95,46 +101,64 @@ export async function researchLp(
         : lp.usedByVantage,
     )
     .slice(0, 5)
-    .map((lp) => ({
-      name: lp.name,
-      relation: lp.usedByVantage
-        ? locale === "zh-CN"
-          ? "Vantage 在用"
-          : "Used by Vantage"
-        : locale === "zh-CN"
-          ? "仓库候选"
-          : "Repo candidate",
-      edge: matched
-        ? locale === "zh-CN"
-          ? `对比 ${matched.name}：定价 ${lp.pricingQuality}/5，成本 ${lp.costTier}，时段 ${lp.hours}`
-          : `vs ${matched.name}: pricing ${lp.pricingQuality}/5, cost ${lp.costTier}, hours ${lp.hours}`
-        : locale === "zh-CN"
-          ? `已知画像：${lp.bestFor[0] || lp.category}`
-          : `Known profile: ${lp.bestFor[0] || lp.category}`,
-    }));
+    .map((lp) => {
+      const lists = localizedLpLists(lp, locale);
+      const cost = labelCost(locale, lp.costTier);
+      const hours = labelHours(locale, lp.hours);
+      const tw = locale === "zh-TW";
+      const zh = isZh(locale);
+      return {
+        name: lp.name,
+        relation: lp.usedByVantage
+          ? tw
+            ? "Vantage 在用"
+            : zh
+              ? "Vantage 在用"
+              : "Used by Vantage"
+          : tw
+            ? "倉庫候選"
+            : zh
+              ? "仓库候选"
+              : "Repo candidate",
+        edge: matched
+          ? tw
+            ? `對比 ${matched.name}：定價 ${lp.pricingQuality}/5，成本 ${cost}，時段 ${hours}`
+            : zh
+              ? `对比 ${matched.name}：定价 ${lp.pricingQuality}/5，成本 ${cost}，时段 ${hours}`
+              : `vs ${matched.name}: pricing ${lp.pricingQuality}/5, cost ${cost}, hours ${hours}`
+          : tw
+            ? `已知畫像：${lists.bestFor[0] || labelCategory(locale, lp.category)}`
+            : zh
+              ? `已知画像：${lists.bestFor[0] || labelCategory(locale, lp.category)}`
+              : `Known profile: ${lists.bestFor[0] || labelCategory(locale, lp.category)}`,
+      };
+    });
 
   if (matched) {
-    return {
+    const result = {
       query,
       matched,
       isNew: false,
-      summary:
-        locale === "zh-CN"
-          ? `${matched.name}：${matched.kbBodyZh.slice(0, 280)}`
-          : `${matched.name}: ${matched.kbBodyEn.slice(0, 280)}`,
+      summary: localeText(
+        locale,
+        `${matched.name}: ${matched.kbBodyEn.slice(0, 280)}`,
+        `${matched.name}：${matched.kbBodyZh.slice(0, 280)}`,
+      ),
       goodFor: localizedLpLists(matched, locale).bestFor,
       recommendedProducts: matched.products.slice(0, 8),
       competitorComparison: competitors,
       liveFindings: [
-        ...(locale === "zh-CN"
-          ? [
-              `静态知识库已收录，Vantage 使用标记：${matched.usedByVantage ? "是" : "否"}`,
-              `区域：${localizedLpLists(matched, locale).regions.join("、")}；监管：${matched.regulation.join("、")}`,
-            ]
-          : [
-              `In KB. Vantage-used: ${matched.usedByVantage ? "yes" : "no"}`,
-              `Regions: ${matched.regions.join(", ")}; regulation: ${matched.regulation.join(", ")}`,
-            ]),
+        ...localeList(
+          locale,
+          [
+            `In KB. Vantage-used: ${matched.usedByVantage ? "yes" : "no"}`,
+            `Regions: ${localizedLpLists(matched, locale).regions.join(", ")}; regulation: ${matched.regulation.join(", ")}`,
+          ],
+          [
+            `静态知识库已收录，Vantage 使用标记：${matched.usedByVantage ? "是" : "否"}`,
+            `区域：${localizedLpLists(matched, locale).regions.join("、")}；监管：${matched.regulation.join("、")}`,
+          ],
+        ),
         ...live.map((f) => f.blurb),
       ],
       sources: [
@@ -143,25 +167,31 @@ export async function researchLp(
       ],
       researchedAt: new Date().toISOString(),
     };
+    return locale === "zh-TW" ? traditionalizeDeep(result) : result;
   }
 
   // Unknown LP — draft profile from live snippets + heuristics
   const qLower = query.toLowerCase();
   const looksCrypto = /bit|coin|crypto|swap|okx|gate|mexc|kucoin|deribit/.test(qLower);
-  return {
+  const result = {
     query,
     isNew: true,
-    summary:
-      locale === "zh-CN"
-        ? `${query} 尚未在仓库中。以下基于实时公开检索与启发式分类（${looksCrypto ? "偏加密" : "偏传统/未知"}）。请人工核验后决定是否入库。`
-        : `${query} is not yet in the repository. Draft below combines live public research and heuristics (${looksCrypto ? "crypto-leaning" : "traditional/unknown"}). Verify before adding.`,
+    summary: localeText(
+      locale,
+      `${query} is not yet in the repository. Draft below combines live public research and heuristics (${looksCrypto ? "crypto-leaning" : "traditional/unknown"}). Verify before adding.`,
+      `${query} 尚未在仓库中。以下基于实时公开检索与启发式分类（${looksCrypto ? "偏加密" : "偏传统/未知"}）。请人工核验后决定是否入库。`,
+    ),
     goodFor: looksCrypto
-      ? locale === "zh-CN"
-        ? ["加密对冲", "24/7 品种", "山寨币广度"]
-        : ["crypto hedging", "24/7 products", "alt breadth"]
-      : locale === "zh-CN"
-        ? ["需核验的外汇/CFD 流动性", "可能的 PoP/技术中枢"]
-        : ["FX/CFD liquidity pending verification", "possible PoP or tech hub"],
+      ? localeList(locale, ["crypto hedging", "24/7 products", "alt breadth"], [
+          "加密对冲",
+          "24/7 品种",
+          "山寨币广度",
+        ])
+      : localeList(
+          locale,
+          ["FX/CFD liquidity pending verification", "possible PoP or tech hub"],
+          ["需核验的外汇/CFD 流动性", "可能的 PoP/技术中枢"],
+        ),
     recommendedProducts: looksCrypto
       ? ["BTCUSD", "ETHUSD", "SOLUSD"]
       : ["EURUSD", "XAUUSD", "US30"],
@@ -170,13 +200,16 @@ export async function researchLp(
       live.length > 0
         ? live.map((f) => f.blurb)
         : [
-            locale === "zh-CN"
-              ? "实时检索未返回摘要；建议核验官网、牌照与 FIX/API 文档后再入库。"
-              : "Live lookup returned no abstract; verify website, licences and FIX/API docs before adding.",
+            localeText(
+              locale,
+              "Live lookup returned no abstract; verify website, licences and FIX/API docs before adding.",
+              "实时检索未返回摘要；建议核验官网、牌照与 FIX/API 文档后再入库。",
+            ),
           ],
     sources: live.map((f) => ({ title: f.title, url: f.url })),
     researchedAt: new Date().toISOString(),
   };
+  return locale === "zh-TW" ? traditionalizeDeep(result) : result;
 }
 
 export function draftLpFromResearch(query: string, research: LpResearchResult): LpRecord {

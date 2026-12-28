@@ -3,11 +3,12 @@ import {
   GUIDE_SOURCES,
   TEST_MODES,
 } from "@/lib/data/lp-quality-testing";
+import { localizedLpLists, labelVantageBadge } from "@/lib/i18n/lp-display";
+import { isZh, traditionalizeDeep } from "@/lib/i18n/locale";
 import { resolveProduct } from "@/lib/products";
 import { REGION_META, regionLabel, resolveOptimalRegions } from "@/lib/regions";
 import { findLp } from "@/lib/research";
 import { rankLpsForProduct } from "@/lib/rank";
-import { localizedLpLists, labelVantageBadge } from "@/lib/i18n/lp-display";
 import type { Locale, LpRecord } from "@/lib/types";
 
 export type ChatSource = { title: string; url: string };
@@ -39,11 +40,11 @@ const PRODUCT_RE =
   /\b(xauusd|xagusd|eurusd|gbpusd|usdjpy|audusd|nzdusd|usdcad|usdchf|us30|nas100|uk100|ger40|btcusd|ethusd|solusd|oil|brent|wti|黄金|白银|比特币|加密)\b/i;
 
 const METHOD_RE =
-  /test|testing|methodology|uat|demo|backtest|shadow|slippage|last.?look|fill.?rate|reject|latency|tca|best.?execution|poc|quote.?quality|执行质量|方法论|回测|影子|滑点|拒单|延迟|小额|实盘|uat|测试|报价质量|成交率/i;
+  /test|testing|methodology|uat|demo|backtest|shadow|slippage|last.?look|fill.?rate|reject|latency|tca|best.?execution|poc|quote.?quality|执行质量|執行質量|方法论|方法論|回测|回測|影子|滑点|滑點|拒单|拒單|延迟|延遲|小额|小額|实盘|實盤|uat|测试|測試|报价质量|報價質量|成交率/i;
 
-const COMPARE_RE = /\b(vs|versus|compare|comparison|对比|比较|哪个更好|which.*(better|best))\b/i;
-const REGION_RE = /region|optimal|flag|覆盖|区域|地区|旗|新加坡|英国|欧盟|asia|uk|eu|sg|au/i;
-const VANTAGE_RE = /vantage.*(use|used|lp)|used by vantage|在用|已接入|仓库有哪些/i;
+const COMPARE_RE = /\b(vs|versus|compare|comparison|对比|對比|比较|比較|哪个更好|哪個更好|which.*(better|best))\b/i;
+const REGION_RE = /region|optimal|flag|覆盖|覆蓋|区域|區域|地区|地區|旗|新加坡|英国|英國|欧盟|歐盟|asia|uk|eu|sg|au/i;
+const VANTAGE_RE = /vantage.*(use|used|lp)|used by vantage|在用|已接入|仓库有哪些|倉庫有哪些/i;
 
 function uniqSources(sources: ChatSource[]): ChatSource[] {
   const seen = new Set<string>();
@@ -66,11 +67,15 @@ function guideSources(...titles: string[]): ChatSource[] {
 function internalSources(locale: Locale): ChatSource[] {
   return [
     {
-      title: locale === "zh-CN" ? "LP 测试 · 最终方法论" : "LP Testing · Final methodology",
+      title: isZh(locale) ? "如何使用 · 最终方法论" : "How to Use · Final methodology",
       url: "/testing#methodology",
     },
     {
-      title: locale === "zh-CN" ? "知识库" : "Knowledge Base",
+      title: locale === "zh-TW" ? "LP倉庫" : isZh(locale) ? "LP仓库" : "LP Repository",
+      url: "/repository",
+    },
+    {
+      title: isZh(locale) ? (locale === "zh-TW" ? "知識庫" : "知识库") : "Knowledge Base",
       url: "/knowledge",
     },
   ];
@@ -158,7 +163,7 @@ export function classifyIntent(
 }
 
 function answerMethodology(locale: Locale, question: string, selection: string): ChatAnswer {
-  const zh = locale === "zh-CN";
+  const zh = isZh(locale);
   const focusShadow = /shadow|影子|production md|生产行情/i.test(question + selection);
   const focusUat = /uat|demo|接口/i.test(question + selection);
   const focusNewProduct = /new product|新商品|新品种|already.?connect|已接入/i.test(
@@ -225,7 +230,7 @@ function answerProduct(
   product: string,
   question: string,
 ): ChatAnswer {
-  const zh = locale === "zh-CN";
+  const zh = isZh(locale);
   const ranked = rankLpsForProduct(lps, product, locale);
   const top = ranked.rankings.slice(0, 5);
   const bullets = top.map((r) => {
@@ -283,7 +288,7 @@ function answerProduct(
 }
 
 function answerLp(locale: Locale, lp: LpRecord, selection: string): ChatAnswer {
-  const zh = locale === "zh-CN";
+  const zh = isZh(locale);
   const lists = localizedLpLists(lp, locale);
   const optimal = resolveOptimalRegions(lp.slug, lp.optimalRegions);
   const regions = optimal.map((c) => `${REGION_META[c].flag} ${regionLabel(c, locale)}`);
@@ -345,7 +350,7 @@ function answerLp(locale: Locale, lp: LpRecord, selection: string): ChatAnswer {
 }
 
 function answerCompare(locale: Locale, lps: LpRecord[], mentioned: LpRecord[]): ChatAnswer {
-  const zh = locale === "zh-CN";
+  const zh = isZh(locale);
   const pair =
     mentioned.length >= 2
       ? mentioned.slice(0, 2)
@@ -425,7 +430,7 @@ function answerCompare(locale: Locale, lps: LpRecord[], mentioned: LpRecord[]): 
 }
 
 function answerRegion(locale: Locale, lps: LpRecord[], question: string): ChatAnswer {
-  const zh = locale === "zh-CN";
+  const zh = isZh(locale);
   const codeMatch = question.match(/\b(UK|EU|US|SG|AU|AE|JP|HK|CY|ZA|DK|GI|CA|ASIA|GLOBAL)\b/i);
   const code = codeMatch?.[1]?.toUpperCase();
 
@@ -469,7 +474,7 @@ function answerRegion(locale: Locale, lps: LpRecord[], question: string): ChatAn
 }
 
 function answerVantage(locale: Locale, lps: LpRecord[]): ChatAnswer {
-  const zh = locale === "zh-CN";
+  const zh = isZh(locale);
   const used = lps.filter((lp) => lp.usedByVantage);
   const trad = used.filter((lp) => lp.category !== "crypto");
   const crypto = used.filter((lp) => lp.category === "crypto");
@@ -497,7 +502,7 @@ function answerVantage(locale: Locale, lps: LpRecord[]): ChatAnswer {
 }
 
 function answerClarify(locale: Locale, question: string): ChatAnswer {
-  const zh = locale === "zh-CN";
+  const zh = isZh(locale);
   return {
     intent: "clarify",
     understoodAs: zh
@@ -535,7 +540,7 @@ function answerGeneral(
   question: string,
   selection: string,
 ): ChatAnswer {
-  const zh = locale === "zh-CN";
+  const zh = isZh(locale);
   const vantage = lps.filter((lp) => lp.usedByVantage).length;
 
   // If selection looks substantive, summarise how to use it
@@ -559,7 +564,7 @@ function answerGeneral(
         {
           heading: zh ? "可立即使用的入口" : "Useful entry points",
           bullets: [
-            zh ? "LP 测试 → 最终方法论" : "LP Testing → Final methodology",
+              zh ? "如何使用 → 最终方法论" : "How to Use → Final methodology",
             zh ? "首页扫描产品或 LP 名" : "Home: scan a product or LP name",
             zh ? "知识库查看完整画像" : "Knowledge Base for full profiles",
           ],
@@ -585,12 +590,12 @@ function answerGeneral(
           ? [
               "查品种：输入 XAUUSD / BTCUSD 等",
               "查 LP：输入 Finalto、iSPrime…",
-              "查测试方法：问“报价质量怎么测”或打开 /testing",
+              "查如何使用：问“报价质量怎么测”或打开 /testing",
             ]
           : [
               "Product: ask about XAUUSD / BTCUSD etc.",
               "LP: ask about Finalto, iSPrime…",
-              "Testing: ask “how do we test quote quality” or open /testing",
+              "How to use: ask “how do we test quote quality” or open /testing",
             ],
       },
     ],
@@ -611,29 +616,38 @@ export function buildChatAnswer(
   const mentioned = findMentionedLps(`${q} ${sel}`, lps);
   const product = extractProduct(q, sel);
 
+  let answer: ChatAnswer;
   switch (intent) {
     case "methodology":
-      return answerMethodology(locale, q, sel);
+      answer = answerMethodology(locale, q, sel);
+      break;
     case "product":
-      return answerProduct(locale, lps, product || q, q);
+      answer = answerProduct(locale, lps, product || q, q);
+      break;
     case "compare":
-      return answerCompare(locale, lps, mentioned);
+      answer = answerCompare(locale, lps, mentioned);
+      break;
     case "lp":
-      return answerLp(locale, mentioned[0]!, sel);
+      answer = answerLp(locale, mentioned[0]!, sel);
+      break;
     case "region":
-      return answerRegion(locale, lps, `${q} ${sel}`);
+      answer = answerRegion(locale, lps, `${q} ${sel}`);
+      break;
     case "vantage":
-      return answerVantage(locale, lps);
+      answer = answerVantage(locale, lps);
+      break;
     case "clarify":
-      return answerClarify(locale, q);
+      answer = answerClarify(locale, q);
+      break;
     default:
-      return answerGeneral(locale, lps, q, sel);
+      answer = answerGeneral(locale, lps, q, sel);
   }
+  return locale === "zh-TW" ? traditionalizeDeep(answer) : answer;
 }
 
 /** Flatten structured answer to plain text (API/log fallback). */
 export function formatChatAnswerText(answer: ChatAnswer, locale: Locale): string {
-  const zh = locale === "zh-CN";
+  const zh = isZh(locale);
   const lines: string[] = [];
   lines.push(zh ? `理解：${answer.understoodAs}` : `Understood: ${answer.understoodAs}`);
   lines.push("");
@@ -651,7 +665,8 @@ export function formatChatAnswerText(answer: ChatAnswer, locale: Locale): string
     lines.push("");
     lines.push(answer.disclaimer);
   }
-  return lines.join("\n").trim();
+  const text = lines.join("\n").trim();
+  return locale === "zh-TW" ? traditionalizeDeep(text) : text;
 }
 
 /** @deprecated Prefer buildChatAnswer; kept for simple string callers. */

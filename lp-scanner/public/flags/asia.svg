@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 60 40" role="img" aria-label="Asia">
+  <rect width="60" height="40" rx="3" fill="#0f766e"/>
+  <circle cx="30" cy="20" r="11" fill="none" stroke="#ecfdf5" stroke-width="2"/>
+  <ellipse cx="30" cy="20" rx="5" ry="11" fill="none" stroke="#ecfdf5" stroke-width="1.5"/>
+  <path d="M19 20h22M20 14h20M20 26h20" fill="none" stroke="#ecfdf5" stroke-width="1.5"/>
+</svg>

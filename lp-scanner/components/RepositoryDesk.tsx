@@ -8,6 +8,7 @@ import {
   formatLpCompactMeta,
   labelCategory,
   labelCost,
+  labelHoursWithClosed,
   localizedLpLists,
 } from "@/lib/i18n/lp-display";
 import type { LpRecord } from "@/lib/types";
@@ -286,7 +287,21 @@ export function RepositoryDesk() {
                       <option value="market-hours">market-hours</option>
                     </select>
                   ) : (
-                    lp.hours
+                    (() => {
+                      const h = labelHoursWithClosed(locale, lp);
+                      return (
+                        <div title={h.title}>
+                          <p className="text-navy">
+                            <span className="text-[10px] uppercase text-mist">{t("col.hours.open")}</span>{" "}
+                            {h.open}
+                          </p>
+                          <p className="mt-0.5 text-[11px] text-amber">
+                            <span className="text-[10px] uppercase text-mist">{t("col.hours.closed")}</span>{" "}
+                            {h.closed}
+                          </p>
+                        </div>
+                      );
+                    })()
                   )}
                 </td>
                 <td className="px-3 py-3">{labelCost(locale, lp.costTier)}</td>
