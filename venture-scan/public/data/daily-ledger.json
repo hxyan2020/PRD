@@ -1,36 +1,25 @@
 {
-  "day": "2026-12-27",
-  "scannedAt": "2026-12-27T02:06:34.581Z",
+  "day": "2026-12-28",
+  "scannedAt": "2026-12-28T02:30:48.842Z",
   "timezone": "Asia/Shanghai",
   "todaySlugs": [
     "ramp-spend",
     "runway-ml",
-    "reef-credit-exchange",
-    "nightshift-nursing-ai",
-    "mercury-banking",
-    "elevenlabs-voice",
+    "synthesis-school",
+    "ledgerlane-freight",
+    "piggyvest-savings",
+    "elderloop-companion",
+    "cognition-devin",
     "harbor-legal-ops",
-    "chipper-cash",
-    "posthog-product-os",
-    "hanok-energy-retrofit",
-    "resend-email-api",
-    "alan-health",
-    "sylvera-carbon",
-    "meshpay-remit",
+    "tabby-bnpl-gcc",
     "antora-heat-battery",
-    "brex-finance",
-    "attio-crm",
-    "kiln-microfactory",
-    "yassir-maghreb",
-    "heaptrace-observability",
+    "carbonfact-fashion",
     "iron-dome-devsecops",
-    "dub-link-os",
-    "saigon-microgrid-coops",
-    "linear-issue-ops",
-    "motherduck-analytics",
-    "incident-ops",
+    "reef-credit-exchange",
     "farmstack-coldchain",
-    "mono-africa-open-banking"
+    "heaptrace-observability",
+    "cashfree-merchant",
+    "dub-link-os"
   ],
   "headlineCount": 40,
   "feedsOk": 6,
@@ -40,6 +29,24 @@
     {
       "id": "techcrunch-0",
       "sourceId": "techcrunch",
+      "title": "The 21 top consumer, edtech, and social impact startups from Disrupt Startup Battlefield",
+      "url": "https://techcrunch.com/2026/12/27/the-21-top-consumer-edtech-and-social-impact-startups-from-disrupt-startup-battlefield/",
+      "excerpt": "Every year, TechCrunch’s Startup Battlefield pitch contest draws thousands of applicants. Here is the full list of the consumer, edtech, and social impact Startup Battlefield 200 selectees, along with a note on what makes them special.",
+      "publishedAt": "Sun, 27 Dec 2026 16:00:00 +0000",
+      "matchedSlugs": []
+    },
+    {
+      "id": "techcrunch-1",
+      "sourceId": "techcrunch",
+      "title": "The 38 top biotech, pharma, health, and wellness startups from Disrupt Startup Battlefield",
+      "url": "https://techcrunch.com/2026/12/27/the-38-top-biotech-pharma-health-and-wellness-startups-from-disrupt-startup-battlefield/",
+      "excerpt": "Every year, TechCrunch’s Startup Battlefield pitch contest draws thousands of applicants. Here is the full list of the biotech and wellness Startup Battlefield 200 selectees, along with a note on what makes them special.",
+      "publishedAt": "Sun, 27 Dec 2026 15:00:00 +0000",
+      "matchedSlugs": []
+    },
+    {
+      "id": "techcrunch-2",
+      "sourceId": "techcrunch",
       "title": "The 17 top automotive, transportation, space, and defense tech startups from Disrupt Startup Battlefield",
       "url": "https://techcrunch.com/2026/12/26/the-17-top-automotive-transportation-space-and-defense-tech-startups-from-disrupt-startup-battlefield/",
       "excerpt": "Every year, TechCrunch’s Startup Battlefield pitch contest draws thousands of applicants. Here is the full list of the auto/transportation and space Startup Battlefield 200 selectees, along with a note on what makes them special.",
@@ -47,30 +54,12 @@
       "matchedSlugs": []
     },
     {
-      "id": "techcrunch-1",
+      "id": "techcrunch-3",
       "sourceId": "techcrunch",
       "title": "The 18 top ag, food, energy, and clean tech startups from Disrupt Startup Battlefield",
       "url": "https://techcrunch.com/2026/12/26/the-18-top-ag-food-energy-and-clean-tech-startups-from-disrupt-startup-battlefield/",
       "excerpt": "Every year, TechCrunch’s Startup Battlefield pitch contest draws thousands of applicants. Here are the best startups in the food/agtech and clean energy categories.",
       "publishedAt": "Sat, 26 Dec 2026 15:00:00 +0000",
-      "matchedSlugs": []
-    },
-    {
-      "id": "techcrunch-2",
-      "sourceId": "techcrunch",
-      "title": "Palo Alto Networks to acquire Terra Security to tackle AI security threats",
-      "url": "https://techcrunch.com/2026/12/23/palo-alto-networks-to-acquire-terra-security-to-tackle-ai-security-threats/",
-      "excerpt": "Palo Alto Networks said the purchase will help organizations patch security flaws before AI attackers can exploit them.",
-      "publishedAt": "Wed, 23 Dec 2026 18:12:10 +0000",
-      "matchedSlugs": []
-    },
-    {
-      "id": "techcrunch-3",
-      "sourceId": "techcrunch",
-      "title": "Friend’s AI pendant now does errands — for a whopping $999 a month",
-      "url": "https://techcrunch.com/2026/12/22/friends-ai-pendant-now-does-errands-for-a-whopping-999-a-month/",
-      "excerpt": "The AI companion is adding web browsing and shopping capabilities, as the startup shifts to a premium subscription model.",
-      "publishedAt": "Tue, 22 Dec 2026 21:13:30 +0000",
       "matchedSlugs": []
     },
     {
@@ -267,6 +256,15 @@
     {
       "id": "techinasia-25",
       "sourceId": "techinasia",
+      "title": "Mapping India&#8217;s ecommerce standouts",
+      "url": "https://www.techinasia.com/visual-story/india-ecommerce-landscape-map",
+      "excerpt": "Mapping India’s fintech sector: Key players, top investors, and funding insights in one report.",
+      "publishedAt": "Mon, 28 Dec 2026 00:00:00 +0000",
+      "matchedSlugs": []
+    },
+    {
+      "id": "techinasia-26",
+      "sourceId": "techinasia",
       "title": "Who’s investing in India’s fintech startups?",
       "url": "https://www.techinasia.com/whos-investing-indias-fintech-startups",
       "excerpt": "We've compiled a list of investors pouring money into India’s fintech startups.",
@@ -274,7 +272,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "techinasia-26",
+      "id": "techinasia-27",
       "sourceId": "techinasia",
       "title": "SEBI grants stockbroker license to fintech firm Tradomate",
       "url": "https://www.techinasia.com/news/sebi-grants-stockbroker-license-fintech-firm-tradomate",
@@ -283,7 +281,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "techinasia-27",
+      "id": "techinasia-28",
       "sourceId": "techinasia",
       "title": "Southeast Asian startups that raised funds over 18 months ago",
       "url": "https://www.techinasia.com/visual-story/southeast-asian-startups-raised-funds-18-months",
@@ -294,7 +292,7 @@
       ]
     },
     {
-      "id": "techinasia-28",
+      "id": "techinasia-29",
       "sourceId": "techinasia",
       "title": "Series SEA: Who&#8217;s investing in the region&#8217;s SaaS startups?",
       "url": "https://www.techinasia.com/top-sea-investors-saas",
@@ -303,7 +301,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "techinasia-29",
+      "id": "techinasia-30",
       "sourceId": "techinasia",
       "title": "EQT-backed AI firm Straive files $323m India IPO",
       "url": "https://www.techinasia.com/news/eqtbacked-ai-firm-straive-files-323m-india-ipo",
@@ -312,7 +310,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "techinasia-30",
+      "id": "techinasia-31",
       "sourceId": "techinasia",
       "title": "Hot or not: What SEA investors are betting on and what they&#8217;re ignoring",
       "url": "https://www.techinasia.com/visual-story/funding-overview",
@@ -321,7 +319,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "techinasia-31",
+      "id": "techinasia-32",
       "sourceId": "techinasia",
       "title": "Mapping the trailblazing startups in Australia’s AI sector",
       "url": "https://www.techinasia.com/visual-story/mapping-trailblazing-startups-australias-ai-sector",
@@ -330,7 +328,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "techinasia-32",
+      "id": "techinasia-33",
       "sourceId": "techinasia",
       "title": "Indian quantum startup BQP joins Amaravati Valley",
       "url": "https://www.techinasia.com/news/indian-quantum-startup-bqp-joins-amaravati-valley",
@@ -339,7 +337,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "techinasia-33",
+      "id": "techinasia-34",
       "sourceId": "techinasia",
       "title": "Thailand’s Finnomena raises $38.7m in IPO, shares fall 6%",
       "url": "https://www.techinasia.com/news/thailands-finnomena-raises-38-7m-in-ipo-shares-fall-6",
@@ -348,34 +346,16 @@
       "matchedSlugs": []
     },
     {
-      "id": "techinasia-34",
-      "sourceId": "techinasia",
-      "title": "Mirae Asset leads series A round for India’s Atomberg Innovation",
-      "url": "https://www.techinasia.com/news/mirae-asset-leads-series-a-round-for-indias-atomberg-innovation",
-      "excerpt": "In FY26, Atomberg Technologies posted revenue of 12.9 billion rupees (US$140 million) and a net loss of 1.5 billion rupees (US$16.1 million).",
-      "publishedAt": "Thu, 24 Dec 2026 06:05:06 +0000",
+      "id": "yourstory-35",
+      "sourceId": "yourstory",
+      "title": "AI has made building cheap. So why are startups still failing?",
+      "url": "https://yourstory.com/2026/12/ai-startups-product-market-fit-customer-timing-venture-capital",
+      "excerpt": "CB Insights looked at more than 400 venture-backed startups that shut down in 2023. Running out of cash was the most common final trigger, but it usually wasn’t the root cause. More than 40% failed because they never found product-market fit, had bad unit economics, or got the ti",
+      "publishedAt": "Mon, 28 Dec 2026 02:00:00 GMT",
       "matchedSlugs": []
     },
     {
-      "id": "techinasia-35",
-      "sourceId": "techinasia",
-      "title": "SG hardware startup Nodal begins shipping 3D motion capture system",
-      "url": "https://www.techinasia.com/news/sg-hardware-startup-nodal-begins-shipping-3d-motion-capture-system",
-      "excerpt": "The systems are used across robotics, healthcare, sports, and research.",
-      "publishedAt": "Thu, 24 Dec 2026 01:37:23 +0000",
-      "matchedSlugs": []
-    },
-    {
-      "id": "techinasia-36",
-      "sourceId": "techinasia",
-      "title": "Japanese deeptech firm Elephantech raises $68.6m in series F",
-      "url": "https://www.techinasia.com/news/japanese-deeptech-firm-elephantech-raises-686m-series",
-      "excerpt": "The funding will support the company’s expansion in the US and its development and supply capacity for AI server applications.",
-      "publishedAt": "Thu, 24 Dec 2026 01:36:29 +0000",
-      "matchedSlugs": []
-    },
-    {
-      "id": "yourstory-37",
+      "id": "yourstory-36",
       "sourceId": "yourstory",
       "title": "What happens behind closed doors in venture capital? Four founders and four VCs reflect on 2026",
       "url": "https://yourstory.com/2026/12/what-happens-behind-closed-doors-venture-capital-four-founders-four-vcs-reflect-2026",
@@ -384,7 +364,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "yourstory-38",
+      "id": "yourstory-37",
       "sourceId": "yourstory",
       "title": "PhonePe's financials: what the numbers show beyond UPI scale",
       "url": "https://yourstory.com/2026/12/phonepe-first-profit-merchant-payments-lending",
@@ -393,12 +373,21 @@
       "matchedSlugs": []
     },
     {
-      "id": "yourstory-39",
+      "id": "yourstory-38",
       "sourceId": "yourstory",
       "title": "India’s deep-tech push: RDI Fund backs 23 projects with Rs 1,214 crore",
       "url": "https://yourstory.com/2026/12/rdi-fund-backs-23-projects-with-rs-1214-crore",
       "excerpt": "India’s Rs 1 lakh crore RDI Fund commits Rs 1,214 crore to 23 deep-tech projects. Here’s how fresh funding could boost AI, robotics and indigenous technology.",
       "publishedAt": "Thu, 24 Dec 2026 14:54:05 GMT",
+      "matchedSlugs": []
+    },
+    {
+      "id": "yourstory-39",
+      "sourceId": "yourstory",
+      "title": "India's retail sector eyes 10% growth in 2027 as smaller cities, AI and quick commerce drive expansion",
+      "url": "https://yourstory.com/2026/12/indias-retail-sector-eyes-10-pc-growth-in-2027-as-smaller-cities-ai-and-quick-commerce-drive-expansion",
+      "excerpt": "India's retail sector is expected to accelerate to around 10% growth in 2027, supported by rising demand from smaller cities, the expansion of digital and quick commerce channels, and increased investment in retail infrastructure.",
+      "publishedAt": "Fri, 25 Dec 2026 05:25:22 GMT",
       "matchedSlugs": []
     }
   ]
