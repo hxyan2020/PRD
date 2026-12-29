@@ -1,33 +1,61 @@
 {
-  "day": "2026-12-28",
-  "scannedAt": "2026-12-28T02:30:48.842Z",
+  "day": "2026-12-29",
+  "scannedAt": "2026-12-29T04:30:16.238Z",
   "timezone": "Asia/Shanghai",
   "todaySlugs": [
     "ramp-spend",
+    "cursor-coding",
+    "magicschool-ai",
+    "sideshift-care",
+    "cuecraft-ads",
     "runway-ml",
-    "synthesis-school",
-    "ledgerlane-freight",
+    "sylvera-carbon",
+    "batterysmart-swap",
+    "swan-baas",
+    "playpane-classroom",
+    "fjord-battery-secondlife",
+    "spore-kitchen",
     "piggyvest-savings",
-    "elderloop-companion",
-    "cognition-devin",
-    "harbor-legal-ops",
-    "tabby-bnpl-gcc",
-    "antora-heat-battery",
-    "carbonfact-fashion",
-    "iron-dome-devsecops",
-    "reef-credit-exchange",
-    "farmstack-coldchain",
     "heaptrace-observability",
-    "cashfree-merchant",
-    "dub-link-os"
+    "kiln-microfactory",
+    "perplexity-answer",
+    "clerk-auth",
+    "hanok-energy-retrofit"
   ],
   "headlineCount": 40,
-  "feedsOk": 6,
+  "feedsOk": 7,
   "feedsTotal": 8,
-  "matchedIdeaCount": 2,
+  "matchedIdeaCount": 1,
   "headlines": [
     {
       "id": "techcrunch-0",
+      "sourceId": "techcrunch",
+      "title": "When OpenAI ships your roadmap: 5 lessons for AI founders in 2027",
+      "url": "https://techcrunch.com/2026/12/28/when-openai-ships-your-roadmap-5-lessons-for-ai-founders-in-2027/",
+      "excerpt": "As OpenAI and Anthropic expand into new markets, a venture capitalist and two tech executives share five lessons for AI startup founders looking to stay competitive and succeed in 2027.",
+      "publishedAt": "Mon, 28 Dec 2026 20:33:01 +0000",
+      "matchedSlugs": []
+    },
+    {
+      "id": "techcrunch-1",
+      "sourceId": "techcrunch",
+      "title": "The 16 top e-commerce, retail, marketing, advertising, entertainment, and media startups from Disrupt Startup Battlefield",
+      "url": "https://techcrunch.com/2026/12/28/the-16-top-e-commerce-retail-marketing-advertising-entertainment-and-media-startups-from-disrupt-startup-battlefield/",
+      "excerpt": "Every year, TechCrunch’s Startup Battlefield pitch contest draws thousands of applicants. Here is the full list of the e-commerce, retail, ad, and entertainment Startup Battlefield 200 selectees, along with a note on what makes them special.",
+      "publishedAt": "Mon, 28 Dec 2026 16:00:00 +0000",
+      "matchedSlugs": []
+    },
+    {
+      "id": "techcrunch-2",
+      "sourceId": "techcrunch",
+      "title": "The 20 top cybersecurity, government, legal, and regulatory startups from Disrupt Startup Battlefield",
+      "url": "https://techcrunch.com/2026/12/28/the-20-top-cybersecurity-government-legal-and-regulatory-startups-from-disrupt-startup-battlefield/",
+      "excerpt": "Every year, TechCrunch’s Startup Battlefield pitch contest draws thousands of applicants. Here is the full list of the cybersecurity, legal, and regulatory Startup Battlefield 200 selectees, along with a note on what makes them special.",
+      "publishedAt": "Mon, 28 Dec 2026 15:00:00 +0000",
+      "matchedSlugs": []
+    },
+    {
+      "id": "techcrunch-3",
       "sourceId": "techcrunch",
       "title": "The 21 top consumer, edtech, and social impact startups from Disrupt Startup Battlefield",
       "url": "https://techcrunch.com/2026/12/27/the-21-top-consumer-edtech-and-social-impact-startups-from-disrupt-startup-battlefield/",
@@ -36,7 +64,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "techcrunch-1",
+      "id": "techcrunch-4",
       "sourceId": "techcrunch",
       "title": "The 38 top biotech, pharma, health, and wellness startups from Disrupt Startup Battlefield",
       "url": "https://techcrunch.com/2026/12/27/the-38-top-biotech-pharma-health-and-wellness-startups-from-disrupt-startup-battlefield/",
@@ -45,25 +73,16 @@
       "matchedSlugs": []
     },
     {
-      "id": "techcrunch-2",
-      "sourceId": "techcrunch",
-      "title": "The 17 top automotive, transportation, space, and defense tech startups from Disrupt Startup Battlefield",
-      "url": "https://techcrunch.com/2026/12/26/the-17-top-automotive-transportation-space-and-defense-tech-startups-from-disrupt-startup-battlefield/",
-      "excerpt": "Every year, TechCrunch’s Startup Battlefield pitch contest draws thousands of applicants. Here is the full list of the auto/transportation and space Startup Battlefield 200 selectees, along with a note on what makes them special.",
-      "publishedAt": "Sat, 26 Dec 2026 16:00:00 +0000",
+      "id": "crunchbase-news-5",
+      "sourceId": "crunchbase-news",
+      "title": "From Biggest IPO To Largest Funding Round, Startups Set Scores Of New Records In 2026",
+      "url": "https://news.crunchbase.com/startups/biggest-funding-round-venture-year-ipo-records-2026-data/",
+      "excerpt": "From the largest IPO to the biggest funding round, investors, founders and startups obliterated prior high marks. For the first time, multiple startups commanded valuations rivaled by only a handful of publicly traded companies. We run down 12 of the startup records that got smas",
+      "publishedAt": "Mon, 28 Dec 2026 12:00:34 +0000",
       "matchedSlugs": []
     },
     {
-      "id": "techcrunch-3",
-      "sourceId": "techcrunch",
-      "title": "The 18 top ag, food, energy, and clean tech startups from Disrupt Startup Battlefield",
-      "url": "https://techcrunch.com/2026/12/26/the-18-top-ag-food-energy-and-clean-tech-startups-from-disrupt-startup-battlefield/",
-      "excerpt": "Every year, TechCrunch’s Startup Battlefield pitch contest draws thousands of applicants. Here are the best startups in the food/agtech and clean energy categories.",
-      "publishedAt": "Sat, 26 Dec 2026 15:00:00 +0000",
-      "matchedSlugs": []
-    },
-    {
-      "id": "crunchbase-news-4",
+      "id": "crunchbase-news-6",
       "sourceId": "crunchbase-news",
       "title": "These 5 Charts Show How AI Dominated Venture Funding And Exits In 2026",
       "url": "https://news.crunchbase.com/ai/venture-funding-startups-2026-charts-data/",
@@ -72,7 +91,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "crunchbase-news-5",
+      "id": "crunchbase-news-7",
       "sourceId": "crunchbase-news",
       "title": "5 Interesting Startup Deals You May Have Missed: Factory-Built Fusion, A Phone For Kids And Smarter Wildfire Detection",
       "url": "https://news.crunchbase.com/startups/interesting-deals-wildfire-detection-starforge-fusion-energy-better-smarphone-for-kids/",
@@ -81,7 +100,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "crunchbase-news-6",
+      "id": "crunchbase-news-8",
       "sourceId": "crunchbase-news",
       "title": "Crunchbase Data: Buyers Are Writing Much Bigger Checks For Startups, Especially In AI",
       "url": "https://news.crunchbase.com/ma/ai-startup-acquisitions-size-deal-volume-data-2026/",
@@ -90,7 +109,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "crunchbase-news-7",
+      "id": "crunchbase-news-9",
       "sourceId": "crunchbase-news",
       "title": "The Week’s 10 Biggest Funding Rounds: Databricks, Ramp Lead A Robust Pre-Holiday Lineup",
       "url": "https://news.crunchbase.com/venture/biggest-funding-rounds-databricks-ramp-physical-intelligence/",
@@ -101,7 +120,7 @@
       ]
     },
     {
-      "id": "crunchbase-news-8",
+      "id": "crunchbase-news-10",
       "sourceId": "crunchbase-news",
       "title": "How Series A Investor Permanent Capital Ventures Tells Whether An AI Startup’s Revenue Will Stick",
       "url": "https://news.crunchbase.com/startups/permanent-capital-ventures-series-a-investing-strategy-jason-duboe-mike-gamson/",
@@ -110,7 +129,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "crunchbase-news-9",
+      "id": "crunchbase-news-11",
       "sourceId": "crunchbase-news",
       "title": "Why This VC Plans His Exit Before He Even Invests",
       "url": "https://news.crunchbase.com/venture/navigate-ventures-ivan-nikkhoo-strategy-growth-rounds-interview/",
@@ -119,7 +138,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "crunchbase-news-10",
+      "id": "crunchbase-news-12",
       "sourceId": "crunchbase-news",
       "title": "New Unicorns Hit A 2026 Low In November As Anthropic’s IPO Took Nearly $1T Off The Leaderboard",
       "url": "https://news.crunchbase.com/startups/new-unicorns-crunchbase-board-valuation-anthropic-ai-deeptech/",
@@ -128,7 +147,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "crunchbase-news-11",
+      "id": "crunchbase-news-13",
       "sourceId": "crunchbase-news",
       "title": "Halter Corrals $255M For AI-Powered Cattle Collars In Year’s Largest Agtech Deal",
       "url": "https://news.crunchbase.com/agtech-foodtech/largest-funding-deals-data-halter-smart-collar-cattle/",
@@ -137,7 +156,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "crunchbase-news-12",
+      "id": "crunchbase-news-14",
       "sourceId": "crunchbase-news",
       "title": "Where Are They Now? SpaceX And Anthropic Up As 2026 Winds Down, But Other IPO Newcomers Posted Mixed Results",
       "url": "https://news.crunchbase.com/public/ipo/top-2026-listings-spacex-anthropic-ant-spcx-nasdaq/",
@@ -146,16 +165,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "crunchbase-news-13",
-      "sourceId": "crunchbase-news",
-      "title": "Crunchbase Predicts: Frontier Labs And The Race For More Efficient AI Will Draw VC Dollars In 2027",
-      "url": "https://news.crunchbase.com/venture/vc-startup-funding-predictions-ai-2027/",
-      "excerpt": "Frontier AI labs and startups working on AI infrastructure and physical AI head into 2027 as strong candidates for fresh venture funding. After a year in which funding to these sectors at least doubled, Crunchbase’s predictive models rate 85% of frontier labs and 65% of aerospace",
-      "publishedAt": "Mon, 14 Dec 2026 12:00:45 +0000",
-      "matchedSlugs": []
-    },
-    {
-      "id": "sifted-14",
+      "id": "sifted-15",
       "sourceId": "sifted",
       "title": "Quantum Systems hits $11bn valuation with fresh funding",
       "url": "https://sifted.eu/articles/quantum-systems-hits-11bn-valuation-with-fresh-funding/",
@@ -164,7 +174,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "sifted-15",
+      "id": "sifted-16",
       "sourceId": "sifted",
       "title": "The most active investors in European fintech in 2026",
       "url": "https://sifted.eu/articles/fintech-most-active-investors-europe-2026/",
@@ -173,7 +183,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "sifted-16",
+      "id": "sifted-17",
       "sourceId": "sifted",
       "title": "18 fintech startups to watch in 2027, according to VCs",
       "url": "https://sifted.eu/articles/fintech-startups-to-watch-in-2027/",
@@ -182,7 +192,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "sifted-17",
+      "id": "sifted-18",
       "sourceId": "sifted",
       "title": "These European scaleups haven’t raised since 2021-22. What are their 2027 plans?",
       "url": "https://sifted.eu/articles/european-scaleups-havent-raised-since-2021-22-what-are-2027-plans/",
@@ -191,7 +201,34 @@
       "matchedSlugs": []
     },
     {
-      "id": "eu-startups-18",
+      "id": "eu-startups-19",
+      "sourceId": "eu-startups",
+      "title": "OPINION: Customers who love you aren’t proof of product-market fit",
+      "url": "https://www.eu-startups.com/2026/12/opinion-customers-who-love-you-arent-proof-of-product-market-fit/",
+      "excerpt": "PhonePe’s founders thought they knew who would use their app: Flipkart’s shoppers. They were wrong. What took off was people sending money to one another. A validated problem, enthusiastic interest or even a pilot is not product-market fit. In FinTech, it is demonstrated only whe",
+      "publishedAt": "Mon, 28 Dec 2026 10:00:22 +0000",
+      "matchedSlugs": []
+    },
+    {
+      "id": "eu-startups-20",
+      "sourceId": "eu-startups",
+      "title": "Malmö-based Crowdster raises €1.68 million to take its real estate crowdlending platform across Europe",
+      "url": "https://www.eu-startups.com/2026/12/malmo-based-crowdster-raises-e1-68-million-to-take-its-real-estate-crowdlending-platform-across-europe/",
+      "excerpt": "Crowdster.eu, a Malmö-based crowdlending platform that finances real estate developments, has raised €1.68 million (SEK 19 million) in pre-Seed funding. In a statement, the company did not name the investors but confirmed that Danish entrepreneur Thomas Rolin spent two years secu",
+      "publishedAt": "Mon, 28 Dec 2026 08:35:05 +0000",
+      "matchedSlugs": []
+    },
+    {
+      "id": "eu-startups-21",
+      "sourceId": "eu-startups",
+      "title": "Oslo-based SomebodyMakeIt raises €570K in total funding, backed by Angry Birds’ Peter Vesterbacka",
+      "url": "https://www.eu-startups.com/2026/12/oslo-based-somebodymakeit-raises-e570k-in-total-funding-backed-by-angry-birds-peter-vesterbacka/",
+      "excerpt": "SomebodyMakeIt, an Oslo-based AI-powered platform that connects brands with producers and sales partners, has raised €570K (over NOK 6 million) in total funding. According to the company, the funding came from Innovation Norway and investors in Norway, Finland, and Sweden. Finnis",
+      "publishedAt": "Mon, 28 Dec 2026 07:35:54 +0000",
+      "matchedSlugs": []
+    },
+    {
+      "id": "eu-startups-22",
       "sourceId": "eu-startups",
       "title": "Catalonia backs Qilimanjaro Quantum Tech with €4.5 million as Spain builds domestic quantum capabilities",
       "url": "https://www.eu-startups.com/2026/12/catalonia-backs-qilimanjaro-quantum-tech-with-e4-5-million-as-spain-builds-domestic-quantum-capabilities/",
@@ -200,7 +237,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "eu-startups-19",
+      "id": "eu-startups-23",
       "sourceId": "eu-startups",
       "title": "Bionic hand developer BionIT Labs raises €6.7 million to bring its technology to humanoid robots",
       "url": "https://www.eu-startups.com/2026/12/bionic-hand-developer-bionit-labs-raises-e6-7-million-to-bring-its-technology-to-humanoid-robots/",
@@ -209,7 +246,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "eu-startups-20",
+      "id": "eu-startups-24",
       "sourceId": "eu-startups",
       "title": "Sweden’s Einride secures over €18.72 million in non-dilutive financing backed by a new customer contract",
       "url": "https://www.eu-startups.com/2026/12/swedens-einride-secures-over-e18-72-million-in-non-dilutive-financing-backed-by-a-new-customer-contract/",
@@ -218,7 +255,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "eu-startups-21",
+      "id": "eu-startups-25",
       "sourceId": "eu-startups",
       "title": "Beyond obesity and diabetes: Oviva agrees to buy HelloBetter to offer mental healthcare",
       "url": "https://www.eu-startups.com/2026/12/beyond-obesity-and-diabetes-oviva-agrees-to-buy-hellobetter-to-offer-mental-healthcare/",
@@ -227,7 +264,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "eu-startups-22",
+      "id": "eu-startups-26",
       "sourceId": "eu-startups",
       "title": "AI startup Petrichor raises €2.6 million in record-breaking Western Balkan pre-Seed round",
       "url": "https://www.eu-startups.com/2026/12/ai-startup-petrichor-raises-e2-6-million-in-reportedly-record-breaking-western-balkan-pre-seed-round/",
@@ -236,25 +273,43 @@
       "matchedSlugs": []
     },
     {
-      "id": "eu-startups-23",
-      "sourceId": "eu-startups",
-      "title": "SAP looks to acquire French AI scaleup Pigment following its €233 million Series E",
-      "url": "https://www.eu-startups.com/2026/12/sap-looks-to-acquire-french-ai-scaleup-pigment-following-its-e233-million-series-e/",
-      "excerpt": "Pigment, the French business forecasting platform, has today announced that they have entered exclusive discussions with German multinational software company SAP regarding their acquisition. This follows Pigment&#8217;s €233 million ($250 million) Series E round, led by the Scal",
-      "publishedAt": "Tue, 22 Dec 2026 12:09:29 +0000",
+      "id": "techinasia-27",
+      "sourceId": "techinasia",
+      "title": "20 fresh tech and startup jobs in Asia this week",
+      "url": "https://www.techinasia.com/fresh-tech-startup-jobs-list-asia",
+      "excerpt": "We’ve rounded up this week’s top 20 job opportunities in the tech and startup scene.",
+      "publishedAt": "Tue, 29 Dec 2026 03:05:01 +0000",
       "matchedSlugs": []
     },
     {
-      "id": "eu-startups-24",
-      "sourceId": "eu-startups",
-      "title": "Lord of the Rings-inspired Earendil raises €23 million for open-source AI agents",
-      "url": "https://www.eu-startups.com/2026/12/lord-of-the-rings-inspired-earendil-raises-e23-million-for-open-source-ai-agents/",
-      "excerpt": "Earendil, an Austrian startup building a Pi open-source software that enables AI agents to carry out complex tasks, has raised €23 million ($25 million) in Seed funding as well as launched Pi Roam; their open source OS for building, running and sharing agentic applications. The r",
-      "publishedAt": "Tue, 22 Dec 2026 10:29:33 +0000",
+      "id": "techinasia-28",
+      "sourceId": "techinasia",
+      "title": "Chinese robot AI startup Robbyant raises $840m series A",
+      "url": "https://www.techinasia.com/news/chinese-robot-ai-startup-robbyant-raises-840m-series",
+      "excerpt": "Founded in December 2024, Robbyant aims to build \"one brain for all robots.\"",
+      "publishedAt": "Tue, 29 Dec 2026 02:50:58 +0000",
       "matchedSlugs": []
     },
     {
-      "id": "techinasia-25",
+      "id": "techinasia-29",
+      "sourceId": "techinasia",
+      "title": "Accel leads $5m seed in Indian defense startup Unmannd",
+      "url": "https://www.techinasia.com/news/accel-leads-5m-seed-indian-defense-startup-unmannd",
+      "excerpt": "UNMANND has already deployed its TITAN heavy-lift drone with enterprise customers.",
+      "publishedAt": "Mon, 28 Dec 2026 07:32:52 +0000",
+      "matchedSlugs": []
+    },
+    {
+      "id": "techinasia-30",
+      "sourceId": "techinasia",
+      "title": "20 largest exits in SEA",
+      "url": "https://www.techinasia.com/20-largest-exits-sea",
+      "excerpt": "Here's our regularly updated list of the region's biggest startup exits.",
+      "publishedAt": "Mon, 28 Dec 2026 07:00:00 +0000",
+      "matchedSlugs": []
+    },
+    {
+      "id": "techinasia-31",
       "sourceId": "techinasia",
       "title": "Mapping India&#8217;s ecommerce standouts",
       "url": "https://www.techinasia.com/visual-story/india-ecommerce-landscape-map",
@@ -263,90 +318,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "techinasia-26",
-      "sourceId": "techinasia",
-      "title": "Who’s investing in India’s fintech startups?",
-      "url": "https://www.techinasia.com/whos-investing-indias-fintech-startups",
-      "excerpt": "We've compiled a list of investors pouring money into India’s fintech startups.",
-      "publishedAt": "Sun, 27 Dec 2026 02:00:00 +0000",
-      "matchedSlugs": []
-    },
-    {
-      "id": "techinasia-27",
-      "sourceId": "techinasia",
-      "title": "SEBI grants stockbroker license to fintech firm Tradomate",
-      "url": "https://www.techinasia.com/news/sebi-grants-stockbroker-license-fintech-firm-tradomate",
-      "excerpt": "The company said the license would let users place trades on Tradomate’s platform.",
-      "publishedAt": "Sun, 27 Dec 2026 00:21:55 +0000",
-      "matchedSlugs": []
-    },
-    {
-      "id": "techinasia-28",
-      "sourceId": "techinasia",
-      "title": "Southeast Asian startups that raised funds over 18 months ago",
-      "url": "https://www.techinasia.com/visual-story/southeast-asian-startups-raised-funds-18-months",
-      "excerpt": "Common wisdom suggests that having at least 18 months of runway provides a sense of security for startups to continue shipping at full speed.",
-      "publishedAt": "Sun, 27 Dec 2026 00:00:00 +0000",
-      "matchedSlugs": [
-        "runway-ml"
-      ]
-    },
-    {
-      "id": "techinasia-29",
-      "sourceId": "techinasia",
-      "title": "Series SEA: Who&#8217;s investing in the region&#8217;s SaaS startups?",
-      "url": "https://www.techinasia.com/top-sea-investors-saas",
-      "excerpt": "We've compiled a list of investors that are pouring money into Southeast Asia’s software-as-a-service startups.",
-      "publishedAt": "Sat, 26 Dec 2026 07:00:00 +0000",
-      "matchedSlugs": []
-    },
-    {
-      "id": "techinasia-30",
-      "sourceId": "techinasia",
-      "title": "EQT-backed AI firm Straive files $323m India IPO",
-      "url": "https://www.techinasia.com/news/eqtbacked-ai-firm-straive-files-323m-india-ipo",
-      "excerpt": "Straive helps clients in finance, manufacturing, and healthcare integrate AI into business workflows.",
-      "publishedAt": "Fri, 25 Dec 2026 23:53:39 +0000",
-      "matchedSlugs": []
-    },
-    {
-      "id": "techinasia-31",
-      "sourceId": "techinasia",
-      "title": "Hot or not: What SEA investors are betting on and what they&#8217;re ignoring",
-      "url": "https://www.techinasia.com/visual-story/funding-overview",
-      "excerpt": "VC funding can be a leading indicator of where in the tech industry we’re going to see more spending and jobs.",
-      "publishedAt": "Fri, 25 Dec 2026 00:00:00 +0000",
-      "matchedSlugs": []
-    },
-    {
-      "id": "techinasia-32",
-      "sourceId": "techinasia",
-      "title": "Mapping the trailblazing startups in Australia’s AI sector",
-      "url": "https://www.techinasia.com/visual-story/mapping-trailblazing-startups-australias-ai-sector",
-      "excerpt": "Mapping Australia's AI sector: Key players, top investors, and funding insights in one report.",
-      "publishedAt": "Thu, 24 Dec 2026 11:00:00 +0000",
-      "matchedSlugs": []
-    },
-    {
-      "id": "techinasia-33",
-      "sourceId": "techinasia",
-      "title": "Indian quantum startup BQP joins Amaravati Valley",
-      "url": "https://www.techinasia.com/news/indian-quantum-startup-bqp-joins-amaravati-valley",
-      "excerpt": "The agreement covers a proposed research and development center in Amaravati Quantum Valley.",
-      "publishedAt": "Thu, 24 Dec 2026 10:13:54 +0000",
-      "matchedSlugs": []
-    },
-    {
-      "id": "techinasia-34",
-      "sourceId": "techinasia",
-      "title": "Thailand’s Finnomena raises $38.7m in IPO, shares fall 6%",
-      "url": "https://www.techinasia.com/news/thailands-finnomena-raises-38-7m-in-ipo-shares-fall-6",
-      "excerpt": "The stock traded about 6% below its 22 baht (US$0.65) offer price as of 10:37 a.m. on December 23.",
-      "publishedAt": "Thu, 24 Dec 2026 09:32:06 +0000",
-      "matchedSlugs": []
-    },
-    {
-      "id": "yourstory-35",
+      "id": "yourstory-32",
       "sourceId": "yourstory",
       "title": "AI has made building cheap. So why are startups still failing?",
       "url": "https://yourstory.com/2026/12/ai-startups-product-market-fit-customer-timing-venture-capital",
@@ -355,39 +327,66 @@
       "matchedSlugs": []
     },
     {
+      "id": "yourstory-33",
+      "sourceId": "yourstory",
+      "title": "Agents, fintech, content: test your business creativity with Edition 263 of our weekly quiz!",
+      "url": "https://yourstory.com/2026/12/agents-fintech-content-creativity-quiz-entrepreneur-education",
+      "excerpt": "This insightful feature from YourStory tests and strengthens your business acumen! Here are 5 questions to kick off this 263rd quiz. Ready?",
+      "publishedAt": "Mon, 28 Dec 2026 05:36:05 GMT",
+      "matchedSlugs": []
+    },
+    {
+      "id": "yourstory-34",
+      "sourceId": "yourstory",
+      "title": "Defence-tech startup UNMANND bags $5M in seed funding led by Accel, Speciale Invest",
+      "url": "https://yourstory.com/2026/12/defence-tech-startup-unmannd-bags-5m-in-seed-funding-led-by-accel-speciale-invest",
+      "excerpt": "The fresh capital will primarily support the transition of FURY, the company’s aerial interceptor system, from proof of concept to customer deployment in India and international markets.",
+      "publishedAt": "Mon, 28 Dec 2026 08:42:51 GMT",
+      "matchedSlugs": []
+    },
+    {
+      "id": "yourstory-35",
+      "sourceId": "yourstory",
+      "title": "[Weekly funding roundup Dec 19-26] VC inflow Indian startup dip on lower number of deals",
+      "url": "https://yourstory.com/2026/12/weekly-funding-roundup-dec-19-26-vc-inflow-indian-startup-dip-on-lower-number-of-deals",
+      "excerpt": "Venture capital funding into Indian startups dipped this week due to lower number of transactions though investors showed strong interest in B2C startups.",
+      "publishedAt": "Sun, 27 Dec 2026 10:23:16 GMT",
+      "matchedSlugs": []
+    },
+    {
       "id": "yourstory-36",
       "sourceId": "yourstory",
-      "title": "What happens behind closed doors in venture capital? Four founders and four VCs reflect on 2026",
-      "url": "https://yourstory.com/2026/12/what-happens-behind-closed-doors-venture-capital-four-founders-four-vcs-reflect-2026",
-      "excerpt": "In this 2026 Roundtable of Startups & VCs, Co-founders from Mygate, Tracxn, Hitwicket and Basil questioned all four Prime partners, Sanjay Swamy, Amit Somani, Shripati Acharya and Brij Bhushan about all things investments and company building.",
-      "publishedAt": "Sat, 26 Dec 2026 03:05:00 GMT",
+      "title": "Startup news and updates: daily roundup (December 28, 2026)",
+      "url": "https://yourstory.com/2026/12/startup-news-and-updates-daily-roundup-december-28-2026",
+      "excerpt": "YourStory presents the daily news roundup from the Indian startup ecosystem and beyond. Here’s the roundup for Monday, December 28, 2026.",
+      "publishedAt": "Mon, 28 Dec 2026 12:00:47 GMT",
       "matchedSlugs": []
     },
     {
-      "id": "yourstory-37",
-      "sourceId": "yourstory",
-      "title": "PhonePe's financials: what the numbers show beyond UPI scale",
-      "url": "https://yourstory.com/2026/12/phonepe-first-profit-merchant-payments-lending",
-      "excerpt": "PhonePe posts its first net profit of Rs 201.2 crore in H1 FY27 as merchant payments and lending grow ahead of its planned IPO.",
-      "publishedAt": "Fri, 25 Dec 2026 07:50:39 GMT",
+      "id": "inc42-37",
+      "sourceId": "inc42",
+      "title": "Year Of Hiring Reset, UNMANND Nets $5 Mn &#038; More",
+      "url": "https://inc42.com/buzz/year-of-hiring-reset-unmannd-nets-5-mn-more/",
+      "excerpt": "The 2027 Startup Hiring Reset The Indian startup hiring landscape is undergoing a major shift. Founders are aggressively using AI&#8230;",
+      "publishedAt": "Tue, 29 Dec 2026 02:34:10 +0000",
       "matchedSlugs": []
     },
     {
-      "id": "yourstory-38",
-      "sourceId": "yourstory",
-      "title": "India’s deep-tech push: RDI Fund backs 23 projects with Rs 1,214 crore",
-      "url": "https://yourstory.com/2026/12/rdi-fund-backs-23-projects-with-rs-1214-crore",
-      "excerpt": "India’s Rs 1 lakh crore RDI Fund commits Rs 1,214 crore to 23 deep-tech projects. Here’s how fresh funding could boost AI, robotics and indigenous technology.",
-      "publishedAt": "Thu, 24 Dec 2026 14:54:05 GMT",
+      "id": "inc42-38",
+      "sourceId": "inc42",
+      "title": "[Update] MeitY Flags Meta’s Automated Takedowns, Seeks Corrective Action",
+      "url": "https://inc42.com/buzz/update-meity-flags-metas-automated-takedowns-seeks-corrective-action/",
+      "excerpt": "Update &#124; December 28, 20:00 IST The Ministry of Electronics and Information Technology (MeitY) has reportedly raised concerns with Meta&#8230;",
+      "publishedAt": "Mon, 28 Dec 2026 14:18:34 +0000",
       "matchedSlugs": []
     },
     {
-      "id": "yourstory-39",
-      "sourceId": "yourstory",
-      "title": "India's retail sector eyes 10% growth in 2027 as smaller cities, AI and quick commerce drive expansion",
-      "url": "https://yourstory.com/2026/12/indias-retail-sector-eyes-10-pc-growth-in-2027-as-smaller-cities-ai-and-quick-commerce-drive-expansion",
-      "excerpt": "India's retail sector is expected to accelerate to around 10% growth in 2027, supported by rising demand from smaller cities, the expansion of digital and quick commerce channels, and increased investment in retail infrastructure.",
-      "publishedAt": "Fri, 25 Dec 2026 05:25:22 GMT",
+      "id": "inc42-39",
+      "sourceId": "inc42",
+      "title": "KleeNest Raises $2.4 Mn To Expand Homecare Portfolio",
+      "url": "https://inc42.com/buzz/kleenest-raised-2-4-mn-to-expand-homecare-portfolio/",
+      "excerpt": "Gurugram-based startup KleeNest, which sells home and fabric care products, has raised $2.4 Mn (about ₹26 Cr) in a seed&#8230;",
+      "publishedAt": "Mon, 28 Dec 2026 12:39:12 +0000",
       "matchedSlugs": []
     }
   ]
