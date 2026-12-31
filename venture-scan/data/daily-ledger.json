@@ -1,34 +1,42 @@
 {
-  "day": "2026-12-30",
-  "scannedAt": "2026-12-30T03:09:02.007Z",
+  "day": "2026-12-31",
+  "scannedAt": "2026-12-31T03:14:34.027Z",
   "timezone": "Asia/Shanghai",
   "todaySlugs": [
     "ramp-spend",
-    "mercury-banking",
-    "kiln-microfactory",
-    "watershed-climate",
-    "piggyvest-savings",
-    "incident-ops",
-    "elevenlabs-voice",
-    "cuecraft-ads",
+    "reef-credit-exchange",
+    "chipper-cash",
     "farmstack-coldchain",
-    "sylvera-carbon",
-    "fjord-battery-secondlife",
+    "iron-dome-devsecops",
+    "clerk-auth",
+    "antora-heat-battery",
     "neon-serverless-postgres",
-    "swan-baas",
-    "hanok-energy-retrofit",
-    "harbor-legal-ops",
-    "dub-link-os",
-    "spore-kitchen",
-    "antora-heat-battery"
+    "kiln-microfactory",
+    "brex-finance",
+    "playpane-classroom",
+    "elderloop-companion",
+    "posthog-product-os",
+    "voltpath-depot",
+    "fi-money",
+    "abridge-clinical",
+    "nightshift-nursing-ai"
   ],
   "headlineCount": 40,
-  "feedsOk": 5,
+  "feedsOk": 6,
   "feedsTotal": 8,
   "matchedIdeaCount": 1,
   "headlines": [
     {
       "id": "techcrunch-0",
+      "sourceId": "techcrunch",
+      "title": "The 21 top fintech, proptech, smart cities startups from Disrupt Startup Battlefield",
+      "url": "https://techcrunch.com/2026/12/30/the-21-top-fintech-proptech-smart-cities-startups-from-disrupt-startup-battlefield/",
+      "excerpt": "Every year, TechCrunch’s Startup Battlefield pitch contest draws thousands of applicants. Here is the full list of the 21 fintech, proptech, smart cities Startup Battlefield 200 selectees, along with a note on what makes them special.",
+      "publishedAt": "Wed, 30 Dec 2026 15:00:00 +0000",
+      "matchedSlugs": []
+    },
+    {
+      "id": "techcrunch-1",
       "sourceId": "techcrunch",
       "title": "We dug, we pestered, we published: our favorite scoops of 2026",
       "url": "https://techcrunch.com/2026/12/29/we-dug-we-pestered-we-published-our-favorite-scoops-of-2026/",
@@ -37,7 +45,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "techcrunch-1",
+      "id": "techcrunch-2",
       "sourceId": "techcrunch",
       "title": "SpaceX made Future Ventures&#8217; investors a lot of money. Now they want more.",
       "url": "https://techcrunch.com/2026/12/29/spacex-made-future-ventures-investors-a-lot-of-money-now-they-want-more/",
@@ -46,7 +54,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "techcrunch-2",
+      "id": "techcrunch-3",
       "sourceId": "techcrunch",
       "title": "Nvidia&#8217;s biggest startup bets since 2023, from AI labs to robots",
       "url": "https://techcrunch.com/2026/12/29/nvidias-ai-empire-a-look-at-its-top-startup-investments/",
@@ -55,7 +63,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "techcrunch-3",
+      "id": "techcrunch-4",
       "sourceId": "techcrunch",
       "title": "The 18 top logistics and industrial startups from Disrupt Startup Battlefield",
       "url": "https://techcrunch.com/2026/12/29/the-18-top-logistics-and-industrial-startups-from-disrupt-startup-battlefield/",
@@ -64,7 +72,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "techcrunch-4",
+      "id": "techcrunch-5",
       "sourceId": "techcrunch",
       "title": "The 31 top enterprise, human resources, and recruiting startups from Disrupt Startup Battlefield",
       "url": "https://techcrunch.com/2026/12/29/the-31-top-enterprise-human-resources-and-recruiting-startups-from-disrupt-startup-battlefield/",
@@ -73,7 +81,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "techcrunch-5",
+      "id": "techcrunch-6",
       "sourceId": "techcrunch",
       "title": "When OpenAI ships your roadmap: 5 lessons for AI founders in 2027",
       "url": "https://techcrunch.com/2026/12/28/when-openai-ships-your-roadmap-5-lessons-for-ai-founders-in-2027/",
@@ -82,21 +90,12 @@
       "matchedSlugs": []
     },
     {
-      "id": "techcrunch-6",
-      "sourceId": "techcrunch",
-      "title": "The 16 top e-commerce, retail, marketing, advertising, entertainment, and media startups from Disrupt Startup Battlefield",
-      "url": "https://techcrunch.com/2026/12/28/the-16-top-e-commerce-retail-marketing-advertising-entertainment-and-media-startups-from-disrupt-startup-battlefield/",
-      "excerpt": "Every year, TechCrunch’s Startup Battlefield pitch contest draws thousands of applicants. Here is the full list of the e-commerce, retail, ad, and entertainment Startup Battlefield 200 selectees, along with a note on what makes them special.",
-      "publishedAt": "Mon, 28 Dec 2026 16:00:00 +0000",
-      "matchedSlugs": []
-    },
-    {
-      "id": "techcrunch-7",
-      "sourceId": "techcrunch",
-      "title": "The 20 top cybersecurity, government, legal, and regulatory startups from Disrupt Startup Battlefield",
-      "url": "https://techcrunch.com/2026/12/28/the-20-top-cybersecurity-government-legal-and-regulatory-startups-from-disrupt-startup-battlefield/",
-      "excerpt": "Every year, TechCrunch’s Startup Battlefield pitch contest draws thousands of applicants. Here is the full list of the cybersecurity, legal, and regulatory Startup Battlefield 200 selectees, along with a note on what makes them special.",
-      "publishedAt": "Mon, 28 Dec 2026 15:00:00 +0000",
+      "id": "crunchbase-news-7",
+      "sourceId": "crunchbase-news",
+      "title": "Billion-Dollar Startup Acquisitions Surge As AI And Biotech Fuel M&#038;A Boom",
+      "url": "https://news.crunchbase.com/venture/billion-dollar-startup-acquisitions-surge-as-ai-biotech-boom-2026-data/",
+      "excerpt": "Through mid-December, 73 venture-backed private companies worldwide had agreed to be acquired this year at valuations of $1 billion or more, per Crunchbase data.",
+      "publishedAt": "Wed, 30 Dec 2026 12:00:35 +0000",
       "matchedSlugs": []
     },
     {
@@ -183,16 +182,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "crunchbase-news-17",
-      "sourceId": "crunchbase-news",
-      "title": "Halter Corrals $255M For AI-Powered Cattle Collars In Year’s Largest Agtech Deal",
-      "url": "https://news.crunchbase.com/agtech-foodtech/largest-funding-deals-data-halter-smart-collar-cattle/",
-      "excerpt": "Funding for agriculture and farming startups is on track to decline for a fifth consecutive year, even with a quarter-billion-dollar round this week for one of the sector’s most heavily funded companies, a startup that makes a tech-enabled tracking collar for cattle. Globally, st",
-      "publishedAt": "Tue, 15 Dec 2026 19:09:00 +0000",
-      "matchedSlugs": []
-    },
-    {
-      "id": "sifted-18",
+      "id": "sifted-17",
       "sourceId": "sifted",
       "title": "Quantum Systems hits $11bn valuation with fresh funding",
       "url": "https://sifted.eu/articles/quantum-systems-hits-11bn-valuation-with-fresh-funding/",
@@ -201,7 +191,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "sifted-19",
+      "id": "sifted-18",
       "sourceId": "sifted",
       "title": "The most active investors in European fintech in 2026",
       "url": "https://sifted.eu/articles/fintech-most-active-investors-europe-2026/",
@@ -210,7 +200,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "sifted-20",
+      "id": "sifted-19",
       "sourceId": "sifted",
       "title": "18 fintech startups to watch in 2027, according to VCs",
       "url": "https://sifted.eu/articles/fintech-startups-to-watch-in-2027/",
@@ -219,7 +209,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "sifted-21",
+      "id": "sifted-20",
       "sourceId": "sifted",
       "title": "These European scaleups haven’t raised since 2021-22. What are their 2027 plans?",
       "url": "https://sifted.eu/articles/european-scaleups-havent-raised-since-2021-22-what-are-2027-plans/",
@@ -228,7 +218,61 @@
       "matchedSlugs": []
     },
     {
+      "id": "eu-startups-21",
+      "sourceId": "eu-startups",
+      "title": "Physical AI startup Rerun reportedly raises €33 million as valuation nearly triples",
+      "url": "https://www.eu-startups.com/2026/12/physical-ai-startup-rerun-reportedly-raises-e33-million-as-valuation-nearly-triples/",
+      "excerpt": "Stockholm-based AI startup Rerun, which develops data infrastructure for robotics and physical AI, has reportedly raised €33 million (SEK 380 million), bringing its valuation to €151 million (SEK 1.7 billion) – an increase of more than 180% from its previous valuation. While the ",
+      "publishedAt": "Wed, 30 Dec 2026 16:25:54 +0000",
+      "matchedSlugs": []
+    },
+    {
       "id": "eu-startups-22",
+      "sourceId": "eu-startups",
+      "title": "Germany’s HYTING secures €1.14 million EU grant to bring flameless hydrogen heating to factories",
+      "url": "https://www.eu-startups.com/2026/12/germanys-hyting-secures-e1-14-million-eu-grant-to-bring-flameless-hydrogen-heating-to-factories/",
+      "excerpt": "HYTING, a Wiesbaden-based hydrogen heating technology startup, has secured €1.14 million from the European Regional Development Fund (ERDF) for ProSYS, its €2.93 million development programme to commercialise its flameless, catalytic heat generators for industrial applications. T",
+      "publishedAt": "Wed, 30 Dec 2026 12:40:14 +0000",
+      "matchedSlugs": []
+    },
+    {
+      "id": "eu-startups-23",
+      "sourceId": "eu-startups",
+      "title": "Italy’s Space Factory raises €2.4 million to develop its satellite programme",
+      "url": "https://www.eu-startups.com/2026/12/italys-space-factory-raises-e2-4-million-to-develop-its-satellite-programme/",
+      "excerpt": "Naples-based SpaceTech company Space Factory, which specialises in atmospheric reentry technologies and preclinical experimentation in microgravity, has completed the first close of a €2.4 million capital increase to support its upcoming orbital missions and industrial expansion.",
+      "publishedAt": "Wed, 30 Dec 2026 11:31:24 +0000",
+      "matchedSlugs": []
+    },
+    {
+      "id": "eu-startups-24",
+      "sourceId": "eu-startups",
+      "title": "Prague-based Orbit Capital reaches final close for Growth Debt Fund II at its hard cap of €120 million",
+      "url": "https://www.eu-startups.com/2026/12/prague-based-orbit-capital-reaches-final-close-for-growth-debt-fund-ii-at-its-hard-cap-of-e120-million/",
+      "excerpt": "Orbit Capital, a Prague-based growth-stage investor backing scaling companies through venture debt and growth equity, has announced the final close of Orbit Growth Debt II at €120 million. The €120 million close, according to the firm, is the fund’s hard cap and exceeds its targe",
+      "publishedAt": "Wed, 30 Dec 2026 10:09:52 +0000",
+      "matchedSlugs": []
+    },
+    {
+      "id": "eu-startups-25",
+      "sourceId": "eu-startups",
+      "title": "German pump maker KSB takes full ownership of Hamburg-based AI startup ai-omatic",
+      "url": "https://www.eu-startups.com/2026/12/german-pump-maker-ksb-takes-full-control-of-hamburg-ai-startup-ai-omatic-to-advance-its-digital-monitoring-capabilities/",
+      "excerpt": "KSB, the Frankenthal-based pump and valve manufacturer, has acquired full ownership of ai-omatic solutions, a Hamburg-based AI startup working on predictive maintenance. The deal makes KSB the sole owner, following KSB’s initial investment in early 2024. According to the company,",
+      "publishedAt": "Wed, 30 Dec 2026 08:13:59 +0000",
+      "matchedSlugs": []
+    },
+    {
+      "id": "eu-startups-26",
+      "sourceId": "eu-startups",
+      "title": "UK-based System C brings in Carlyle as investor, with CVC keeping majority stake",
+      "url": "https://www.eu-startups.com/2026/12/uk-based-system-c-brings-in-carlyle-as-investor-with-cvc-keeping-majority-stake/",
+      "excerpt": "System C, a UK-based provider of health and social care software, has added global investment firm Carlyle as an investor. According to a company statement, Carlyle will provide both debt and equity to support System C’s growth strategy, while CVC Funds, which has backed the comp",
+      "publishedAt": "Wed, 30 Dec 2026 07:28:52 +0000",
+      "matchedSlugs": []
+    },
+    {
+      "id": "eu-startups-27",
       "sourceId": "eu-startups",
       "title": "Indra Group’s IndraMind to acquire Madrid-based Graphext’s tech assets to expand its agentic AI capabilities",
       "url": "https://www.eu-startups.com/2026/12/indra-groups-indramind-to-acquire-madrid-based-graphexts-tech-assets-to-expand-its-agentic-ai-capabilities/",
@@ -237,7 +281,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "eu-startups-23",
+      "id": "eu-startups-28",
       "sourceId": "eu-startups",
       "title": "Milan’s MotorK announces €4.625 million share issue, meets key condition for €10 million first tranche of EIB financing",
       "url": "https://www.eu-startups.com/2026/12/milans-motork-announces-e4-625-million-share-issue-meets-key-condition-for-e10-million-first-tranche-of-eib-financing/",
@@ -246,7 +290,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "eu-startups-24",
+      "id": "eu-startups-29",
       "sourceId": "eu-startups",
       "title": "Can Europe’s cloud startups win public contracts in 2027?",
       "url": "https://www.eu-startups.com/2026/12/can-europes-cloud-startups-win-public-contracts-in-2027/",
@@ -255,70 +299,52 @@
       "matchedSlugs": []
     },
     {
-      "id": "eu-startups-25",
-      "sourceId": "eu-startups",
-      "title": "Consortium led by founder Milan Daniels and Omoda Brands co-CEO to take majority stake in Amsterdam&#8217;s Otrium",
-      "url": "https://www.eu-startups.com/2026/12/consortium-led-by-founder-milan-daniels-and-omoda-brands-co-ceo-to-take-majority-stake-in-amsterdams-otrium/",
-      "excerpt": "Otrium, an Amsterdam-based online fashion outlet that helps brands sell unsold collections, is set to get a new majority owner after a consortium led by Martijn Hagman (co-CEO of Omoda Brand) and company founder Milan Daniels agreed to acquire a controlling stake. The consortium ",
-      "publishedAt": "Tue, 29 Dec 2026 09:02:04 +0000",
+      "id": "techinasia-30",
+      "sourceId": "techinasia",
+      "title": "5 charts that defined Southeast Asian tech in 2026",
+      "url": "https://www.techinasia.com/visual-story/seas-tech-sector-2026-summarized-5-charts",
+      "excerpt": "The number of funding rounds by Southeast Asian startups reached a decade-low this year. But exits and M&#038;As offer a silver lining.",
+      "publishedAt": "Thu, 31 Dec 2026 01:00:08 +0000",
       "matchedSlugs": []
     },
     {
-      "id": "eu-startups-26",
-      "sourceId": "eu-startups",
-      "title": "UK subsea DefenceTech firm Ray Systems secures €299.4k via a SAFE towards its €2.4 million funding target",
-      "url": "https://www.eu-startups.com/2026/12/uk-subsea-defencetech-firm-ray-systems-secures-e299-4k-via-a-safe-towards-its-e2-4-million-funding-target/",
-      "excerpt": "Ray Systems, a UK-based DefenceTech company developing uncrewed underwater vehicles for maritime defence, has secured €299.4k (£250k) from AIM-quoted investment firm SEED Innovations as part of a funding round targeting €2.4 million (£2 million). SEED invested through a Simple Ag",
-      "publishedAt": "Tue, 29 Dec 2026 07:46:58 +0000",
-      "matchedSlugs": []
-    },
-    {
-      "id": "eu-startups-27",
-      "sourceId": "eu-startups",
-      "title": "OPINION: Customers who love you aren’t proof of product-market fit",
-      "url": "https://www.eu-startups.com/2026/12/opinion-customers-who-love-you-arent-proof-of-product-market-fit/",
-      "excerpt": "PhonePe’s founders thought they knew who would use their app: Flipkart’s shoppers. They were wrong. What took off was people sending money to one another. A validated problem, enthusiastic interest or even a pilot is not product-market fit. In FinTech, it is demonstrated only whe",
-      "publishedAt": "Mon, 28 Dec 2026 10:00:22 +0000",
-      "matchedSlugs": []
-    },
-    {
-      "id": "eu-startups-28",
-      "sourceId": "eu-startups",
-      "title": "Malmö-based Crowdster raises €1.68 million to take its real estate crowdlending platform across Europe",
-      "url": "https://www.eu-startups.com/2026/12/malmo-based-crowdster-raises-e1-68-million-to-take-its-real-estate-crowdlending-platform-across-europe/",
-      "excerpt": "Crowdster.eu, a Malmö-based crowdlending platform that finances real estate developments, has raised €1.68 million (SEK 19 million) in pre-Seed funding. In a statement, the company did not name the investors but confirmed that Danish entrepreneur Thomas Rolin spent two years secu",
-      "publishedAt": "Mon, 28 Dec 2026 08:35:05 +0000",
-      "matchedSlugs": []
-    },
-    {
-      "id": "eu-startups-29",
-      "sourceId": "eu-startups",
-      "title": "Oslo-based SomebodyMakeIt raises €570K in total funding, backed by Angry Birds’ Peter Vesterbacka",
-      "url": "https://www.eu-startups.com/2026/12/oslo-based-somebodymakeit-raises-e570k-in-total-funding-backed-by-angry-birds-peter-vesterbacka/",
-      "excerpt": "SomebodyMakeIt, an Oslo-based AI-powered platform that connects brands with producers and sales partners, has raised €570K (over NOK 6 million) in total funding. According to the company, the funding came from Innovation Norway and investors in Norway, Finland, and Sweden. Finnis",
-      "publishedAt": "Mon, 28 Dec 2026 07:35:54 +0000",
-      "matchedSlugs": []
-    },
-    {
-      "id": "eu-startups-30",
-      "sourceId": "eu-startups",
-      "title": "Catalonia backs Qilimanjaro Quantum Tech with €4.5 million as Spain builds domestic quantum capabilities",
-      "url": "https://www.eu-startups.com/2026/12/catalonia-backs-qilimanjaro-quantum-tech-with-e4-5-million-as-spain-builds-domestic-quantum-capabilities/",
-      "excerpt": "Barcelona-based DeepTech startup Qilimanjaro Quantum Tech, which develops full-stack quantum computing systems, is set to receive further public backing after the Government of Catalonia authorised the conversion of a €4.5 million participatory loan into equity through its indust",
-      "publishedAt": "Wed, 23 Dec 2026 13:48:05 +0000",
-      "matchedSlugs": []
-    },
-    {
-      "id": "eu-startups-31",
-      "sourceId": "eu-startups",
-      "title": "Bionic hand developer BionIT Labs raises €6.7 million to bring its technology to humanoid robots",
-      "url": "https://www.eu-startups.com/2026/12/bionic-hand-developer-bionit-labs-raises-e6-7-million-to-bring-its-technology-to-humanoid-robots/",
-      "excerpt": "Soleto-based BionIT Labs, a MedTech startup developing bionic hands for people with upper limb differences, has raised €6.7 million through a convertible instrument (SAFE) as part of its Series A round to expand into robotics, develop next-generation prosthetics and accelerate it",
-      "publishedAt": "Wed, 23 Dec 2026 11:18:16 +0000",
+      "id": "techinasia-31",
+      "sourceId": "techinasia",
+      "title": "20 largest exits in Singapore",
+      "url": "https://www.techinasia.com/20-largest-exits-singapore",
+      "excerpt": "Here's our regularly updated list of the biggest startup exits in Singapore.",
+      "publishedAt": "Wed, 30 Dec 2026 07:00:00 +0000",
       "matchedSlugs": []
     },
     {
       "id": "techinasia-32",
+      "sourceId": "techinasia",
+      "title": "China Merchants Bank joins Ant&#8217;s cross-border blockchain",
+      "url": "https://www.techinasia.com/news/china-merchants-bank-joins-ants-crossborder-blockchain",
+      "excerpt": "The tie-up enables 24/7, real-time cross-border fund transfers and liquidity management across mainland China, Hong Kong, and Singapore.",
+      "publishedAt": "Wed, 30 Dec 2026 06:39:44 +0000",
+      "matchedSlugs": []
+    },
+    {
+      "id": "techinasia-33",
+      "sourceId": "techinasia",
+      "title": "Indian healthtech startup Even stops renewing outpatient plans",
+      "url": "https://www.techinasia.com/news/indian-healthtech-startup-stops-renewing-outpatient-plans",
+      "excerpt": "The company cited changes to Reserve Bank of India (RBI) guidelines that affected its Unified Payments Interface (UPI)-enabled cashless claims facility.",
+      "publishedAt": "Wed, 30 Dec 2026 06:37:53 +0000",
+      "matchedSlugs": []
+    },
+    {
+      "id": "techinasia-34",
+      "sourceId": "techinasia",
+      "title": "South Korea blocks Naver Financial&#8217;s $11b Dunamu deal",
+      "url": "https://www.techinasia.com/news/south-korea-blocks-naver-financials-11b-dunamu-deal",
+      "excerpt": "Naver Financial and Dunamu had reportedly planned a seven-year IPO timeline.",
+      "publishedAt": "Wed, 30 Dec 2026 04:02:00 +0000",
+      "matchedSlugs": []
+    },
+    {
+      "id": "techinasia-35",
       "sourceId": "techinasia",
       "title": "PhysicsWallah to acquire 65.8% stake in SmartSchool",
       "url": "https://www.techinasia.com/news/physicswallah-acquire-658-stake-smartschool",
@@ -327,7 +353,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "techinasia-33",
+      "id": "techinasia-36",
       "sourceId": "techinasia",
       "title": "Reality catches up with AI’s promises",
       "url": "https://www.techinasia.com/reality-catches-up-with-ais-promises",
@@ -336,7 +362,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "techinasia-34",
+      "id": "techinasia-37",
       "sourceId": "techinasia",
       "title": "Living Lab Ventures invests in Japanese fintech firm Tradom",
       "url": "https://www.techinasia.com/news/living-lab-ventures-invests-japanese-fintech-firm-tradom",
@@ -345,7 +371,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "techinasia-35",
+      "id": "techinasia-38",
       "sourceId": "techinasia",
       "title": "Indian self-driving startup Minus Zero winds down after 5 years",
       "url": "https://www.techinasia.com/news/indian-selfdriving-startup-winds-5-years",
@@ -354,39 +380,12 @@
       "matchedSlugs": []
     },
     {
-      "id": "techinasia-36",
-      "sourceId": "techinasia",
-      "title": "Indian logistics software firm FarEye files draft IPO papers",
-      "url": "https://www.techinasia.com/news/indian-logistics-software-firm-fareye-files-draft-ipo-papers",
-      "excerpt": "FarEye reported FY26 revenue of 2.5 billion rupees (US$26.4 million), up from 2 billion rupees (US$21.2 million) in FY25.",
-      "publishedAt": "Tue, 29 Dec 2026 09:45:14 +0000",
-      "matchedSlugs": []
-    },
-    {
-      "id": "techinasia-37",
-      "sourceId": "techinasia",
-      "title": "US AI startup Zettabyte opens self-service GPU access",
-      "url": "https://www.techinasia.com/news/ai-startup-zettabyte-opens-selfservice-gpu-access",
-      "excerpt": "Users can launch workloads via a command-line tool that AI coding agents can also use.",
-      "publishedAt": "Tue, 29 Dec 2026 08:22:23 +0000",
-      "matchedSlugs": []
-    },
-    {
-      "id": "techinasia-38",
-      "sourceId": "techinasia",
-      "title": "Charting Asia&#8217;s M&#038;As: When do startups usually make an exit?",
-      "url": "https://www.techinasia.com/visual-story/mergers-acquisitions-asia",
-      "excerpt": "Tech in Asia’s data analyzes M&#038;A deals in Asia - which stage most startups exited, how much was raised, and more.",
-      "publishedAt": "Tue, 29 Dec 2026 07:00:00 +0000",
-      "matchedSlugs": []
-    },
-    {
-      "id": "techinasia-39",
-      "sourceId": "techinasia",
-      "title": "Chinese AI companion Tipsy Chat doubled valuation past $1b",
-      "url": "https://www.techinasia.com/news/chinese-ai-companion-tipsy-chat-doubled-valuation-1b",
-      "excerpt": "Tipsy was removed from Apple’s App Store in the US and other major markets in October after scrutiny over sexually suggestive content.",
-      "publishedAt": "Tue, 29 Dec 2026 05:14:28 +0000",
+      "id": "yourstory-39",
+      "sourceId": "yourstory",
+      "title": "Why Zingbus skips over 300 bus services on New Year's Eve",
+      "url": "https://yourstory.com/2026/12/zingbus-skips-300-bus-services-new-years-eve",
+      "excerpt": "Zingbuz, an intercity mobility startup, backed by BP, forgoes nearly Rs 2 crore in potential revenue on the night of December 31.",
+      "publishedAt": "Wed, 30 Dec 2026 17:50:30 GMT",
       "matchedSlugs": []
     }
   ]
