@@ -1,25 +1,31 @@
 {
-  "day": "2026-12-31",
-  "scannedAt": "2026-12-31T03:14:34.027Z",
+  "day": "2027-01-01",
+  "scannedAt": "2027-01-01T03:23:59.942Z",
   "timezone": "Asia/Shanghai",
   "todaySlugs": [
     "ramp-spend",
-    "reef-credit-exchange",
-    "chipper-cash",
-    "farmstack-coldchain",
-    "iron-dome-devsecops",
-    "clerk-auth",
-    "antora-heat-battery",
-    "neon-serverless-postgres",
-    "kiln-microfactory",
-    "brex-finance",
-    "playpane-classroom",
+    "saigon-microgrid-coops",
     "elderloop-companion",
+    "ledgerlane-freight",
+    "attio-crm",
+    "swan-baas",
+    "chipper-cash",
+    "yassir-maghreb",
+    "playpane-classroom",
+    "piggyvest-savings",
+    "qonto-sme-bank",
+    "reef-credit-exchange",
     "posthog-product-os",
     "voltpath-depot",
-    "fi-money",
-    "abridge-clinical",
-    "nightshift-nursing-ai"
+    "elevenlabs-voice",
+    "bushfire-mesh-sensors",
+    "iron-dome-devsecops",
+    "tabby-bnpl-gcc",
+    "linear-issue-ops",
+    "kiln-microfactory",
+    "cognition-devin",
+    "mercury-banking",
+    "watershed-climate"
   ],
   "headlineCount": 40,
   "feedsOk": 6,
@@ -29,6 +35,15 @@
     {
       "id": "techcrunch-0",
       "sourceId": "techcrunch",
+      "title": "The government squeezes in one more startup stake before 2027",
+      "url": "https://techcrunch.com/2026/12/31/the-government-squeezes-in-one-more-startup-stake-before-2027/",
+      "excerpt": "The FAA is already paying this AI startup to help untangle air traffic, and now it has a shot at owning up to 10% of it, too.",
+      "publishedAt": "Fri, 01 Jan 2027 00:27:13 +0000",
+      "matchedSlugs": []
+    },
+    {
+      "id": "techcrunch-1",
+      "sourceId": "techcrunch",
       "title": "The 21 top fintech, proptech, smart cities startups from Disrupt Startup Battlefield",
       "url": "https://techcrunch.com/2026/12/30/the-21-top-fintech-proptech-smart-cities-startups-from-disrupt-startup-battlefield/",
       "excerpt": "Every year, TechCrunch’s Startup Battlefield pitch contest draws thousands of applicants. Here is the full list of the 21 fintech, proptech, smart cities Startup Battlefield 200 selectees, along with a note on what makes them special.",
@@ -36,7 +51,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "techcrunch-1",
+      "id": "techcrunch-2",
       "sourceId": "techcrunch",
       "title": "We dug, we pestered, we published: our favorite scoops of 2026",
       "url": "https://techcrunch.com/2026/12/29/we-dug-we-pestered-we-published-our-favorite-scoops-of-2026/",
@@ -45,7 +60,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "techcrunch-2",
+      "id": "techcrunch-3",
       "sourceId": "techcrunch",
       "title": "SpaceX made Future Ventures&#8217; investors a lot of money. Now they want more.",
       "url": "https://techcrunch.com/2026/12/29/spacex-made-future-ventures-investors-a-lot-of-money-now-they-want-more/",
@@ -54,7 +69,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "techcrunch-3",
+      "id": "techcrunch-4",
       "sourceId": "techcrunch",
       "title": "Nvidia&#8217;s biggest startup bets since 2023, from AI labs to robots",
       "url": "https://techcrunch.com/2026/12/29/nvidias-ai-empire-a-look-at-its-top-startup-investments/",
@@ -63,7 +78,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "techcrunch-4",
+      "id": "techcrunch-5",
       "sourceId": "techcrunch",
       "title": "The 18 top logistics and industrial startups from Disrupt Startup Battlefield",
       "url": "https://techcrunch.com/2026/12/29/the-18-top-logistics-and-industrial-startups-from-disrupt-startup-battlefield/",
@@ -72,25 +87,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "techcrunch-5",
-      "sourceId": "techcrunch",
-      "title": "The 31 top enterprise, human resources, and recruiting startups from Disrupt Startup Battlefield",
-      "url": "https://techcrunch.com/2026/12/29/the-31-top-enterprise-human-resources-and-recruiting-startups-from-disrupt-startup-battlefield/",
-      "excerpt": "While only one startup is crowned the winner of TechCrunch's annual pitch contest, the rest of the Startup Battlefield 200 contenders are notable too. Here are the 31 top enterprise and HR selectees, along with a note on what makes them special.",
-      "publishedAt": "Tue, 29 Dec 2026 15:00:00 +0000",
-      "matchedSlugs": []
-    },
-    {
-      "id": "techcrunch-6",
-      "sourceId": "techcrunch",
-      "title": "When OpenAI ships your roadmap: 5 lessons for AI founders in 2027",
-      "url": "https://techcrunch.com/2026/12/28/when-openai-ships-your-roadmap-5-lessons-for-ai-founders-in-2027/",
-      "excerpt": "As OpenAI and Anthropic expand into new markets, a venture capitalist and two tech executives share five lessons for AI startup founders looking to stay competitive and succeed in 2027.",
-      "publishedAt": "Mon, 28 Dec 2026 20:33:01 +0000",
-      "matchedSlugs": []
-    },
-    {
-      "id": "crunchbase-news-7",
+      "id": "crunchbase-news-6",
       "sourceId": "crunchbase-news",
       "title": "Billion-Dollar Startup Acquisitions Surge As AI And Biotech Fuel M&#038;A Boom",
       "url": "https://news.crunchbase.com/venture/billion-dollar-startup-acquisitions-surge-as-ai-biotech-boom-2026-data/",
@@ -99,7 +96,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "crunchbase-news-8",
+      "id": "crunchbase-news-7",
       "sourceId": "crunchbase-news",
       "title": "The Southeast’s Share Of US Venture Funding Has Shrunk To A Pittance",
       "url": "https://news.crunchbase.com/regional/southeast-us-startup-funding-share-florida-georgia-virginia-carolinas/",
@@ -108,7 +105,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "crunchbase-news-9",
+      "id": "crunchbase-news-8",
       "sourceId": "crunchbase-news",
       "title": "From Biggest IPO To Largest Funding Round, Startups Set Scores Of New Records In 2026",
       "url": "https://news.crunchbase.com/startups/biggest-funding-round-venture-year-ipo-records-2026-data/",
@@ -117,7 +114,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "crunchbase-news-10",
+      "id": "crunchbase-news-9",
       "sourceId": "crunchbase-news",
       "title": "These 5 Charts Show How AI Dominated Venture Funding And Exits In 2026",
       "url": "https://news.crunchbase.com/ai/venture-funding-startups-2026-charts-data/",
@@ -126,7 +123,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "crunchbase-news-11",
+      "id": "crunchbase-news-10",
       "sourceId": "crunchbase-news",
       "title": "5 Interesting Startup Deals You May Have Missed: Factory-Built Fusion, A Phone For Kids And Smarter Wildfire Detection",
       "url": "https://news.crunchbase.com/startups/interesting-deals-wildfire-detection-starforge-fusion-energy-better-smarphone-for-kids/",
@@ -135,7 +132,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "crunchbase-news-12",
+      "id": "crunchbase-news-11",
       "sourceId": "crunchbase-news",
       "title": "Crunchbase Data: Buyers Are Writing Much Bigger Checks For Startups, Especially In AI",
       "url": "https://news.crunchbase.com/ma/ai-startup-acquisitions-size-deal-volume-data-2026/",
@@ -144,7 +141,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "crunchbase-news-13",
+      "id": "crunchbase-news-12",
       "sourceId": "crunchbase-news",
       "title": "The Week’s 10 Biggest Funding Rounds: Databricks, Ramp Lead A Robust Pre-Holiday Lineup",
       "url": "https://news.crunchbase.com/venture/biggest-funding-rounds-databricks-ramp-physical-intelligence/",
@@ -155,7 +152,7 @@
       ]
     },
     {
-      "id": "crunchbase-news-14",
+      "id": "crunchbase-news-13",
       "sourceId": "crunchbase-news",
       "title": "How Series A Investor Permanent Capital Ventures Tells Whether An AI Startup’s Revenue Will Stick",
       "url": "https://news.crunchbase.com/startups/permanent-capital-ventures-series-a-investing-strategy-jason-duboe-mike-gamson/",
@@ -164,7 +161,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "crunchbase-news-15",
+      "id": "crunchbase-news-14",
       "sourceId": "crunchbase-news",
       "title": "Why This VC Plans His Exit Before He Even Invests",
       "url": "https://news.crunchbase.com/venture/navigate-ventures-ivan-nikkhoo-strategy-growth-rounds-interview/",
@@ -173,12 +170,21 @@
       "matchedSlugs": []
     },
     {
-      "id": "crunchbase-news-16",
+      "id": "crunchbase-news-15",
       "sourceId": "crunchbase-news",
       "title": "New Unicorns Hit A 2026 Low In November As Anthropic’s IPO Took Nearly $1T Off The Leaderboard",
       "url": "https://news.crunchbase.com/startups/new-unicorns-crunchbase-board-valuation-anthropic-ai-deeptech/",
       "excerpt": "A total of 23 companies joined The Crunchbase Unicorn Board in November, the fewest in any month so far this year. The board’s more than 1,900 companies are now worth a combined $9.4 trillion, per Crunchbase, as Anthropic went public last month and took its nearly $1 trillion pri",
       "publishedAt": "Wed, 16 Dec 2026 12:00:45 +0000",
+      "matchedSlugs": []
+    },
+    {
+      "id": "sifted-16",
+      "sourceId": "sifted",
+      "title": "The funding records broken by European startups in 2026",
+      "url": "https://sifted.eu/articles/the-funding-records-broken-by-european-startups-in-2026/",
+      "excerpt": "",
+      "publishedAt": "Thu, 31 Dec 2026 05:00:52 GMT",
       "matchedSlugs": []
     },
     {
@@ -220,6 +226,60 @@
     {
       "id": "eu-startups-21",
       "sourceId": "eu-startups",
+      "title": "Weekly funding round-up! All of the European startup funding rounds we tracked this week (Dec. 21 – Dec. 31)",
+      "url": "https://www.eu-startups.com/2026/12/weekly-funding-round-up-all-of-the-european-startup-funding-rounds-we-tracked-this-week-dec-21-dec-31/",
+      "excerpt": "This article is visible for CLUB members only. If you are already a member but don’t see the content of this article, please login here. If you’re not a CLUB member yet, but you’d like to read members-only content like this one, have unrestricted access to the site and benefit fr",
+      "publishedAt": "Thu, 31 Dec 2026 15:56:33 +0000",
+      "matchedSlugs": []
+    },
+    {
+      "id": "eu-startups-22",
+      "sourceId": "eu-startups",
+      "title": "British CleanTech startup Arenko raises €3.8 million as valuation approaches €82 million, filings reveal",
+      "url": "https://www.eu-startups.com/2026/12/british-cleantech-scaleup-arenko-raises-e3-8-million-as-valuation-approaches-e82-million-filings-reveal/",
+      "excerpt": "London-based CleanTech startup Arenko, which develops software to optimise battery energy storage and renewable energy assets, has raised approximately €3.8 million (£3.24 million) through a new share issuance, according to filings reviewed by EU-Startups. Documents submitted to ",
+      "publishedAt": "Thu, 31 Dec 2026 14:52:21 +0000",
+      "matchedSlugs": []
+    },
+    {
+      "id": "eu-startups-23",
+      "sourceId": "eu-startups",
+      "title": "Barcelona-based Vocals raises €1.3 million to bring its voice AI copilot to more maintenance technicians",
+      "url": "https://www.eu-startups.com/2026/12/barcelona-based-vocals-raises-e1-3-million-to-bring-its-voice-ai-copilot-to-more-maintenance-technicians/",
+      "excerpt": "Vocals, a Barcelona-based startup whose voice AI copilot helps maintenance technicians diagnose and record faults by phone, has raised €1.3 million in a pre-Seed funding round. The round was led by Abac Nest Ventures, the venture arm of Abac Capital, with participation from 4Foun",
+      "publishedAt": "Thu, 31 Dec 2026 12:06:06 +0000",
+      "matchedSlugs": []
+    },
+    {
+      "id": "eu-startups-24",
+      "sourceId": "eu-startups",
+      "title": "Belgium’s SD Worx acquires Cologne-based AI workforce analytics startup peopleIX",
+      "url": "https://www.eu-startups.com/2026/12/belgiums-sd-worx-acquires-cologne-based-ai-workforce-analytics-startup-peopleix/",
+      "excerpt": "SD Worx, a European provider of HR, pay, and time solutions, has acquired peopleIX, a Cologne-based AI-native people intelligence company. The financial terms of the deal were not disclosed, and SD Worx confirmed that peopleIX, which had raised €2.3 million in March 2025, will co",
+      "publishedAt": "Thu, 31 Dec 2026 09:45:38 +0000",
+      "matchedSlugs": []
+    },
+    {
+      "id": "eu-startups-25",
+      "sourceId": "eu-startups",
+      "title": "Krakow-based intoDNA raises €1 million to deliver decision-grade insights into DNA damage and repair biology",
+      "url": "https://www.eu-startups.com/2026/12/krakow-based-intodna-raises-e1-million-to-deliver-decision-grade-insights-into-dna-damage-and-repair-biology/",
+      "excerpt": "intoDNA, a Krakow-based BioTech company providing biopharma and clinicians with decision-grade insights into DNA damage and repair biology, has raised €1 million. The early-stage funding came from Bitspiration VC through its Bitspiration Biotech III, the biotechnology fund of the",
+      "publishedAt": "Thu, 31 Dec 2026 08:01:09 +0000",
+      "matchedSlugs": []
+    },
+    {
+      "id": "eu-startups-26",
+      "sourceId": "eu-startups",
+      "title": "French MedTech IMPLANET secures about €4.1 million for working capital and international expansion",
+      "url": "https://www.eu-startups.com/2026/12/french-medtech-implanet-secures-about-e4-1-million-for-working-capital-and-international-expansion/",
+      "excerpt": "IMPLANET, a French MedTech company that makes orthopaedic surgery implants and distributes medical equipment, has secured approximately €4.1 million. The raise came through two financing transactions, combining a €2.7 million loan from China Merchants Bank and an advance of about",
+      "publishedAt": "Thu, 31 Dec 2026 06:37:21 +0000",
+      "matchedSlugs": []
+    },
+    {
+      "id": "eu-startups-27",
+      "sourceId": "eu-startups",
       "title": "Physical AI startup Rerun reportedly raises €33 million as valuation nearly triples",
       "url": "https://www.eu-startups.com/2026/12/physical-ai-startup-rerun-reportedly-raises-e33-million-as-valuation-nearly-triples/",
       "excerpt": "Stockholm-based AI startup Rerun, which develops data infrastructure for robotics and physical AI, has reportedly raised €33 million (SEK 380 million), bringing its valuation to €151 million (SEK 1.7 billion) – an increase of more than 180% from its previous valuation. While the ",
@@ -227,7 +287,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "eu-startups-22",
+      "id": "eu-startups-28",
       "sourceId": "eu-startups",
       "title": "Germany’s HYTING secures €1.14 million EU grant to bring flameless hydrogen heating to factories",
       "url": "https://www.eu-startups.com/2026/12/germanys-hyting-secures-e1-14-million-eu-grant-to-bring-flameless-hydrogen-heating-to-factories/",
@@ -236,66 +296,12 @@
       "matchedSlugs": []
     },
     {
-      "id": "eu-startups-23",
+      "id": "eu-startups-29",
       "sourceId": "eu-startups",
       "title": "Italy’s Space Factory raises €2.4 million to develop its satellite programme",
       "url": "https://www.eu-startups.com/2026/12/italys-space-factory-raises-e2-4-million-to-develop-its-satellite-programme/",
       "excerpt": "Naples-based SpaceTech company Space Factory, which specialises in atmospheric reentry technologies and preclinical experimentation in microgravity, has completed the first close of a €2.4 million capital increase to support its upcoming orbital missions and industrial expansion.",
       "publishedAt": "Wed, 30 Dec 2026 11:31:24 +0000",
-      "matchedSlugs": []
-    },
-    {
-      "id": "eu-startups-24",
-      "sourceId": "eu-startups",
-      "title": "Prague-based Orbit Capital reaches final close for Growth Debt Fund II at its hard cap of €120 million",
-      "url": "https://www.eu-startups.com/2026/12/prague-based-orbit-capital-reaches-final-close-for-growth-debt-fund-ii-at-its-hard-cap-of-e120-million/",
-      "excerpt": "Orbit Capital, a Prague-based growth-stage investor backing scaling companies through venture debt and growth equity, has announced the final close of Orbit Growth Debt II at €120 million. The €120 million close, according to the firm, is the fund’s hard cap and exceeds its targe",
-      "publishedAt": "Wed, 30 Dec 2026 10:09:52 +0000",
-      "matchedSlugs": []
-    },
-    {
-      "id": "eu-startups-25",
-      "sourceId": "eu-startups",
-      "title": "German pump maker KSB takes full ownership of Hamburg-based AI startup ai-omatic",
-      "url": "https://www.eu-startups.com/2026/12/german-pump-maker-ksb-takes-full-control-of-hamburg-ai-startup-ai-omatic-to-advance-its-digital-monitoring-capabilities/",
-      "excerpt": "KSB, the Frankenthal-based pump and valve manufacturer, has acquired full ownership of ai-omatic solutions, a Hamburg-based AI startup working on predictive maintenance. The deal makes KSB the sole owner, following KSB’s initial investment in early 2024. According to the company,",
-      "publishedAt": "Wed, 30 Dec 2026 08:13:59 +0000",
-      "matchedSlugs": []
-    },
-    {
-      "id": "eu-startups-26",
-      "sourceId": "eu-startups",
-      "title": "UK-based System C brings in Carlyle as investor, with CVC keeping majority stake",
-      "url": "https://www.eu-startups.com/2026/12/uk-based-system-c-brings-in-carlyle-as-investor-with-cvc-keeping-majority-stake/",
-      "excerpt": "System C, a UK-based provider of health and social care software, has added global investment firm Carlyle as an investor. According to a company statement, Carlyle will provide both debt and equity to support System C’s growth strategy, while CVC Funds, which has backed the comp",
-      "publishedAt": "Wed, 30 Dec 2026 07:28:52 +0000",
-      "matchedSlugs": []
-    },
-    {
-      "id": "eu-startups-27",
-      "sourceId": "eu-startups",
-      "title": "Indra Group’s IndraMind to acquire Madrid-based Graphext’s tech assets to expand its agentic AI capabilities",
-      "url": "https://www.eu-startups.com/2026/12/indra-groups-indramind-to-acquire-madrid-based-graphexts-tech-assets-to-expand-its-agentic-ai-capabilities/",
-      "excerpt": "IndraMind, Indra Group&#8217;s sovereign AI business, has agreed to acquire the technological assets of Graphext, a Madrid-based developer of AI-powered data analysis and visualisation tools. This is an asset deal rather than a purchase of the whole company, and the companies hav",
-      "publishedAt": "Tue, 29 Dec 2026 13:22:38 +0000",
-      "matchedSlugs": []
-    },
-    {
-      "id": "eu-startups-28",
-      "sourceId": "eu-startups",
-      "title": "Milan’s MotorK announces €4.625 million share issue, meets key condition for €10 million first tranche of EIB financing",
-      "url": "https://www.eu-startups.com/2026/12/milans-motork-announces-e4-625-million-share-issue-meets-key-condition-for-e10-million-first-tranche-of-eib-financing/",
-      "excerpt": "MotorK, a Milan-headquartered company helping car dealerships manage sales, marketing, and customer relationships through AI-enabled software, has announced a €4.625 million reserved capital increase, meeting a key criterion for securing financing from the European Investment Ban",
-      "publishedAt": "Tue, 29 Dec 2026 11:43:05 +0000",
-      "matchedSlugs": []
-    },
-    {
-      "id": "eu-startups-29",
-      "sourceId": "eu-startups",
-      "title": "Can Europe’s cloud startups win public contracts in 2027?",
-      "url": "https://www.eu-startups.com/2026/12/can-europes-cloud-startups-win-public-contracts-in-2027/",
-      "excerpt": "A first public contract can give a cloud startup a reference. The second order is the real test. If another public buyer can use the same product with less custom work, the startup has a stronger case for public procurement as a regular source of revenue. Across 16 public cloud p",
-      "publishedAt": "Tue, 29 Dec 2026 10:00:51 +0000",
       "matchedSlugs": []
     },
     {
@@ -382,10 +388,10 @@
     {
       "id": "yourstory-39",
       "sourceId": "yourstory",
-      "title": "Why Zingbus skips over 300 bus services on New Year's Eve",
-      "url": "https://yourstory.com/2026/12/zingbus-skips-300-bus-services-new-years-eve",
-      "excerpt": "Zingbuz, an intercity mobility startup, backed by BP, forgoes nearly Rs 2 crore in potential revenue on the night of December 31.",
-      "publishedAt": "Wed, 30 Dec 2026 17:50:30 GMT",
+      "title": "Nexus Ventures, Qualcomm-backed MoveInSync files IPO papers",
+      "url": "https://yourstory.com/2026/12/nexus-ventures-qualcomm-backed-moveinsync-files-ipo-papers",
+      "excerpt": "MoveInSync is in the corporate mobility space The IPO of MoveInSync will be a combination of fresh issues of shares and offer for sale AI-driven workplace commute solutions provider MoveInSync Technology Solutions Ltd, backed by Nexus Ventures, BVP India Holdings and Qualcomm, ha",
+      "publishedAt": "Wed, 30 Dec 2026 10:47:15 GMT",
       "matchedSlugs": []
     }
   ]
