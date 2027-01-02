@@ -1,31 +1,34 @@
 {
-  "day": "2027-01-01",
-  "scannedAt": "2027-01-01T03:23:59.942Z",
+  "day": "2027-01-02",
+  "scannedAt": "2027-01-02T02:59:14.714Z",
   "timezone": "Asia/Shanghai",
   "todaySlugs": [
     "ramp-spend",
-    "saigon-microgrid-coops",
-    "elderloop-companion",
-    "ledgerlane-freight",
-    "attio-crm",
-    "swan-baas",
-    "chipper-cash",
-    "yassir-maghreb",
-    "playpane-classroom",
-    "piggyvest-savings",
-    "qonto-sme-bank",
-    "reef-credit-exchange",
-    "posthog-product-os",
+    "mercado-voice-pos",
+    "mono-africa-open-banking",
+    "harbor-legal-ops",
+    "resend-email-api",
+    "magicschool-ai",
+    "meshpay-remit",
     "voltpath-depot",
-    "elevenlabs-voice",
-    "bushfire-mesh-sensors",
-    "iron-dome-devsecops",
-    "tabby-bnpl-gcc",
-    "linear-issue-ops",
     "kiln-microfactory",
+    "cuecraft-ads",
+    "clerk-auth",
+    "abridge-clinical",
+    "attio-crm",
     "cognition-devin",
-    "mercury-banking",
-    "watershed-climate"
+    "tabby-bnpl-gcc",
+    "bushfire-mesh-sensors",
+    "farmstack-coldchain",
+    "runway-ml",
+    "heaptrace-observability",
+    "batterysmart-swap",
+    "spore-kitchen",
+    "chipper-cash",
+    "playpane-classroom",
+    "sideshift-care",
+    "yassir-maghreb",
+    "perplexity-answer"
   ],
   "headlineCount": 40,
   "feedsOk": 6,
@@ -35,6 +38,15 @@
     {
       "id": "techcrunch-0",
       "sourceId": "techcrunch",
+      "title": "SPACs are back, and robot makers are lining up to use them",
+      "url": "https://techcrunch.com/2027/01/01/spacs-are-back-and-robot-makers-are-lining-up-to-use-them/",
+      "excerpt": "Mergers with special purpose acquisition companies were a favored route to the public markets in 2026.",
+      "publishedAt": "Fri, 01 Jan 2027 17:00:00 +0000",
+      "matchedSlugs": []
+    },
+    {
+      "id": "techcrunch-1",
+      "sourceId": "techcrunch",
       "title": "The government squeezes in one more startup stake before 2027",
       "url": "https://techcrunch.com/2026/12/31/the-government-squeezes-in-one-more-startup-stake-before-2027/",
       "excerpt": "The FAA is already paying this AI startup to help untangle air traffic, and now it has a shot at owning up to 10% of it, too.",
@@ -42,7 +54,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "techcrunch-1",
+      "id": "techcrunch-2",
       "sourceId": "techcrunch",
       "title": "The 21 top fintech, proptech, smart cities startups from Disrupt Startup Battlefield",
       "url": "https://techcrunch.com/2026/12/30/the-21-top-fintech-proptech-smart-cities-startups-from-disrupt-startup-battlefield/",
@@ -51,7 +63,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "techcrunch-2",
+      "id": "techcrunch-3",
       "sourceId": "techcrunch",
       "title": "We dug, we pestered, we published: our favorite scoops of 2026",
       "url": "https://techcrunch.com/2026/12/29/we-dug-we-pestered-we-published-our-favorite-scoops-of-2026/",
@@ -60,7 +72,7 @@
       "matchedSlugs": []
     },
     {
-      "id": "techcrunch-3",
+      "id": "techcrunch-4",
       "sourceId": "techcrunch",
       "title": "SpaceX made Future Ventures&#8217; investors a lot of money. Now they want more.",
       "url": "https://techcrunch.com/2026/12/29/spacex-made-future-ventures-investors-a-lot-of-money-now-they-want-more/",
@@ -69,21 +81,12 @@
       "matchedSlugs": []
     },
     {
-      "id": "techcrunch-4",
+      "id": "techcrunch-5",
       "sourceId": "techcrunch",
       "title": "Nvidia&#8217;s biggest startup bets since 2023, from AI labs to robots",
       "url": "https://techcrunch.com/2026/12/29/nvidias-ai-empire-a-look-at-its-top-startup-investments/",
       "excerpt": "Over the last few years, Nvidia has used its ballooning fortunes to invest in more than 100 AI startups. Here are the semiconductor giant's largest investments.",
       "publishedAt": "Tue, 29 Dec 2026 16:05:00 +0000",
-      "matchedSlugs": []
-    },
-    {
-      "id": "techcrunch-5",
-      "sourceId": "techcrunch",
-      "title": "The 18 top logistics and industrial startups from Disrupt Startup Battlefield",
-      "url": "https://techcrunch.com/2026/12/29/the-18-top-logistics-and-industrial-startups-from-disrupt-startup-battlefield/",
-      "excerpt": "Every year, TechCrunch’s Startup Battlefield pitch contest draws thousands of applicants. Here is the full list of the 18 logistics and industrial Startup Battlefield 200 selectees, along with a note on what makes them special.",
-      "publishedAt": "Tue, 29 Dec 2026 16:00:00 +0000",
       "matchedSlugs": []
     },
     {
@@ -359,39 +362,39 @@
       "matchedSlugs": []
     },
     {
-      "id": "techinasia-36",
-      "sourceId": "techinasia",
-      "title": "Reality catches up with AI’s promises",
-      "url": "https://www.techinasia.com/reality-catches-up-with-ais-promises",
-      "excerpt": "We revisit 10 of our stories that captured AI’s reality check in 2026 and chart a bleak year for Southeast Asian startup funding.",
-      "publishedAt": "Wed, 30 Dec 2026 00:30:18 +0000",
+      "id": "yourstory-36",
+      "sourceId": "yourstory",
+      "title": "Why Zingbus skips over 300 bus services on New Year's Eve",
+      "url": "https://yourstory.com/2026/12/zingbus-skips-300-bus-services-new-years-eve",
+      "excerpt": "Zingbuz, an intercity mobility startup, backed by BP, forgoes nearly Rs 2 crore in potential revenue on the night of December 31.",
+      "publishedAt": "Wed, 30 Dec 2026 17:50:30 GMT",
       "matchedSlugs": []
     },
     {
-      "id": "techinasia-37",
-      "sourceId": "techinasia",
-      "title": "Living Lab Ventures invests in Japanese fintech firm Tradom",
-      "url": "https://www.techinasia.com/news/living-lab-ventures-invests-japanese-fintech-firm-tradom",
-      "excerpt": "Tradom raised 507 million yen (US$3.12 million) in its series A+ round, bringing its total funding to 1.3 billion yen (US$8.02 million).",
-      "publishedAt": "Wed, 30 Dec 2026 00:29:43 +0000",
-      "matchedSlugs": []
-    },
-    {
-      "id": "techinasia-38",
-      "sourceId": "techinasia",
-      "title": "Indian self-driving startup Minus Zero winds down after 5 years",
-      "url": "https://www.techinasia.com/news/indian-selfdriving-startup-winds-5-years",
-      "excerpt": "The startup operated with US$3 million and a 20-person team over its five years.",
-      "publishedAt": "Wed, 30 Dec 2026 00:00:28 +0000",
-      "matchedSlugs": []
-    },
-    {
-      "id": "yourstory-39",
+      "id": "yourstory-37",
       "sourceId": "yourstory",
       "title": "Nexus Ventures, Qualcomm-backed MoveInSync files IPO papers",
       "url": "https://yourstory.com/2026/12/nexus-ventures-qualcomm-backed-moveinsync-files-ipo-papers",
       "excerpt": "MoveInSync is in the corporate mobility space The IPO of MoveInSync will be a combination of fresh issues of shares and offer for sale AI-driven workplace commute solutions provider MoveInSync Technology Solutions Ltd, backed by Nexus Ventures, BVP India Holdings and Qualcomm, ha",
       "publishedAt": "Wed, 30 Dec 2026 10:47:15 GMT",
+      "matchedSlugs": []
+    },
+    {
+      "id": "yourstory-38",
+      "sourceId": "yourstory",
+      "title": "Honasa buys 26% stake more in Couch Commerce for Rs 85 cr",
+      "url": "https://yourstory.com/2026/12/honasa-buys-26-stake-more-in-couch-commerce-for-rs-85-cr",
+      "excerpt": "Honasa had acquired 25% stake in Dec 2025 Honasa aims to expand its addressable market across beauty and personal care through differentiated, new-age brands in large, premiumising categories Honasa Consumer Ltd, which owns beauty and personal care brand Mamaearth, will acquire a",
+      "publishedAt": "Wed, 30 Dec 2026 10:47:24 GMT",
+      "matchedSlugs": []
+    },
+    {
+      "id": "yourstory-39",
+      "sourceId": "yourstory",
+      "title": "Zepto raises Rs 444 Cr in pre-IPO placement, to trim fresh issue",
+      "url": "https://yourstory.com/2027/01/zepto-raises-rs-444-cr-in-pre-ipo-placement-led-by-glade-brook",
+      "excerpt": "The company allotted 145 million compulsorily convertible preference shares of face value Rs 10 each at Rs 30.63 apiece on December 31, 2026.",
+      "publishedAt": "Fri, 01 Jan 2027 09:45:21 GMT",
       "matchedSlugs": []
     }
   ]
