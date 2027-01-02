@@ -5,72 +5,72 @@
     "timezoneIana": "Asia/Shanghai",
     "cronUtc": "0 23 * * *"
   },
-  "scannedAt": "2027-01-01T03:23:59.942Z",
+  "scannedAt": "2027-01-02T02:59:14.714Z",
   "source": "daily-0700-utc8",
   "ideasTotal": 120,
   "sources": {
     "techcrunch": {
-      "lastSourcedAt": "2027-01-01T03:23:59.942Z",
+      "lastSourcedAt": "2027-01-02T02:59:14.714Z",
       "ok": true,
       "status": 200,
       "error": null
     },
     "crunchbase-news": {
-      "lastSourcedAt": "2027-01-01T03:23:59.942Z",
+      "lastSourcedAt": "2027-01-02T02:59:14.714Z",
       "ok": true,
       "status": 200,
       "error": null
     },
     "36kr": {
-      "lastSourcedAt": "2027-01-01T03:23:59.942Z",
+      "lastSourcedAt": "2027-01-02T02:59:14.714Z",
       "ok": true,
       "status": 200,
       "error": null
     },
     "krasia": {
-      "lastSourcedAt": "2027-01-01T03:23:59.942Z",
+      "lastSourcedAt": "2027-01-02T02:59:14.714Z",
       "ok": true,
       "status": 200,
       "error": null
     },
     "techinasia": {
-      "lastSourcedAt": "2027-01-01T03:23:59.942Z",
+      "lastSourcedAt": "2027-01-02T02:59:14.714Z",
       "ok": true,
       "status": 200,
       "error": null
     },
     "nikkei-asia": {
-      "lastSourcedAt": "2027-01-01T03:23:59.942Z",
+      "lastSourcedAt": "2027-01-02T02:59:14.714Z",
       "ok": true,
       "status": 200,
       "error": null
     },
     "platum": {
-      "lastSourcedAt": "2027-01-01T03:23:59.942Z",
+      "lastSourcedAt": "2027-01-02T02:59:14.714Z",
       "ok": true,
       "status": 200,
       "error": null
     },
     "yourstory": {
-      "lastSourcedAt": "2027-01-01T03:23:59.942Z",
+      "lastSourcedAt": "2027-01-02T02:59:14.714Z",
       "ok": true,
       "status": 200,
       "error": null
     },
     "startup-india": {
-      "lastSourcedAt": "2027-01-01T03:23:59.942Z",
+      "lastSourcedAt": "2027-01-02T02:59:14.714Z",
       "ok": true,
       "status": 200,
       "error": null
     },
     "sifted": {
-      "lastSourcedAt": "2027-01-01T03:23:59.942Z",
+      "lastSourcedAt": "2027-01-02T02:59:14.714Z",
       "ok": true,
       "status": 200,
       "error": null
     },
     "eu-startups": {
-      "lastSourcedAt": "2027-01-01T03:23:59.942Z",
+      "lastSourcedAt": "2027-01-02T02:59:14.714Z",
       "ok": true,
       "status": 200,
       "error": null
@@ -82,19 +82,19 @@
       "error": "HTTP 403"
     },
     "gruenderszene": {
-      "lastSourcedAt": "2027-01-01T03:23:59.942Z",
+      "lastSourcedAt": "2027-01-02T02:59:14.714Z",
       "ok": true,
       "status": 200,
       "error": null
     },
     "africarena": {
-      "lastSourcedAt": "2027-01-01T03:23:59.942Z",
+      "lastSourcedAt": "2027-01-02T02:59:14.714Z",
       "ok": true,
       "status": 200,
       "error": null
     },
     "wamda": {
-      "lastSourcedAt": "2027-01-01T03:23:59.942Z",
+      "lastSourcedAt": "2027-01-02T02:59:14.714Z",
       "ok": true,
       "status": 200,
       "error": null
@@ -106,19 +106,19 @@
       "error": "HTTP 525"
     },
     "startupbase-br": {
-      "lastSourcedAt": "2027-01-01T03:23:59.942Z",
+      "lastSourcedAt": "2027-01-02T02:59:14.714Z",
       "ok": true,
       "status": 200,
       "error": null
     },
     "israel-tech": {
-      "lastSourcedAt": "2027-01-01T03:23:59.942Z",
+      "lastSourcedAt": "2027-01-02T02:59:14.714Z",
       "ok": true,
       "status": 200,
       "error": null
     },
     "afrilabs": {
-      "lastSourcedAt": "2027-01-01T03:23:59.942Z",
+      "lastSourcedAt": "2027-01-02T02:59:14.714Z",
       "ok": true,
       "status": 200,
       "error": null
@@ -136,61 +136,61 @@
       "error": "HTTP 429"
     },
     "rest-of-world": {
-      "lastSourcedAt": "2027-01-01T03:23:59.942Z",
+      "lastSourcedAt": "2027-01-02T02:59:14.714Z",
       "ok": true,
       "status": 200,
       "error": null
     },
     "startupdaily-au": {
-      "lastSourcedAt": "2027-01-01T03:23:59.942Z",
+      "lastSourcedAt": "2027-01-02T02:59:14.714Z",
       "ok": true,
       "status": 200,
       "error": null
     },
     "nordic-startup-news": {
-      "lastSourcedAt": "2027-01-01T03:23:59.942Z",
+      "lastSourcedAt": "2027-01-02T02:59:14.714Z",
       "ok": true,
       "status": 200,
       "error": null
     },
     "webrazzi": {
-      "lastSourcedAt": "2027-01-01T03:23:59.942Z",
+      "lastSourcedAt": "2027-01-02T02:59:14.714Z",
       "ok": true,
       "status": 200,
       "error": null
     },
     "vnexpress-startup": {
-      "lastSourcedAt": "2027-01-01T03:23:59.942Z",
+      "lastSourcedAt": "2027-01-02T02:59:14.714Z",
       "ok": true,
       "status": 200,
       "error": null
     },
     "technode": {
-      "lastSourcedAt": "2027-01-01T03:23:59.942Z",
+      "lastSourcedAt": "2027-01-02T02:59:14.714Z",
       "ok": true,
       "status": 200,
       "error": null
     },
     "pulse-ng": {
-      "lastSourcedAt": "2027-01-01T03:23:59.942Z",
+      "lastSourcedAt": "2027-01-02T02:59:14.714Z",
       "ok": true,
       "status": 200,
       "error": null
     },
     "inc42": {
-      "lastSourcedAt": "2027-01-01T03:23:59.942Z",
+      "lastSourcedAt": "2027-01-02T02:59:14.714Z",
       "ok": true,
       "status": 200,
       "error": null
     },
     "startupchile": {
-      "lastSourcedAt": "2027-01-01T03:23:59.942Z",
+      "lastSourcedAt": "2027-01-02T02:59:14.714Z",
       "ok": true,
       "status": 200,
       "error": null
     },
     "dealstreetasia": {
-      "lastSourcedAt": "2027-01-01T03:23:59.942Z",
+      "lastSourcedAt": "2027-01-02T02:59:14.714Z",
       "ok": true,
       "status": 200,
       "error": null
