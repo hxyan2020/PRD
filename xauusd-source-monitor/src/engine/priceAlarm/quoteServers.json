@@ -1,0 +1,1140 @@
+{
+  "updatedAt": "2026-12-08",
+  "source": "ops server catalog (server_uno → server_name)",
+  "baseUrlTemplate": "http://192.168.1.48:57021/Quote/getSummary?ServerUno={serverUno}",
+  "count": 283,
+  "servers": [
+    {
+      "serverUno": 2,
+      "serverName": "AU"
+    },
+    {
+      "serverUno": 3,
+      "serverName": "UK"
+    },
+    {
+      "serverUno": 6,
+      "serverName": "IUK"
+    },
+    {
+      "serverUno": 8,
+      "serverName": "AlphaTick"
+    },
+    {
+      "serverUno": 13,
+      "serverName": "AU-DEMO"
+    },
+    {
+      "serverUno": 15,
+      "serverName": "IUK-DEMO"
+    },
+    {
+      "serverUno": 16,
+      "serverName": "MT5-AU"
+    },
+    {
+      "serverUno": 19,
+      "serverName": "VUK"
+    },
+    {
+      "serverUno": 20,
+      "serverName": "BHS"
+    },
+    {
+      "serverUno": 21,
+      "serverName": "VT"
+    },
+    {
+      "serverUno": 25,
+      "serverName": "MT5-AU-DEMO"
+    },
+    {
+      "serverUno": 26,
+      "serverName": "BHS-DEMO"
+    },
+    {
+      "serverUno": 27,
+      "serverName": "VT-DEMO"
+    },
+    {
+      "serverUno": 30,
+      "serverName": "AU2"
+    },
+    {
+      "serverUno": 31,
+      "serverName": "UK2"
+    },
+    {
+      "serverUno": 33,
+      "serverName": "BHS2"
+    },
+    {
+      "serverUno": 34,
+      "serverName": "MT5-IUK"
+    },
+    {
+      "serverUno": 35,
+      "serverName": "MT5-IUK-DEMO"
+    },
+    {
+      "serverUno": 36,
+      "serverName": "AU3"
+    },
+    {
+      "serverUno": 37,
+      "serverName": "UK3"
+    },
+    {
+      "serverUno": 39,
+      "serverName": "VT2"
+    },
+    {
+      "serverUno": 40,
+      "serverName": "PUI"
+    },
+    {
+      "serverUno": 43,
+      "serverName": "PUG-DEMO"
+    },
+    {
+      "serverUno": 45,
+      "serverName": "IV"
+    },
+    {
+      "serverUno": 48,
+      "serverName": "MT5-PUG"
+    },
+    {
+      "serverUno": 49,
+      "serverName": "MT5-PU-DEMO"
+    },
+    {
+      "serverUno": 51,
+      "serverName": "AU4"
+    },
+    {
+      "serverUno": 52,
+      "serverName": "UK4"
+    },
+    {
+      "serverUno": 54,
+      "serverName": "BHS3"
+    },
+    {
+      "serverUno": 57,
+      "serverName": "UM"
+    },
+    {
+      "serverUno": 59,
+      "serverName": "UM-DEMO"
+    },
+    {
+      "serverUno": 60,
+      "serverName": "INF06"
+    },
+    {
+      "serverUno": 61,
+      "serverName": "AU-Tick-Server"
+    },
+    {
+      "serverUno": 62,
+      "serverName": "UK-Tick-Server"
+    },
+    {
+      "serverUno": 63,
+      "serverName": "PUI2"
+    },
+    {
+      "serverUno": 64,
+      "serverName": "VT3"
+    },
+    {
+      "serverUno": 65,
+      "serverName": "UK5"
+    },
+    {
+      "serverUno": 66,
+      "serverName": "VGPUK-DEMO"
+    },
+    {
+      "serverUno": 67,
+      "serverName": "INFTick"
+    },
+    {
+      "serverUno": 68,
+      "serverName": "VT4"
+    },
+    {
+      "serverUno": 70,
+      "serverName": "VIDA08"
+    },
+    {
+      "serverUno": 71,
+      "serverName": "MT5-UK"
+    },
+    {
+      "serverUno": 72,
+      "serverName": "MT5-StarTrader"
+    },
+    {
+      "serverUno": 73,
+      "serverName": "MT5-VIDA"
+    },
+    {
+      "serverUno": 75,
+      "serverName": "AU5"
+    },
+    {
+      "serverUno": 76,
+      "serverName": "UK6"
+    },
+    {
+      "serverUno": 77,
+      "serverName": "StarTrader2"
+    },
+    {
+      "serverUno": 78,
+      "serverName": "PU3"
+    },
+    {
+      "serverUno": 79,
+      "serverName": "MT5-AU-Tick-Server"
+    },
+    {
+      "serverUno": 80,
+      "serverName": "UK-DEMO"
+    },
+    {
+      "serverUno": 81,
+      "serverName": "VT5"
+    },
+    {
+      "serverUno": 82,
+      "serverName": "AU6"
+    },
+    {
+      "serverUno": 83,
+      "serverName": "UK7"
+    },
+    {
+      "serverUno": 84,
+      "serverName": "PU4"
+    },
+    {
+      "serverUno": 86,
+      "serverName": "RockFort"
+    },
+    {
+      "serverUno": 87,
+      "serverName": "UK8"
+    },
+    {
+      "serverUno": 88,
+      "serverName": "MONETA1"
+    },
+    {
+      "serverUno": 89,
+      "serverName": "MT5-AT"
+    },
+    {
+      "serverUno": 90,
+      "serverName": "VT6"
+    },
+    {
+      "serverUno": 92,
+      "serverName": "PU5"
+    },
+    {
+      "serverUno": 93,
+      "serverName": "MT5-Moneta1"
+    },
+    {
+      "serverUno": 94,
+      "serverName": "UK9"
+    },
+    {
+      "serverUno": 95,
+      "serverName": "VT7"
+    },
+    {
+      "serverUno": 96,
+      "serverName": "MT5-MON-DEMO"
+    },
+    {
+      "serverUno": 97,
+      "serverName": "MT5-VJP"
+    },
+    {
+      "serverUno": 98,
+      "serverName": "UK10"
+    },
+    {
+      "serverUno": 99,
+      "serverName": "VJP"
+    },
+    {
+      "serverUno": 100,
+      "serverName": "StarTrader3"
+    },
+    {
+      "serverUno": 101,
+      "serverName": "MT5-StarTrader2"
+    },
+    {
+      "serverUno": 102,
+      "serverName": "MT5-VT"
+    },
+    {
+      "serverUno": 103,
+      "serverName": "MT5-VT-DEMO"
+    },
+    {
+      "serverUno": 104,
+      "serverName": "MT5-VJP-DEMO"
+    },
+    {
+      "serverUno": 105,
+      "serverName": "PU6"
+    },
+    {
+      "serverUno": 106,
+      "serverName": "PU7"
+    },
+    {
+      "serverUno": 107,
+      "serverName": "VT8"
+    },
+    {
+      "serverUno": 108,
+      "serverName": "VT9"
+    },
+    {
+      "serverUno": 109,
+      "serverName": "MT5-UK2"
+    },
+    {
+      "serverUno": 110,
+      "serverName": "M4"
+    },
+    {
+      "serverUno": 111,
+      "serverName": "MT5-M4"
+    },
+    {
+      "serverUno": 112,
+      "serverName": "UK11"
+    },
+    {
+      "serverUno": 113,
+      "serverName": "RF-DEMO"
+    },
+    {
+      "serverUno": 114,
+      "serverName": "MT5-BYBIT"
+    },
+    {
+      "serverUno": 115,
+      "serverName": "UM2"
+    },
+    {
+      "serverUno": 116,
+      "serverName": "StarTrader4"
+    },
+    {
+      "serverUno": 117,
+      "serverName": "LHP"
+    },
+    {
+      "serverUno": 118,
+      "serverName": "IV-DEMO"
+    },
+    {
+      "serverUno": 119,
+      "serverName": "VCN-DEMO"
+    },
+    {
+      "serverUno": 120,
+      "serverName": "VJP2"
+    },
+    {
+      "serverUno": 121,
+      "serverName": "MT5-AU2"
+    },
+    {
+      "serverUno": 122,
+      "serverName": "MT5-UK3"
+    },
+    {
+      "serverUno": 123,
+      "serverName": "MT5-BYBIT2"
+    },
+    {
+      "serverUno": 124,
+      "serverName": "MT5-PU2"
+    },
+    {
+      "serverUno": 125,
+      "serverName": "MT5-VT2"
+    },
+    {
+      "serverUno": 126,
+      "serverName": "MT5-UM"
+    },
+    {
+      "serverUno": 127,
+      "serverName": "MT5-AU3"
+    },
+    {
+      "serverUno": 128,
+      "serverName": "MT5-UK4"
+    },
+    {
+      "serverUno": 129,
+      "serverName": "MT5-AU4"
+    },
+    {
+      "serverUno": 130,
+      "serverName": "MT5-Insti"
+    },
+    {
+      "serverUno": 131,
+      "serverName": "MT5-PU3"
+    },
+    {
+      "serverUno": 132,
+      "serverName": "MT5-UM-DEMO"
+    },
+    {
+      "serverUno": 133,
+      "serverName": "MT5-PUG-DEMO"
+    },
+    {
+      "serverUno": 134,
+      "serverName": "MT5-BYBIT-DEMO"
+    },
+    {
+      "serverUno": 135,
+      "serverName": "MT5-StarTrader3"
+    },
+    {
+      "serverUno": 136,
+      "serverName": "MT5-FCA"
+    },
+    {
+      "serverUno": 137,
+      "serverName": "MT5-AU5"
+    },
+    {
+      "serverUno": 138,
+      "serverName": "MT5-UK5"
+    },
+    {
+      "serverUno": 139,
+      "serverName": "MT5-AU6"
+    },
+    {
+      "serverUno": 140,
+      "serverName": "MT5-VT3"
+    },
+    {
+      "serverUno": 141,
+      "serverName": "MT5-VT4"
+    },
+    {
+      "serverUno": 142,
+      "serverName": "MT5-PU4"
+    },
+    {
+      "serverUno": 144,
+      "serverName": "MT5-Starprime"
+    },
+    {
+      "serverUno": 145,
+      "serverName": "MT5-BYBIT3"
+    },
+    {
+      "serverUno": 146,
+      "serverName": "MT5-BYBIT4"
+    },
+    {
+      "serverUno": 147,
+      "serverName": "MT5-BYBIT5"
+    },
+    {
+      "serverUno": 148,
+      "serverName": "MT5-BYBIT6"
+    },
+    {
+      "serverUno": 149,
+      "serverName": "MT5-BYBIT7"
+    },
+    {
+      "serverUno": 150,
+      "serverName": "MT5-FCA-DEMO"
+    },
+    {
+      "serverUno": 151,
+      "serverName": "MT5-FCA2"
+    },
+    {
+      "serverUno": 152,
+      "serverName": "MT5-AU7"
+    },
+    {
+      "serverUno": 153,
+      "serverName": "MT5-AU8"
+    },
+    {
+      "serverUno": 154,
+      "serverName": "MT5-ASIC"
+    },
+    {
+      "serverUno": 155,
+      "serverName": "MT5-ASIC-DEMO"
+    },
+    {
+      "serverUno": 156,
+      "serverName": "MT5-PU5"
+    },
+    {
+      "serverUno": 157,
+      "serverName": "MT5-Finprime"
+    },
+    {
+      "serverUno": 158,
+      "serverName": "MT5-StarTrader4"
+    },
+    {
+      "serverUno": 159,
+      "serverName": "MT5-StarTrader5"
+    },
+    {
+      "serverUno": 160,
+      "serverName": "MT5-UK6"
+    },
+    {
+      "serverUno": 161,
+      "serverName": "MT5-AU9"
+    },
+    {
+      "serverUno": 162,
+      "serverName": "ASIC-DEMO"
+    },
+    {
+      "serverUno": 163,
+      "serverName": "LIRUNEX1"
+    },
+    {
+      "serverUno": 164,
+      "serverName": "LIRUNEX2"
+    },
+    {
+      "serverUno": 165,
+      "serverName": "MT5-LIRUNEX"
+    },
+    {
+      "serverUno": 166,
+      "serverName": "MT5-PGL"
+    },
+    {
+      "serverUno": 168,
+      "serverName": "MT5-VT6"
+    },
+    {
+      "serverUno": 169,
+      "serverName": "StarTrader5"
+    },
+    {
+      "serverUno": 170,
+      "serverName": "MT5-UK7"
+    },
+    {
+      "serverUno": 171,
+      "serverName": "MT5-PU6"
+    },
+    {
+      "serverUno": 172,
+      "serverName": "MT5-UM2"
+    },
+    {
+      "serverUno": 173,
+      "serverName": "MT5-VT5"
+    },
+    {
+      "serverUno": 174,
+      "serverName": "Moneta3"
+    },
+    {
+      "serverUno": 175,
+      "serverName": "MON-DEMO"
+    },
+    {
+      "serverUno": 176,
+      "serverName": "Moneta2"
+    },
+    {
+      "serverUno": 177,
+      "serverName": "MT5-Moneta-Funded"
+    },
+    {
+      "serverUno": 178,
+      "serverName": "MT5-UM3"
+    },
+    {
+      "serverUno": 179,
+      "serverName": "MT5-StarTrader6"
+    },
+    {
+      "serverUno": 180,
+      "serverName": "MT5-AU10"
+    },
+    {
+      "serverUno": 181,
+      "serverName": "MT5-AU11"
+    },
+    {
+      "serverUno": 182,
+      "serverName": "StarTrader6"
+    },
+    {
+      "serverUno": 183,
+      "serverName": "StarTrader7"
+    },
+    {
+      "serverUno": 184,
+      "serverName": "MT5-AIFO"
+    },
+    {
+      "serverUno": 185,
+      "serverName": "MT5-VT7"
+    },
+    {
+      "serverUno": 186,
+      "serverName": "MT5-VT8"
+    },
+    {
+      "serverUno": 187,
+      "serverName": "MT5-VT9"
+    },
+    {
+      "serverUno": 188,
+      "serverName": "MT5-PU7"
+    },
+    {
+      "serverUno": 189,
+      "serverName": "MT5-VANTOS"
+    },
+    {
+      "serverUno": 190,
+      "serverName": "MT5-VANTOS-DEMO"
+    },
+    {
+      "serverUno": 191,
+      "serverName": "MT5-StarTrader3-ADD1"
+    },
+    {
+      "serverUno": 192,
+      "serverName": "MAU-DEMO"
+    },
+    {
+      "serverUno": 193,
+      "serverName": "MAU"
+    },
+    {
+      "serverUno": 194,
+      "serverName": "MT5-MAU-DEMO"
+    },
+    {
+      "serverUno": 195,
+      "serverName": "MT5-MAU"
+    },
+    {
+      "serverUno": 196,
+      "serverName": "MT5-NS"
+    },
+    {
+      "serverUno": 197,
+      "serverName": "MT5-IDN"
+    },
+    {
+      "serverUno": 198,
+      "serverName": "MT5-IDN-DEMO"
+    },
+    {
+      "serverUno": 199,
+      "serverName": "MT5-StarTrader6-ADD1"
+    },
+    {
+      "serverUno": 200,
+      "serverName": "MT5-UM2-ADD1"
+    },
+    {
+      "serverUno": 201,
+      "serverName": "MT5-BYBIT-EU"
+    },
+    {
+      "serverUno": 202,
+      "serverName": "MT5-VT9-ADD1"
+    },
+    {
+      "serverUno": 203,
+      "serverName": "MT5-Moneta-MAU"
+    },
+    {
+      "serverUno": 204,
+      "serverName": "MT5-VTJ2"
+    },
+    {
+      "serverUno": 205,
+      "serverName": "MT5-VTJ2-ADD1"
+    },
+    {
+      "serverUno": 206,
+      "serverName": "MT5-BYBIT-EU-DEMO"
+    },
+    {
+      "serverUno": 207,
+      "serverName": "MT5-Finprime-ADD1"
+    },
+    {
+      "serverUno": 208,
+      "serverName": "MT5-BYBIT-DEMO2"
+    },
+    {
+      "serverUno": 209,
+      "serverName": "MT5-StarTrader7"
+    },
+    {
+      "serverUno": 210,
+      "serverName": "MT5-StarTrader8"
+    },
+    {
+      "serverUno": 211,
+      "serverName": "MonetaUK"
+    },
+    {
+      "serverUno": 212,
+      "serverName": "MT5-StarTrader-ADD1"
+    },
+    {
+      "serverUno": 213,
+      "serverName": "MT5-StarTrader4-ADD1"
+    },
+    {
+      "serverUno": 214,
+      "serverName": "VTS-AU1"
+    },
+    {
+      "serverUno": 300,
+      "serverName": "ISPRIME"
+    },
+    {
+      "serverUno": 301,
+      "serverName": "CMC"
+    },
+    {
+      "serverUno": 302,
+      "serverName": "Infinox_Ticket_Server"
+    },
+    {
+      "serverUno": 303,
+      "serverName": "CFH"
+    },
+    {
+      "serverUno": 304,
+      "serverName": "CMC(PXM)"
+    },
+    {
+      "serverUno": 305,
+      "serverName": "Monitor-MT5-AU-Tick"
+    },
+    {
+      "serverUno": 306,
+      "serverName": "CFH-Equities"
+    },
+    {
+      "serverUno": 500,
+      "serverName": "IG"
+    },
+    {
+      "serverUno": 501,
+      "serverName": "IC-ECN"
+    },
+    {
+      "serverUno": 502,
+      "serverName": "EquitiCapital-ECN"
+    },
+    {
+      "serverUno": 503,
+      "serverName": "Pepperstone"
+    },
+    {
+      "serverUno": 504,
+      "serverName": "GMI"
+    },
+    {
+      "serverUno": 505,
+      "serverName": "AVA"
+    },
+    {
+      "serverUno": 506,
+      "serverName": "XM-STP"
+    },
+    {
+      "serverUno": 507,
+      "serverName": "XM-ECN"
+    },
+    {
+      "serverUno": 508,
+      "serverName": "Exness-MT5-JP-STP"
+    },
+    {
+      "serverUno": 509,
+      "serverName": "TradeMax-STP"
+    },
+    {
+      "serverUno": 510,
+      "serverName": "TradeMax-ECN"
+    },
+    {
+      "serverUno": 511,
+      "serverName": "Exness-ECN"
+    },
+    {
+      "serverUno": 512,
+      "serverName": "Exness-STP"
+    },
+    {
+      "serverUno": 513,
+      "serverName": "MT5-ATFX-STP"
+    },
+    {
+      "serverUno": 514,
+      "serverName": "Coinbase"
+    },
+    {
+      "serverUno": 515,
+      "serverName": "Active"
+    },
+    {
+      "serverUno": 516,
+      "serverName": "Morningstar"
+    },
+    {
+      "serverUno": 517,
+      "serverName": "Broctagon"
+    },
+    {
+      "serverUno": 518,
+      "serverName": "Velocity"
+    },
+    {
+      "serverUno": 519,
+      "serverName": "Exness-Pro"
+    },
+    {
+      "serverUno": 520,
+      "serverName": "Pepperstone-STP"
+    },
+    {
+      "serverUno": 521,
+      "serverName": "IC-STP"
+    },
+    {
+      "serverUno": 522,
+      "serverName": "CMC-STP"
+    },
+    {
+      "serverUno": 523,
+      "serverName": "Gomarket-STP"
+    },
+    {
+      "serverUno": 524,
+      "serverName": "XTB-STP"
+    },
+    {
+      "serverUno": 525,
+      "serverName": "XMTrading-STP"
+    },
+    {
+      "serverUno": 526,
+      "serverName": "XMTrading-ECN"
+    },
+    {
+      "serverUno": 527,
+      "serverName": "XMTrading-KIWAMI"
+    },
+    {
+      "serverUno": 528,
+      "serverName": "Exness-MT5-STP"
+    },
+    {
+      "serverUno": 529,
+      "serverName": "FXGT-MT5-STP"
+    },
+    {
+      "serverUno": 530,
+      "serverName": "FXGT-MT5-ECN"
+    },
+    {
+      "serverUno": 531,
+      "serverName": "FXGT-MT5-Pro"
+    },
+    {
+      "serverUno": 532,
+      "serverName": "XMTrading-MT5-ECN"
+    },
+    {
+      "serverUno": 533,
+      "serverName": "XMTrading-MT5-KIWAMI"
+    },
+    {
+      "serverUno": 534,
+      "serverName": "Binance"
+    },
+    {
+      "serverUno": 535,
+      "serverName": "Titan-STP"
+    },
+    {
+      "serverUno": 536,
+      "serverName": "Titan-MT5-ECN"
+    },
+    {
+      "serverUno": 537,
+      "serverName": "XMglobal-MT5-STP"
+    },
+    {
+      "serverUno": 538,
+      "serverName": "XMglobal-MT5-Ultra"
+    },
+    {
+      "serverUno": 539,
+      "serverName": "ADSS-STP"
+    },
+    {
+      "serverUno": 540,
+      "serverName": "Equiti-MT5-STP"
+    },
+    {
+      "serverUno": 541,
+      "serverName": "Pepperstone-ECN-ASIC"
+    },
+    {
+      "serverUno": 542,
+      "serverName": "IC-STP-ASIC"
+    },
+    {
+      "serverUno": 543,
+      "serverName": "CMC-STP-ASIC"
+    },
+    {
+      "serverUno": 544,
+      "serverName": "CityIndex-ASIC"
+    },
+    {
+      "serverUno": 545,
+      "serverName": "Equiti-MT5-ECN"
+    },
+    {
+      "serverUno": 546,
+      "serverName": "Pepperstone-STP-ASIC"
+    },
+    {
+      "serverUno": 547,
+      "serverName": "IC-MT5-ECN-ASIC"
+    },
+    {
+      "serverUno": 548,
+      "serverName": "Octafx-MT5-STP"
+    },
+    {
+      "serverUno": 549,
+      "serverName": "Go-MT5-MKT-STP-ASIC"
+    },
+    {
+      "serverUno": 550,
+      "serverName": "Go-MT5-MKT-ECN-ASIC"
+    },
+    {
+      "serverUno": 551,
+      "serverName": "Eightcap-MT5-ASIC"
+    },
+    {
+      "serverUno": 552,
+      "serverName": "Fusionmarkets-MT5-STP-ASIC"
+    },
+    {
+      "serverUno": 553,
+      "serverName": "CMC-ECN-ASIC"
+    },
+    {
+      "serverUno": 554,
+      "serverName": "Fpmarkets-ECN-ASIC"
+    },
+    {
+      "serverUno": 555,
+      "serverName": "IC-MT5"
+    },
+    {
+      "serverUno": 556,
+      "serverName": "CFI-MT5-STP"
+    },
+    {
+      "serverUno": 557,
+      "serverName": "Multibank-MT5-STP"
+    },
+    {
+      "serverUno": 558,
+      "serverName": "Fusionmarkets-MT5-ECN-ASIC"
+    },
+    {
+      "serverUno": 559,
+      "serverName": "TIOMarkets-MT5-STP"
+    },
+    {
+      "serverUno": 560,
+      "serverName": "TIOMarkets-MT5-VIP"
+    },
+    {
+      "serverUno": 561,
+      "serverName": "TIOMarkets-MT5-RAW"
+    },
+    {
+      "serverUno": 562,
+      "serverName": "MEX-MT5-PRO"
+    },
+    {
+      "serverUno": 563,
+      "serverName": "XS-MT5-JP-STP"
+    },
+    {
+      "serverUno": 564,
+      "serverName": "Threetrader-MT5-JP-ECN"
+    },
+    {
+      "serverUno": 565,
+      "serverName": "Threetrader-MT5-JP-STP"
+    },
+    {
+      "serverUno": 566,
+      "serverName": "CapitalCom-STP"
+    },
+    {
+      "serverUno": 567,
+      "serverName": "FXGT-MT5-JP-STP"
+    },
+    {
+      "serverUno": 568,
+      "serverName": "MT5-Tickmill-STP"
+    },
+    {
+      "serverUno": 569,
+      "serverName": "MT5-Tickmill-ECN"
+    },
+    {
+      "serverUno": 570,
+      "serverName": "MT5-TMGM-STP"
+    },
+    {
+      "serverUno": 571,
+      "serverName": "MT5-EC-STP"
+    },
+    {
+      "serverUno": 572,
+      "serverName": "MT5-MEX-STP"
+    },
+    {
+      "serverUno": 573,
+      "serverName": "MT5-GTC-STP"
+    },
+    {
+      "serverUno": 574,
+      "serverName": "Bitget-MT5"
+    },
+    {
+      "serverUno": 575,
+      "serverName": "MT5-XS-Elite"
+    },
+    {
+      "serverUno": 576,
+      "serverName": "MT5-XS-Pro"
+    },
+    {
+      "serverUno": 577,
+      "serverName": "LMAX-STP"
+    },
+    {
+      "serverUno": 578,
+      "serverName": "MT5-AXI-STP"
+    },
+    {
+      "serverUno": 579,
+      "serverName": "MT5-MIFX-STP"
+    },
+    {
+      "serverUno": 580,
+      "serverName": "MT5-Dupoin-STP"
+    },
+    {
+      "serverUno": 581,
+      "serverName": "Binance-SPOT"
+    },
+    {
+      "serverUno": 582,
+      "serverName": "Binance-FUTURE"
+    },
+    {
+      "serverUno": 583,
+      "serverName": "Binance-US-STOCK"
+    },
+    {
+      "serverUno": 701,
+      "serverName": "MTS-PU"
+    },
+    {
+      "serverUno": 702,
+      "serverName": "MTS-VT"
+    },
+    {
+      "serverUno": 703,
+      "serverName": "MTS-VJP"
+    },
+    {
+      "serverUno": 777,
+      "serverName": "UMTest"
+    },
+    {
+      "serverUno": 900,
+      "serverName": "MT4Test"
+    },
+    {
+      "serverUno": 901,
+      "serverName": "MT5Test"
+    },
+    {
+      "serverUno": 902,
+      "serverName": "MT4Test-C"
+    },
+    {
+      "serverUno": 903,
+      "serverName": "MT4PETest"
+    },
+    {
+      "serverUno": 904,
+      "serverName": "MT5-TY-TEST"
+    },
+    {
+      "serverUno": 905,
+      "serverName": "MT5-PU-TEST"
+    },
+    {
+      "serverUno": 906,
+      "serverName": "MT5-PU-TEST-ADD1"
+    },
+    {
+      "serverUno": 950,
+      "serverName": "OZ-AUS"
+    }
+  ]
+}
